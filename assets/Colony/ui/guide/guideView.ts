@@ -88,7 +88,8 @@ export class ColonyGuideView extends Component {
     const panelWidth = 702;
     // Inset the text past the ornamental rim of the panel sprite.
     const textWidth = panelWidth - 112;
-    panel.getComponent(UITransform)!.setContentSize(panelWidth, 328);
+    // Keep a dedicated feedback row without moving the bottom-aligned actions.
+    panel.getComponent(UITransform)!.setContentSize(panelWidth, 380);
     const alignment = panel.getComponent(Widget)!;
     alignment.bottom = 24;
     alignment.updateAlignment();
@@ -97,7 +98,7 @@ export class ColonyGuideView extends Component {
     title.fontSize = 36;
     title.lineHeight = 44;
     title.node.getComponent(UITransform)!.setContentSize(textWidth, 44);
-    title.node.setPosition(0, 110);
+    title.node.setPosition(0, 136);
 
     const detail = this.detail!;
     detail.fontSize = 28;
@@ -105,17 +106,17 @@ export class ColonyGuideView extends Component {
     detail.horizontalAlign = HorizontalTextAlignment.LEFT;
     detail.verticalAlign = VerticalTextAlignment.TOP;
     detail.node.getComponent(UITransform)!.setContentSize(textWidth, 72);
-    detail.node.setPosition(0, 40);
+    detail.node.setPosition(0, 58);
 
     const feedback = this.feedback!;
     feedback.fontSize = 24;
     feedback.lineHeight = 32;
     feedback.node.getComponent(UITransform)!.setContentSize(textWidth, 32);
-    feedback.node.setPosition(0, -28);
+    feedback.node.setPosition(0, -14);
 
     for (const button of [this.skip!, this.next!]) {
       button.node.getComponent(UITransform)!.setContentSize(240, 88);
-      button.node.setPosition(button.node.position.x, -96);
+      button.node.setPosition(button.node.position.x, -122);
       const label = button.node.getComponentInChildren(Label)!;
       label.fontSize = 28;
       label.lineHeight = 36;

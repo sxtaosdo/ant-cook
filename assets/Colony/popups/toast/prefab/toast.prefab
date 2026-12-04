@@ -273,13 +273,13 @@
       "r": 255,
       "g": 255,
       "b": 255,
-      "a": 245
+      "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "408daf21-f52b-40c7-ba45-d631347cfc86@f9941",
+      "__uuid__": "4da5e2ae-f9a6-4d40-bb7b-af884dbcb92b@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
-    "_type": 0,
+    "_type": 1,
     "_fillType": 0,
     "_sizeMode": 0,
     "_fillCenter": {

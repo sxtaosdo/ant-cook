@@ -2900,9 +2900,9 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 148,
-      "g": 122,
-      "b": 102,
+      "r": 101,
+      "g": 70,
+      "b": 50,
       "a": 255
     },
     "_string": "夜市伙伴 · 趣味排行",
@@ -3207,6 +3207,7 @@
     },
     "maximumHeight": 1200,
     "viewportMargin": 120,
+    "embeddedMode": false,
     "_id": ""
   },
   {
