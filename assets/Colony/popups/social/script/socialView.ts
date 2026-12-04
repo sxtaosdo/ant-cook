@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Component, EventTouch, Label, Node, Sprite, SpriteFrame, UITransform, Vec3, Widget, view } from 'cc';
+import { _decorator, Button, Color, Component, EventTouch, Label, Node, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
 import mk from 'mk';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import type { SocialCard, SocialPage, SocialProfile } from '../../../scripts/presentation/social/socialPresentation';
@@ -105,19 +105,23 @@ export class ColonySocialView extends Component {
   }
   private layoutTextGroups(title: Node, summary: Widget, list: Widget): void {
     const gap = 20;
-    const headerBottom = this.tabsRoot?.active
-      ? Math.min(...this.tabButtons.map(button => this.verticalEdge(button.node, 0)))
-      : this.verticalEdge(title, 0);
-    summary.top += Math.ceil(Math.max(0, gap - (headerBottom - this.verticalEdge(summary.node, 1))));
+    const titleTop = title.getComponent(Widget)!.top;
+    let headerEnd = titleTop + title.getComponent(UITransform)!.height;
+    const tabs = this.tabsRoot;
+    if (tabs?.active) {
+      const tabTop = tabs.getComponent(Widget)!.top;
+      const tabBounds = tabs.getComponent(UITransform)!;
+      const bottomFromCenter = Math.max(...this.tabButtons.map(({ node }) => {
+        const bounds = node.getComponent(UITransform)!;
+        return bounds.height * bounds.anchorY - node.position.y;
+      }));
+      headerEnd = tabTop + tabBounds.height * (1 - tabBounds.anchorY) + bottomFromCenter;
+    }
+    summary.top = Math.max(summary.top, Math.ceil(headerEnd + gap));
     summary.updateAlignment();
-    list.top = this.listTop;
+    const summaryHeight = summary.node.getComponent(UITransform)!.height;
+    list.top = Math.max(this.listTop, Math.ceil(summary.top + summaryHeight + gap));
     list.updateAlignment();
-    list.top += Math.ceil(Math.max(0, gap - (this.verticalEdge(summary.node, 0) - this.verticalEdge(list.node, 1))));
-    list.updateAlignment();
-  }
-  private verticalEdge(node: Node, edge: number): number {
-    const transform = node.getComponent(UITransform)!;
-    return transform.convertToWorldSpaceAR(new Vec3(0, (edge - transform.anchorY) * transform.height, 0)).y;
   }
   private card(node: Node, card: DeepReadonly<SocialCard>, dialogue: boolean, action: (value: string) => void): void {
     const row = node.getComponent(ColonySocialRow);
