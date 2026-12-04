@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Component, EventTouch, Label, Node, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
+import { _decorator, Button, Color, Component, EventTouch, Input, input, Label, Node, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
 import mk from 'mk';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import type { SocialCard, SocialPage, SocialProfile } from '../../../scripts/presentation/social/socialPresentation';
@@ -47,16 +47,23 @@ export class ColonySocialView extends Component {
   private pageKey = '';
   private listTop = 0;
   private readonly boundNodes = new Set<Node>();
+  private touchScene: Node | null = null;
   private activeTouch: { node: Node; button: Button; id: number } | null = null;
 
   protected onLoad(): void {
-    this.node.on(Node.EventType.TOUCH_START, this.cancelOnMultiTouch, this, true);
     this.listTop = this.listWidget?.top ?? 0;
     const list = this.list;
     if (!list?.itemPrefab) return;
     list.useDynamicSize = true;
     list.itemPrefabs = [list.itemPrefab];
     list.getItemTypeIndexFn = () => 0;
+  }
+
+  protected onEnable(): void {
+    // Claimed UI touches stop before global input; unclaimed touches reach it directly.
+    this.touchScene = this.node.scene;
+    this.touchScene.on(Node.EventType.TOUCH_START, this.cancelOnMultiTouch, this, true);
+    input.on(Input.EventType.TOUCH_START, this.cancelOnMultiTouch, this);
   }
 
   public cancelPending(): void { this.clearBindings(); }
@@ -191,17 +198,17 @@ export class ColonySocialView extends Component {
       const start = event.getStartLocation();
       const current = event.getLocation();
       return button.interactable && node.activeInHierarchy && this.ownerAvailable()
-        && event.getAllTouches().length <= 1 && bounds.hitTest(current, event.windowId)
+        && bounds.hitTest(current, event.windowId)
         && Math.hypot(current.x - start.x, current.y - start.y) <= 10;
     };
     node.on(Node.EventType.TOUCH_START, (event: EventTouch) => {
       this.cancelTouch();
       const id = event.getID();
-      if (id !== null && canActivate(event)) this.activeTouch = { node, button, id };
+      if (id !== null && event.getAllTouches().length === 1 && canActivate(event)) this.activeTouch = { node, button, id };
       else this.resetPress(button);
     }, this);
     node.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => {
-      if (matchesTouch(event) && !canActivate(event)) this.cancelTouch();
+      if (matchesTouch(event) && (event.getAllTouches().length > 1 || !canActivate(event))) this.cancelTouch();
     }, this);
     node.on(Node.EventType.TOUCH_CANCEL, (event: EventTouch) => {
       if (matchesTouch(event)) this.cancelTouch();
@@ -209,7 +216,8 @@ export class ColonySocialView extends Component {
     // Button's CLICK omits the touch ID. Consume the matching release once.
     node.on(Node.EventType.TOUCH_END, (event: EventTouch) => {
       if (!matchesTouch(event)) return;
-      if (!canActivate(event)) {
+      // Cocos excludes the released finger from the remaining touches.
+      if (event.getAllTouches().length !== 0 || !canActivate(event)) {
         this.cancelTouch();
         return;
       }
@@ -238,6 +246,11 @@ export class ColonySocialView extends Component {
     for (const node of this.boundNodes) if (node.isValid) node.targetOff(this);
     this.boundNodes.clear();
   }
-  protected onDisable(): void { this.clearBindings(); }
+  protected onDisable(): void {
+    this.touchScene?.off(Node.EventType.TOUCH_START, this.cancelOnMultiTouch, this, true);
+    this.touchScene = null;
+    input.off(Input.EventType.TOUCH_START, this.cancelOnMultiTouch, this);
+    this.clearBindings();
+  }
   protected onDestroy(): void { this.clearBindings(); }
 }

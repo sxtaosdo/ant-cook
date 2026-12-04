@@ -51,7 +51,8 @@ function fixture() {
   }
   class Model { static async new(){return new this();} close(){Object.freeze(this);} }
   class Base { static instance(){return new this();} }
-  const cc={Component,Node,Button,Label,Sprite,SpriteFrame:class {},EditBox:class {},Layout:class {},UITransform,Widget,Color,Vec3:class {},
+  const input = new Events();
+  const cc={Input:{EventType:Node.EventType},input,Component,Node,Button,Label,Sprite,SpriteFrame:class {},EditBox:class {},Layout:class {},UITransform,Widget,Color,Vec3:class {},
     _decorator:{ccclass:()=>Class=>Class,property:(_target,key)=>key === undefined ? () => {} : undefined}, Tween:{stopAllByTarget(){}},
     tween:()=>({repeatForever(){return this;},to(){return this;},start(){}}),view:{getVisibleSize:()=>({width:750,height:1667})},
     js:{getSuper:Class=>{const parent=Object.getPrototypeOf(Class);return parent?.prototype?parent:null;}}};
@@ -92,7 +93,7 @@ function fixture() {
     }
     return view;
   }
-  return {load,view,Control,tool,View,Model,Node,Button,Label,Sprite,UITransform,Events,ui,assets,errors};
+  return {load,view,input,Control,tool,View,Model,Node,Button,Label,Sprite,UITransform,Events,ui,assets,errors};
 }
 
 test('actual MK parent-first Settings destruction survives synchronous Cocos field destruction before the child resumes',async()=>{
@@ -248,7 +249,10 @@ test('social touch activation requires a fresh, owned press after cancellation o
   const view = new ColonySocialView();
   view.node = new f.Node();
   view.ownerAvailable = () => true;
+  const scene = new f.Node();
+  view.node.scene = scene;
   view.onLoad();
+  view.onEnable();
   const action = view.node.getChildByName('Action');
   const events = f.Node.EventType;
   const hitTests = [];
@@ -266,7 +270,7 @@ test('social touch activation requires a fresh, owned press after cancellation o
     windowId: 17,
   });
   const start = () => action.emit(events.TOUCH_START, touch(2));
-  const end = () => action.emit(events.TOUCH_END, touch(2));
+  const end = () => action.emit(events.TOUCH_END, touch(2, 1, 0));
   bind('old row');
   await start();
   await action.emit(events.TOUCH_MOVE, touch(-2));
@@ -278,9 +282,19 @@ test('social touch activation requires a fresh, owned press after cancellation o
   await start();
   await action.emit(events.TOUCH_CANCEL, touch(2));
   await end();
-  await start();
-  await view.node.emit(events.TOUCH_START, touch(2, 2, 2));
+  for (const ingress of [scene, f.input]) {
+    for (const remaining of [0, 1]) {
+      await start();
+      assert.equal(view.activeTouch?.id, 1);
+      await ingress.emit(events.TOUCH_START, touch(200, 2, 2));
+      assert.equal(view.activeTouch, null);
+      await action.emit(events.TOUCH_END, touch(2, 1, remaining));
+    }
+  }
+  await action.emit(events.TOUCH_START, touch(2, 1, 2));
   await end();
+  await start();
+  await action.emit(events.TOUCH_END, touch(2, 1, 1));
   await start();
   bind('reused row');
   await end();
@@ -297,6 +311,13 @@ test('social touch activation requires a fresh, owned press after cancellation o
   view.cancelPending();
   await end();
   assert.deepEqual(calls, ['reused row']);
+  view.onDisable();
+  assert.equal(scene.owned(view), 0);
+  assert.equal(f.input.owned(view), 0);
+  view.onEnable();
+  assert.equal(scene.owned(view), 1);
+  assert.equal(f.input.owned(view), 1);
+  view.onDisable();
   assert.ok(hitTests.length > 0 && hitTests.every(windowId => windowId === 17));
 });
 
