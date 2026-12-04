@@ -7,7 +7,11 @@ import ts from 'typescript';
 function subject(path, globals) {
   const ast = ts.createSourceFile(path, readFileSync(new URL('../../' + path, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
   const cls = ast.statements.find(ts.isClassDeclaration);
-  const printed = ts.createPrinter().printNode(ts.EmitHint.Unspecified, cls, ast).replace(/export (?:abstract )?class \w+/, 'class Subject');
+  const printer = ts.createPrinter();
+  const helpers = ast.statements.filter(ts.isFunctionDeclaration).map(node =>
+    printer.printNode(ts.EmitHint.Unspecified, node, ast).replace(/^export /m, ''));
+  const printed = [...helpers, printer.printNode(ts.EmitHint.Unspecified, cls, ast)
+    .replace(/export (?:abstract )?class \w+/, 'class Subject')].join('\n');
   const code = ts.transpileModule(printed + '; Subject', { compilerOptions: { target: ts.ScriptTarget.ES2022, experimentalDecorators: true } }).outputText;
   return vm.runInNewContext(code, { ccclass: () => v => v, property: () => () => {}, Promise, Error, console, ...globals });
 }
@@ -15,7 +19,7 @@ function subject(path, globals) {
 test('shared popup ignores disabled, dragged, recycled and closed actions across rebinds', () => {
   class Button { static EventType = { CLICK: 'click' }; }
   class Node {
-    static EventType = { TOUCH_START: 'start', TOUCH_MOVE: 'move' };
+    static EventType = { TOUCH_START: 'start', TOUCH_MOVE: 'move', TOUCH_END: 'end', TOUCH_CANCEL: 'cancel' };
   }
   class UITransform {}
   const Subject = subject('assets/Colony/popups/progress/script/popupView.ts', {
@@ -38,11 +42,15 @@ test('shared popup ignores disabled, dragged, recycled and closed actions across
   let actions = 0;
   const action = () => { actions++; };
   const touch = (type, x = 5, count = 1) => callbacks.get(type)({
+    getID: () => 1,
     getAllTouches: () => Array(count),
     getStartLocation: () => ({ x: 5, y: 0 }),
     getLocation: () => ({ x, y: 0 }),
   });
-  const release = () => callbacks.get('click')();
+  const release = () => {
+    callbacks.get('click')(button);
+    touch('end', 5, 0);
+  };
   view.bind(node, false, action);
   callbacks.get('click')();
   assert.equal(actions, 0);
@@ -66,7 +74,7 @@ test('shared popup ignores disabled, dragged, recycled and closed actions across
   view.bind(node, true, action);
   view.bind(node, true, action);
   oldClick();
-  callbacks.get('click')();
+  release();
   assert.equal(actions, 1);
   touch('start');
   release();

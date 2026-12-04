@@ -1,4 +1,5 @@
-import { _decorator, BlockInputEvents, Button, Color, Component, EventTouch, Input, input, Label, Node, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
+import { _decorator, Button, Color, Component, EventTouch, Label, Node, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
+import { observePopupMultiTouch, resetPopupPress } from '../../progress/script/popupView';
 import mk from 'mk';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import type { SocialCard, SocialPage, SocialProfile } from '../../../scripts/presentation/social/socialPresentation';
@@ -47,7 +48,7 @@ export class ColonySocialView extends Component {
   private pageKey = '';
   private listTop = 0;
   private readonly boundNodes = new Set<Node>();
-  private touchBoundary: Node | null = null;
+  private stopTouchObservation: (() => void) | null = null;
   private activeTouch: { node: Node; button: Button; id: number } | null = null;
 
   protected onLoad(): void {
@@ -60,13 +61,7 @@ export class ColonySocialView extends Component {
   }
 
   protected onEnable(): void {
-    // Observe claimed touches at the outer modal that already blocks input.
-    // Unclaimed canvas touches fall through to global input.
-    for (let node: Node | null = this.node; node; node = node.parent) {
-      if (node.getComponent(BlockInputEvents)?.enabledInHierarchy) this.touchBoundary = node;
-    }
-    this.touchBoundary?.on(Node.EventType.TOUCH_START, this.cancelOnMultiTouch, this, true);
-    input.on(Input.EventType.TOUCH_START, this.cancelOnMultiTouch, this);
+    this.stopTouchObservation = observePopupMultiTouch(this.node, this, () => this.cancelTouch());
   }
 
   public cancelPending(): void { this.clearBindings(); }
@@ -208,7 +203,7 @@ export class ColonySocialView extends Component {
       this.cancelTouch();
       const id = event.getID();
       if (id !== null && event.getAllTouches().length === 1 && canActivate(event)) this.activeTouch = { node, button, id };
-      else this.resetPress(button);
+      else resetPopupPress(button);
     }, this);
     node.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => {
       if (matchesTouch(event) && (event.getAllTouches().length > 1 || !canActivate(event))) this.cancelTouch();
@@ -228,19 +223,10 @@ export class ColonySocialView extends Component {
       action();
     }, this);
   }
-  private cancelOnMultiTouch(event: EventTouch): void {
-    if (event.getAllTouches().length > 1) this.cancelTouch();
-  }
   private cancelTouch(): void {
     const touch = this.activeTouch;
     this.activeTouch = null;
-    if (touch) this.resetPress(touch.button);
-  }
-  private resetPress(button: Button): void {
-    if (!button.isValid || !button.interactable) return;
-    // Reset the engine's pressed state while preserving the binding's availability.
-    button.interactable = false;
-    button.interactable = true;
+    if (touch) resetPopupPress(touch.button);
   }
   private clearBindings(): void {
     this.cancelTouch();
@@ -250,9 +236,8 @@ export class ColonySocialView extends Component {
     this.boundNodes.clear();
   }
   protected onDisable(): void {
-    this.touchBoundary?.off(Node.EventType.TOUCH_START, this.cancelOnMultiTouch, this, true);
-    this.touchBoundary = null;
-    input.off(Input.EventType.TOUCH_START, this.cancelOnMultiTouch, this);
+    this.stopTouchObservation?.();
+    this.stopTouchObservation = null;
     this.clearBindings();
   }
   protected onDestroy(): void { this.clearBindings(); }

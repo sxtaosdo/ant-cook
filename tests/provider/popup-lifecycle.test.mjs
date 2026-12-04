@@ -29,7 +29,7 @@ function fixture() {
   class Sprite extends Component { spriteFrame=null; }
   class Button extends Component { static EventType={CLICK:'click'}; interactable=true; }
   class BlockInputEvents extends Component { enabledInHierarchy = true; }
-  class UITransform extends Component { setContentSize() {} }
+  class UITransform extends Component { setContentSize() {} hitTest(point) { return point.x >= 0; } }
   class Widget extends Component { updateAlignment() {} }
   class Color { constructor(...args) { this.args=args; } }
   class Node extends Events {
@@ -102,12 +102,12 @@ test('actual MK parent-first Settings destruction survives synchronous Cocos fie
   const view=new Class();view.node=new f.Node();view.viewRoot=view.node;
   const button=new f.Node();button.getComponent(f.Button);
   view.bind(button,true,()=>assert.fail('destroyed button must not act'));
-  assert.equal(button.owned(view),3);
+  assert.equal(button.owned(view),5);
   f.tool.runParentFunc(view,'onDestroy',true);
   const destroyed=view.onDestroy();
   // Component destruction is synchronous; MK's awaited parent hook resumes later.
   assert.equal(button.owned(view),0);
-  view.boundNodes=null;view.viewRoot=null;view.profileEditNode=null;view.node=null;
+  view.bindings=null;view.viewRoot=null;view.profileEditNode=null;view.node=null;
   await destroyed;
   assert.equal(f.errors.length,0);
   await button.emit('click');
@@ -119,12 +119,75 @@ test('actual popup late cleanup accepts destructed fields and retains one bindin
   class Popup extends Base { render(){this.bind(button,true,()=>actions++);} }
   const view=new Popup();view.node=new f.Node();
   view.open();view.close();view.open();view.open();
-  assert.equal(button.owned(view),3);await button.emit('click');assert.equal(actions,1);
+  assert.equal(button.owned(view),5);await button.emit('click');assert.equal(actions,1);
   view.close();assert.equal(button.owned(view),0);
   for(const missing of [null,undefined]) {
-    view.boundNodes=missing;assert.doesNotThrow(()=>view.onDisable());assert.doesNotThrow(()=>view.onDestroy());
+    view.bindings=missing;assert.doesNotThrow(()=>view.onDisable());assert.doesNotThrow(()=>view.onDestroy());
   }
   assert.equal(f.errors.length,0);
+});
+
+test('shared popup rejects cross-region touches and commits only one owned release', async () => {
+  const f = fixture();
+  const { ColonyPopupView } = f.load('assets/Colony/popups/progress/script/popupView.ts');
+  const modal = new f.Node();
+  modal.components.set(f.BlockInputEvents, new f.BlockInputEvents());
+  const button = modal.getChildByName('Action');
+  const source = button.getComponent(f.Button);
+  const calls = [];
+  class Popup extends ColonyPopupView {
+    render() { this.bind(button, true, () => calls.push('old row')); }
+  }
+  const view = new Popup();
+  view.node = modal;
+  view.open();
+  const { TOUCH_START, TOUCH_MOVE, TOUCH_END, TOUCH_CANCEL } = f.Node.EventType;
+  const touch = (x = 2, id = 1, count = 1) => ({
+    getID: () => id, getAllTouches: () => Array(count),
+    getStartLocation: () => ({ x: 2, y: 0 }), getLocation: () => ({ x, y: 0 }),
+    windowId: 17,
+  });
+  const start = () => button.emit(TOUCH_START, touch());
+  const end = async (id = 1, remaining = 0) => {
+    await button.emit('click', source);
+    await button.emit(TOUCH_END, touch(2, id, remaining));
+  };
+  for (const ingress of [modal, f.input]) {
+    for (const remaining of [0, 1]) {
+      await start();
+      await ingress.emit(TOUCH_START, touch(40, 2, 2));
+      assert.equal(view.activeTouch, null);
+      await end(1, remaining);
+    }
+  }
+  await button.emit(TOUCH_START, touch(2, 1, 2));
+  await end();
+  await start();
+  await button.emit(TOUCH_MOVE, touch(-2));
+  await button.emit(TOUCH_MOVE, touch());
+  await end();
+  await start();
+  await button.emit(TOUCH_CANCEL, touch());
+  await end();
+  await start();
+  view.bind(button, true, () => calls.push('new row'));
+  await end();
+  assert.deepEqual(calls, []);
+  await start();
+  await end(2);
+  await end();
+  await end();
+  await button.emit('click');
+  assert.deepEqual(calls, ['new row', 'new row']);
+  view.bind(button, false, () => assert.fail('disabled action'));
+  await start();
+  await end();
+  await button.emit('click');
+  view.close();
+  assert.equal(modal.owned(view), 0);
+  assert.equal(f.input.owned(view), 0);
+  await button.emit('click');
+  assert.equal(calls.length, 2);
 });
 
 for(const kind of ['resultSuccess','resultFail']) {

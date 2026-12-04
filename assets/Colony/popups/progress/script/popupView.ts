@@ -1,13 +1,35 @@
-import { Button, Color, EventTouch, Node, UITransform } from 'cc';
+import { BlockInputEvents, Button, Color, EventTouch, Input, input, Node, UITransform } from 'cc';
 import mk from 'mk';
 import { ProgressModel } from './progressModel';
 
-type PopupTouch = { phase: 'idle' | 'pressed' | 'blocked' };
+/** Observe both touches claimed by the modal and touches that fall through to global input. */
+export function observePopupMultiTouch(root: Node, owner: object, cancel: () => void): () => void {
+  let boundary: Node | null = null;
+  for (let node: Node | null = root; node; node = node.parent) {
+    if (node.getComponent(BlockInputEvents)?.enabledInHierarchy) boundary = node;
+  }
+  const onStart = (event: EventTouch): void => {
+    if (event.getAllTouches().length > 1) cancel();
+  };
+  boundary?.on(Node.EventType.TOUCH_START, onStart, owner, true);
+  input.on(Input.EventType.TOUCH_START, onStart, owner);
+  return () => {
+    if (boundary?.isValid) boundary.off(Node.EventType.TOUCH_START, onStart, owner, true);
+    input.off(Input.EventType.TOUCH_START, onStart, owner);
+  };
+}
+
+export function resetPopupPress(button: Button): void {
+  if (!button.isValid || !button.interactable) return;
+  button.interactable = false;
+  button.interactable = true;
+}
 
 /** Shared binding lifetime for Ant's projection-only MVC popups. */
 export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
-  private readonly boundNodes = new Set<Node>();
-  private readonly touches = new WeakMap<Node, PopupTouch>();
+  private readonly bindings = new Map<Node, symbol>();
+  private activeTouch: { node: Node; button: Button; id: number } | null = null;
+  private stopTouchObservation: (() => void) | null = null;
   private viewRoot: Node | null = null;
   protected revision = 0;
 
@@ -18,6 +40,7 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
   public open(): void {
     this.clearBindings();
     this.viewRoot = this.node;
+    this.stopTouchObservation = observePopupMultiTouch(this.node, this, () => this.cancelTouch());
     this.event.off('action');
     this.event.off('close');
     this.prepareOpen();
@@ -28,40 +51,71 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
   public abstract render(): void;
 
   protected bind(node: Node, enabled: boolean, action: () => void): void {
-    this.boundNodes.add(node);
+    // A virtual list can reassign this node while a finger still owns its old row.
+    if (this.activeTouch?.node === node) this.cancelTouch();
+    const binding = Symbol();
+    this.bindings.set(node, binding);
     node.targetOff(this);
     const button = node.getComponent(Button)!;
+    const bounds = node.getComponent(UITransform)!;
     button.disabledColor = new Color(224, 203, 171);
     button.interactable = enabled;
-    const previous = this.touches.get(node);
-    // A virtual list can assign a different row before the old touch ends.
-    const touch: PopupTouch = { phase: previous && previous.phase !== 'idle' ? 'blocked' : 'idle' };
-    this.touches.set(node, touch);
+    const isCurrent = (): boolean => this.bindings.get(node) === binding;
+    const available = (): boolean => isCurrent() && this.isAvailable()
+      && button.interactable && node.activeInHierarchy;
+    const matchesTouch = (event: EventTouch): boolean =>
+      isCurrent() && this.activeTouch?.node === node && this.activeTouch.id === event.getID();
+    const canActivate = (event: EventTouch): boolean => {
+      const start = event.getStartLocation();
+      const current = event.getLocation();
+      return available() && bounds.hitTest(current, event.windowId)
+        && Math.hypot(current.x - start.x, current.y - start.y) <= 10;
+    };
     node.on(Node.EventType.TOUCH_START, (event: EventTouch) => {
-      touch.phase = event && event.getAllTouches().length > 1 ? 'blocked' : 'pressed';
-    }, this);
-    node.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => {
-      if (touch.phase !== 'pressed') return;
-      const start = event.getStartLocation(), current = event.getLocation();
-      const bounds = node.getComponent(UITransform)!;
-      // Button can report CLICK after leaving and re-entering its hit area.
-      if (!bounds.hitTest(current, event.windowId) || Math.hypot(current.x - start.x, current.y - start.y) > 10) {
-        touch.phase = 'blocked';
+      if (!isCurrent()) return;
+      this.cancelTouch();
+      const id = event.getID();
+      if (id !== null && event.getAllTouches().length === 1 && canActivate(event)) {
+        this.activeTouch = { node, button, id };
+      } else {
+        resetPopupPress(button);
       }
     }, this);
-    node.on(Button.EventType.CLICK, () => {
-      if (!this.isAvailable() || touch.phase === 'blocked' || this.touches.get(node) !== touch) return;
-      touch.phase = 'idle';
-      if (button.interactable && node.activeInHierarchy) action();
+    node.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => {
+      if (matchesTouch(event) && (event.getAllTouches().length > 1 || !canActivate(event))) this.cancelTouch();
     }, this);
+    node.on(Node.EventType.TOUCH_CANCEL, (event: EventTouch) => {
+      if (matchesTouch(event)) this.cancelTouch();
+    }, this);
+    node.on(Node.EventType.TOUCH_END, (event: EventTouch) => {
+      if (!matchesTouch(event)) return;
+      if (event.getAllTouches().length !== 0 || !canActivate(event)) {
+        this.cancelTouch();
+        return;
+      }
+      this.activeTouch = null;
+      action();
+    }, this);
+    // Native Button.CLICK supplies the Button. The Preview bridge deliberately emits without it.
+    node.on(Button.EventType.CLICK, (source?: Button) => {
+      if (source === undefined && available()) action();
+    }, this);
+  }
+  private cancelTouch(): void {
+    const touch = this.activeTouch;
+    this.activeTouch = null;
+    if (touch) resetPopupPress(touch.button);
   }
   private clearBindings(): void {
     // MK awaits parent hooks; Cocos may destruct fields before a child hook resumes.
-    const nodes = this.boundNodes;
+    const nodes = this.bindings;
     if (!nodes) return;
+    this.stopTouchObservation?.();
+    this.stopTouchObservation = null;
+    this.cancelTouch();
     this.revision++;
     this.viewRoot = null;
-    for (const node of nodes) if (node.isValid) node.targetOff(this);
+    for (const node of nodes.keys()) if (node.isValid) node.targetOff(this);
     nodes.clear();
   }
   public close(): void { this.clearBindings(); }
