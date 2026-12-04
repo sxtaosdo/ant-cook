@@ -150,11 +150,13 @@ test('actual tool count binds a separate popup route, retaining icon use across 
 
 test('actual currency animations start only on visibility edges and switch holds defer retraction', () => {
   let business = false, started = 0, stopped = 0, animation;
+  let touchSources, unregistered = 0;
   class Vec3 { constructor(x, y, z) { Object.assign(this, { x, y, z }); } clone() { return new Vec3(this.x, this.y, this.z); } }
   class Button { static EventType = { CLICK: 'click' }; }
   class Widget {} class UITransform {}
   const Subject = subject('assets/Colony/scripts/views/currencyOverlayView.ts', { Node: class {}, Label: class {}, Button, Vec3,
     Widget, UITransform, sys: { getSafeAreaRect: () => ({ y: 0, height: 1334 }) }, view: { on() {}, off() {} },
+    registerPopupTouchSources(owner, nodes) { touchSources = { owner, nodes }; return () => { unregistered++; }; },
     mk: { StaticViewBase: class {} }, Tween: { stopAllByTarget() { stopped++; } },
     tween: target => ({ to(duration, props) { animation = { target, duration, props }; return this; },
       call(complete) { animation.complete = complete; return this; }, start() { started++; } }) });
@@ -166,7 +168,11 @@ test('actual currency animations start only on visibility edges and switch holds
     position: new Vec3(0, 548, 0), setPosition(x, y, z) { this.position = typeof x === 'object' ? x.clone() : new Vec3(x, y, z); } };
   view.profileStrip = { getComponent: () => ({ updateAlignment() {} }) };
   view.coins = {}; view.diamonds = {}; view.diamondButton = view.plusButton = { node: { isValid: true, targetOff() {}, on() {} } };
-  view.hasBusinessPopup = () => business; view.bind({}, () => ({ coins: 40, diamonds: 30 }), () => {});
+  const popupOwner = {};
+  view.hasBusinessPopup = () => business; view.bind(popupOwner, () => ({ coins: 40, diamonds: 30 }), () => {});
+  assert.equal(touchSources.owner, popupOwner);
+  assert.equal(touchSources.nodes[0], view.diamondButton.node);
+  assert.equal(touchSources.nodes[1], view.plusButton.node);
   view.lateUpdate(); assert.equal(started, 0);
   business = true; view.lateUpdate(); assert.equal(view.bars.position.y, 734.5); assert.equal(animation.props.position.y, 634.5);
   assert.equal(barsWidget.enabled, false);
@@ -187,4 +193,5 @@ test('actual currency animations start only on visibility edges and switch holds
   // MK may clear the referenced component node before the view's destroy callback.
   view.diamondButton = { node: null }; view.plusButton = null; view.bars = null;
   assert.doesNotThrow(() => view.onDestroy());
+  assert.equal(unregistered, 1);
 });

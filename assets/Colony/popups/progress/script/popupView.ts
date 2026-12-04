@@ -2,19 +2,37 @@ import { BlockInputEvents, Button, Color, EventTouch, Input, input, Node, UITran
 import mk from 'mk';
 import { ProgressModel } from './progressModel';
 
-/** Observe both touches claimed by the modal and touches that fall through to global input. */
+const popupTouchSources = new WeakMap<Node, readonly Node[]>();
+
+/** Register input targets outside the modal that already handle their own touches. */
+export function registerPopupTouchSources(owner: Node, sources: readonly Node[]): () => void {
+  popupTouchSources.set(owner, sources);
+  return () => {
+    if (popupTouchSources.get(owner) === sources) popupTouchSources.delete(owner);
+  };
+}
+
+/** Observe touches in the modal, its wallet controls, and unclaimed global input. */
 export function observePopupMultiTouch(root: Node, owner: object, cancel: () => void): () => void {
   let boundary: Node | null = null;
+  let sources: readonly Node[] = [];
   for (let node: Node | null = root; node; node = node.parent) {
     if (node.getComponent(BlockInputEvents)?.enabledInHierarchy) boundary = node;
+    sources = popupTouchSources.get(node) ?? sources;
   }
   const onStart = (event: EventTouch): void => {
     if (event.getAllTouches().length > 1) cancel();
   };
   boundary?.on(Node.EventType.TOUCH_START, onStart, owner, true);
+  for (const source of sources) {
+    if (source.isValid) source.on(Node.EventType.TOUCH_START, onStart, owner, true);
+  }
   input.on(Input.EventType.TOUCH_START, onStart, owner);
   return () => {
     if (boundary?.isValid) boundary.off(Node.EventType.TOUCH_START, onStart, owner, true);
+    for (const source of sources) {
+      if (source.isValid) source.off(Node.EventType.TOUCH_START, onStart, owner, true);
+    }
     input.off(Input.EventType.TOUCH_START, onStart, owner);
   };
 }

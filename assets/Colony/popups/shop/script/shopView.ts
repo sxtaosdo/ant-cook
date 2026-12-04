@@ -1,4 +1,4 @@
-import { _decorator, Label, Node, UITransform } from 'cc';
+import { _decorator, Button, Label, Node, UITransform } from 'cc';
 import { ColonyPopupView } from '../../progress/script/popupView';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import { ColonyShopRow } from './shopRow';
@@ -33,6 +33,8 @@ export class ColonyShopView extends ColonyPopupView {
       if (!card || !row) throw new Error('Shop list row is missing');
       card.render(row);
       const action = card.actionButton!;
+      // Scale only the label so an edge press stays inside the original hit area.
+      action.getComponent(Button)!.target = card.actionLabel!.node;
       const bounds = action.getComponent(UITransform);
       if (bounds) {
         bounds.height = 88;

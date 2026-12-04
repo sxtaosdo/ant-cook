@@ -1,6 +1,7 @@
 import { _decorator, Button, Label, Node, sys, tween, Tween, UITransform, Vec3, view, Widget } from 'cc';
 import mk from 'mk';
 import { ColonyProgressView } from '../../popups/progress/script/progressView';
+import { registerPopupTouchSources } from '../../popups/progress/script/popupView';
 import { ColonyCommunityView } from '../../popups/progress/script/communityView';
 import { ColonySettingsView } from '../../popups/settings/script/settingsView';
 import { ColonyConfirmView } from '../../popups/confirm/script/confirmView';
@@ -33,6 +34,7 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
   private displayWanted = false;
   private animationEpoch = 0;
   private amountsMeasured = false;
+  private unregisterTouchSources: (() => void) | null = null;
 
   public bind(owner: Node, readWallet: () => { coins: number; diamonds: number } | null, onShop: () => void,
     coverPageProfiles?: (covered: boolean) => void): void {
@@ -40,6 +42,8 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     this.popupOwner = owner; this.readWallet = readWallet;
     this.amountsMeasured = false;
     this.coverPageProfiles = coverPageProfiles ?? null;
+    this.unregisterTouchSources?.();
+    this.unregisterTouchSources = registerPopupTouchSources(owner, [this.diamondButton.node, this.plusButton.node]);
     for (const button of [this.diamondButton, this.plusButton]) {
       button.node.targetOff(this); button.node.on(Button.EventType.CLICK, onShop, this);
     }
@@ -174,6 +178,8 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     view.off('canvas-resize', this.fitSafeArea, this);
     if (this.bars?.isValid) Tween.stopAllByTarget(this.bars);
     this.readWallet = null; this.popupOwner = null; this.switchHolds.clear();
+    this.unregisterTouchSources?.();
+    this.unregisterTouchSources = null;
     this.coverPageProfiles?.(false); this.coverPageProfiles = null;
     for (const button of [this.diamondButton, this.plusButton]) if (button?.node?.isValid) button.node.targetOff(this);
   }

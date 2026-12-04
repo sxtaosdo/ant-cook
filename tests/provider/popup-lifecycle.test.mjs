@@ -129,9 +129,13 @@ test('actual popup late cleanup accepts destructed fields and retains one bindin
 
 test('shared popup rejects cross-region touches and commits only one owned release', async () => {
   const f = fixture();
-  const { ColonyPopupView } = f.load('assets/Colony/popups/progress/script/popupView.ts');
+  const { ColonyPopupView, registerPopupTouchSources } = f.load('assets/Colony/popups/progress/script/popupView.ts');
   const modal = new f.Node();
   modal.components.set(f.BlockInputEvents, new f.BlockInputEvents());
+  const popupRoot = new f.Node();
+  modal.parent = popupRoot;
+  const walletButton = new f.Node();
+  const unregisterWallet = registerPopupTouchSources(popupRoot, [walletButton]);
   const button = modal.getChildByName('Action');
   const source = button.getComponent(f.Button);
   const calls = [];
@@ -152,7 +156,7 @@ test('shared popup rejects cross-region touches and commits only one owned relea
     await button.emit('click', source);
     await button.emit(TOUCH_END, touch(2, id, remaining));
   };
-  for (const ingress of [modal, f.input]) {
+  for (const ingress of [modal, f.input, walletButton]) {
     for (const remaining of [0, 1]) {
       await start();
       await ingress.emit(TOUCH_START, touch(40, 2, 2));
@@ -186,8 +190,13 @@ test('shared popup rejects cross-region touches and commits only one owned relea
   view.close();
   assert.equal(modal.owned(view), 0);
   assert.equal(f.input.owned(view), 0);
+  assert.equal(walletButton.owned(view), 0);
   await button.emit('click');
   assert.equal(calls.length, 2);
+  unregisterWallet();
+  view.open();
+  assert.equal(walletButton.owned(view), 0);
+  view.close();
 });
 
 for(const kind of ['resultSuccess','resultFail']) {
@@ -427,8 +436,10 @@ test('actual shop list callback ignores Closing/model-reset and an older open wh
   const model={page:{layout:'shop',title:'shop',summary:'',rows:[{action:'starter-diamonds',enabled:true}]},feedback:''};
   view.init(model);view.open();
   let renders=0;const action=new f.Node('Action');
-  const card={getComponent:()=>({actionButton:action,render(){renders++;}})};
+  const actionLabel = action.getChildByName('Text').getComponent(f.Label);
+  const card={getComponent:()=>({actionButton:action,actionLabel,render(){renders++;}})};
   const old=view.list.renderItemFn;old(card,0);assert.equal(renders,1);
+  assert.equal(action.getComponent(f.Button).target, actionLabel.node);
   assert.equal(view.node.activeInHierarchy,true);view.available=false;
   view._model=new Proxy({}, {get(){throw Error('reset model must not be read');}});
   assert.doesNotThrow(()=>old(card,0));assert.equal(renders,1);
