@@ -401,7 +401,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": -42,
-      "y": 48,
+      "y": 76,
       "z": 0
     },
     "_lrot": {
@@ -559,8 +559,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -36,
-      "y": -14,
+      "x": -42,
+      "y": -31,
       "z": 0
     },
     "_lrot": {
@@ -600,8 +600,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 276,
-      "height": 78
+      "width": 266,
+      "height": 136
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -631,19 +631,19 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 148,
-      "g": 122,
-      "b": 102,
+      "r": 53,
+      "g": 34,
+      "b": 23,
       "a": 255
     },
     "_string": "主线0/60关\n点击拜访主题摊位",
     "_horizontalAlign": 0,
-    "_verticalAlign": 1,
-    "_actualFontSize": 22,
-    "_fontSize": 21,
+    "_verticalAlign": 0,
+    "_actualFontSize": 24,
+    "_fontSize": 24,
     "_fontFamily": "Arial",
-    "_lineHeight": 26,
-    "_overflow": 2,
+    "_lineHeight": 32,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -790,19 +790,19 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 148,
-      "g": 122,
-      "b": 102,
+      "r": 53,
+      "g": 34,
+      "b": 23,
       "a": 255
     },
     "_string": "榜单伙伴",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 19,
-    "_fontSize": 18,
+    "_actualFontSize": 24,
+    "_fontSize": 24,
     "_fontFamily": "Arial",
-    "_lineHeight": 23,
-    "_overflow": 2,
+    "_lineHeight": 32,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -1236,7 +1236,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 570,
-      "height": 156
+      "height": 232
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
