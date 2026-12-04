@@ -28,6 +28,7 @@ function fixture() {
   class Label extends Component { string=''; }
   class Sprite extends Component { spriteFrame=null; }
   class Button extends Component { static EventType={CLICK:'click'}; interactable=true; }
+  class BlockInputEvents extends Component { enabledInHierarchy = true; }
   class UITransform extends Component { setContentSize() {} }
   class Widget extends Component { updateAlignment() {} }
   class Color { constructor(...args) { this.args=args; } }
@@ -37,7 +38,7 @@ function fixture() {
     constructor(name='root') { super(); this.name=name; }
     get activeInHierarchy() { return this.active && (!this.parent || this.parent.activeInHierarchy); }
     getChildByName(name) { let child=this.children.find(n=>n.name===name); if(!child){ child=new Node(name); child.parent=this; this.children.push(child); } return child; }
-    getComponent(Key) { if(!this.components.has(Key)){ const c=new Key(); c.node=this; this.components.set(Key,c); } return this.components.get(Key); }
+    getComponent(Key) { if(Key===BlockInputEvents) return this.components.get(Key)??null; if(!this.components.has(Key)){ const c=new Key(); c.node=this; this.components.set(Key,c); } return this.components.get(Key); }
     getComponentInChildren(Key) { return this.getChildByName('Text').getComponent(Key); }
     setContentSize() {} setSiblingIndex() {} setPosition() {} setRotationFromEuler() {}
     destroy() { this.isValid=false; this.handlers.clear(); for(const child of this.children)child.destroy(); for(const c of this.components.values()){ c.isValid=false; c.node=null; } }
@@ -52,7 +53,7 @@ function fixture() {
   class Model { static async new(){return new this();} close(){Object.freeze(this);} }
   class Base { static instance(){return new this();} }
   const input = new Events();
-  const cc={Input:{EventType:Node.EventType},input,Component,Node,Button,Label,Sprite,SpriteFrame:class {},EditBox:class {},Layout:class {},UITransform,Widget,Color,Vec3:class {},
+  const cc={Input:{EventType:Node.EventType},input,Component,Node,BlockInputEvents,Button,Label,Sprite,SpriteFrame:class {},EditBox:class {},Layout:class {},UITransform,Widget,Color,Vec3:class {},
     _decorator:{ccclass:()=>Class=>Class,property:(_target,key)=>key === undefined ? () => {} : undefined}, Tween:{stopAllByTarget(){}},
     tween:()=>({repeatForever(){return this;},to(){return this;},start(){}}),view:{getVisibleSize:()=>({width:750,height:1667})},
     js:{getSuper:Class=>{const parent=Object.getPrototypeOf(Class);return parent?.prototype?parent:null;}}};
@@ -93,7 +94,7 @@ function fixture() {
     }
     return view;
   }
-  return {load,view,input,Control,tool,View,Model,Node,Button,Label,Sprite,UITransform,Events,ui,assets,errors};
+  return {load,view,input,Control,tool,View,Model,Node,BlockInputEvents,Button,Label,Sprite,UITransform,Events,ui,assets,errors};
 }
 
 test('actual MK parent-first Settings destruction survives synchronous Cocos field destruction before the child resumes',async()=>{
@@ -249,8 +250,11 @@ test('social touch activation requires a fresh, owned press after cancellation o
   const view = new ColonySocialView();
   view.node = new f.Node();
   view.ownerAvailable = () => true;
-  const scene = new f.Node();
-  view.node.scene = scene;
+  const modal = new f.Node();
+  const content = modal.getChildByName('Content');
+  content.parent = modal;
+  view.node.parent = content;
+  for (const node of [modal, view.node]) node.components.set(f.BlockInputEvents, new f.BlockInputEvents());
   view.onLoad();
   view.onEnable();
   const action = view.node.getChildByName('Action');
@@ -282,7 +286,7 @@ test('social touch activation requires a fresh, owned press after cancellation o
   await start();
   await action.emit(events.TOUCH_CANCEL, touch(2));
   await end();
-  for (const ingress of [scene, f.input]) {
+  for (const ingress of [modal, f.input]) {
     for (const remaining of [0, 1]) {
       await start();
       assert.equal(view.activeTouch?.id, 1);
@@ -312,10 +316,10 @@ test('social touch activation requires a fresh, owned press after cancellation o
   await end();
   assert.deepEqual(calls, ['reused row']);
   view.onDisable();
-  assert.equal(scene.owned(view), 0);
+  assert.equal(modal.owned(view), 0);
   assert.equal(f.input.owned(view), 0);
   view.onEnable();
-  assert.equal(scene.owned(view), 1);
+  assert.equal(modal.owned(view), 1);
   assert.equal(f.input.owned(view), 1);
   view.onDisable();
   assert.ok(hitTests.length > 0 && hitTests.every(windowId => windowId === 17));

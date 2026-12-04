@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Component, EventTouch, Input, input, Label, Node, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
+import { _decorator, BlockInputEvents, Button, Color, Component, EventTouch, Input, input, Label, Node, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
 import mk from 'mk';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import type { SocialCard, SocialPage, SocialProfile } from '../../../scripts/presentation/social/socialPresentation';
@@ -47,7 +47,7 @@ export class ColonySocialView extends Component {
   private pageKey = '';
   private listTop = 0;
   private readonly boundNodes = new Set<Node>();
-  private touchScene: Node | null = null;
+  private touchBoundary: Node | null = null;
   private activeTouch: { node: Node; button: Button; id: number } | null = null;
 
   protected onLoad(): void {
@@ -60,9 +60,12 @@ export class ColonySocialView extends Component {
   }
 
   protected onEnable(): void {
-    // Claimed UI touches stop before global input; unclaimed touches reach it directly.
-    this.touchScene = this.node.scene;
-    this.touchScene.on(Node.EventType.TOUCH_START, this.cancelOnMultiTouch, this, true);
+    // Observe claimed touches at the outer modal that already blocks input.
+    // Unclaimed canvas touches fall through to global input.
+    for (let node: Node | null = this.node; node; node = node.parent) {
+      if (node.getComponent(BlockInputEvents)?.enabledInHierarchy) this.touchBoundary = node;
+    }
+    this.touchBoundary?.on(Node.EventType.TOUCH_START, this.cancelOnMultiTouch, this, true);
     input.on(Input.EventType.TOUCH_START, this.cancelOnMultiTouch, this);
   }
 
@@ -247,8 +250,8 @@ export class ColonySocialView extends Component {
     this.boundNodes.clear();
   }
   protected onDisable(): void {
-    this.touchScene?.off(Node.EventType.TOUCH_START, this.cancelOnMultiTouch, this, true);
-    this.touchScene = null;
+    this.touchBoundary?.off(Node.EventType.TOUCH_START, this.cancelOnMultiTouch, this, true);
+    this.touchBoundary = null;
     input.off(Input.EventType.TOUCH_START, this.cancelOnMultiTouch, this);
     this.clearBindings();
   }
