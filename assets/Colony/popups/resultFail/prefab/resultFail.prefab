@@ -491,9 +491,9 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 255,
-      "b": 255,
+      "r": 53,
+      "g": 34,
+      "b": 23,
       "a": 255
     },
     "_string": "补给路线受阻",
@@ -689,9 +689,9 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 255,
-      "b": 255,
+      "r": 53,
+      "g": 34,
+      "b": 23,
       "a": 255
     },
     "_string": "所有暂存槽都已占用",
@@ -958,7 +958,7 @@
     "_actualFontSize": 33,
     "_fontSize": 32,
     "_fontFamily": "Arial",
-    "_lineHeight": 34,
+    "_lineHeight": 36,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,

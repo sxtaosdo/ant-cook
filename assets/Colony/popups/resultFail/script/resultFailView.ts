@@ -45,7 +45,11 @@ export class ColonyResultFailView extends mk.MVCViewBase<ResultFailModel> {
     if (this.node.getChildByName?.('ResultPanel')) {
       this.detailLabel.fontSize = 28;
       this.detailLabel.lineHeight = 36;
-      this.detailLabel.node.getComponent(UITransform)!.setContentSize(480, 108);
+      this.detailLabel.node.getComponent(UITransform)!.setContentSize(392, 108);
+      const titleWidget = this.titleLabel.node.getComponent(Widget)!;
+      titleWidget.verticalCenter = 166;
+      titleWidget.updateAlignment();
+      this.node.getChildByName('ResultPanel')!.getChildByName('ResultBadge')!.setPosition(0, 280, 0);
       for (const [button, center] of [[this.primaryButton, -70], [this.homeButton, -182]] as const) {
         button.node.getComponent(UITransform)!.height = 88;
         const widget = button.node.getComponent(Widget)!;

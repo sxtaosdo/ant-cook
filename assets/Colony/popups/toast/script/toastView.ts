@@ -2,6 +2,7 @@ import { _decorator, Label, tween, Tween, UITransform, Vec3, view } from 'cc';
 import mk from 'mk';
 const { ccclass, property } = _decorator;
 const TOAST_BOTTOM_MARGIN = 24;
+const COMMUNITY_TOAST_HEIGHT = 48;
 
 @ccclass('ColonyToastView')
 export class ColonyToastView extends mk.ViewBase {
@@ -20,12 +21,28 @@ export class ColonyToastView extends mk.ViewBase {
       ? parentTransform.convertToNodeSpaceAR(new Vec3(width / 2, height / 2, 0))
       : new Vec3();
     const shopOpen = parent.getComponentsInChildren('ColonyShopView').some(shop => shop.node.activeInHierarchy);
+    const communityOpen = parent.getComponentsInChildren('ColonyCommunityView')
+      .some(community => community.node.activeInHierarchy);
+    const transform = node.getComponent(UITransform)!;
+    const captionTransform = this.caption.node.getComponent(UITransform)!;
+    transform.height = communityOpen ? COMMUNITY_TOAST_HEIGHT : 100;
+    captionTransform.height = communityOpen ? COMMUNITY_TOAST_HEIGHT : 88;
     const bottomY = center.y - height / 2;
-    const halfHeight = node.getComponent(UITransform)!.height / 2;
-    // The shop has a clear strip below its scroll area. Other screens can have controls there.
-    const hidden = new Vec3(center.x, bottomY - (shopOpen ? halfHeight : 70), 0);
-    const resting = shopOpen ? new Vec3(center.x, bottomY + halfHeight + TOAST_BOTTOM_MARGIN, 0) : center;
-    const exit = shopOpen ? hidden : new Vec3(center.x, center.y + height / 2 + 70, 0);
+    const topY = center.y + height / 2;
+    const halfHeight = transform.height / 2;
+    let hidden = new Vec3(center.x, bottomY - 70, 0);
+    let resting = center;
+    let exit = new Vec3(center.x, topY + 70, 0);
+    if (communityOpen) {
+      // Keep the whole tween above the community tabs, close button and scrolling content.
+      hidden = new Vec3(center.x, topY + halfHeight, 0);
+      resting = new Vec3(center.x, topY - halfHeight - TOAST_BOTTOM_MARGIN, 0);
+      exit = hidden;
+    } else if (shopOpen) {
+      hidden = new Vec3(center.x, bottomY - halfHeight, 0);
+      resting = new Vec3(center.x, bottomY + halfHeight + TOAST_BOTTOM_MARGIN, 0);
+      exit = hidden;
+    }
     node.setPosition(hidden);
     node.setSiblingIndex(parent.children.length - 1);
     tween(node).to(0.3, { position: resting }, { easing: 'quadOut' })
