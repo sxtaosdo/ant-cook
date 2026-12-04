@@ -79,17 +79,17 @@ export class ColonySocialView extends Component {
     list.node.active = !profile.active;
     if (profile.active) this.profile(page.profile!, revision, action);
     else {
-      list.renderItemFn = (node, index) => this.card(node, page.cards[index]!, action);
+      list.renderItemFn = (node, index) => this.card(node, page.cards[index]!, page.tab === 'dialogue', action);
       list.refreshList(page.cards.length);
       const key = page.tab;
       if (this.pageKey !== key) list.scrollToTop(false);
       this.pageKey = key;
     }
   }
-  private card(node: Node, card: DeepReadonly<SocialCard>, action: (value: string) => void): void {
+  private card(node: Node, card: DeepReadonly<SocialCard>, dialogue: boolean, action: (value: string) => void): void {
     const row = node.getComponent(ColonySocialRow);
     if (!row) throw new Error('Social row component is missing');
-    row.render(card);
+    row.render(card, dialogue);
     this.bind(row.actionButton!, card.enabled, () => action(card.action));
   }
   private profile(profile: DeepReadonly<SocialProfile>, revision: number, action: (value: string) => void): void {

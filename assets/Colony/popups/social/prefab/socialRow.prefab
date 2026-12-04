@@ -400,8 +400,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -42,
-      "y": 108,
+      "x": 0,
+      "y": 140,
       "z": 0
     },
     "_lrot": {
@@ -441,8 +441,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 276,
-      "height": 38
+      "width": 514,
+      "height": 96
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -479,12 +479,12 @@
     },
     "_string": "夜市伙伴",
     "_horizontalAlign": 0,
-    "_verticalAlign": 1,
-    "_actualFontSize": 27,
-    "_fontSize": 26,
+    "_verticalAlign": 0,
+    "_actualFontSize": 36,
+    "_fontSize": 36,
     "_fontFamily": "Arial",
-    "_lineHeight": 31,
-    "_overflow": 2,
+    "_lineHeight": 44,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -560,7 +560,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": -42,
-      "y": -31,
+      "y": -58,
       "z": 0
     },
     "_lrot": {
@@ -601,7 +601,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 266,
-      "height": 200
+      "height": 260
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1236,7 +1236,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 570,
-      "height": 296
+      "height": 424
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
