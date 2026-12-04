@@ -69,7 +69,7 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
   public isAvailable(): boolean { return this.valid && !!this.viewRoot?.isValid && this.viewRoot.activeInHierarchy; }
   public abstract render(): void;
 
-  protected bind(node: Node, enabled: boolean, action: () => void): void {
+  protected bind(node: Node, enabled: boolean, action: () => void, showPressed?: (pressed: boolean) => void): void {
     // A virtual list can reassign this node while a finger still owns its old row.
     if (this.activeTouch?.node === node) this.cancelTouch();
     const binding = Symbol();
@@ -106,7 +106,10 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
       if (id !== null && event.getAllTouches().length === 1 && canActivate(event)) {
         const sprite = this.tintFeedback.has(button) ? node.getComponent(Sprite) : null;
         let restoreFeedback: (() => void) | undefined;
-        if (sprite) {
+        if (showPressed) {
+          showPressed(true);
+          restoreFeedback = () => showPressed(false);
+        } else if (sprite) {
           // Tint only the existing background so the hit box and label stay fixed.
           const normal = sprite.color.clone();
           const pressed = new Color(normal.r * 0.88, normal.g * 0.85, normal.b * 0.82, normal.a);

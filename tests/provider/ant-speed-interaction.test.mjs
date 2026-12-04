@@ -25,6 +25,7 @@ async function fixture(available = true) {
     isValid = true; active = true; button = new Button();
     get activeInHierarchy() { return this.active; }
     getComponent(Type) { return Type === Button ? this.button : { hitTest: () => true }; }
+    getComponentInChildren() { return this.label ?? null; }
     async click() {
       if (!this.activeInHierarchy || !this.button.interactable) return;
       const location = () => ({ x: 0, y: 0 });
@@ -52,6 +53,7 @@ async function fixture(available = true) {
       view[key] = { string: '', node: new Node() };
     }
     view.actionButton = new Node(); view.dismissButton = new Node();
+    view.dismissButton.label = { isValid: true };
   };
   const mk = { MVCViewBase: View, MVCModelBase: Model, MVCControlBase: Control,
     uiManage: { async open(Type, { init }) { const view = new Type(); wire(view); view.init(init); view.open(); return view; } } };

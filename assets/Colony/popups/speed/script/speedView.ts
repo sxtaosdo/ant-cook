@@ -29,9 +29,10 @@ export class ColonySpeedView extends ColonyPopupView {
   public render(): void {
     const { page, feedback } = this._model;
     const offer = page.rows[0];
+    const dismissLabel = this.dismissButton?.getComponentInChildren(Label);
     if (page.layout !== 'speed' || !page.speed || page.rows.length !== 1 || offer?.action !== 'ad-speed'
       || !this.titleLabel || !this.summaryLabel || !this.durationLabel || !this.remainingLabel
-      || !this.offerDetailLabel || !this.actionLabel || !this.feedbackLabel || !this.actionButton || !this.dismissButton) {
+      || !this.offerDetailLabel || !this.actionLabel || !this.feedbackLabel || !this.actionButton || !this.dismissButton || !dismissLabel) {
       throw new Error('Speed popup binding is missing');
     }
     this.titleLabel.string = page.title;
@@ -46,8 +47,11 @@ export class ColonySpeedView extends ColonyPopupView {
     const enabled = offer.enabled && !this.actionPending;
     this.dismissButton.getComponent(UITransform)!.height = 88;
     this.actionButton.getComponent(Sprite)!.color = new Color(enabled ? '#76A35C' : '#77818C');
-    this.dismissButton.getComponent(Sprite)!.color = new Color(this.actionPending ? '#D8DEE6' : '#FFFFFF');
     this.bind(this.actionButton, enabled, () => this.event.emit('action', offer.action));
-    this.bind(this.dismissButton, !this.actionPending, () => this.event.emit('close'));
+    this.bind(this.dismissButton, !this.actionPending, () => this.event.emit('close'), pressed => {
+      if (dismissLabel.isValid) dismissLabel.color = new Color(pressed ? '#FFDA78' : '#FFF2CD');
+    });
+    dismissLabel.string = this.actionPending ? '暂不可返回' : '返回';
+    dismissLabel.color = new Color(this.actionPending ? '#D8DEE6' : '#FFF2CD');
   }
 }
