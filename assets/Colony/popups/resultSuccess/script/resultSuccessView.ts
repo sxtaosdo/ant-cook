@@ -47,13 +47,13 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     const collection = panel.getChildByName('Collection')!;
     collection.active = Boolean(this._model.collection);
     const titleWidget = this.titleLabel.node.getComponent(Widget)!;
-    titleWidget.verticalCenter = collection.active ? 240 : 166;
+    titleWidget.verticalCenter = collection.active ? 240 : 172;
     titleWidget.updateAlignment();
-    panel.getChildByName('ResultBadge')!.setPosition(0, collection.active ? 340 : 280, 0);
+    panel.getChildByName('ResultBadge')!.setPosition(0, collection.active ? 340 : 284, 0);
     const detailWidget = this.detailLabel.node.getComponent(Widget)!;
-    detailWidget.verticalCenter = collection.active ? 15 : 55;
+    detailWidget.verticalCenter = collection.active ? -4 : 43;
     detailWidget.updateAlignment();
-    this.detailLabel.node.getComponent(UITransform)!.setContentSize(480, collection.active ? 70 : 108);
+    this.detailLabel.node.getComponent(UITransform)!.setContentSize(336, collection.active ? 108 : 144);
     if (this._model.collection) {
       const item = this._model.collection;
       collection.getChildByName('Name')!.getComponent(Label)!.string = `${item.name} ${item.count}/${item.target}`;
@@ -77,10 +77,10 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     const ad = panel?.getChildByName('RewardAd');
     if (panel && this.primaryButton && this.homeButton) {
       const hasCollection = Boolean(this._model.collection);
-      const primaryY = hasCollection ? -88 : -68;
+      const primaryY = hasCollection ? -126 : -98;
       const homeY = primaryY - 104;
       const adY = (this.homeButton.node.active ? homeY : primaryY) - 104;
-      const normalHeight = hasCollection ? 708 : 536;
+      const normalHeight = hasCollection ? 708 : 576;
       panel.getComponent(UITransform)!.height = ad && this._model.adAvailable
         ? Math.max(normalHeight, 2 * (68 - adY)) : normalHeight;
       for (const [button, center] of [[this.primaryButton, primaryY], [this.homeButton, homeY]] as const) {
