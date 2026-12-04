@@ -1378,82 +1378,71 @@ export class VirtualScrollView extends Component {
       this._clearPendingSnapToEndAnimation();
       this._dispatchItemEnterCallbacks();
     }
-    if (!this.content || this._isTouching || this._scrollTween) return;
-    let pos = this._getContentMainPos();
-    let a = 0;
-
+    if (!this.content || this._isTouching || this._scrollTween || !Number.isFinite(dt) || dt <= 0) return;
+    const initialPos = this._getContentMainPos();
+    let pos = initialPos;
     const minBound = Math.min(this._boundsMin, this._boundsMax);
     const maxBound = Math.max(this._boundsMin, this._boundsMax);
+    const refreshing = this._isRefreshing && this._refreshState === RefreshState.REFRESHING;
+    const loading = this._isLoadingMore && this._loadMoreState === LoadMoreState.LOADING;
+    const holdPosition = refreshing ? (this._isVertical() ? -this.pullRefreshThreshold : this.pullRefreshThreshold)
+      : loading ? (this._isVertical() ? this._boundsMax + this.loadMoreThreshold : this._boundsMin - this.loadMoreThreshold)
+      : null;
+    const overtravel = this.disableBounce ? 0 : this._viewportSize / 4;
 
-    // 处理刷新/加载状态
-    if (this._isRefreshing && this._refreshState === RefreshState.REFRESHING) {
-      // 刷新中，保持在刷新位置
-      const refreshPos = this._isVertical() ? -this.pullRefreshThreshold : this.pullRefreshThreshold;
-      a = -this.springK * (pos - refreshPos) - this.springC * this._velocity;
-    } else if (this._isLoadingMore && this._loadMoreState === LoadMoreState.LOADING) {
-      // 加载中，保持在加载位置
-      const loadPos = this._isVertical() ? this._boundsMax + this.loadMoreThreshold : this._boundsMin - this.loadMoreThreshold;
-      a = -this.springK * (pos - loadPos) - this.springC * this._velocity;
-    } else if (pos < minBound) {
-      // 如果禁用越界滚动，直接限制位置并停止速度
-      if (this.disableBounce) {
-        this._setContentMainPos(minBound);
+    // 长帧分步积分，避免弹簧一次跨越整个列表；每帧只提交一次位置。
+    const elapsed = Math.min(dt, 0.15);
+    const steps = Math.ceil(elapsed * 60);
+    const step = elapsed / steps;
+    for (let i = 0; i < steps; i++) {
+      const edge = pos < minBound ? minBound : pos > maxBound ? maxBound : null;
+      if (holdPosition === null && edge !== null &&
+          (this.disableBounce || (Math.abs(pos - edge) <= this._settleEpsilon && Math.abs(this._velocity) < this.velocitySnap))) {
+        pos = edge;
         this._velocity = 0;
-        return;
+        break;
       }
-      // 回弹完全收敛后精确贴边并停止，避免弹簧尾巴永远不归零
-      if (minBound - pos <= this._settleEpsilon && Math.abs(this._velocity) < this.velocitySnap) {
-        this._setContentMainPos(minBound);
-        this._velocity = 0;
-        return;
-      }
-      a = -this.springK * (pos - minBound) - this.springC * this._velocity;
-    } else if (pos > maxBound) {
-      // 如果禁用越界滚动，直接限制位置并停止速度
-      if (this.disableBounce) {
-        this._setContentMainPos(maxBound);
-        this._velocity = 0;
-        return;
-      }
-      // 回弹完全收敛后精确贴边并停止，避免弹簧尾巴永远不归零
-      if (pos - maxBound <= this._settleEpsilon && Math.abs(this._velocity) < this.velocitySnap) {
-        this._setContentMainPos(maxBound);
-        this._velocity = 0;
-        return;
-      }
-      a = -this.springK * (pos - maxBound) - this.springC * this._velocity;
-    } else {
-      if (this.useIOSDecelerationCurve) {
-        const speed = Math.abs(this._velocity);
-        if (speed > 2000) this._velocity *= Math.exp(-this.inertiaDampK * 0.7 * dt);
-        else if (speed > 500) this._velocity *= Math.exp(-this.inertiaDampK * dt);
-        else this._velocity *= Math.exp(-this.inertiaDampK * 1.3 * dt);
+
+      const target = holdPosition ?? edge;
+      if (target !== null) {
+        const acceleration = -this.springK * (pos - target) - this.springC * this._velocity;
+        this._velocity += acceleration * step;
       } else {
-        this._velocity *= Math.exp(-this.inertiaDampK * dt);
-      }
-    }
-
-    this._velocity += a * dt;
-
-    // 分页吸附模式：使用单独的速度阈值
-    if (this.enablePageSnap && Math.abs(this._velocity) < this.pageSnapTriggerVelocity && a === 0) {
-      this._velocity = 0;
-      this._performPageSnap();
-      return;
-    }
-
-    if (Math.abs(this._velocity) < this.velocitySnap && a === 0) this._velocity = 0;
-    if (this._velocity !== 0) {
-      pos += this._velocity * dt;
-
-      // 如果禁用越界滚动，限制位置在边界内
-      if (this.disableBounce) {
-        pos = math.clamp(pos, minBound, maxBound);
+        const speed = Math.abs(this._velocity);
+        const damping = this.useIOSDecelerationCurve ? (speed > 2000 ? 0.7 : speed > 500 ? 1 : 1.3) : 1;
+        this._velocity *= Math.exp(-this.inertiaDampK * damping * step);
+        if (Math.abs(this._velocity) < (this.enablePageSnap ? this.pageSnapTriggerVelocity : this.velocitySnap)) {
+          this._velocity = 0;
+          break;
+        }
       }
 
-      // 取整只在 _setContentMainPos 内部做，这里保持浮点真值
+      let next = pos + this._velocity * step;
+      if (holdPosition === null && edge !== null && (pos - edge) * (next - edge) <= 0) {
+        // 回到边界就停靠，避免把回弹速度变成反向惯性。
+        pos = edge;
+        this._velocity = 0;
+        break;
+      }
+      if (holdPosition === null) {
+        // 快速松手仍保留弹性，同时留住遮罩内的列表内容。
+        const clamped = math.clamp(next, minBound - overtravel, maxBound + overtravel);
+        if (next !== clamped && (next - clamped) * this._velocity > 0) {
+          this._velocity = 0;
+        }
+        next = clamped;
+      } else if (this.disableBounce) {
+        next = math.clamp(next, minBound, maxBound);
+      }
+      pos = next;
+    }
+
+    if (pos !== initialPos) {
       this._setContentMainPos(pos);
       if (this.useVirtualList) this._updateVisible(false);
+    }
+    if (this.enablePageSnap && this._velocity === 0 && holdPosition === null && pos >= minBound && pos <= maxBound) {
+      this._performPageSnap();
     }
   }
 

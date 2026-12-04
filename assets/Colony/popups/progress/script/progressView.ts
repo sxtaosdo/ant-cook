@@ -45,15 +45,21 @@ export class ColonyProgressView extends ColonyPopupView {
     const place = (name: string, x: number, y: number): void => {
       panel.getChildByName(name)!.setPosition(x, y, 0);
     };
-    place('Title', 0, height / 2 - 145);
-    place('Summary', 0, height / 2 - (hasTabs ? 340 : 215));
-    place('Close', 230, height / 2 - 130);
-    place('Back', -230, height / 2 - 130);
+    const title = panel.getChildByName('Title')!;
+    const titleLabel = title.getComponent(Label)!;
+    title.getComponent(UITransform)!.setContentSize(350, 88);
+    titleLabel.fontSize = 36;
+    titleLabel.lineHeight = 44;
+    titleLabel.overflow = Label.Overflow.CLAMP;
+    titleLabel.string = page.title;
+    place('Title', 0, height / 2 - 88);
+    place('Close', 230, height / 2 - 88);
+    place('Back', -230, height / 2 - 88);
     panel.getChildByName('Back')!.active = page.showBack !== false;
     const tabs = panel.getChildByName('Tabs')!;
     tabs.active = hasTabs;
     if (hasTabs) {
-      tabs.setPosition(0, height / 2 - 240, 0);
+      tabs.setPosition(0, height / 2 - 200, 0);
       this.selectedTabFrame ??= tabs.getChildByName('TabMarket')!.getComponent(Sprite)!.spriteFrame;
       this.normalTabFrame ??= tabs.getChildByName('TabThemes')!.getComponent(Sprite)!.spriteFrame;
       for (const [name, section, label] of [['TabMarket', 'themes', '收集'], ['TabThemes', 'task-achievements', '成就'], ['TabDaily', 'daily', '每日']] as const) {
@@ -66,18 +72,25 @@ export class ColonyProgressView extends ColonyPopupView {
         text.getComponent(UITransform)!.setContentSize(140, 44);
         const heading = text.getComponent(Label)!;
         heading.string = label;
-        heading.fontSize = 25;
+        heading.fontSize = 28;
+        heading.lineHeight = 36;
         heading.isBold = selected;
         heading.color = selected ? new Color(71, 44, 60) : new Color(116, 99, 83);
         this.bind(tab, true, () => this.event.emit('action', `section:${section}`));
       }
     }
-    place('Feedback', 0, -height / 2 + 130);
+    place('Feedback', 0, -height / 2 + 86);
     panel.getChildByName('Feedback')!.active = Boolean(feedback);
-    panel.getChildByName('Title')!.getComponent(Label)!.string = page.title;
     const summary = panel.getChildByName('Summary')!;
     summary.active = hasSummary;
-    summary.getComponent(Label)!.string = page.summary;
+    summary.getComponent(UITransform)!.setContentSize(600, 96);
+    const summaryLabel = summary.getComponent(Label)!;
+    summaryLabel.fontSize = 24;
+    summaryLabel.lineHeight = 32;
+    summaryLabel.overflow = Label.Overflow.CLAMP;
+    summaryLabel.string = page.summary;
+    const summaryTop = hasTabs ? 264 : 152;
+    place('Summary', 0, height / 2 - summaryTop - 48);
     panel.getChildByName('Feedback')!.getComponent(Label)!.string = feedback;
     for (const name of ['Row0', 'Row1']) panel.getChildByName(name)!.active = false;
     const template = panel.getChildByName('Row0')!;
@@ -87,7 +100,8 @@ export class ColonyProgressView extends ColonyPopupView {
     if (page.rows[0]) {
       this.renderRow(template, page.rows[0], isObjectDetail);
     }
-    list.node.setPosition(0, height / 2 - (hasSummary ? hasTabs ? 398 : 270 : hasTabs ? 322 : 210), 0);
+    const listTop = hasSummary ? summaryTop + 120 : hasTabs ? 268 : 156;
+    list.node.setPosition(0, height / 2 - listTop, 0);
     if (selector?.active) {
       selector.setPosition(0, height / 2 - 295, 0);
       list.node.setPosition(0, height / 2 - 355, 0);
