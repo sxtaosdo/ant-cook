@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Component, EventTouch, Label, Node, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
+import { _decorator, Button, Color, Component, EventTouch, Label, Node, Sprite, SpriteFrame, UITransform, Vec3, Widget, view } from 'cc';
 import mk from 'mk';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import type { SocialCard, SocialPage, SocialProfile } from '../../../scripts/presentation/social/socialPresentation';
@@ -45,9 +45,11 @@ export class ColonySocialView extends Component {
   private ownerAvailable: () => boolean = () => false;
   private revision = 0;
   private pageKey = '';
+  private listTop = 0;
   private readonly boundNodes = new Set<Node>();
 
   protected onLoad(): void {
+    this.listTop = this.listWidget?.top ?? 0;
     const list = this.list;
     if (!list?.itemPrefab) return;
     list.useDynamicSize = true;
@@ -66,7 +68,6 @@ export class ColonySocialView extends Component {
       || !this.profileRoot || !this.list) throw new Error('Social popup binding is missing');
     if (!this.embeddedMode) this.panel.height = Math.min(this.maximumHeight, view.getVisibleSize().height - this.viewportMargin);
     this.rootWidget.updateAlignment();
-    this.listWidget.updateAlignment();
     this.summaryWidget.top = page.tab === 'profile' ? this.profileSummaryTop : this.listSummaryTop;
     this.renderText(this.titleLabel, title, 36, 44);
     this.renderText(this.summaryLabel, summary, 24, 32);
@@ -75,6 +76,7 @@ export class ColonySocialView extends Component {
     this.backButton.active = page.tab === 'profile' || page.tab === 'messages' || page.tab === 'dialogue';
     this.bind(this.backButton, true, () => action('back'));
     this.tabsRoot.active = !this.backButton.active;
+    this.layoutTextGroups(this.titleLabel.node, this.summaryWidget, this.listWidget);
     this.tabButtons.forEach((button, index) => {
       const tab = (['partners', 'history', 'help'] as const)[index]!;
       button.color = new Color(page.tab === tab ? '#FFE2A7' : '#FFF9EB');
@@ -100,6 +102,22 @@ export class ColonySocialView extends Component {
     label.string = text;
     label.updateRenderData(true);
     label.node.getComponent(Widget)?.updateAlignment();
+  }
+  private layoutTextGroups(title: Node, summary: Widget, list: Widget): void {
+    const gap = 20;
+    const headerBottom = this.tabsRoot?.active
+      ? Math.min(...this.tabButtons.map(button => this.verticalEdge(button.node, 0)))
+      : this.verticalEdge(title, 0);
+    summary.top += Math.ceil(Math.max(0, gap - (headerBottom - this.verticalEdge(summary.node, 1))));
+    summary.updateAlignment();
+    list.top = this.listTop;
+    list.updateAlignment();
+    list.top += Math.ceil(Math.max(0, gap - (this.verticalEdge(summary.node, 0) - this.verticalEdge(list.node, 1))));
+    list.updateAlignment();
+  }
+  private verticalEdge(node: Node, edge: number): number {
+    const transform = node.getComponent(UITransform)!;
+    return transform.convertToWorldSpaceAR(new Vec3(0, (edge - transform.anchorY) * transform.height, 0)).y;
   }
   private card(node: Node, card: DeepReadonly<SocialCard>, dialogue: boolean, action: (value: string) => void): void {
     const row = node.getComponent(ColonySocialRow);
