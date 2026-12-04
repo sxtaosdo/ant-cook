@@ -1,4 +1,4 @@
-import { _decorator, Label, tween, Tween, UITransform, Vec3, view } from 'cc';
+import { _decorator, Label, Node, tween, Tween, UIOpacity, UITransform, Vec3, view } from 'cc';
 import mk from 'mk';
 const { ccclass, property } = _decorator;
 const TOAST_BOTTOM_MARGIN = 24;
@@ -9,8 +9,21 @@ const COMMUNITY_TOAST_MARGIN = 16;
 export class ColonyToastView extends mk.ViewBase {
   @property(Label) public caption: Label | null = null;
   private revision = 0;
+  private speedPopup: Node | null = null;
+  private opacity: UIOpacity | null = null;
+
+  protected lateUpdate(): void {
+    if (this.speedPopup && !this.speedPopup.activeInHierarchy) {
+      // Dismissing the modal immediately reveals the game toolbar behind this strip.
+      this.opacity!.opacity = 0;
+      this.speedPopup = null;
+    }
+  }
+
   public animate(text: string, complete: () => void): void {
     const revision = ++this.revision;
+    this.speedPopup = null;
+    if (this.opacity) this.opacity.opacity = 255;
     if (!this.caption) throw new Error('Toast caption binding is missing');
     this.caption.string = text;
     const node = this.node;
@@ -24,6 +37,7 @@ export class ColonyToastView extends mk.ViewBase {
     const shopOpen = parent.getComponentsInChildren('ColonyShopView').some(shop => shop.node.activeInHierarchy);
     const communityOpen = parent.getComponentsInChildren('ColonyCommunityView')
       .some(community => community.node.activeInHierarchy);
+    const speed = parent.getComponentsInChildren('ColonySpeedView').find(popup => popup.node.activeInHierarchy);
     const transform = node.getComponent(UITransform)!;
     const captionTransform = this.caption.node.getComponent(UITransform)!;
     transform.height = communityOpen ? COMMUNITY_TOAST_HEIGHT : 100;
@@ -39,7 +53,11 @@ export class ColonyToastView extends mk.ViewBase {
       hidden = new Vec3(center.x, bottomY - halfHeight, 0);
       resting = new Vec3(center.x, bottomY + halfHeight + COMMUNITY_TOAST_MARGIN, 0);
       exit = hidden;
-    } else if (shopOpen) {
+    } else if (shopOpen || speed) {
+      if (speed && !shopOpen) {
+        this.speedPopup = speed.node;
+        this.opacity ??= node.getComponent(UIOpacity) ?? node.addComponent(UIOpacity);
+      }
       hidden = new Vec3(center.x, bottomY - halfHeight, 0);
       resting = new Vec3(center.x, bottomY + halfHeight + TOAST_BOTTOM_MARGIN, 0);
       exit = hidden;
@@ -50,7 +68,11 @@ export class ColonyToastView extends mk.ViewBase {
       .delay(2).to(0.3, { position: exit }, { easing: 'quadIn' })
       .call(() => { if (revision === this.revision && node.isValid && node === this.node) complete(); }).start();
   }
-  public cancel(): void { ++this.revision; if (this.node?.isValid) Tween.stopAllByTarget(this.node); }
+  public cancel(): void {
+    ++this.revision;
+    this.speedPopup = null;
+    if (this.node?.isValid) Tween.stopAllByTarget(this.node);
+  }
   public close(): void { this.cancel(); }
   protected onDisable(): void { this.cancel(); }
   protected onDestroy(): void { this.cancel(); }
