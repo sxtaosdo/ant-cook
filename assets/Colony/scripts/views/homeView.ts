@@ -1,9 +1,16 @@
-import { _decorator, Button, Label, UITransform } from 'cc';
+import { _decorator, Button, isValid, Label, Rect, Size, Sprite, SpriteFrame, Texture2D, UITransform, Vec2 } from 'cc';
 import mk from 'mk';
 import type { PlayerProgress } from '../application/playerProgress';
 import { StageTargetSelector } from '../application/stageTargetSelector';
 
 const { ccclass, property } = _decorator;
+
+// Atlas bounds and offsets preserve the signed slices' original Creator trim.
+const HOME_ICON_LAYOUT = [
+  { button: 'LeaderboardButton', rect: [12, 30, 138, 109], offsetY: -3.5 },
+  { button: 'SettingsButton', rect: [183, 37, 120, 88], offsetY: 0 },
+  { button: 'ShopButton', rect: [355, 34, 100, 98], offsetY: -2 },
+] as const;
 
 @ccclass('ColonyHomeView')
 /** 首页 Prefab：开始按钮与显隐。 */
@@ -14,6 +21,8 @@ export class ColonyHomeView extends mk.StaticViewBase {
   @property(Button) private stageTargetButton: Button | null = null;
   @property(Label) private trackedObjectLabel: Label | null = null;
   @property(Button) private trackedObjectButton: Button | null = null;
+  @property(Texture2D) private homeIconAtlas: Texture2D | null = null;
+  private readonly homeIconFrames: SpriteFrame[] = [];
 
   public setProfile(nickname: string, version: string): void {
     if (!this.nicknameLabel || !this.buildVersionLabel) throw new Error('Home profile bindings are missing');
@@ -30,6 +39,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
 
   protected onLoad(): void {
     this.requireStartButton();
+    this.applyHomeIconAtlas();
     if (this.stageTargetButton && this.stageTargetLabel && this.trackedObjectButton && this.trackedObjectLabel) {
       const links = [
         { button: this.stageTargetButton, label: this.stageTargetLabel, y: 378 },
@@ -109,6 +119,29 @@ export class ColonyHomeView extends mk.StaticViewBase {
     this.startButton?.node?.targetOff(this);
     this.stageTargetButton?.node?.targetOff(this);
     this.trackedObjectButton?.node?.targetOff(this);
+    for (const frame of this.homeIconFrames) {
+      if (isValid(frame, true)) frame.destroy();
+    }
+    this.homeIconFrames.length = 0;
+  }
+
+  private applyHomeIconAtlas(): void {
+    const texture = this.homeIconAtlas;
+    if (!texture) return; // Earlier prefabs already carry their own frames.
+
+    for (const { button, rect: [x, y, width, height], offsetY } of HOME_ICON_LAYOUT) {
+      const sprite = this.node.getChildByName(button)?.getChildByName(`Glyph-${button}`)?.getComponent(Sprite);
+      if (!sprite) throw new Error(`Home icon binding is missing for ${button}`);
+
+      const frame = new SpriteFrame(button);
+      frame.texture = texture;
+      frame.rect = new Rect(x, y, width, height);
+      frame.originalSize = new Size(160, 160);
+      frame.offset = new Vec2(0, offsetY);
+      frame.packable = false;
+      this.homeIconFrames.push(frame);
+      sprite.spriteFrame = frame;
+    }
   }
 
   private requireStartButton(): Button {

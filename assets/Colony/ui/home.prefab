@@ -3214,10 +3214,7 @@
       "b": 255,
       "a": 255
     },
-    "_spriteFrame": {
-      "__uuid__": "e0a52c58-eee4-4183-b445-0c2fec9ecbdb@f9941",
-      "__expectedType__": "cc.SpriteFrame"
-    },
+    "_spriteFrame": null,
     "_type": 0,
     "_fillType": 0,
     "_sizeMode": 0,
@@ -3548,10 +3545,7 @@
       "b": 255,
       "a": 255
     },
-    "_spriteFrame": {
-      "__uuid__": "3253860f-f11e-4f1e-b2c4-149fc2e968b5@f9941",
-      "__expectedType__": "cc.SpriteFrame"
-    },
+    "_spriteFrame": null,
     "_type": 0,
     "_fillType": 0,
     "_sizeMode": 0,
@@ -3883,10 +3877,7 @@
       "b": 255,
       "a": 255
     },
-    "_spriteFrame": {
-      "__uuid__": "1410a71b-4919-4dce-a1ee-a768d9a328ab@f9941",
-      "__expectedType__": "cc.SpriteFrame"
-    },
+    "_spriteFrame": null,
     "_type": 0,
     "_fillType": 0,
     "_sizeMode": 0,
@@ -5903,6 +5894,10 @@
     },
     "trackedObjectButton": {
       "__id__": 227
+    },
+    "homeIconAtlas": {
+      "__uuid__": "cd4e849f-e7d5-4658-a82a-db8608c128e5@6c48a",
+      "__expectedType__": "cc.Texture2D"
     },
     "startButton": {
       "__id__": 41

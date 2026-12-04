@@ -46,11 +46,24 @@
     "reference": "P0001 Suìdēng v0.2, style reference only",
     "icons": {
       "source": "art/work/ant-ui/r01/source/home-entry-icons.blend",
-      "consumers": ["assets/Colony/ui/home.prefab", "assets/Colony/ui/hud.prefab"],
+      "consumers": ["assets/Colony/ui/hud.prefab (settings gear)", "earlier Home prefabs (individual frames)"],
       "outputs": [
         { "path": "assets/Colony/art/toy-market/ui/p4060-r01/leaderboard-trophy.png", "sha256": "46af99b3218d43623aab571bf6b69244c17cca05598032a8204b69f0e4a2fea5", "spriteFrame": "1410a71b-4919-4dce-a1ee-a768d9a328ab@f9941" },
         { "path": "assets/Colony/art/toy-market/ui/p4060-r01/settings-gear.png", "sha256": "cb1480979ac37137b890b391c9deaa409605fe3ac51b22f9882d2ebcf655ba0c", "spriteFrame": "3253860f-f11e-4f1e-b2c4-149fc2e968b5@f9941" },
         { "path": "assets/Colony/art/toy-market/ui/p4060-r01/shop-chest.png", "sha256": "16971c10a7653fa15d4b5d812493ab24eec82963ef87cf55ab5b23802b890bc9", "spriteFrame": "e0a52c58-eee4-4183-b445-0c2fec9ecbdb@f9941" }
+      ]
+    },
+    "homeIconAtlas": {
+      "path": "assets/Colony/art/toy-market/ui/p4060-r01/p4060-home-r01-icons.png",
+      "sha256": "b87c2bfe571cccd564273782037a669be2a622aae77c67d89a57605a5f65e902",
+      "texture2D": "cd4e849f-e7d5-4658-a82a-db8608c128e5@6c48a",
+      "consumer": "assets/Colony/ui/home.prefab",
+      "format": "486 × 162 RGBA PNG, linear filtering, no mipmaps",
+      "construction": "Byte-exact pixel crops from the signed slices, with one-pixel gutters. The original Creator trim and offsets are restored when the Home view creates its three frames.",
+      "slices": [
+        { "source": "art/work/ant-ui/r01/sliced/leaderboard-trophy.png", "xy": [1, 1], "size": [160, 160] },
+        { "source": "art/work/ant-ui/r01/sliced/settings-gear.png", "xy": [163, 1], "size": [160, 160] },
+        { "source": "art/work/ant-ui/r01/sliced/shop-chest.png", "xy": [325, 1], "size": [160, 160] }
       ]
     },
     "settingsControls": {
