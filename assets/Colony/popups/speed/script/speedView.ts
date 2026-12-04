@@ -40,11 +40,12 @@ export class ColonySpeedView extends ColonyPopupView {
     this.remainingLabel.string = page.speed.remainingText;
     this.offerDetailLabel.string = offer.detail;
     this.actionLabel.string = this.actionPending ? '处理中' : offer.button;
+    this.actionLabel.color = new Color('#FFF2CD');
     this.feedbackLabel.string = feedback;
     this.feedbackLabel.node.active = Boolean(feedback);
     const enabled = offer.enabled && !this.actionPending;
     this.dismissButton.getComponent(UITransform)!.height = 88;
-    this.actionButton.getComponent(Sprite)!.color = new Color(enabled ? '#A3E880' : '#D8DEE6');
+    this.actionButton.getComponent(Sprite)!.color = new Color(enabled ? '#76A35C' : '#77818C');
     this.dismissButton.getComponent(Sprite)!.color = new Color(this.actionPending ? '#D8DEE6' : '#FFFFFF');
     this.bind(this.actionButton, enabled, () => this.event.emit('action', offer.action));
     this.bind(this.dismissButton, !this.actionPending, () => this.event.emit('close'));
