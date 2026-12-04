@@ -6822,7 +6822,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "408daf21-f52b-40c7-ba45-d631347cfc86@f9941",
+      "__uuid__": "4da5e2ae-f9a6-4d40-bb7b-af884dbcb92b@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -6887,7 +6887,10 @@
       "b": 124,
       "a": 255
     },
-    "_normalSprite": null,
+    "_normalSprite": {
+      "__uuid__": "4da5e2ae-f9a6-4d40-bb7b-af884dbcb92b@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
     "_hoverSprite": null,
     "_pressedSprite": null,
     "_disabledSprite": null,
@@ -8562,8 +8565,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 1280,
-      "height": 720
+      "width": 750,
+      "height": 1334
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -8616,7 +8619,6 @@
     "list": {
       "__id__": 301
     },
-    "shopList": null,
     "_id": ""
   },
   {

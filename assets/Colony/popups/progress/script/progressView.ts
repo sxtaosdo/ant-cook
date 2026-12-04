@@ -75,7 +75,7 @@ export class ColonyProgressView extends ColonyPopupView {
         heading.fontSize = 28;
         heading.lineHeight = 36;
         heading.isBold = selected;
-        heading.color = selected ? new Color(71, 44, 60) : new Color(116, 99, 83);
+        heading.color = selected ? new Color(71, 44, 60) : new Color(74, 48, 32);
         this.bind(tab, true, () => this.event.emit('action', `section:${section}`));
       }
     }

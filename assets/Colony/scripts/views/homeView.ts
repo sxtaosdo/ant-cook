@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Graphics, isValid, Label, Rect, Size, Sprite, SpriteFrame, Texture2D, UITransform, Vec2 } from 'cc';
+import { _decorator, Button, Color, Graphics, isValid, Label, Node, Rect, Size, Sprite, SpriteFrame, Texture2D, UITransform, Vec2 } from 'cc';
 import mk from 'mk';
 import type { PlayerProgress } from '../application/playerProgress';
 import { StageTargetSelector } from '../application/stageTargetSelector';
@@ -40,6 +40,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
   protected onLoad(): void {
     this.requireStartButton();
     this.applyHomeIconAtlas();
+    this.applyShortcutCaptions();
     if (this.stageTargetButton && this.stageTargetLabel && this.trackedObjectButton && this.trackedObjectLabel) {
       const links = [
         { button: this.stageTargetButton, label: this.stageTargetLabel, y: 378 },
@@ -60,6 +61,37 @@ export class ColonyHomeView extends mk.StaticViewBase {
         label.overflow = Label.Overflow.CLAMP;
       }
       this.node.getChildByName('HomeTitleLabel')?.setPosition(0, 166);
+    }
+  }
+
+  private applyShortcutCaptions(): void {
+    const shortcuts = [
+      { button: 'NightMarketButton', caption: 'MarketCaption', x: 0 },
+      { button: 'DailyButton', caption: 'DailyCaption', x: -7 },
+    ];
+    for (const { button, caption, x } of shortcuts) {
+      const owner = this.node.getChildByName(button);
+      const label = owner?.getChildByName(caption)?.getComponent(Label);
+      if (!owner || !label) continue;
+
+      const labelNode = label.node;
+      const { y, z } = labelNode.position;
+      labelNode.setPosition(x, y, z);
+      labelNode.getComponent(UITransform)!.setContentSize(118, 40);
+      label.fontSize = 28;
+      label.lineHeight = 36;
+      label.color = new Color(74, 43, 23);
+
+      // Draw beneath the existing icon and caption without adding a startup texture.
+      const plate = new Node('CaptionBackground');
+      plate.layer = owner.layer;
+      plate.parent = owner;
+      plate.setSiblingIndex(0);
+      plate.setPosition(x, y, z);
+      const surface = plate.addComponent(Graphics);
+      surface.fillColor = new Color(255, 239, 208);
+      surface.roundRect(-62, -22, 124, 44, 10);
+      surface.fill();
     }
   }
 
