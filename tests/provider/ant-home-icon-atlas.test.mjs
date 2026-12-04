@@ -75,7 +75,7 @@ test('Home keeps the original trim and releases only its derived frames', () => 
   const sprites = new Map(icons.map(([button]) => [button, { spriteFrame: {} }]));
   view.node = {
     getChildByName: (button) => ({
-      getChildByName: (name) => name === `Glyph-${button}` && { getComponent: () => sprites.get(button) },
+      getChildByName: (name) => name === `Glyph-${button}` ? { getComponent: () => sprites.get(button) } : null,
     }),
   };
   view.startButton = {};
