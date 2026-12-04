@@ -70,6 +70,7 @@ export class ColonySocialView extends Component {
     this.rootWidget.updateAlignment();
     this.summaryWidget.top = page.tab === 'profile' ? this.profileSummaryTop : this.listSummaryTop;
     this.renderText(this.titleLabel, title, 36, 44);
+    this.summaryLabel.color = this.footerLabel.color;
     this.renderText(this.summaryLabel, summary, 24, 32);
     this.renderText(this.footerLabel, feedback || page.footer, 24, 32);
     if (!this.embeddedMode) this.bind(this.closeButton!, true, close);
