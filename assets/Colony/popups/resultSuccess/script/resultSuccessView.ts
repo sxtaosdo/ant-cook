@@ -80,7 +80,7 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
       const primaryY = hasCollection ? -88 : -68;
       const homeY = primaryY - 104;
       const adY = (this.homeButton.node.active ? homeY : primaryY) - 104;
-      const normalHeight = hasCollection ? 660 : 512;
+      const normalHeight = hasCollection ? 708 : 536;
       panel.getComponent(UITransform)!.height = ad && this._model.adAvailable
         ? Math.max(normalHeight, 2 * (68 - adY)) : normalHeight;
       for (const [button, center] of [[this.primaryButton, primaryY], [this.homeButton, homeY]] as const) {

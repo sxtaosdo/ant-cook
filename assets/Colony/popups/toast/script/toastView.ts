@@ -3,6 +3,7 @@ import mk from 'mk';
 const { ccclass, property } = _decorator;
 const TOAST_BOTTOM_MARGIN = 24;
 const COMMUNITY_TOAST_HEIGHT = 48;
+const COMMUNITY_TOAST_MARGIN = 16;
 
 @ccclass('ColonyToastView')
 export class ColonyToastView extends mk.ViewBase {
@@ -34,9 +35,9 @@ export class ColonyToastView extends mk.ViewBase {
     let resting = center;
     let exit = new Vec3(center.x, topY + 70, 0);
     if (communityOpen) {
-      // Keep the whole tween above the community tabs, close button and scrolling content.
-      hidden = new Vec3(center.x, topY + halfHeight, 0);
-      resting = new Vec3(center.x, topY - halfHeight - TOAST_BOTTOM_MARGIN, 0);
+      // The wallet occupies the top of the community popup. Use the strip below its panel.
+      hidden = new Vec3(center.x, bottomY - halfHeight, 0);
+      resting = new Vec3(center.x, bottomY + halfHeight + COMMUNITY_TOAST_MARGIN, 0);
       exit = hidden;
     } else if (shopOpen) {
       hidden = new Vec3(center.x, bottomY - halfHeight, 0);
