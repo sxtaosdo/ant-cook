@@ -1381,18 +1381,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 71,
-      "g": 44,
-      "b": 60,
+      "r": 53,
+      "g": 34,
+      "b": 23,
       "a": 255
     },
     "_string": "确认返回",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 26,
-    "_fontSize": 25,
+    "_fontSize": 28,
     "_fontFamily": "Arial",
-    "_lineHeight": 31,
+    "_lineHeight": 36,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -1496,10 +1496,10 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "c5659e0c-94fd-4483-a1ef-7ff05be0f3e5@f9941",
+      "__uuid__": "e91f7d08-9535-472a-ac28-215f29157f65@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
-    "_type": 0,
+    "_type": 1,
     "_fillType": 0,
     "_sizeMode": 0,
     "_fillCenter": {
@@ -1532,7 +1532,7 @@
     },
     "clickEvents": [],
     "_interactable": true,
-    "_transition": 1,
+    "_transition": 2,
     "_normalColor": {
       "__type__": "cc.Color",
       "r": 237,
@@ -1561,10 +1561,19 @@
       "b": 124,
       "a": 255
     },
-    "_normalSprite": null,
+    "_normalSprite": {
+      "__uuid__": "e91f7d08-9535-472a-ac28-215f29157f65@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
     "_hoverSprite": null,
-    "_pressedSprite": null,
-    "_disabledSprite": null,
+    "_pressedSprite": {
+      "__uuid__": "9fa1782d-f943-4729-95e9-a56bd7fbb075@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "_disabledSprite": {
+      "__uuid__": "dbd528c8-6ef8-4a84-8ca1-4d51ef045785@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
     "_duration": 0.1,
     "_zoomScale": 1.2,
     "_target": null,
@@ -1879,18 +1888,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 71,
-      "g": 44,
-      "b": 60,
+      "r": 53,
+      "g": 34,
+      "b": 23,
       "a": 255
     },
     "_string": "取消",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 26,
-    "_fontSize": 25,
+    "_fontSize": 28,
     "_fontFamily": "Arial",
-    "_lineHeight": 31,
+    "_lineHeight": 36,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -1994,10 +2003,10 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "408daf21-f52b-40c7-ba45-d631347cfc86@f9941",
+      "__uuid__": "4da5e2ae-f9a6-4d40-bb7b-af884dbcb92b@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
-    "_type": 0,
+    "_type": 1,
     "_fillType": 0,
     "_sizeMode": 0,
     "_fillCenter": {
@@ -2030,7 +2039,7 @@
     },
     "clickEvents": [],
     "_interactable": true,
-    "_transition": 1,
+    "_transition": 2,
     "_normalColor": {
       "__type__": "cc.Color",
       "r": 237,
@@ -2059,10 +2068,19 @@
       "b": 124,
       "a": 255
     },
-    "_normalSprite": null,
+    "_normalSprite": {
+      "__uuid__": "4da5e2ae-f9a6-4d40-bb7b-af884dbcb92b@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
     "_hoverSprite": null,
-    "_pressedSprite": null,
-    "_disabledSprite": null,
+    "_pressedSprite": {
+      "__uuid__": "0dbf3e5e-4a55-46d2-8f55-d854eb4b44d2@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "_disabledSprite": {
+      "__uuid__": "87e10487-b894-4189-b3ac-d5b1cdd02211@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
     "_duration": 0.1,
     "_zoomScale": 1.2,
     "_target": null,
@@ -2430,8 +2448,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 1280,
-      "height": 720
+      "width": 750,
+      "height": 1334
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",

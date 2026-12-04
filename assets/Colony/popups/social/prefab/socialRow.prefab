@@ -441,7 +441,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 300,
+      "width": 276,
       "height": 38
     },
     "_anchorPoint": {
@@ -600,7 +600,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 312,
+      "width": 276,
       "height": 78
     },
     "_anchorPoint": {
@@ -884,7 +884,7 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 206,
+      "x": 188,
       "y": -7,
       "z": 0
     },
@@ -975,7 +975,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 116,
+      "width": 130,
       "height": 48
     },
     "_anchorPoint": {
@@ -1006,18 +1006,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 101,
-      "g": 70,
-      "b": 50,
+      "r": 53,
+      "g": 34,
+      "b": 23,
       "a": 255
     },
     "_string": "拜访",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 25,
-    "_fontSize": 24,
+    "_actualFontSize": 29,
+    "_fontSize": 28,
     "_fontFamily": "Arial",
-    "_lineHeight": 29,
+    "_lineHeight": 36,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -1084,8 +1084,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 130,
-      "height": 58
+      "width": 146,
+      "height": 88
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1121,7 +1121,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "408daf21-f52b-40c7-ba45-d631347cfc86@f9941",
+      "__uuid__": "4da5e2ae-f9a6-4d40-bb7b-af884dbcb92b@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 1,
@@ -1157,7 +1157,7 @@
     },
     "clickEvents": [],
     "_interactable": true,
-    "_transition": 3,
+    "_transition": 2,
     "_normalColor": {
       "__type__": "cc.Color",
       "r": 255,
@@ -1186,10 +1186,19 @@
       "b": 124,
       "a": 255
     },
-    "_normalSprite": null,
+    "_normalSprite": {
+      "__uuid__": "4da5e2ae-f9a6-4d40-bb7b-af884dbcb92b@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
     "_hoverSprite": null,
-    "_pressedSprite": null,
-    "_disabledSprite": null,
+    "_pressedSprite": {
+      "__uuid__": "0dbf3e5e-4a55-46d2-8f55-d854eb4b44d2@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "_disabledSprite": {
+      "__uuid__": "87e10487-b894-4189-b3ac-d5b1cdd02211@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
     "_duration": 0.12,
     "_zoomScale": 1.03,
     "_target": null,
