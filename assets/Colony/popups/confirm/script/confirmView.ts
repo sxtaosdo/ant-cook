@@ -1,4 +1,4 @@
-import { _decorator, Label, Node, UITransform } from 'cc';
+import { _decorator, Color, Label, Node, UITransform } from 'cc';
 import { ColonyPopupView } from '../../progress/script/popupView';
 
 const { ccclass, property } = _decorator;
@@ -28,6 +28,7 @@ export class ColonyConfirmView extends ColonyPopupView {
     this.noticeLabel.node.active = Boolean(feedback);
     this.noticeLabel.string = feedback;
     this.confirmLabel.string = confirm.button;
+    this.confirmLabel.color = new Color(confirm.enabled ? '#FFF7E5' : '#352217');
     this.cancelLabel.string = cancel.button;
     const measure = (label: Label, font: number, lineHeight: number): number => {
       label.fontSize = font;

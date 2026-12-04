@@ -1,4 +1,4 @@
-import { _decorator, Button, Label, Node, Sprite, SpriteFrame, UITransform } from 'cc';
+import { _decorator, Button, Color, Label, Node, Sprite, SpriteFrame, UITransform } from 'cc';
 import mk from 'mk';
 import { ToolModel } from './toolModel';
 
@@ -67,7 +67,9 @@ export class ColonyToolView extends mk.MVCViewBase<ToolModel> {
       if (!row) continue;
       option.getComponent(UITransform)!.height = 88;
       option.setPosition(0, top - 565 - index * optionSpacing, 0);
-      option.getComponentInChildren(Label)!.string = row.button;
+      const label = option.getComponentInChildren(Label)!;
+      label.string = row.button;
+      if (index === 0) label.color = new Color(row.enabled ? '#FFF7E5' : '#352217');
       this.bind(option, row.enabled, () => this.event.emit('action', row.action));
     }
     this.bind(panel.getChildByName('Close')!, true, () => this.event.emit('close'));
@@ -87,6 +89,7 @@ export class ColonyToolView extends mk.MVCViewBase<ToolModel> {
     const status = panel.getChildByName('Status')!.getComponent(Label)!;
     status.string = '关闭未完成 · 点击右上角重试关闭';
     for (let index = 0; index < 4; index++) panel.getChildByName(`Option${index}`)!.getComponent(Button)!.interactable = false;
+    panel.getChildByName('Option0')!.getComponentInChildren(Label)!.color = new Color('#352217');
     const close = panel.getChildByName('Close')!;
     close.getComponent(Button)!.interactable = true;
     this.boundNodes.add(close);

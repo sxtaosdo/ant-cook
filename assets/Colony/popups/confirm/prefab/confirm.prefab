@@ -1381,15 +1381,15 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 53,
-      "g": 34,
-      "b": 23,
+      "r": 255,
+      "g": 247,
+      "b": 229,
       "a": 255
     },
     "_string": "确认返回",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 26,
+    "_actualFontSize": 29,
     "_fontSize": 28,
     "_fontFamily": "Arial",
     "_lineHeight": 36,
@@ -1490,9 +1490,9 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 237,
-      "g": 180,
-      "b": 92,
+      "r": 255,
+      "g": 255,
+      "b": 255,
       "a": 255
     },
     "_spriteFrame": {
@@ -1896,7 +1896,7 @@
     "_string": "取消",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 26,
+    "_actualFontSize": 29,
     "_fontSize": 28,
     "_fontFamily": "Arial",
     "_lineHeight": 36,
@@ -1997,9 +1997,9 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 237,
-      "g": 180,
-      "b": 92,
+      "r": 255,
+      "g": 255,
+      "b": 255,
       "a": 255
     },
     "_spriteFrame": {

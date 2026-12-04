@@ -915,9 +915,9 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 53,
-      "g": 34,
-      "b": 23,
+      "r": 255,
+      "g": 247,
+      "b": 229,
       "a": 255
     },
     "_string": "Option0",
