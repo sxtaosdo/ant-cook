@@ -335,10 +335,7 @@
       "b": 0,
       "a": 175
     },
-    "_spriteFrame": {
-      "__uuid__": "1c520e74-81fe-451e-9d0d-1b58b98cc3fc@f9941",
-      "__expectedType__": "cc.SpriteFrame"
-    },
+    "_spriteFrame": null,
     "_type": 0,
     "_fillType": 0,
     "_sizeMode": 0,

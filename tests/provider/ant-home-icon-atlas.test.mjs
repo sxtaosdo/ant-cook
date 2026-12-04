@@ -37,8 +37,9 @@ test('Home binds one texture and leaves individual settings art available to the
   for (const { _trackNodeStartPosV3 } of polygons) assert.deepEqual(_trackNodeStartPosV3, guideView.maskOrigin);
   const spriteOn = (name) => guide.find((object) => object._name === name)._components
     .map(({ __id__ }) => guide[__id__]).find((component) => component.__type__ === 'cc.Sprite');
-  assert.ok(spriteOn('GuideDim')._spriteFrame?.__uuid__);
-  for (const name of ['GuidePanel', 'GuideNext', 'GuideSkip']) assert.equal(spriteOn(name)._spriteFrame, null);
+  for (const name of ['GuideDim', 'GuidePanel', 'GuideNext', 'GuideSkip']) assert.equal(spriteOn(name)._spriteFrame, null);
+  const previousPanel = readJson('art/toy-market/ui/r06/panel.png.meta').subMetas.f9941.uuid;
+  assert.ok(readJson('popups/settings/prefab/settings.prefab').some((object) => object._spriteFrame?.__uuid__ === previousPanel));
 });
 
 test('Home keeps the original trim and releases only its derived frames', () => {

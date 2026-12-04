@@ -2,6 +2,8 @@ import { _decorator, Button, Color, Component, HorizontalTextAlignment, isValid,
 import { ColonyGuideStep } from './guideStep';
 const { ccclass, property } = _decorator;
 const advanceDisabledLabels = ['继续 · 待搬运', '继续 · 待首通', '继续 · 待关注', '继续 · 待共同关注'] as const;
+const advanceText = new Color(255, 247, 229);
+const advanceDisabledText = new Color(78, 53, 33);
 @ccclass('ColonyGuideView')
 export class ColonyGuideView extends Component {
   @property(Label) public title: Label | null = null;
@@ -55,6 +57,9 @@ export class ColonyGuideView extends Component {
     const panel = this.title!.node.parent!.getComponent(Sprite)!;
     panel.type = Sprite.Type.SLICED;
     panel.spriteFrame = makeFrame(1, 163, 480, 320, 40);
+    // Reuse an opaque patch inside the panel for the black-tinted mask fill.
+    const dim = this.shade!.node.getChildByName('GuideDim')!.getComponent(Sprite)!;
+    dim.spriteFrame = makeFrame(239, 321, 4, 4, 0);
     const buttons = [
       { button: this.next!, normal: [1, 485], pressed: [243, 485], disabled: [1, 599] },
       { button: this.skip!, normal: [243, 599], pressed: [1, 713], disabled: [243, 713] },
@@ -76,6 +81,7 @@ export class ColonyGuideView extends Component {
     const next = this.next!;
     const label = next.node.getComponentInChildren(Label)!;
     label.string = next.interactable ? '继续' : this.advanceDisabledLabel;
+    if (this.controlsAtlas) label.color = next.interactable ? advanceText : advanceDisabledText;
   }
   private layoutPanel(): void {
     const panel = this.title!.node.parent!;

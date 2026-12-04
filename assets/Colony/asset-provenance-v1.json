@@ -72,7 +72,7 @@
       "texture2D": "f8e432e8-704f-4254-aa07-b36aafe92b82@6c48a",
       "consumers": ["assets/Colony/ui/home.prefab", "assets/Colony/ui/guide/guide.prefab"],
       "format": "486 × 826 RGBA PNG, linear filtering, no mipmaps",
-      "construction": "Exact RGBA crops from the signed r01 home icons and shared controls under art/work/ant-ui/r01/sliced; panel has four 40 px insets and buttons have four 32 px insets. Individual source digests are listed in icons and settingsControls."
+      "construction": "Exact RGBA crops from the signed r01 home icons and shared controls under art/work/ant-ui/r01/sliced; panel has four 40 px insets and buttons have four 32 px insets. GuideDim uses an opaque 4 × 4 patch from the panel with its existing black tint and opacity. Individual source digests are listed in icons and settingsControls."
     },
     "settingsControls": {
       "source": "art/work/ant-ui/r01/source/shared-controls.ora",
