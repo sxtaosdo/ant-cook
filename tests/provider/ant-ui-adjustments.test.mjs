@@ -93,7 +93,8 @@ test('recycled shop cards show affordability and purchase state for both stored 
     });
     render(false, false);
     assert.equal(card.statusLabel.string, '金币不足');
-    assert.equal(card.actionImage.color.hex, '#A6ADB9');
+    assert.equal(card.actionImage.color.hex, '#D8DEE6');
+    assert.equal(card.actionLabel.color.hex, '#211710');
     assert.equal(card.actionImage.grayscale, false);
     render(true, false);
     assert.equal(card.statusLabel.string, '永久库存 · 免费次数优先');
@@ -101,7 +102,8 @@ test('recycled shop cards show affordability and purchase state for both stored 
     assert.equal(card.actionImage.grayscale, false);
     render(false, true);
     assert.equal(card.statusLabel.string, '已购买，重新打开可再购');
-    assert.equal(card.actionImage.color.hex, '#A6ADB9');
+    assert.equal(card.actionImage.color.hex, '#D8DEE6');
+    assert.equal(card.actionLabel.color.hex, '#211710');
     assert.equal(card.actionImage.grayscale, false);
   }
 });

@@ -27,7 +27,7 @@ export class ColonyShopRow extends Component {
       throw new Error('Shop row binding is missing');
     }
     // A vertex tint keeps disabled rows on the same sprite material as enabled rows.
-    this.actionImage.color = new Color(row.enabled ? '#FFFFFF' : '#A6ADB9');
+    this.actionImage.color = new Color(row.enabled ? '#FFFFFF' : '#D8DEE6');
     this.actionLabel.color = new Color('#211710');
     if (product.kind === 'tool') {
       const frame = product.tool === 'trowel' ? this.trowelFrame : this.compassFrame;
