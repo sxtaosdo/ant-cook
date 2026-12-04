@@ -14,7 +14,7 @@ const icons = [
 
 test('Home binds one texture and leaves individual settings art available to the HUD', () => {
   const home = readJson('ui/home.prefab');
-  const atlas = readJson('art/toy-market/ui/p4060-r01/p4060-home-r01-icons.png.meta');
+  const atlas = readJson('art/toy-market/ui/p4060-r01/p4060-r01-startup-ui.png.meta');
   const homeView = home.find((object) => Object.hasOwn(object, 'homeIconAtlas'));
   assert.deepEqual(homeView.homeIconAtlas, {
     __uuid__: atlas.subMetas['6c48a'].uuid,
@@ -29,6 +29,16 @@ test('Home binds one texture and leaves individual settings art available to the
   }
   const settings = readJson('art/toy-market/ui/p4060-r01/settings-gear.png.meta');
   assert.ok(readJson('ui/hud.prefab').some((object) => object._spriteFrame?.__uuid__ === settings.subMetas.f9941.uuid));
+  const guide = readJson('ui/guide/guide.prefab');
+  const guideView = guide.find((object) => Object.hasOwn(object, 'controlsAtlas'));
+  assert.deepEqual(guideView.controlsAtlas, homeView.homeIconAtlas);
+  const polygons = guide.filter((object) => Object.hasOwn(object, '_trackNodeStartPosV3'));
+  assert.equal(polygons.length, 4);
+  for (const { _trackNodeStartPosV3 } of polygons) assert.deepEqual(_trackNodeStartPosV3, guideView.maskOrigin);
+  const spriteOn = (name) => guide.find((object) => object._name === name)._components
+    .map(({ __id__ }) => guide[__id__]).find((component) => component.__type__ === 'cc.Sprite');
+  assert.ok(spriteOn('GuideDim')._spriteFrame?.__uuid__);
+  for (const name of ['GuidePanel', 'GuideNext', 'GuideSkip']) assert.equal(spriteOn(name)._spriteFrame, null);
 });
 
 test('Home keeps the original trim and releases only its derived frames', () => {

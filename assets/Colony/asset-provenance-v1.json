@@ -57,7 +57,7 @@
       "path": "assets/Colony/art/toy-market/ui/p4060-r01/p4060-home-r01-icons.png",
       "sha256": "b87c2bfe571cccd564273782037a669be2a622aae77c67d89a57605a5f65e902",
       "texture2D": "cd4e849f-e7d5-4658-a82a-db8608c128e5@6c48a",
-      "consumer": "assets/Colony/ui/home.prefab",
+      "consumer": "Historical Home prefab through v0.3.1.136",
       "format": "486 × 162 RGBA PNG, linear filtering, no mipmaps",
       "construction": "Byte-exact pixel crops from the signed slices, with one-pixel gutters. The original Creator trim and offsets are restored when the Home view creates its three frames.",
       "slices": [
@@ -65,6 +65,14 @@
         { "source": "art/work/ant-ui/r01/sliced/settings-gear.png", "xy": [163, 1], "size": [160, 160] },
         { "source": "art/work/ant-ui/r01/sliced/shop-chest.png", "xy": [325, 1], "size": [160, 160] }
       ]
+    },
+    "startupUiAtlas": {
+      "path": "assets/Colony/art/toy-market/ui/p4060-r01/p4060-r01-startup-ui.png",
+      "sha256": "9169bf49b99446699a12d202e89aebbaaa3ab2e135ef67e59abd2e233d90ef99",
+      "texture2D": "f8e432e8-704f-4254-aa07-b36aafe92b82@6c48a",
+      "consumers": ["assets/Colony/ui/home.prefab", "assets/Colony/ui/guide/guide.prefab"],
+      "format": "486 × 826 RGBA PNG, linear filtering, no mipmaps",
+      "construction": "Exact RGBA crops from the signed r01 home icons and shared controls under art/work/ant-ui/r01/sliced; panel has four 40 px insets and buttons have four 32 px insets. Individual source digests are listed in icons and settingsControls."
     },
     "settingsControls": {
       "source": "art/work/ant-ui/r01/source/shared-controls.ora",

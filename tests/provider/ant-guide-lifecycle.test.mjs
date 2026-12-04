@@ -27,6 +27,6 @@ test('actual Guide view destroy uses cached component owners after engine child 
  const code=ts.transpileModule(printed+'; Subject',{compilerOptions:{target:ts.ScriptTarget.ES2022,experimentalDecorators:true}}).outputText;
  const list=[{stepNum:0,polygon:{isValid:true,unscheduleAllCallbacks(){}}}];let reads=0,invalid=false;
  class Component{getComponentsInChildren(){reads++;if(invalid)throw Error('engine children destroyed');return list;}unscheduleAllCallbacks(){}}
- const Subject=vm.runInNewContext(code,{Component,ccclass:()=>v=>v,property:()=>()=>undefined,ColonyGuideStep:class{},Label:class{},Button:class{},Mask:class{},Node:class{},Vec3:class{}});
+ const Subject=vm.runInNewContext(code,{Component,ccclass:()=>v=>v,property:()=>()=>undefined,ColonyGuideStep:class{},Label:class{},Button:class{},Mask:class{},Node:class{},Vec3:class{},Texture2D:class{}});
  const view=new Subject();view.stop();invalid=true;list[0].polygon.isValid=false;view.onDestroy();assert.equal(reads,1);
 });

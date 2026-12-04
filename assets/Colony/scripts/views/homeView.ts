@@ -1,4 +1,4 @@
-import { _decorator, Button, isValid, Label, Rect, Size, Sprite, SpriteFrame, Texture2D, UITransform, Vec2 } from 'cc';
+import { _decorator, Button, Color, Graphics, isValid, Label, Rect, Size, Sprite, SpriteFrame, Texture2D, UITransform, Vec2 } from 'cc';
 import mk from 'mk';
 import type { PlayerProgress } from '../application/playerProgress';
 import { StageTargetSelector } from '../application/stageTargetSelector';
@@ -48,7 +48,12 @@ export class ColonyHomeView extends mk.StaticViewBase {
       for (const { button, label, y } of links) {
         button.node.getComponent(UITransform)!.setContentSize(660, 88);
         button.node.setPosition(0, y);
+        const surface = button.node.addComponent(Graphics);
+        surface.fillColor = new Color(255, 239, 208);
+        surface.roundRect(-330, -44, 660, 88, 16);
+        surface.fill();
         label.node.getComponent(UITransform)!.setContentSize(612, 72);
+        label.color = new Color(80, 45, 30);
         label.fontSize = 28;
         label.lineHeight = 36;
         label.enableWrapText = true;
