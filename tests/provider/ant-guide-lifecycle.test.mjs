@@ -30,3 +30,64 @@ test('actual Guide view destroy uses cached component owners after engine child 
  const Subject=vm.runInNewContext(code,{Component,ccclass:()=>v=>v,property:()=>()=>undefined,ColonyGuideStep:class{},Label:class{},Button:class{},Mask:class{},Node:class{},Vec3:class{},Texture2D:class{}});
  const view=new Subject();view.stop();invalid=true;list[0].polygon.isValid=false;view.onDestroy();assert.equal(reads,1);
 });
+
+test('the arriving play guide consumes the outgoing home Prefab reference once', async () => {
+  let references = 1, loads = 0, mounted = 0;
+  const prefab = { addRef() { references++; return this; } };
+  const step = { ready: true, unload() {} };
+  const playView = { stop() {}, validate() {}, steps: [step] };
+  const node = { getComponent: () => playView, setPosition() {}, destroy() { references--; } };
+  playView.node = node;
+  const Subject = subject({
+    Prefab: class {},
+    ColonyGuideView: class {},
+    instantiate(value) { assert.equal(value, prefab); mounted++; return node; },
+    ColonyUtil: { applyUiLayer() {} },
+    mk: {
+      asset: { get() { loads++; throw Error('Unexpected duplicate load'); } },
+      Release: {
+        release(value) { assert.equal(value, prefab); references--; },
+        followRelease(owner, value) { assert.equal(owner, node); assert.equal(value, prefab); },
+      },
+      GuideManage: class { regis() {} async run() {} },
+    },
+  });
+  const context = {
+    generation: 2, navigating: true, round: { mode: 'main' }, playRoot: { activeInHierarchy: true },
+    popupRoot: {}, play: { snapshot: () => ({ stacks: [{ id: 'first', accessible: true }] }) },
+    stackRoot: { getChildByName: () => ({}) },
+    progress: { readGuide: () => ({ status: 'pending', segment: 0 }), socialAvailable: () => false },
+  };
+  const guide = new Subject(context);
+  guide.active = { page: 'home', prefab, running: Promise.resolve(), view: {
+    node: { active: true, destroy() { references--; } }, stop() {}, steps: [step],
+  } };
+  await guide.cancel();
+  assert.equal(references, 1);
+  guide.open('play');
+  await guide.mounting;
+  assert.equal(mounted, 1);
+  assert.equal(loads, 0);
+  assert.equal(guide.handoff, null);
+  assert.equal(references, 1);
+  await guide.cancel();
+  assert.equal(references, 0);
+});
+
+test('teardown before play claims the Prefab releases the unconsumed reference', async () => {
+  let references = 1;
+  const prefab = { addRef() { references++; return this; } };
+  const Subject = subject({ mk: { Release: { release(value) { assert.equal(value, prefab); references--; } } } });
+  const context = { generation: 2, navigating: true, round: { mode: 'main' },
+    progress: { readGuide: () => ({ status: 'pending', segment: 0 }) } };
+  const guide = new Subject(context);
+  guide.active = { page: 'home', prefab, running: Promise.resolve(), view: {
+    stop() {}, node: { active: true, destroy() { references--; } }, steps: [],
+  } };
+  await guide.cancel();
+  context.destroyed = true;
+  await guide.cancel();
+  await guide.cancel();
+  assert.equal(guide.handoff, null);
+  assert.equal(references, 0);
+});
