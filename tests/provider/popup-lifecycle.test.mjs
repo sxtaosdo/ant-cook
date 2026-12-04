@@ -26,12 +26,22 @@ function fixture() {
   }
   class Component { isValid=true; node=null; }
   class Label extends Component { string=''; }
-  class Sprite extends Component { spriteFrame=null; }
-  class Button extends Component { static EventType={CLICK:'click'}; interactable=true; }
+  class Sprite extends Component { spriteFrame=null; color=new Color(255,255,255,255); }
+  class Button extends Component {
+    static EventType={CLICK:'click'};
+    static Transition={NONE:0,SCALE:3};
+    interactable=true;
+    get target() { return this.transitionTarget ?? this.node; }
+    set target(value) { this.transitionTarget=value; }
+  }
   class BlockInputEvents extends Component { enabledInHierarchy = true; }
   class UITransform extends Component { setContentSize() {} hitTest(point) { return point.x >= 0; } }
   class Widget extends Component { updateAlignment() {} }
-  class Color { constructor(...args) { this.args=args; } }
+  class Color {
+    constructor(r,g,b,a=255) { Object.assign(this,{r,g,b,a}); }
+    clone() { return new Color(this.r,this.g,this.b,this.a); }
+    equals(other) { return this.r===other.r && this.g===other.g && this.b===other.b && this.a===other.a; }
+  }
   class Node extends Events {
     static EventType={TOUCH_START:'start',TOUCH_MOVE:'move',TOUCH_END:'end',TOUCH_CANCEL:'cancel'};
     isValid=true; active=true; parent=null; children=[]; components=new Map(); position={x:0,y:0};
@@ -427,7 +437,7 @@ test('actual toolbar refresh maps existing free-use state to count/plus through 
 });
 
 
-test('actual shop list callback ignores Closing/model-reset and an older open while children remain active',()=>{
+test('actual shop list keeps fixed feedback and fences stale callbacks after closing and rebinding',async()=>{
   const f=fixture(), Class=f.load('assets/Colony/popups/shop/script/shopView.ts').ColonyShopView;
   const view=new Class();view.node=new f.Node();
   for(const key of ['titleLabel','summaryLabel','feedbackLabel'])view[key]=new f.Node(key).getComponent(f.Label);
@@ -438,13 +448,35 @@ test('actual shop list callback ignores Closing/model-reset and an older open wh
   let renders=0;const action=new f.Node('Action');
   const actionLabel = action.getChildByName('Text').getComponent(f.Label);
   const card={getComponent:()=>({actionButton:action,actionLabel,render(){renders++;}})};
+  const button=action.getComponent(f.Button);
+  button.transition=f.Button.Transition.SCALE;
+  const sprite=action.getComponent(f.Sprite);
+  const normal=sprite.color.clone();
   const old=view.list.renderItemFn;old(card,0);assert.equal(renders,1);
-  assert.equal(action.getComponent(f.Button).target, actionLabel.node);
+  assert.equal(button.target, action);
+  assert.equal(button.transition, f.Button.Transition.NONE);
+  assert.equal(action.getComponent(f.UITransform).height,88);
   assert.equal(view.node.activeInHierarchy,true);view.available=false;
   view._model=new Proxy({}, {get(){throw Error('reset model must not be read');}});
   assert.doesNotThrow(()=>old(card,0));assert.equal(renders,1);
   view.close();view.available=true;view.init(model);view.open();
   assert.doesNotThrow(()=>old(card,0));assert.equal(renders,1);
   view.list.renderItemFn(card,0);assert.equal(renders,2);
+  const touch=(x, count)=>({getID:()=>1,getAllTouches:()=>Array(count),
+    getStartLocation:()=>({x:1,y:0}),getLocation:()=>({x,y:0})});
+  const purchases=[];
+  view.event.on('action',id=>purchases.push(id));
+  await action.emit('start',touch(1,1));
+  assert.equal(sprite.color.equals(normal),false);
+  assert.equal(action.getComponent(f.UITransform).height,88);
+  await action.emit('move',touch(-1,1));
+  assert.equal(sprite.color.equals(normal),true);
+  await action.emit('move',touch(1,1));
+  await action.emit('end',touch(1,0));
+  assert.deepEqual(purchases,[]);
+  await action.emit('start',touch(1,1));
+  await action.emit('end',touch(1,0));
+  assert.deepEqual(purchases,['starter-diamonds']);
+  assert.equal(sprite.color.equals(normal),true);
   view.close();assert.equal(action.owned(view),0);assert.equal(f.errors.length,0);
 });

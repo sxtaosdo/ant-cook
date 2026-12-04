@@ -1,4 +1,4 @@
-import { BlockInputEvents, Button, Color, EventTouch, Input, input, Node, UITransform } from 'cc';
+import { BlockInputEvents, Button, Color, EventTouch, Input, input, Node, Sprite, UITransform } from 'cc';
 import mk from 'mk';
 import { ProgressModel } from './progressModel';
 
@@ -46,7 +46,8 @@ export function resetPopupPress(button: Button): void {
 /** Shared binding lifetime for Ant's projection-only MVC popups. */
 export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
   private readonly bindings = new Map<Node, symbol>();
-  private activeTouch: { node: Node; button: Button; id: number } | null = null;
+  private activeTouch: { node: Node; button: Button; id: number; restoreFeedback?: () => void } | null = null;
+  private readonly tintFeedback = new WeakSet<Button>();
   private stopTouchObservation: (() => void) | null = null;
   private viewRoot: Node | null = null;
   protected revision = 0;
@@ -76,6 +77,15 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
     node.targetOff(this);
     const button = node.getComponent(Button)!;
     const bounds = node.getComponent(UITransform)!;
+    if (button.transition !== undefined && button.transition === Button.Transition.SCALE && button.target === node) {
+      const icon = node.getChildByName('Icon');
+      if (!node.getComponent(Sprite) && icon?.getComponent(Sprite)) {
+        button.target = icon;
+      } else {
+        button.transition = Button.Transition.NONE;
+        this.tintFeedback.add(button);
+      }
+    }
     button.disabledColor = new Color(224, 203, 171);
     button.interactable = enabled;
     const isCurrent = (): boolean => this.bindings.get(node) === binding;
@@ -94,7 +104,19 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
       this.cancelTouch();
       const id = event.getID();
       if (id !== null && event.getAllTouches().length === 1 && canActivate(event)) {
-        this.activeTouch = { node, button, id };
+        const sprite = this.tintFeedback.has(button) ? node.getComponent(Sprite) : null;
+        let restoreFeedback: (() => void) | undefined;
+        if (sprite) {
+          // Tint only the existing background so the hit box and label stay fixed.
+          const normal = sprite.color.clone();
+          const pressed = new Color(normal.r * 0.88, normal.g * 0.85, normal.b * 0.82, normal.a);
+          sprite.color = pressed;
+          restoreFeedback = () => {
+            // A model refresh can already have painted a new selected or disabled state.
+            if (sprite.isValid && sprite.color.equals(pressed)) sprite.color = normal;
+          };
+        }
+        this.activeTouch = { node, button, id, restoreFeedback };
       } else {
         resetPopupPress(button);
       }
@@ -111,6 +133,7 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
         this.cancelTouch();
         return;
       }
+      this.activeTouch?.restoreFeedback?.();
       this.activeTouch = null;
       action();
     }, this);
@@ -122,7 +145,10 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
   private cancelTouch(): void {
     const touch = this.activeTouch;
     this.activeTouch = null;
-    if (touch) resetPopupPress(touch.button);
+    if (touch) {
+      touch.restoreFeedback?.();
+      resetPopupPress(touch.button);
+    }
   }
   private clearBindings(): void {
     // MK awaits parent hooks; Cocos may destruct fields before a child hook resumes.

@@ -1,4 +1,4 @@
-import { _decorator, Label, Node } from 'cc';
+import { _decorator, Color, Label, Node, Sprite, UITransform } from 'cc';
 import { ColonyPopupView } from '../../progress/script/popupView';
 
 const { ccclass, property } = _decorator;
@@ -42,7 +42,11 @@ export class ColonySpeedView extends ColonyPopupView {
     this.actionLabel.string = this.actionPending ? '处理中' : offer.button;
     this.feedbackLabel.string = feedback;
     this.feedbackLabel.node.active = Boolean(feedback);
-    this.bind(this.actionButton, offer.enabled && !this.actionPending, () => this.event.emit('action', offer.action));
+    const enabled = offer.enabled && !this.actionPending;
+    this.dismissButton.getComponent(UITransform)!.height = 88;
+    this.actionButton.getComponent(Sprite)!.color = new Color(enabled ? '#A3E880' : '#D8DEE6');
+    this.dismissButton.getComponent(Sprite)!.color = new Color(this.actionPending ? '#D8DEE6' : '#FFFFFF');
+    this.bind(this.actionButton, enabled, () => this.event.emit('action', offer.action));
     this.bind(this.dismissButton, !this.actionPending, () => this.event.emit('close'));
   }
 }
