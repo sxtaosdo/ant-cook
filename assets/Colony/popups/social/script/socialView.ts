@@ -47,6 +47,14 @@ export class ColonySocialView extends Component {
   private pageKey = '';
   private readonly boundNodes = new Set<Node>();
 
+  protected onLoad(): void {
+    const list = this.list;
+    if (!list?.itemPrefab) return;
+    list.useDynamicSize = true;
+    list.itemPrefabs = [list.itemPrefab];
+    list.getItemTypeIndexFn = () => 0;
+  }
+
   public cancelPending(): void { this.clearBindings(); }
   public hide(): void { this.node.active = false; this.revision++; }
   public render(page: DeepReadonly<SocialPage>, title: string, summary: string, feedback: string, action: (value: string) => void, close: () => void, ownerAvailable: () => boolean): void {
@@ -59,11 +67,10 @@ export class ColonySocialView extends Component {
     if (!this.embeddedMode) this.panel.height = Math.min(this.maximumHeight, view.getVisibleSize().height - this.viewportMargin);
     this.rootWidget.updateAlignment();
     this.listWidget.updateAlignment();
-    this.titleLabel.string = title;
-    this.summaryLabel.string = summary;
     this.summaryWidget.top = page.tab === 'profile' ? this.profileSummaryTop : this.listSummaryTop;
-    this.summaryWidget.updateAlignment();
-    this.footerLabel.string = feedback || page.footer;
+    this.renderText(this.titleLabel, title, 36, 44);
+    this.renderText(this.summaryLabel, summary, 24, 32);
+    this.renderText(this.footerLabel, feedback || page.footer, 24, 32);
     if (!this.embeddedMode) this.bind(this.closeButton!, true, close);
     this.backButton.active = page.tab === 'profile' || page.tab === 'messages' || page.tab === 'dialogue';
     this.bind(this.backButton, true, () => action('back'));
@@ -85,6 +92,14 @@ export class ColonySocialView extends Component {
       if (this.pageKey !== key) list.scrollToTop(false);
       this.pageKey = key;
     }
+  }
+  private renderText(label: Label, text: string, fontSize: number, lineHeight: number): void {
+    label.fontSize = fontSize;
+    label.lineHeight = lineHeight;
+    label.overflow = Label.Overflow.RESIZE_HEIGHT;
+    label.string = text;
+    label.updateRenderData(true);
+    label.node.getComponent(Widget)?.updateAlignment();
   }
   private card(node: Node, card: DeepReadonly<SocialCard>, dialogue: boolean, action: (value: string) => void): void {
     const row = node.getComponent(ColonySocialRow);
