@@ -78,10 +78,16 @@ export class ColonySocialView extends Component {
     this.bind(this.backButton, true, () => action('back'));
     this.tabsRoot.active = !this.backButton.active;
     this.layoutTextGroups(this.titleLabel.node, this.summaryWidget, this.listWidget);
-    this.tabButtons.forEach((button, index) => {
+    this.tabButtons.forEach((sprite, index) => {
       const tab = (['partners', 'history', 'help'] as const)[index]!;
-      button.color = new Color(page.tab === tab ? '#FFE2A7' : '#FFF9EB');
-      this.bind(button.node, true, () => action(`tab:${tab}`));
+      const node = sprite.node;
+      const button = node.getComponent(Button)!;
+      const text = node.getChildByName('Text');
+      if (!text) throw new Error('Social tab text binding is missing');
+      // Keep the button's hit area fixed while Cocos scales the label on press.
+      button.target = text;
+      sprite.color = new Color(page.tab === tab ? '#FFE2A7' : '#FFF9EB');
+      this.bind(node, true, () => action(`tab:${tab}`));
     });
     const profile = this.profileRoot;
     profile.active = page.tab === 'profile' && Boolean(page.profile);
