@@ -7,16 +7,17 @@ import ts from 'typescript';
 function fixture() {
   class Button { static EventType = { CLICK: 'click' }; }
   class Node {
-    static EventType = { TOUCH_START: 'start', TOUCH_MOVE: 'move' };
+    static EventType = { TOUCH_START: 'start', TOUCH_MOVE: 'move', TOUCH_END: 'end', TOUCH_CANCEL: 'cancel' };
     isValid = true; active = true; handlers = new Map(); button = new Button();
     get activeInHierarchy() { return this.active; }
     getComponent() { return this.button; }
     targetOff(owner) { for (const [key, rows] of this.handlers) this.handlers.set(key, rows.filter(row => row.owner !== owner)); }
     on(key, fn, owner) { const rows = this.handlers.get(key) ?? []; rows.push({ fn, owner }); this.handlers.set(key, rows); }
+    off(key) { this.handlers.delete(key); }
     emit(key) { for (const row of this.handlers.get(key) ?? []) row.fn.call(row.owner); }
   }
   class View { valid = true; emitted = []; event = { emit: (...args) => this.emitted.push(args), off() {} }; }
-  const cc = { Node, Button, Color: class {}, Label: class {}, _decorator: {
+  const cc = { Node, Button, BlockInputEvents: class {}, Input: { EventType: Node.EventType }, input: new Node(), Color: class {}, Label: class {}, _decorator: {
     ccclass: () => Class => Class, property: (_target, key) => typeof key === 'string' ? undefined : () => {},
   } };
   function load(relative, imports = {}) {

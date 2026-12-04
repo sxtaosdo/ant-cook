@@ -47,13 +47,13 @@ async function fixture(config = { enabled: true, platformConfigured: true, provi
   class Button { static EventType = { CLICK: 'click' }; }
   class EditBox { static EventType = { EDITING_DID_ENDED: 'ended', EDITING_RETURN: 'return' }; }
   class Node extends Events {
-    static EventType = { TOUCH_START: 'start', TOUCH_MOVE: 'move' };
+    static EventType = { TOUCH_START: 'start', TOUCH_MOVE: 'move', TOUCH_END: 'end', TOUCH_CANCEL: 'cancel' };
     isValid = true; active = true; components = new Map();
     get activeInHierarchy() { return this.active; }
     getComponent(Type) { if (!this.components.has(Type)) this.components.set(Type, new Type()); return this.components.get(Type); }
   }
   class Control { isClosing = false; async close() { this.isClosing = true; this._view.event.targetOff(this); this._view.close(); } }
-  const cc = { Node, Button, EditBox, Color: class { constructor(value) { this.value = value; } }, Label: class {}, Layout: class {}, Sprite: class {}, SpriteFrame: class {},
+  const cc = { Node, Button, BlockInputEvents: class {}, UITransform: class {}, Input: { EventType: Node.EventType }, input: new Events(), EditBox, Color: class { constructor(value) { this.value = value; } }, Label: class {}, Layout: class {}, Sprite: class {}, SpriteFrame: class {},
     _decorator: { ccclass: () => Type => Type, property: (_target, key) => typeof key === 'string' ? undefined : () => {} } };
   const classes = { contracts: { ModuleEntryGate, UNAVAILABLE_ACCOUNT }, playerProfile: { PlayerProfile },
     colonyUtil: { ColonyUtil: { applyUiLayer() {} } }, resultPopupNav: { swallowMkInterrupt: promise => promise },

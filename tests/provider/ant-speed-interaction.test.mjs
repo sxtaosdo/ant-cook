@@ -21,13 +21,20 @@ async function fixture(available = true) {
   }
   class Button { static EventType = { CLICK: 'click' }; interactable = true; }
   class Node extends Events {
-    static EventType = { TOUCH_START: 'start', TOUCH_MOVE: 'move' };
+    static EventType = { TOUCH_START: 'start', TOUCH_MOVE: 'move', TOUCH_END: 'end', TOUCH_CANCEL: 'cancel' };
     isValid = true; active = true; button = new Button();
     get activeInHierarchy() { return this.active; }
-    getComponent() { return this.button; }
+    getComponent(Type) { return Type === Button ? this.button : { hitTest: () => true }; }
     async click() {
       if (!this.activeInHierarchy || !this.button.interactable) return;
-      await this.emit('start'); await this.emit('click');
+      const location = () => ({ x: 0, y: 0 });
+      const touch = count => ({
+        getID: () => 1, getAllTouches: () => Array(count),
+        getStartLocation: location, getLocation: location,
+      });
+      await this.emit('start', touch(1));
+      await this.emit('click', this.button);
+      await this.emit('end', touch(0));
     }
   }
   class View { valid = true; event = new Events(); }
@@ -36,7 +43,7 @@ async function fixture(available = true) {
     isClosing = false;
     async close() { this.isClosing = true; this._view.event.targetOff(this); this._view.close(); }
   }
-  const cc = { Node, Button, Color: class {}, Label: class {}, _decorator: {
+  const cc = { Node, Button, BlockInputEvents: class {}, Input: { EventType: Node.EventType }, input: new Events(), Color: class {}, Label: class {}, _decorator: {
     ccclass: () => Class => Class, property: (_target, key) => typeof key === 'string' ? undefined : () => {},
   } };
   const wire = view => {
