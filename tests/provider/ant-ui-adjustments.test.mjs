@@ -7,10 +7,104 @@ import ts from 'typescript';
 function subject(path, globals) {
   const ast = ts.createSourceFile(path, readFileSync(new URL('../../' + path, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
   const cls = ast.statements.find(ts.isClassDeclaration);
-  const printed = ts.createPrinter().printNode(ts.EmitHint.Unspecified, cls, ast).replace(/export class \w+/, 'class Subject');
+  const printed = ts.createPrinter().printNode(ts.EmitHint.Unspecified, cls, ast).replace(/export (?:abstract )?class \w+/, 'class Subject');
   const code = ts.transpileModule(printed + '; Subject', { compilerOptions: { target: ts.ScriptTarget.ES2022, experimentalDecorators: true } }).outputText;
   return vm.runInNewContext(code, { ccclass: () => v => v, property: () => () => {}, Promise, Error, console, ...globals });
 }
+
+test('shared popup ignores disabled, dragged, recycled and closed actions across rebinds', () => {
+  class Button { static EventType = { CLICK: 'click' }; }
+  class Node {
+    static EventType = { TOUCH_START: 'start', TOUCH_MOVE: 'move' };
+  }
+  class UITransform {}
+  const Subject = subject('assets/Colony/popups/progress/script/popupView.ts', {
+    Button, Node, UITransform, Color: class {}, mk: { MVCViewBase: class {} },
+  });
+  const view = new Subject();
+  const button = new Button();
+  const callbacks = new Map();
+  const node = {
+    activeInHierarchy: true,
+    isValid: true,
+    targetOff() { callbacks.clear(); },
+    getComponent(type) {
+      return type === Button ? button : { hitTest: ({ x }) => x >= 0 && x <= 88 };
+    },
+    on(event, callback) { callbacks.set(event, callback); },
+  };
+  view.valid = true;
+  view.viewRoot = node;
+  let actions = 0;
+  const action = () => { actions++; };
+  const touch = (type, x = 5, count = 1) => callbacks.get(type)({
+    getAllTouches: () => Array(count),
+    getStartLocation: () => ({ x: 5, y: 0 }),
+    getLocation: () => ({ x, y: 0 }),
+  });
+  const release = () => callbacks.get('click')();
+  view.bind(node, false, action);
+  callbacks.get('click')();
+  assert.equal(actions, 0);
+  view.bind(node, true, action);
+  touch('start');
+  touch('move', 17);
+  release();
+  touch('start');
+  touch('move', -4);
+  touch('move', 5);
+  release();
+  touch('start');
+  touch('start', 5, 2);
+  release();
+  assert.equal(actions, 0);
+  touch('start');
+  release();
+  assert.equal(actions, 1);
+  touch('start');
+  const oldClick = callbacks.get('click');
+  view.bind(node, true, action);
+  view.bind(node, true, action);
+  oldClick();
+  callbacks.get('click')();
+  assert.equal(actions, 1);
+  touch('start');
+  release();
+  assert.equal(actions, 2);
+  view.close();
+  assert.equal(callbacks.size, 0);
+});
+
+test('recycled shop cards show affordability and purchase state for both stored tools', () => {
+  const Subject = subject('assets/Colony/popups/shop/script/shopRow.ts', {
+    Color: class { constructor(hex) { this.hex = hex; } }, Component: class {}, Label: class {}, Node: class {},
+    Sprite: class {}, SpriteFrame: class {},
+  });
+  const card = new Subject();
+  Object.assign(card, {
+    quantityLabel: {}, nameLabel: {}, statusLabel: {}, productImage: {}, actionButton: {},
+    actionImage: { grayscale: false }, actionLabel: {}, smallFrame: {}, bagFrame: {}, chestFrame: {},
+    trowelFrame: {}, compassFrame: {},
+  });
+  for (const tool of ['trowel', 'compass']) {
+    const render = (enabled, claimed) => card.render({
+      title: tool, button: claimed ? '已购买' : '价格',
+      shopProduct: { kind: 'tool', stock: 1, tool, claimed }, enabled,
+    });
+    render(false, false);
+    assert.equal(card.statusLabel.string, '金币不足');
+    assert.equal(card.actionImage.color.hex, '#A6ADB9');
+    assert.equal(card.actionImage.grayscale, false);
+    render(true, false);
+    assert.equal(card.statusLabel.string, '永久库存 · 免费次数优先');
+    assert.equal(card.actionImage.color.hex, '#FFFFFF');
+    assert.equal(card.actionImage.grayscale, false);
+    render(false, true);
+    assert.equal(card.statusLabel.string, '已购买，重新打开可再购');
+    assert.equal(card.actionImage.color.hex, '#A6ADB9');
+    assert.equal(card.actionImage.grayscale, false);
+  }
+});
 
 test('actual guide keeps an eligible segment visible until its Continue callback', async () => {
   let scheduled, next, writes = 0;

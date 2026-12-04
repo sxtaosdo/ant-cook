@@ -39,6 +39,34 @@
       { "path": "art/generated/prop-compass-v1.png", "sha256": "3ecaa66396354c48f2402da8ffd09a6d921daa0e1cb8e0046eb76bdb28986340" }
     ]
   },
+  "p4060AntUiR01": {
+    "sourceRecord": "art/work/ant-ui/r01/README.md",
+    "approval": "P4060 v0.3.1 A03 r01 review, round 6",
+    "license": "Original project artwork approved for project use",
+    "reference": "P0001 Suìdēng v0.2, style reference only",
+    "icons": {
+      "source": "art/work/ant-ui/r01/source/home-entry-icons.blend",
+      "consumers": ["assets/Colony/ui/home.prefab", "assets/Colony/ui/hud.prefab"],
+      "outputs": [
+        { "path": "assets/Colony/art/toy-market/ui/p4060-r01/leaderboard-trophy.png", "sha256": "46af99b3218d43623aab571bf6b69244c17cca05598032a8204b69f0e4a2fea5", "spriteFrame": "1410a71b-4919-4dce-a1ee-a768d9a328ab@f9941" },
+        { "path": "assets/Colony/art/toy-market/ui/p4060-r01/settings-gear.png", "sha256": "cb1480979ac37137b890b391c9deaa409605fe3ac51b22f9882d2ebcf655ba0c", "spriteFrame": "3253860f-f11e-4f1e-b2c4-149fc2e968b5@f9941" },
+        { "path": "assets/Colony/art/toy-market/ui/p4060-r01/shop-chest.png", "sha256": "16971c10a7653fa15d4b5d812493ab24eec82963ef87cf55ab5b23802b890bc9", "spriteFrame": "e0a52c58-eee4-4183-b445-0c2fec9ecbdb@f9941" }
+      ]
+    },
+    "settingsControls": {
+      "source": "art/work/ant-ui/r01/source/shared-controls.ora",
+      "consumer": "assets/Colony/popups/settings/prefab/settings.prefab",
+      "outputs": [
+        { "path": "assets/Colony/art/toy-market/ui/p4060-r01/primary-button-normal.png", "sha256": "670114463e035423d3c2864f98e52ef4f6111dbc3492bc3f847cd86ba3e379b7", "spriteFrame": "e91f7d08-9535-472a-ac28-215f29157f65@f9941", "borderPixels": 32 },
+        { "path": "assets/Colony/art/toy-market/ui/p4060-r01/primary-button-pressed.png", "sha256": "5afca0534873a56665b5b1afaf7ee20f12542af71eb32ab77af4d0afa9a00835", "spriteFrame": "9fa1782d-f943-4729-95e9-a56bd7fbb075@f9941", "borderPixels": 32 },
+        { "path": "assets/Colony/art/toy-market/ui/p4060-r01/primary-button-disabled.png", "sha256": "68a808c60b33ec5c0fa251d4cf73401080f17825419f18563721da457507152a", "spriteFrame": "dbd528c8-6ef8-4a84-8ca1-4d51ef045785@f9941", "borderPixels": 32 },
+        { "path": "assets/Colony/art/toy-market/ui/p4060-r01/secondary-button-normal.png", "sha256": "0aed149de3d1981018351e7cd0eb5cea62f15dff7f5a53951be10b1b841df5e7", "spriteFrame": "4da5e2ae-f9a6-4d40-bb7b-af884dbcb92b@f9941", "borderPixels": 32 },
+        { "path": "assets/Colony/art/toy-market/ui/p4060-r01/secondary-button-pressed.png", "sha256": "ec4df59e6e66284f978b2589374eaa1f44faee628890b2efdafc9324db0b2155", "spriteFrame": "0dbf3e5e-4a55-46d2-8f55-d854eb4b44d2@f9941", "borderPixels": 32 },
+        { "path": "assets/Colony/art/toy-market/ui/p4060-r01/secondary-button-disabled.png", "sha256": "9714e5d9962b171f49bd9717f91b207e1fbd1424adc5aa688adb5417ea1e9e9a", "spriteFrame": "87e10487-b894-4189-b3ac-d5b1cdd02211@f9941", "borderPixels": 32 },
+        { "path": "assets/Colony/art/toy-market/ui/p4060-r01/settings-panel.png", "sha256": "fd6e01ef08474a57b60f048fac370c19bf96f3b0045b32abcb3da1d3453ae1cc", "spriteFrame": "619333ef-bdbb-47f8-aed4-6a7966fc7891@f9941", "borderPixels": 40 }
+      ]
+    }
+  },
   "audio": {
     "generator": "Local synthesized sine tones via FFmpeg",
     "license": "Original procedural output created for this project",

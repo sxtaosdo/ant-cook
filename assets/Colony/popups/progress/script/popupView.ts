@@ -1,10 +1,13 @@
-import { Button, Color, EventTouch, Node } from 'cc';
+import { Button, Color, EventTouch, Node, UITransform } from 'cc';
 import mk from 'mk';
 import { ProgressModel } from './progressModel';
+
+type PopupTouch = { phase: 'idle' | 'pressed' | 'blocked' };
 
 /** Shared binding lifetime for Ant's projection-only MVC popups. */
 export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
   private readonly boundNodes = new Set<Node>();
+  private readonly touches = new WeakMap<Node, PopupTouch>();
   private viewRoot: Node | null = null;
   protected revision = 0;
 
@@ -30,13 +33,27 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
     const button = node.getComponent(Button)!;
     button.disabledColor = new Color(224, 203, 171);
     button.interactable = enabled;
-    let dragged = false;
-    node.on(Node.EventType.TOUCH_START, () => { dragged = false; }, this);
-    node.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => {
-      const start = event.getStartLocation(), current = event.getLocation();
-      if (Math.hypot(current.x - start.x, current.y - start.y) > 10) dragged = true;
+    const previous = this.touches.get(node);
+    // A virtual list can assign a different row before the old touch ends.
+    const touch: PopupTouch = { phase: previous && previous.phase !== 'idle' ? 'blocked' : 'idle' };
+    this.touches.set(node, touch);
+    node.on(Node.EventType.TOUCH_START, (event: EventTouch) => {
+      touch.phase = event && event.getAllTouches().length > 1 ? 'blocked' : 'pressed';
     }, this);
-    node.on(Button.EventType.CLICK, () => { if (!dragged && this.isAvailable() && node.activeInHierarchy) action(); }, this);
+    node.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => {
+      if (touch.phase !== 'pressed') return;
+      const start = event.getStartLocation(), current = event.getLocation();
+      const bounds = node.getComponent(UITransform)!;
+      // Button can report CLICK after leaving and re-entering its hit area.
+      if (!bounds.hitTest(current, event.windowId) || Math.hypot(current.x - start.x, current.y - start.y) > 10) {
+        touch.phase = 'blocked';
+      }
+    }, this);
+    node.on(Button.EventType.CLICK, () => {
+      if (!this.isAvailable() || touch.phase === 'blocked' || this.touches.get(node) !== touch) return;
+      touch.phase = 'idle';
+      if (button.interactable && node.activeInHierarchy) action();
+    }, this);
   }
   private clearBindings(): void {
     // MK awaits parent hooks; Cocos may destruct fields before a child hook resumes.

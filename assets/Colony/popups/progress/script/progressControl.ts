@@ -22,6 +22,7 @@ export interface ProgressNavigation {
   closed(): void;
   closing?(): void;
   canClose?(): boolean;
+  canCancelRoundNavigation?(): boolean;
   cleanupFailed?(cause: unknown, retryAvailable: boolean): void;
 }
 
@@ -75,6 +76,17 @@ export class ProgressControl extends mk.MVCControlBase<ProgressModel, ColonyPopu
     const action = value;
     if (this.isClosing) return;
     if (this.busy) {
+      if (action === 'section:settings' && this.navigation.canCancelRoundNavigation?.()) {
+        const view = this._view;
+        try { await this.navigation.act(action); }
+        catch (cause) {
+          if (!this.isClosing && view.isAvailable()) {
+            this._model.feedback = cause instanceof Error ? cause.message : String(cause);
+            view.render();
+          }
+        }
+        return;
+      }
       if (action.startsWith('profile-save:') && this._view instanceof ColonySettingsView) {
         this.queuedProfileAction = action === this.activeProfileAction ? null : action;
       }
@@ -126,7 +138,7 @@ export class ProgressControl extends mk.MVCControlBase<ProgressModel, ColonyPopu
 
   private async dismiss(): Promise<void> {
     if (this.isClosing) return;
-    if (this.busy) {
+    if (this.busy && !this.navigation.canCancelRoundNavigation?.()) {
       if (this.profileSaveInFlight || this.queuedProfileAction) this.closeAfterProfileSave = true;
       return;
     }

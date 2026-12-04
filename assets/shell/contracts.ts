@@ -85,6 +85,8 @@ export type SwitchResult =
   | { readonly ok: true; readonly mode: ModeId; readonly metadataPending: boolean }
   | { readonly ok: false; readonly reason: string; readonly recoveredMode?: ModeId; readonly canContinue?: boolean };
 
+export const ANT_CONFIG_STARTUP_MESSAGE = '补给准备失败，请重新进入';
+
 /** One explicit business entry, set before scene replacement. No arbitrary service lookup. */
 export class ModuleEntryGate {
   private static entry: ModuleEntry | null = null;

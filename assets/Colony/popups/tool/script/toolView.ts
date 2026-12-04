@@ -37,10 +37,11 @@ export class ColonyToolView extends mk.MVCViewBase<ToolModel> {
     if (!panel) throw new Error('Tool panel binding is missing');
     const { page, feedback } = this._model;
     const optionCount = Math.min(4, Math.max(1, page.rows.length - 1));
-    const height = 600 + optionCount * 80;
+    const optionSpacing = 104; // 88 DU action with a 16 DU gap.
+    const height = 600 + optionCount * optionSpacing;
     const top = height / 2;
     panel.getComponent(UITransform)!.setContentSize(620, height);
-    for (const [name, y] of [['Title', top - 95], ['Close', top - 80], ['Icon', top - 210], ['Description', top - 335], ['Status', top - 450]] as const) {
+    for (const [name, y] of [['Title', top - 95], ['Close', top - 80], ['Icon', top - 210], ['Description', top - 335], ['Status', top - 453]] as const) {
       const node = panel.getChildByName(name)!;
       node.setPosition(node.position.x, y, 0);
     }
@@ -64,7 +65,8 @@ export class ColonyToolView extends mk.MVCViewBase<ToolModel> {
       const row = page.rows[index + 1];
       option.active = Boolean(row);
       if (!row) continue;
-      option.setPosition(0, top - 565 - index * 80, 0);
+      option.getComponent(UITransform)!.height = 88;
+      option.setPosition(0, top - 565 - index * optionSpacing, 0);
       option.getComponentInChildren(Label)!.string = row.button;
       this.bind(option, row.enabled, () => this.event.emit('action', row.action));
     }

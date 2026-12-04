@@ -40,8 +40,9 @@ export class ProgressPresentation {
   private pendingGm: { action: string; level: number } | null = null;
   private cancelled = false;
   private readonly accountGeneration: number;
-  private readonly toolOrigin: { page: unknown; play: ColonySceneBootstrap['play']; roundId: string | null };
+  private readonly roundOrigin: { page: unknown; play: ColonySceneBootstrap['play']; roundId: string | null };
   private toolConfirmationCommitted = false;
+  private pendingRoundNavigation: (() => boolean) | null = null;
   private readonly toolPurchaseIds = new Map<SupplyTool, string>();
   private purchaseId(tool: SupplyTool): string {
     let id = this.toolPurchaseIds.get(tool);
@@ -63,7 +64,7 @@ export class ProgressPresentation {
 
   constructor(private readonly context: ColonySceneBootstrap, private section: ProgressSection, private readonly onClosed?: () => void) {
     this.accountGeneration = context.generation;
-    this.toolOrigin = { page: context.StateMachine?.current, play: context.play, roundId: context.round?.id ?? null };
+    this.roundOrigin = { page: context.StateMachine?.current, play: context.play, roundId: context.round?.id ?? null };
     if (this.section === 'tasks') this.section = 'daily';
     if (this.section === 'tracked-object') {
       this.objectId = context.progress?.snapshot().trackedObjectId ?? '';
@@ -118,7 +119,8 @@ export class ProgressPresentation {
     let owner: ProgressControl | ToolControl | CommunityControl;
     const navigation: ProgressNavigation = {
       read: () => this.read(), act: async action => {
-        const owner = this.control;
+        if ((action === 'confirm-home' || action === 'confirm-restart') && this.control !== owner) return '';
+        const actingControl = this.control;
         const generation = this.context.generation;
         let result: string;
         try { result = await this.act(action); }
@@ -128,8 +130,8 @@ export class ProgressPresentation {
           }
           throw cause;
         }
-        if (owner && owner === this.control && this.context.progressPopup === owner
-          && (owner instanceof ToolControl ? !this.section.startsWith('tool-') : owner.viewType !== this.progressViewType())) await this.switchControl();
+        if (actingControl && actingControl === this.control && this.context.progressPopup === actingControl
+          && (actingControl instanceof ToolControl ? !this.section.startsWith('tool-') : actingControl.viewType !== this.progressViewType())) await this.switchControl();
         if (result && generation === this.context.generation && !this.context.destroyed && !this.context.ads?.hasPendingReward()) {
           this.context.toast.show(result, 'action', action);
           return '';
@@ -139,12 +141,17 @@ export class ProgressPresentation {
       readAccount: () => this.readAccount(),
       actAccount: action => this.actAccount(action),
       canClose: () => !this.context.ads?.hasPendingReward(),
+      canCancelRoundNavigation: () => this.control === owner && this.pendingRoundNavigation?.() === true,
       cleanupFailed: (cause, retryAvailable) => {
         if (retryAvailable) return;
         this.context.app.setError({ code: 'RUNTIME', message: `弹窗清理未完成且关闭入口不可用：${String(cause)}` });
         this.context.hudView?.setFeedback('弹窗清理未完成，页面保持锁定');
       },
-      closing: () => { if (this.control === owner) this.cancelled = true; },
+      closing: () => {
+        if (this.control !== owner) return;
+        this.cancelled = true;
+        this.pendingRoundNavigation = null;
+      },
       closed: () => {
         if (this.context.progressPopup !== owner) return;
         this.context.progressPopup = null;
@@ -479,8 +486,8 @@ export class ProgressPresentation {
   private toolOwner(): PlayState | null {
     const context = this.context;
     if (context.destroyed || context.navigating || context.generation !== this.accountGeneration
-      || context.StateMachine?.current !== this.toolOrigin.page || context.play !== this.toolOrigin.play
-      || (context.round?.id ?? null) !== this.toolOrigin.roundId || !this.toolOrigin.roundId
+      || context.StateMachine?.current !== this.roundOrigin.page || context.play !== this.roundOrigin.play
+      || (context.round?.id ?? null) !== this.roundOrigin.roundId || !this.roundOrigin.roundId
       || context.play?.snapshot().result !== 'PLAYING') return null;
     return PlayState.current(context);
   }
@@ -511,6 +518,40 @@ export class ProgressPresentation {
       } else if (action === 'cancel') account.cancel();
       else account.logout();
     } catch { refresh(); }
+  }
+
+  private async confirmRoundNavigation(action: 'confirm-home' | 'confirm-restart'): Promise<void> {
+    const context = this.context;
+    const owner = this.control;
+    const round = context.round;
+    if (!owner || !round || this.pendingRoundNavigation) return;
+    const result = context.play?.snapshot().result;
+    // A new confirmation may retry a failed settlement. A live confirmation expires at the result boundary.
+    if (!result || (result !== 'PLAYING' && !PlayState.current(context)?.canRetrySettlement)) return;
+    const sameRound = (): boolean => !context.destroyed && context.generation === this.accountGeneration
+      && context.StateMachine.current === this.roundOrigin.page && context.play === this.roundOrigin.play
+      && context.round === round && round.id === this.roundOrigin.roundId
+      && context.play?.snapshot().result === result
+      && (result === 'PLAYING' || PlayState.current(context)?.canRetrySettlement === true);
+    const ownConfirmation = (): boolean => sameRound() && !this.cancelled && this.section === action
+      && this.control === owner && context.progressPopup === owner && !owner.isClosing;
+    if (!ownConfirmation()) return;
+
+    this.pendingRoundNavigation = ownConfirmation;
+    try {
+      // Keep the modal in place until the incoming PlayState releases navigation.
+      if (context.navigating) await PlayState.waitForEntry(context);
+      if (this.pendingRoundNavigation !== ownConfirmation || context.navigating
+        || !ownConfirmation() || context.ads?.hasPendingReward()) return;
+      this.pendingRoundNavigation = null;
+      await this.close(sameRound);
+      if (context.navigating || !sameRound() || context.progressPopup || context.ads?.hasPendingReward()) return;
+      if (action === 'confirm-home') await PlayState.goHome(context);
+      else if (round.mode === 'daily') await PlayState.enterDaily(context);
+      else await PlayState.enterLevel(context, round.levelId);
+    } finally {
+      if (this.pendingRoundNavigation === ownConfirmation) this.pendingRoundNavigation = null;
+    }
   }
 
   private async act(action: string): Promise<string> {
@@ -580,6 +621,7 @@ export class ProgressPresentation {
     if (kind === 'section') {
       if (value === 'market') { await this.close(); await ConstructionState.open(this.context); return ''; }
       if (value === 'shop' && this.section !== 'shop') this.returnSection = this.section;
+      if (value === 'settings' && this.pendingRoundNavigation?.()) this.pendingRoundNavigation = null;
       this.section = value === 'tasks' ? 'daily' : value as ProgressSection; return '';
     }
     if (this.section === 'social') {
@@ -692,14 +734,8 @@ export class ProgressPresentation {
       await this.close();
       await PlayState.current(this.context)?.presentExtraSupply(tool);
       return '';
-    } else if (kind === 'confirm-home') {
-      await this.close(); await PlayState.goHome(this.context); return '';
-    } else if (kind === 'confirm-restart') {
-      const round = this.context.round;
-      await this.close();
-      if (round?.mode === 'daily') await PlayState.enterDaily(this.context);
-      else await PlayState.enterLevel(this.context, round?.levelId ?? this.context.play?.snapshot().level ?? 1);
-      return '';
+    } else if (kind === 'confirm-home' || kind === 'confirm-restart') {
+      await this.confirmRoundNavigation(kind); return '';
     }
     else if (kind === 'messages') p.acknowledgeMessages();
     else if (kind === 'challenge') {
@@ -734,7 +770,7 @@ export class ProgressPresentation {
     return this.social ??= new SocialPresentation(this.context.progress!, this.context.socialConfig!, this.context.leaderboardConfig!, this.context.profile ?? undefined);
   }
 
-  private async close(): Promise<void> {
+  private async close(canUnlockInput: () => boolean = () => true): Promise<void> {
     this.cancelled = true;
     const control = this.control;
     if (this.context.constructionView) this.context.constructionView.refreshSocialNotice(this.context.progress!.readSocial().unread);
@@ -751,6 +787,6 @@ export class ProgressPresentation {
     if (this.context.progressPopup !== control) return;
     this.context.progressPopup = null;
     if (this.control === control) this.control = null;
-    if (!this.section?.startsWith('confirm-tool-') || this.toolOwner()) this.context.inputLocked = false;
+    if (canUnlockInput() && (!this.section?.startsWith('confirm-tool-') || this.toolOwner())) this.context.inputLocked = false;
   }
 }

@@ -23,6 +23,7 @@ import type { ColonySoundName } from '../colonyViews';
 import { HomeState } from './homeState';
 import { mountPage } from '../pageNodes';
 import { mountCurrencyOverlay } from '../currencyOverlay';
+import { ANT_CONFIG_STARTUP_MESSAGE } from '../../../../shell/contracts';
 
 /** 启动页：加载音频、关卡目录与结算弹窗注册，完成后进入 Home。 */
 export class LoadingState implements IState<ColonySceneBootstrap> {
@@ -39,9 +40,11 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
   /** 准备启动资源；成功则切 Home，失败写入 AppModel 错误。 */
   public async boot(): Promise<void> {
     const session = this.context;
+    let loadingConfig = false;
     try {
       if (!await mountPage(session, 'loading', () => session.StateMachine.current === this)) return;
       session.loadingView!.setProgress(0.15);
+      loadingConfig = true;
       const config = await mk.asset.get('db://assets/Colony/config/leaderboard.json', JsonAsset, session.node);
       if (session.destroyed) return;
       if (!config) throw new Error('排行榜配置未加载');
@@ -54,6 +57,7 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
       if (session.destroyed) return;
       if (!difficulty) throw new Error('难度配置未加载');
       for (const [level, kind] of readLevelDifficulty(difficulty.json)) session.difficultyKinds.set(level, kind);
+      loadingConfig = false;
       session.prepareProgress();
       const preparation = this.prepareBootAssets(session);
       session.loadingView!.setProgress(0.55);
@@ -73,10 +77,10 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
       if (session.destroyed) return;
       const message = cause instanceof Error ? cause.message : String(cause);
       session.app.setError({ code: 'CONFIG', message });
-      if (session.loadingView) session.loadingView.setError(message.includes('存档') || message.startsWith('关卡JSON') ? message : '补给准备失败，请重新进入');
-      else { session.homeView!.setVisible(true); session.homeView!.setFeedback('补给准备失败，请重新进入'); }
+      if (session.loadingView) session.loadingView.setError(message.includes('存档') || message.startsWith('关卡JSON') ? message : ANT_CONFIG_STARTUP_MESSAGE);
+      else { session.homeView!.setVisible(true); session.homeView!.setFeedback(ANT_CONFIG_STARTUP_MESSAGE); }
       console.error(`[Colony] startup failed: ${message}`);
-      session.reportModuleFailure(cause);
+      session.reportModuleFailure(loadingConfig ? new Error(ANT_CONFIG_STARTUP_MESSAGE) : cause);
     } finally {
       if (session.bootPromise) session.bootPromise = null;
     }

@@ -146,18 +146,38 @@ test('slot arrival keeps a 500ms gate and pool cancellation cannot strand animat
 
 test('dynamic HUD and toolbar teardown tolerates child components already destroyed', () => {
   const cc = { Button: class {}, Label: class {}, Tween: { stopAllByTarget() {} }, view: { off() {} },
+    isValid: (object, strict) => object?.isValid === true && (!strict || !object.destroyQueued),
     _decorator: { ccclass: () => type => type, property: () => () => {} } };
   const mk = { default: { StaticViewBase: class {} } };
   const { LevelRailView } = load('../views/levelRailView', { cc });
   const rail = Object.create(LevelRailView.prototype);
-  let destroyed = 0;
+  let destroyed = 0, poolDestroyed = 0;
   Object.assign(rail, { scroll: { node: null }, viewport: { isValid: false, targetOff() { throw Error('Destroyed viewport'); } },
-    node: { destroy() { destroyed++; } }, fillState: {}, centerTimer: null, finishProgress: null });
+    node: { isValid: true, destroy() { destroyed++; this.destroyQueued = true; } },
+    cardPool: { destroy() { poolDestroyed++; } }, fillState: {}, centerTimer: null, finishProgress: null });
   const { ColonyHudView } = load('../views/hudView', { cc, mk, './levelRailView': { LevelRailView } });
   const hud = Object.create(ColonyHudView.prototype);
   Object.assign(hud, { railRequest: 0, railView: rail, speedButton: { node: null }, boundNodes: new Set() });
   assert.doesNotThrow(() => hud.onDestroy());
   assert.equal(hud.railView, null); assert.equal(destroyed, 1);
+  assert.doesNotThrow(() => rail.dispose());
+  assert.equal(destroyed, 1);
+  assert.equal(poolDestroyed, 1);
+  for (const root of [{ isValid: true, destroyQueued: true }, { isValid: false }]) {
+    const disposedByParent = Object.create(LevelRailView.prototype);
+    let finished = 0, clearedPool = 0;
+    Object.assign(disposedByParent, {
+      node: { ...root, destroy() { assert.fail('Destroyed or queued rail root was destroyed again'); } },
+      scroll: { isValid: true, destroyQueued: true, stopAutoScroll() { assert.fail('Queued scroll was accessed'); } },
+      viewport: { isValid: false, targetOff() { assert.fail('Destroyed viewport was accessed'); } },
+      cardPool: { destroy() { clearedPool++; } },
+      fillState: {}, centerTimer: null, finishProgress() { finished++; },
+    });
+    disposedByParent.dispose();
+    disposedByParent.dispose();
+    assert.equal(finished, 1);
+    assert.equal(clearedPool, 1);
+  }
   const { ColonyToolBarView } = load('../views/toolBarView', { cc, mk });
   const toolbar = Object.create(ColonyToolBarView.prototype);
   for (const key of ['trowelButton', 'slotButton', 'compassButton']) toolbar[key] = { node: null };

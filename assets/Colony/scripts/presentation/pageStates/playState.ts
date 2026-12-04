@@ -32,6 +32,19 @@ type ResultControl = ResultSuccessControl | ResultFailControl;
 
 /** 对局页：投影 ReadModel、处理输入、驱动棋盘/搬运表现与结算导航。 */
 export class PlayState implements IState<ColonySceneBootstrap> {
+  private static readonly entries = new WeakMap<ColonySceneBootstrap, Promise<void>>();
+
+  private static changeToPlay(context: ColonySceneBootstrap): Promise<void> {
+    const entry = context.StateMachine.changeState(PlayState);
+    PlayState.entries.set(context, entry);
+    return entry;
+  }
+
+  /** HUD controls can open while the incoming board is still finishing its presentation. */
+  public static async waitForEntry(context: ColonySceneBootstrap): Promise<void> {
+    await PlayState.entries.get(context);
+  }
+
   public context!: ColonySceneBootstrap;
   private board: BoardPresentation | null = null;
   private transport: TransportPresentation | null = null;
@@ -40,6 +53,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   private transportLoop: Promise<void> | null = null;
   private readonly transportTasks = new Set<Promise<void>>();
   private resultControl: ResultControl | null = null;
+  private failedSettlementRound: ColonySceneBootstrap['round'] = null;
   private pendingSelections = 0;
   private readonly waitingStacks = new Set<string>();
   private readonly hardNotice = new HardLevelNotice();
@@ -80,13 +94,16 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       context.play.reset(level);
       context.app.clearError();
       context.generation += 1;
-      entered = true; await context.StateMachine.changeState(PlayState);
+      entered = true; await PlayState.changeToPlay(context);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       context.app.setError({ code: 'INVALID_OPERATION', message });
       context.hudView?.setFeedback('保存未完成，请释放存储空间后重试');
       await HomeState.recover(context, message, entered);
-    } finally { context.navigating = false; }
+    } finally {
+      PlayState.entries.delete(context);
+      context.navigating = false;
+    }
   }
   public static async enterDaily(context: ColonySceneBootstrap): Promise<void> {
     if (!context.progress || context.destroyed || context.navigating) return;
@@ -99,9 +116,12 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     context.play = new ColonyFlowModel(createChallengeCatalog(context.round.day));
     context.generation += 1;
     context.app.clearError();
-    entered = true; await context.StateMachine.changeState(PlayState);
+    entered = true; await PlayState.changeToPlay(context);
     } catch (cause) { await HomeState.recover(context, String(cause), entered); throw cause;
-    } finally { context.navigating = false; }
+    } finally {
+      PlayState.entries.delete(context);
+      context.navigating = false;
+    }
   }
   /** 重置后返回 HomeState。 */
   public static async goHome(context: ColonySceneBootstrap): Promise<void> {
@@ -126,6 +146,10 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   /** 若当前状态机页为 Play 则返回实例。 */
   public static current(context: ColonySceneBootstrap): PlayState | null {
     return context.StateMachine.current instanceof PlayState ? context.StateMachine.current : null;
+  }
+
+  public get canRetrySettlement(): boolean {
+    return this.failedSettlementRound !== null && this.failedSettlementRound === this.context.round;
   }
 
   public get transportEvidence(): ColonyTransportEvidence {
@@ -421,10 +445,12 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         reward = PlayState.settleCurrent(session);
         if (reward?.firstClear) collection = readCollectionFeedback(session.progress.snapshot(), read.currentLevel, true, session.round.mode === 'daily');
       } catch (cause) {
+        this.failedSettlementRound = session.round;
         session.hudView!.setFeedback('保存失败，请腾出空间后从设置重新开始');
         session.app.setError({ code: 'RUNTIME', message: String(cause) });
         return;
       }
+      this.failedSettlementRound = null;
     }
     session.inputLocked = true;
     const collectedTarget = reward?.firstClear && session.round?.mode === 'main' ? themeForLevel(read.currentLevel) : null;

@@ -26,16 +26,18 @@ export class ColonyShopRow extends Component {
       || !this.actionButton || !this.actionImage || !this.actionLabel || !this.smallFrame || !this.bagFrame || !this.chestFrame) {
       throw new Error('Shop row binding is missing');
     }
+    // A vertex tint keeps disabled rows on the same sprite material as enabled rows.
+    this.actionImage.color = new Color(row.enabled ? '#FFFFFF' : '#A6ADB9');
     if (product.kind === 'tool') {
       const frame = product.tool === 'trowel' ? this.trowelFrame : this.compassFrame;
       if (!frame) throw new Error('Stored tool image binding is missing');
       this.quantityLabel.string = `库存 ${product.stock}`;
       this.nameLabel.string = row.title;
-      this.statusLabel.string = product.claimed ? '已购买，重新打开可再购' : '永久库存 · 免费次数优先';
+      if (product.claimed) this.statusLabel.string = '已购买，重新打开可再购';
+      else this.statusLabel.string = row.enabled ? '永久库存 · 免费次数优先' : '金币不足';
       this.productImage.spriteFrame = frame;
       if (this.cardImage && this.paidCardFrame) this.cardImage.spriteFrame = this.paidCardFrame;
       this.actionLabel.string = row.button;
-      this.actionImage.color = new Color(row.enabled ? '#FFFFFF' : '#CBD2DE');
       return;
     }
     this.quantityLabel.string = `${product.diamonds} 钻石`;
@@ -44,6 +46,5 @@ export class ColonyShopRow extends Component {
     this.productImage.spriteFrame = product.image === 'diamonds-small' ? this.smallFrame : product.image === 'diamonds-bag' ? this.bagFrame : this.chestFrame;
     if (this.cardImage && this.freeCardFrame && this.paidCardFrame) this.cardImage.spriteFrame = product.priceYuan === undefined ? this.freeCardFrame : this.paidCardFrame;
     this.actionLabel.string = row.button;
-    this.actionImage.color = new Color(product.priceYuan === undefined && !product.claimed ? '#FFFFFF' : '#CBD2DE');
   }
 }

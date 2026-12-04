@@ -32,11 +32,13 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
   private restingPosition: Vec3 | null = null;
   private displayWanted = false;
   private animationEpoch = 0;
+  private amountsMeasured = false;
 
   public bind(owner: Node, readWallet: () => { coins: number; diamonds: number } | null, onShop: () => void,
     coverPageProfiles?: (covered: boolean) => void): void {
     if (!this.bars || !this.coins || !this.diamonds || !this.diamondButton || !this.plusButton) throw new Error('Currency overlay bindings are missing');
     this.popupOwner = owner; this.readWallet = readWallet;
+    this.amountsMeasured = false;
     this.coverPageProfiles = coverPageProfiles ?? null;
     for (const button of [this.diamondButton, this.plusButton]) {
       button.node.targetOff(this); button.node.on(Button.EventType.CLICK, onShop, this);
@@ -131,8 +133,40 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     // The page's pair stays hidden until the foreground strip finishes retracting.
     this.coverPageProfiles?.(Boolean(this.profileStrip?.active));
     if (!this.bars.active || !wallet) return;
-    if (this.coins!.string !== String(wallet.coins)) this.coins!.string = String(wallet.coins);
-    if (this.diamonds!.string !== String(wallet.diamonds)) this.diamonds!.string = String(wallet.diamonds);
+    const coins = String(wallet.coins);
+    const diamonds = String(wallet.diamonds);
+    if (!this.amountsMeasured || this.coins!.string !== coins || this.diamonds!.string !== diamonds) {
+      this.coins!.string = coins;
+      this.diamonds!.string = diamonds;
+      this.fitAmounts();
+      this.amountsMeasured = true;
+    }
+  }
+
+  private fitAmounts(): void {
+    const coins = this.coins!;
+    const diamonds = this.diamonds!;
+    const coinCapsule = coins.node?.parent;
+    const diamondCapsule = diamonds.node?.parent;
+    if (!coinCapsule || !diamondCapsule) return;
+    for (const label of [coins, diamonds]) {
+      label.overflow = Label.Overflow.NONE;
+      label.updateRenderData(true);
+    }
+    const coinSlot = Math.max(195, coins.node.getComponent(UITransform)!.width);
+    const diamondSlot = Math.max(195, diamonds.node.getComponent(UITransform)!.width);
+    const coinWidth = coinSlot + 118;
+    const diamondWidth = diamondSlot + 189;
+    const capsuleGap = 28;
+    coinCapsule.getComponent(UITransform)!.width = coinWidth;
+    diamondCapsule.getComponent(UITransform)!.width = diamondWidth;
+    coinCapsule.setPosition(-(diamondWidth + capsuleGap) / 2, 0);
+    diamondCapsule.setPosition((coinWidth + capsuleGap) / 2, 0);
+    coinCapsule.getChildByName('WalletCoinIcon')!.setPosition(-coinWidth / 2 + 46, 3);
+    diamondCapsule.getChildByName('WalletDiamondIcon')!.setPosition(-diamondWidth / 2 + 46, 3);
+    coins.node.setPosition(-coinWidth / 2 + 96 + coinSlot / 2, 0);
+    diamonds.node.setPosition(-diamondWidth / 2 + 104 + diamondSlot / 2, 0);
+    this.plusButton!.node.setPosition(diamondWidth / 2 - 43, 0);
   }
 
   protected onDestroy(): void {

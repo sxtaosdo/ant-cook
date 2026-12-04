@@ -28,8 +28,21 @@ export class ColonyCommunityView extends ColonyPopupView {
     if (!this.panel || !this.contentRoot || !this.leaderboardTab || !this.socialTab || !this.closeButton
       || !this.loadingRoot || !this.loadingLabel || !this.retryButton || !this.feedbackLabel) throw new Error('Community shell binding is missing');
     this.panel.height = Math.min(1200, view.getVisibleSize().height - 100);
-    this.contentRoot.getComponent(Widget)!.updateAlignment();
-    this.loadingRoot.getComponent(Widget)!.updateAlignment();
+    for (const [tab, center] of [[this.leaderboardTab, -112], [this.socialTab, 112]] as const) {
+      tab.getComponent(UITransform)!.setContentSize(200, 88);
+      const widget = tab.getComponent(Widget)!;
+      widget.horizontalCenter = center;
+      widget.updateAlignment();
+    }
+    const closeWidget = this.closeButton.getComponent(Widget)!;
+    closeWidget.right = 24;
+    closeWidget.top = 24;
+    closeWidget.updateAlignment();
+    for (const content of [this.contentRoot, this.loadingRoot]) {
+      const widget = content.getComponent(Widget)!;
+      widget.top = 148;
+      widget.updateAlignment();
+    }
     const social = this._model.page.layout === 'social';
     this.leaderboardTab.getComponent(Sprite)!.color = new Color(social ? '#FFF9EB' : '#FFE2A7');
     this.socialTab.getComponent(Sprite)!.color = new Color(social ? '#FFE2A7' : '#FFF9EB');

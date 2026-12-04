@@ -7,6 +7,7 @@ import {
   input,
   Input,
   instantiate,
+  isValid,
   Mask,
   math,
   Node,
@@ -21,6 +22,10 @@ import { VScrollViewItem } from './VScrollViewItem';
 import mk from 'mk';
 
 const { ccclass, property, menu } = _decorator;
+
+function destroyValidNode(node: Node | null): void {
+  if (node && isValid(node, true)) node.destroy();
+}
 
 class InternalNodePool {
   private pools: Map<number, Node[]> = new Map();
@@ -81,7 +86,7 @@ class InternalNodePool {
 
   clear() {
     this.pools.forEach(pool => {
-      pool.forEach(node => node.destroy());
+      pool.forEach(destroyValidNode);
       pool.length = 0;
     });
     this.pools.clear();
@@ -647,6 +652,7 @@ export class VirtualScrollView extends Component {
   // 等大小模式下，从 content 子节点获取的模板节点
   private _templateNode: Node | null = null;
   private _isStarted: boolean = false;
+  private _cleanupDone = false;
   private _pendingStartOperations: Array<() => void> = [];
   private _edgeVisibleIndices: Set<number> = new Set();
   private _fullyVisibleIndices: Set<number> = new Set();
@@ -940,6 +946,8 @@ export class VirtualScrollView extends Component {
   }
 
   onDestroy() {
+    if (this._cleanupDone) return;
+    this._cleanupDone = true;
     this._fixedNodePool?.destroy();
     this._fixedNodePool = null;
     this._pendingStartOperations.length = 0;
@@ -958,23 +966,12 @@ export class VirtualScrollView extends Component {
       this._nodePool = null;
     }
 
-    // 销毁模板节点
-    if (this._templateNode) {
-      this._templateNode.destroy();
-      this._templateNode = null;
-    }
-
-    if (this.itemNode) {
-      this.itemNode.destroy();
-      this.itemNode = null;
-    }
-
-    if (this.itemNodes) {
-      for (let i = this.itemNodes.length - 1; i >= 0; i--) {
-        this.itemNodes[i].destroy();
-        this.itemNodes.splice(i, 1);
-      }
-    }
+    destroyValidNode(this._templateNode);
+    this._templateNode = null;
+    destroyValidNode(this.itemNode);
+    this.itemNode = null;
+    this.itemNodes?.forEach(destroyValidNode);
+    if (this.itemNodes) this.itemNodes.length = 0;
   }
 
   private _bindTouch() {
@@ -1112,7 +1109,7 @@ export class VirtualScrollView extends Component {
     this._fixedNodePool = new mk.ObjectPool.Sync<Node>({
       createFunc: () => instantiate(item_pre),
       minHoldNum: 0, maxHoldNum: 0, initFillNum: 0,
-      clearFunc: nodes => { for (const node of nodes) if (node.isValid) node.destroy(); },
+      clearFunc: nodes => { nodes.forEach(destroyValidNode); },
     });
     for (let i = 0; i < this._slots; i++) {
       const n = this._fixedNodePool.get();

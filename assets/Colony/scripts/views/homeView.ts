@@ -1,4 +1,4 @@
-import { _decorator, Button, Label } from 'cc';
+import { _decorator, Button, Label, UITransform } from 'cc';
 import mk from 'mk';
 import type { PlayerProgress } from '../application/playerProgress';
 import { StageTargetSelector } from '../application/stageTargetSelector';
@@ -30,6 +30,22 @@ export class ColonyHomeView extends mk.StaticViewBase {
 
   protected onLoad(): void {
     this.requireStartButton();
+    if (this.stageTargetButton && this.stageTargetLabel && this.trackedObjectButton && this.trackedObjectLabel) {
+      const links = [
+        { button: this.stageTargetButton, label: this.stageTargetLabel, y: 378 },
+        { button: this.trackedObjectButton, label: this.trackedObjectLabel, y: 270 },
+      ];
+      for (const { button, label, y } of links) {
+        button.node.getComponent(UITransform)!.setContentSize(660, 88);
+        button.node.setPosition(0, y);
+        label.node.getComponent(UITransform)!.setContentSize(612, 72);
+        label.fontSize = 28;
+        label.lineHeight = 36;
+        label.enableWrapText = true;
+        label.overflow = Label.Overflow.CLAMP;
+      }
+      this.node.getChildByName('HomeTitleLabel')?.setPosition(0, 166);
+    }
   }
 
   /** 绑定开始按钮回调。 */

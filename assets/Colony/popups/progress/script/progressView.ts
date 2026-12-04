@@ -40,27 +40,27 @@ export class ColonyProgressView extends ColonyPopupView {
     secondaryAction.spriteFrame = this.primaryActionFrame;
     const hasSummary = Boolean(page.summary);
     const hasTabs = Boolean(page.activeTab);
-    const height = (hasSummary ? 410 : 350) + 640 + (hasTabs ? 110 : 0);
+    const height = (hasSummary ? 410 : 350) + 640 + (hasTabs ? 158 : 0);
     panel.getComponent(UITransform)!.setContentSize(698, height);
     const place = (name: string, x: number, y: number): void => {
       panel.getChildByName(name)!.setPosition(x, y, 0);
     };
     place('Title', 0, height / 2 - 145);
-    place('Summary', 0, height / 2 - (hasTabs ? 295 : 215));
+    place('Summary', 0, height / 2 - (hasTabs ? 340 : 215));
     place('Close', 230, height / 2 - 130);
     place('Back', -230, height / 2 - 130);
     panel.getChildByName('Back')!.active = page.showBack !== false;
     const tabs = panel.getChildByName('Tabs')!;
     tabs.active = hasTabs;
     if (hasTabs) {
-      tabs.setPosition(0, height / 2 - 220, 0);
+      tabs.setPosition(0, height / 2 - 240, 0);
       this.selectedTabFrame ??= tabs.getChildByName('TabMarket')!.getComponent(Sprite)!.spriteFrame;
       this.normalTabFrame ??= tabs.getChildByName('TabThemes')!.getComponent(Sprite)!.spriteFrame;
       for (const [name, section, label] of [['TabMarket', 'themes', '收集'], ['TabThemes', 'task-achievements', '成就'], ['TabDaily', 'daily', '每日']] as const) {
         const tab = tabs.getChildByName(name)!;
         const selected = page.activeTab === section;
         tab.setPosition(section === 'themes' ? -170 : section === 'daily' ? 170 : 0, 0, 0);
-        tab.getComponent(UITransform)!.setContentSize(156, 56);
+        tab.getComponent(UITransform)!.setContentSize(152, 88);
         tab.getComponent(Sprite)!.spriteFrame = selected ? this.selectedTabFrame : this.normalTabFrame;
         const text = tab.getChildByName('Text')!;
         text.getComponent(UITransform)!.setContentSize(140, 44);
@@ -81,16 +81,18 @@ export class ColonyProgressView extends ColonyPopupView {
     panel.getChildByName('Feedback')!.getComponent(Label)!.string = feedback;
     for (const name of ['Row0', 'Row1']) panel.getChildByName(name)!.active = false;
     const template = panel.getChildByName('Row0')!;
+    // The object-detail projection identifies this page with this title suffix.
+    const isObjectDetail = page.title.endsWith(' · 对象详情');
     list.node.getComponent(UITransform)!.setContentSize(560, page.layout === 'gm' ? 540 : 640);
     if (page.rows[0]) {
-      this.renderRow(template, page.rows[0]);
+      this.renderRow(template, page.rows[0], isObjectDetail);
     }
-    list.node.setPosition(0, height / 2 - (hasSummary ? hasTabs ? 350 : 270 : hasTabs ? 290 : 210), 0);
+    list.node.setPosition(0, height / 2 - (hasSummary ? hasTabs ? 398 : 270 : hasTabs ? 322 : 210), 0);
     if (selector?.active) {
       selector.setPosition(0, height / 2 - 295, 0);
       list.node.setPosition(0, height / 2 - 355, 0);
     }
-    list.renderItemFn = (card, index) => this.renderRow(card, this._model.page.rows[index]!);
+    list.renderItemFn = (card, index) => this.renderRow(card, page.rows[index]!, isObjectDetail);
     list.refreshList(page.rows.length);
     if (this.listTitle !== page.title) list.scrollToTop(false);
     this.listTitle = page.title;
@@ -98,7 +100,7 @@ export class ColonyProgressView extends ColonyPopupView {
     this.bind(panel.getChildByName('Back')!, true, () => this.event.emit('action', 'back'));
   }
 
-  private renderRow(card: Node, row: ProgressRow): void {
+  private renderRow(card: Node, row: ProgressRow, isObjectDetail: boolean): void {
     const revision = this.revision;
     this.renderedRows.set(card, row);
     card.getComponent(UITransform)!.setContentSize(500, 224);
@@ -108,17 +110,27 @@ export class ColonyProgressView extends ColonyPopupView {
     title.active = true;
     detail.active = true;
     const hasIcon = Boolean(row.itemId) || row.stage !== undefined;
-    title.setPosition(hasIcon ? -35 : -85, 70, 0);
-    detail.setPosition(hasIcon ? -35 : -85, -8, 0);
-    title.getComponent(UITransform)!.setContentSize(hasIcon ? 230 : 280, 34);
-    detail.getComponent(UITransform)!.setContentSize(hasIcon ? 230 : 280, 112);
-    title.getComponent(Label)!.fontSize = 26;
-    title.getComponent(Label)!.horizontalAlign = Label.HorizontalAlign.LEFT;
-    detail.getComponent(Label)!.fontSize = 20;
-    detail.getComponent(Label)!.lineHeight = 26;
-    detail.getComponent(Label)!.horizontalAlign = Label.HorizontalAlign.LEFT;
-    title.getComponent(Label)!.string = row.title;
-    detail.getComponent(Label)!.string = row.detail;
+    const left = hasIcon ? (isObjectDetail ? -122 : -145) : -226;
+    const right = row.button ? 82 : 226;
+    const center = (left + right) / 2;
+    title.setPosition(center, 52, 0);
+    detail.setPosition(center, -43, 0);
+    title.getComponent(UITransform)!.setContentSize(right - left, 72);
+    detail.getComponent(UITransform)!.setContentSize(right - left, 108);
+    const heading = title.getComponent(Label)!;
+    heading.fontSize = 28;
+    heading.lineHeight = 36;
+    heading.horizontalAlign = Label.HorizontalAlign.LEFT;
+    heading.verticalAlign = Label.VerticalAlign.TOP;
+    heading.overflow = Label.Overflow.CLAMP;
+    heading.string = row.title;
+    const body = detail.getComponent(Label)!;
+    body.fontSize = 28;
+    body.lineHeight = 36;
+    body.horizontalAlign = Label.HorizontalAlign.LEFT;
+    body.verticalAlign = Label.VerticalAlign.TOP;
+    body.overflow = Label.Overflow.CLAMP;
+    body.string = row.detail;
     const basket = card.getChildByName('Basket');
     if (basket) basket.active = false;
     const produceItems = row.basketItems?.filter(item => item.kind === 'produce');
@@ -128,23 +140,31 @@ export class ColonyProgressView extends ColonyPopupView {
       const item = produceItems?.[i];
       icon.active = Boolean(item);
       if (!item) continue;
+      icon.setPosition(-165 + i * 110, -42, 0);
+      icon.getComponent(UITransform)!.setContentSize(48, 48);
       const sprite = icon.getComponent(Sprite)!;
       sprite.spriteFrame = null;
       sprite.grayscale = item.count === 0;
-      icon.getChildByName('Count')!.getComponent(Label)!.string = `${item.count}/${item.target}`;
+      const count = icon.getChildByName('Count')!.getComponent(Label)!;
+      count.node.setPosition(0, -40, 0);
+      count.fontSize = 24;
+      count.lineHeight = 32;
+      count.string = `${item.count}/${item.target}`;
       void mk.asset.get(`db://${item.iconPath}`, SpriteFrame, this.node)
         .then(frame => { if (revision === this.revision && this.isAvailable() && frame && icon.isValid && this.renderedRows.get(card) === row) sprite.spriteFrame = frame; })
         .catch(cause => { if (revision === this.revision && this.isAvailable()) console.error('Failed to load basket icon', cause); });
     }
     if (row.basketItems) {
-      title.setPosition(-35, 86, 0);
-      detail.setPosition(-35, 49, 0);
-      title.getComponent(UITransform)!.setContentSize(230, 34);
-      detail.getComponent(UITransform)!.setContentSize(230, 64);
+      title.setPosition(-24, 69, 0);
+      detail.setPosition(-24, 17, 0);
+      title.getComponent(UITransform)!.setContentSize(212, 36);
+      detail.getComponent(UITransform)!.setContentSize(212, 64);
+      body.fontSize = 24;
+      body.lineHeight = 32;
     }
     const produce = card.getChildByName('ProduceIcon');
     if (produce) {
-      produce.setPosition(-205, row.basketItems ? 53 : -15, 0);
+      produce.setPosition(isObjectDetail || row.basketItems ? -182 : -205, row.basketItems ? 42 : -15, 0);
       produce.active = Boolean(row.itemId);
       produce.getComponent(Sprite)!.grayscale = row.count === 0;
       if (row.itemId) {
@@ -188,14 +208,21 @@ export class ColonyProgressView extends ColonyPopupView {
     }
     const button = card.getChildByName('Action')!;
     button.active = Boolean(row.button);
-    button.getComponent(Sprite)!.spriteFrame = this.primaryActionFrame;
-    button.setPosition(170, row.basketItems ? 76 : 0, 0);
-    button.getComponent(UITransform)!.setContentSize(128, 56);
-    button.getChildByName('Text')!.getComponent(UITransform)!.setContentSize(112, 46);
+    const actionSprite = button.getComponent(Sprite)!;
+    actionSprite.spriteFrame = this.primaryActionFrame;
+    actionSprite.grayscale = !row.enabled;
+    button.setPosition(166, row.basketItems ? 44 : 0, 0);
+    button.getComponent(UITransform)!.setContentSize(120, 88);
+    const actionText = button.getChildByName('Text')!;
+    actionText.getComponent(UITransform)!.setContentSize(120, 72);
+    const actionLabel = actionText.getComponent(Label)!;
+    actionLabel.fontSize = 28;
+    actionLabel.lineHeight = 36;
+    actionLabel.overflow = Label.Overflow.CLAMP;
+    actionLabel.string = row.button;
     this.bind(button, row.enabled, () => {
       const action = row.action === 'gm:level' ? `${row.action}:${this.panel!.getChildByName('GmLevelSelector')!.getComponent(EditBox)!.string}` : row.action;
       this.event.emit('action', action);
     });
-    button.getChildByName('Text')!.getComponent(Label)!.string = row.button;
   }
 }

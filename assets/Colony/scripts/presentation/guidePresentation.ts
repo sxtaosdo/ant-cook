@@ -63,8 +63,8 @@ export class GuidePresentation {
         view.show(state.segment, texts[state.segment]!, descriptions[state.segment]!, target, shape, p.canAdvanceGuide(this.receipt()), advance, skip);
         view.schedule(() => {
           if (!current() || this.active !== owner) return;
+          view.next!.interactable = p.canAdvanceGuide(this.receipt());
           view.refreshHole(target, shape);
-          const eligible = p.canAdvanceGuide(this.receipt()); view.next!.interactable = eligible;
         }, 0.25);
       };
       owner.running = manager.run(); await owner.running;

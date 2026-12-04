@@ -225,7 +225,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 292,
+      "y": 304,
       "z": 0
     },
     "_lrot": {
@@ -266,7 +266,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 660,
-      "height": 66
+      "height": 76
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -304,10 +304,10 @@
     "_string": "金币 0 · 建设星 0",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 24,
-    "_fontSize": 19,
+    "_actualFontSize": 29,
+    "_fontSize": 28,
     "_fontFamily": "Arial",
-    "_lineHeight": 29,
+    "_lineHeight": 36,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -393,7 +393,7 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 310,
+      "x": 306,
       "y": 410,
       "z": 0
     },
@@ -890,7 +890,7 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -310,
+      "x": -306,
       "y": 410,
       "z": 0
     },
@@ -1419,7 +1419,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 660,
-      "height": 62
+      "height": 64
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1457,10 +1457,10 @@
     "_string": "",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 23,
-    "_fontSize": 22,
+    "_actualFontSize": 25,
+    "_fontSize": 24,
     "_fontFamily": "Arial",
-    "_lineHeight": 28,
+    "_lineHeight": 32,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -2132,9 +2132,9 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 37,
-    "_fontSize": 39,
+    "_fontSize": 36,
     "_fontFamily": "Arial",
-    "_lineHeight": 42,
+    "_lineHeight": 44,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,

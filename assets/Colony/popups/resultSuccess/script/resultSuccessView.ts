@@ -43,18 +43,17 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
       throw new Error('Result Prefab is missing required editor bindings');
     }
     this.titleLabel.string = this._model.daily ? '每日挑战完成' : `第 ${this._model.level} 关收集完成`;
-    this.refreshReward();
-    const collection = this.node.getChildByName('ResultPanel')!.getChildByName('Collection')!;
+    const panel = this.node.getChildByName('ResultPanel')!;
+    const collection = panel.getChildByName('Collection')!;
     collection.active = Boolean(this._model.collection);
-    this.node.getChildByName('ResultPanel')!.getComponent(UITransform)!.setContentSize(560, collection.active ? 660 : 512);
     const titleWidget = this.titleLabel.node.getComponent(Widget)!;
     titleWidget.verticalCenter = collection.active ? 220 : 150;
     titleWidget.updateAlignment();
-    this.node.getChildByName('ResultPanel')!.getChildByName('ResultBadge')!.setPosition(0, collection.active ? 310 : 240, 0);
+    panel.getChildByName('ResultBadge')!.setPosition(0, collection.active ? 310 : 240, 0);
     const detailWidget = this.detailLabel.node.getComponent(Widget)!;
     detailWidget.verticalCenter = collection.active ? 15 : 55;
     detailWidget.updateAlignment();
-    this.detailLabel.node.getComponent(UITransform)!.setContentSize(520, collection.active ? 70 : 100);
+    this.detailLabel.node.getComponent(UITransform)!.setContentSize(512, collection.active ? 70 : 108);
     if (this._model.collection) {
       const item = this._model.collection;
       collection.getChildByName('Name')!.getComponent(Label)!.string = `${item.name} ${item.count}/${item.target}`;
@@ -67,13 +66,34 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     if (homeLabel) homeLabel.string = this._model.daily || this._model.firstBuild ? '回首页' : '查看摊位';
     this.bind(this.primaryButton.node, 'primary');
     this.bind(this.homeButton.node, 'home');
-    const ad = this.node.getChildByName('ResultPanel')?.getChildByName('RewardAd');
+    const ad = panel.getChildByName('RewardAd');
     if (ad) this.bind(ad, 'ad');
+    this.refreshReward();
   }
 
   public refreshReward(): void {
     if (this.detailLabel) this.detailLabel.string = `已搬运 ${this._model.transported} 块物品\n${this._model.rewardText}${!this._model.daily && !this._model.hasNextLevel ? '\n本期收集完成' : ''}`;
-    const ad = this.node.getChildByName('ResultPanel')?.getChildByName('RewardAd');
+    const panel = this.node.getChildByName('ResultPanel');
+    const ad = panel?.getChildByName('RewardAd');
+    if (panel && this.primaryButton && this.homeButton) {
+      const hasCollection = Boolean(this._model.collection);
+      const primaryY = hasCollection ? -88 : -68;
+      const homeY = primaryY - 104;
+      const adY = (this.homeButton.node.active ? homeY : primaryY) - 104;
+      const normalHeight = hasCollection ? 660 : 512;
+      panel.getComponent(UITransform)!.height = ad && this._model.adAvailable
+        ? Math.max(normalHeight, 2 * (68 - adY)) : normalHeight;
+      for (const [button, center] of [[this.primaryButton, primaryY], [this.homeButton, homeY]] as const) {
+        button.node.getComponent(UITransform)!.height = 88;
+        const widget = button.node.getComponent(Widget)!;
+        widget.verticalCenter = center;
+        widget.updateAlignment();
+      }
+      if (ad) {
+        ad.getComponent(UITransform)!.height = 88;
+        ad.setPosition(0, adY);
+      }
+    }
     if (ad) {
       ad.active = this._model.adAvailable;
       ad.getComponent(Button)!.interactable = this._model.adAvailable;

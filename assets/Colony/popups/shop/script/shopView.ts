@@ -1,4 +1,4 @@
-import { _decorator, Label, Node } from 'cc';
+import { _decorator, Label, Node, UITransform } from 'cc';
 import { ColonyPopupView } from '../../progress/script/popupView';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import { ColonyShopRow } from './shopRow';
@@ -31,7 +31,31 @@ export class ColonyShopView extends ColonyPopupView {
       if (revision !== this.revision || !this.isAvailable()) return;
       const card = node.getComponent(ColonyShopRow), row = rows[index];
       if (!card || !row) throw new Error('Shop list row is missing');
-      card.render(row); this.bind(card.actionButton!, row.enabled, () => this.event.emit('action', row.action));
+      card.render(row);
+      const action = card.actionButton!;
+      const bounds = action.getComponent(UITransform);
+      if (bounds) {
+        bounds.height = 88;
+        action.setPosition(85, -73);
+        const labels = [
+          { label: card.nameLabel, y: 99, fontSize: 28, lineHeight: 36 },
+          { label: card.quantityLabel, y: 55, fontSize: 24, lineHeight: 32 },
+          { label: card.statusLabel, y: 13, fontSize: 24, lineHeight: 32 },
+        ];
+        for (const { label, y, fontSize, lineHeight } of labels) {
+          if (!label) continue;
+          label.node.setPosition(85, y);
+          label.node.getComponent(UITransform)!.setContentSize(340, lineHeight);
+          label.fontSize = fontSize;
+          label.lineHeight = lineHeight;
+          label.overflow = Label.Overflow.CLAMP;
+        }
+        if (card.actionLabel) {
+          card.actionLabel.fontSize = 28;
+          card.actionLabel.lineHeight = 36;
+        }
+      }
+      this.bind(action, row.enabled, () => this.event.emit('action', row.action));
     };
     this.list.refreshList(page.rows.length);
     if (this.listTitle !== page.title) this.list.scrollToTop(false);

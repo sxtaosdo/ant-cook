@@ -1,6 +1,7 @@
-import { _decorator, Button, Component, Label, Mask, Node, Vec3, view } from 'cc';
+import { _decorator, Button, Color, Component, HorizontalTextAlignment, Label, Mask, Node, UITransform, Vec3, VerticalTextAlignment, Widget, view } from 'cc';
 import { ColonyGuideStep } from './guideStep';
 const { ccclass, property } = _decorator;
+const advanceDisabledLabels = ['继续 · 待搬运', '继续 · 待首通', '继续 · 待关注', '继续 · 待共同关注'] as const;
 @ccclass('ColonyGuideView')
 export class ColonyGuideView extends Component {
   @property(Label) public title: Label | null = null;
@@ -11,6 +12,7 @@ export class ColonyGuideView extends Component {
   @property(Mask) public shade: Mask | null = null;
   @property(Node) public anchor: Node | null = null;
   @property(Vec3) public maskOrigin = new Vec3();
+  private advanceDisabledLabel = '暂不可继续';
   private stepList: ColonyGuideStep[] | null = null;
   public get steps(): ColonyGuideStep[] { return this.stepList ??= this.getComponentsInChildren(ColonyGuideStep).sort((a, b) => a.stepNum - b.stepNum); }
   public validate(): void {
@@ -18,14 +20,70 @@ export class ColonyGuideView extends Component {
   }
   public show(segment: number, text: string, body: string, target: Node, shape: number, canAdvance: boolean, advance: () => void, skip: () => void): void {
     this.validate(); this.stop();
+    this.layoutPanel();
     this.title!.string = `${segment + 1}/4 · ${text}`; this.detail!.string = body; this.feedback!.string = '';
-    this.next!.interactable = canAdvance;
+    const next = this.next!;
+    next.target = next.node;
+    next.normalColor = new Color(225, 201, 145);
+    next.hoverColor = next.normalColor.clone();
+    next.pressedColor = new Color(193, 154, 91);
+    next.disabledColor = new Color(170, 181, 192);
+    next.transition = Button.Transition.COLOR;
+    this.advanceDisabledLabel = advanceDisabledLabels[segment] ?? '暂不可继续';
+    next.interactable = canAdvance;
     this.next!.node.on(Button.EventType.CLICK, advance, this); this.skip!.node.on(Button.EventType.CLICK, skip, this);
     const polygon = this.steps[shape]!.polygon!;
     polygon.mask = this.shade!; polygon.enabled = true; this.refreshHole(target, shape);
   }
+  private refreshAdvanceLabel(): void {
+    const next = this.next!;
+    const label = next.node.getComponentInChildren(Label)!;
+    label.string = next.interactable ? '继续' : this.advanceDisabledLabel;
+  }
+  private layoutPanel(): void {
+    const panel = this.title!.node.parent!;
+    const panelWidth = 702;
+    // Inset the text past the ornamental rim of the panel sprite.
+    const textWidth = panelWidth - 112;
+    panel.getComponent(UITransform)!.setContentSize(panelWidth, 328);
+    const alignment = panel.getComponent(Widget)!;
+    alignment.bottom = 24;
+    alignment.updateAlignment();
+
+    const title = this.title!;
+    title.fontSize = 36;
+    title.lineHeight = 44;
+    title.node.getComponent(UITransform)!.setContentSize(textWidth, 44);
+    title.node.setPosition(0, 134);
+
+    const detail = this.detail!;
+    detail.fontSize = 28;
+    detail.lineHeight = 36;
+    detail.horizontalAlign = HorizontalTextAlignment.LEFT;
+    detail.verticalAlign = VerticalTextAlignment.TOP;
+    detail.node.getComponent(UITransform)!.setContentSize(textWidth, 72);
+    detail.node.setPosition(0, 40);
+
+    const feedback = this.feedback!;
+    feedback.fontSize = 24;
+    feedback.lineHeight = 32;
+    feedback.node.getComponent(UITransform)!.setContentSize(textWidth, 32);
+    feedback.node.setPosition(0, -28);
+
+    for (const button of [this.skip!, this.next!]) {
+      button.node.getComponent(UITransform)!.setContentSize(240, 88);
+      button.node.setPosition(button.node.position.x, -96);
+      const label = button.node.getComponentInChildren(Label)!;
+      label.fontSize = 28;
+      label.lineHeight = 36;
+    }
+    const advanceLabel = this.next!.node.getComponentInChildren(Label)!;
+    advanceLabel.overflow = Label.Overflow.NONE;
+    advanceLabel.enableWrapText = false;
+  }
   public refreshHole(target: Node, shape: number): void {
     if (!target.isValid || !this.node.activeInHierarchy) return;
+    this.refreshAdvanceLabel();
     this.anchor!.setWorldPosition(target.worldPosition);
     const visible = view.getVisibleSize(), polygon = this.steps[shape]!.polygon!;
     // Compensate this fork's design-centre offset as well as the authored origin.

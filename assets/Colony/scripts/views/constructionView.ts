@@ -28,7 +28,10 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     this.text(header, 'Title', model.title);
     this.text(header, 'Stars', `已收集 ${model.items.reduce((sum, item) => sum + item.count, 0)}/12 件`);
     this.button(header.getChildByName('Home')!, 'home', true);
-    const social = header.getChildByName('Social')!; social.active = model.socialAvailable;
+    const social = header.getChildByName('Social')!;
+    social.active = model.socialAvailable;
+    social.getComponent(UITransform)!.height = 88;
+    social.setPosition(social.position.x, -104);
     this.button(social, 'social', model.socialAvailable); this.refreshSocialNotice(model.socialUnread);
     const display = this.child('Street');
     const tropical = display.getChildByName('TropicalFruit')!;

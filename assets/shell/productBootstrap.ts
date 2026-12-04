@@ -4,7 +4,7 @@ import { LoginFacade } from 'db://shidai3/auth/index';
 import { TelemetryClient, LocalRecordingAdapter } from 'db://shidai3/observability/index';
 import mk from 'mk';
 import { BUILD_MODES } from './buildModes';
-import { ModuleEntryGate, UNAVAILABLE_ACCOUNT, type ModuleEntry, type ProductAccountAction, type ProductAccountPort, type ModeId, type SceneDriver, type EntrySource } from './contracts';
+import { ANT_CONFIG_STARTUP_MESSAGE, ModuleEntryGate, UNAVAILABLE_ACCOUNT, type ModuleEntry, type ProductAccountAction, type ProductAccountPort, type ModeId, type SceneDriver, type EntrySource } from './contracts';
 import { ShellPromotion } from './promotion';
 import { SwitchCoordinator } from './switchCoordinator';
 import { ProductNavigationView } from './productNavigationView';
@@ -119,6 +119,11 @@ export class ProductBootstrap extends Component {
       await this.StateMachine.changeState(result.ok || (!result.ok && (result.recoveredMode || result.canContinue)) ? ShellRunningState : ShellRecoverState);
       this.recordSessionReady();
       if (!result.ok) {
+        if (mode === 'ant' && this.StateMachine.is(ShellRecoverState) && result.reason === ANT_CONFIG_STARTUP_MESSAGE) {
+          this.setStatus(ANT_CONFIG_STARTUP_MESSAGE);
+          this.revealNavigation();
+          return;
+        }
         const reasons: Record<string, string> = { playing: '当前关卡进行中，完成后可切换', adShowing: '广告播放中，请结束后再试', rewardPending: '奖励处理中，请稍候', saveFailed: '存档尚未保存，请重试保存' };
         const message = reasons[result.reason] ?? (this.coordinator.cleanupBlockedMode ? '玩法清理未完成，请重试清理' : result.canContinue || result.recoveredMode ? '目标玩法暂未准备好，稍后可重试' : '保存或页面恢复未完成，请重试');
         this.setStatus(`${result.canContinue || result.recoveredMode ? '可继续当前玩法' : '玩法尚未就绪'}；${message}`); this.revealNavigation();

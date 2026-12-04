@@ -1,4 +1,4 @@
-import { _decorator, Label, Node } from 'cc';
+import { _decorator, Label, Node, UITransform } from 'cc';
 import { ColonyPopupView } from '../../progress/script/popupView';
 
 const { ccclass, property } = _decorator;
@@ -29,6 +29,34 @@ export class ColonyConfirmView extends ColonyPopupView {
     this.noticeLabel.string = feedback;
     this.confirmLabel.string = confirm.button;
     this.cancelLabel.string = cancel.button;
+    const measure = (label: Label, font: number, lineHeight: number): number => {
+      label.fontSize = font;
+      label.lineHeight = lineHeight;
+      label.enableWrapText = true;
+      label.overflow = Label.Overflow.RESIZE_HEIGHT;
+      const bounds = label.node.getComponent(UITransform)!;
+      bounds.width = 496;
+      label.updateRenderData(true);
+      return Math.max(lineHeight, bounds.height);
+    };
+    const detailHeight = measure(this.detailLabel, 28, 36);
+    const feedbackHeight = feedback ? measure(this.noticeLabel, 24, 32) : 0;
+    const feedbackGap = feedbackHeight ? 20 : 0;
+    // Reserve the wrapped text, a 24 DU action gap, and 56 DU below the action row.
+    const panelHeight = Math.max(560, 394 + detailHeight + feedbackGap + feedbackHeight);
+    const top = panelHeight / 2;
+    const detailTop = top - 226;
+    this.panel.getComponent(UITransform)!.height = panelHeight;
+    this.titleLabel.node.setPosition(0, top - 140);
+    this.headingLabel.node.setPosition(0, top - 200);
+    this.closeButton.setPosition(this.closeButton.position.x, top - 75);
+    this.detailLabel.node.setPosition(0, detailTop - detailHeight / 2);
+    if (feedbackHeight) this.noticeLabel.node.setPosition(0, detailTop - detailHeight - feedbackGap - feedbackHeight / 2);
+    for (const button of [this.confirmButton, this.cancelButton]) {
+      const transform = button.getComponent(UITransform)!;
+      transform.setContentSize(transform.width, 88);
+      button.setPosition(button.position.x, -top + 100, button.position.z);
+    }
     this.bind(this.closeButton, true, () => this.event.emit('close'));
     this.bind(this.confirmButton, confirm.enabled, () => this.event.emit('action', confirm.action));
     this.bind(this.cancelButton, cancel.enabled, () => this.event.emit('action', cancel.action));

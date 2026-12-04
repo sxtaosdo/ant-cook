@@ -1,4 +1,4 @@
-import { Color, Graphics, Label, Node, ScrollView, Sprite, tween, Tween, UIOpacity, UITransform, Vec2, Vec3 } from 'cc';
+import { Color, Graphics, isValid, Label, Node, ScrollView, Sprite, tween, Tween, UIOpacity, UITransform, Vec2, Vec3 } from 'cc';
 import mk from 'mk';
 
 const THEMES = ['tropical-fruit', 'tropical-vegetable', 'orchard-fruit', 'root-vegetable', 'leafy-vegetable'] as const;
@@ -270,14 +270,15 @@ export class LevelRailView {
   }
 
   public dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
     this.stopProgress();
     this.cancelReturn();
-    if (this.scroll.isValid) this.scroll.stopAutoScroll();
+    if (isValid(this.scroll, true)) this.scroll.stopAutoScroll();
     this.returning = false;
-    if (this.viewport.isValid) this.viewport.targetOff(this);
-    this.cardPool?.destroy();
-    this.node.destroy();
+    if (isValid(this.viewport, true)) this.viewport.targetOff(this);
+    this.cardPool.destroy();
+    if (isValid(this.node, true)) this.node.destroy();
   }
 
 }
