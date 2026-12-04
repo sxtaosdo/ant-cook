@@ -47,8 +47,10 @@ export class ColonySocialView extends Component {
   private pageKey = '';
   private listTop = 0;
   private readonly boundNodes = new Set<Node>();
+  private activeTouch: { node: Node; button: Button; id: number } | null = null;
 
   protected onLoad(): void {
+    this.node.on(Node.EventType.TOUCH_START, this.cancelOnMultiTouch, this, true);
     this.listTop = this.listWidget?.top ?? 0;
     const list = this.list;
     if (!list?.itemPrefab) return;
@@ -58,8 +60,9 @@ export class ColonySocialView extends Component {
   }
 
   public cancelPending(): void { this.clearBindings(); }
-  public hide(): void { this.node.active = false; this.revision++; }
+  public hide(): void { this.cancelTouch(); this.node.active = false; this.revision++; }
   public render(page: DeepReadonly<SocialPage>, title: string, summary: string, feedback: string, action: (value: string) => void, close: () => void, ownerAvailable: () => boolean): void {
+    this.cancelTouch();
     this.ownerAvailable = ownerAvailable;
     this.node.active = true;
     const revision = ++this.revision;
@@ -176,16 +179,60 @@ export class ColonySocialView extends Component {
     });
   }
   private bind(node: Node, enabled: boolean, action: () => void): void {
+    if (this.activeTouch?.node === node) this.cancelTouch();
     this.boundNodes.add(node);
-    node.targetOff(this); const button = node.getComponent(Button)!; button.interactable = enabled;
-    let dragged = false;
-    node.on(Node.EventType.TOUCH_START, () => { dragged = false; }, this);
-    node.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => {
-      const a = e.getStartLocation(); const b = e.getLocation(); if (Math.hypot(a.x - b.x, a.y - b.y) > 10) dragged = true;
+    node.targetOff(this);
+    const button = node.getComponent(Button)!;
+    const bounds = node.getComponent(UITransform)!;
+    button.interactable = enabled;
+    const matchesTouch = (event: EventTouch): boolean =>
+      this.activeTouch?.node === node && this.activeTouch.id === event.getID();
+    const canActivate = (event: EventTouch): boolean => {
+      const start = event.getStartLocation();
+      const current = event.getLocation();
+      return button.interactable && node.activeInHierarchy && this.ownerAvailable()
+        && event.getAllTouches().length <= 1 && bounds.hitTest(current, event.windowId)
+        && Math.hypot(current.x - start.x, current.y - start.y) <= 10;
+    };
+    node.on(Node.EventType.TOUCH_START, (event: EventTouch) => {
+      this.cancelTouch();
+      const id = event.getID();
+      if (id !== null && canActivate(event)) this.activeTouch = { node, button, id };
+      else this.resetPress(button);
     }, this);
-    node.on(Button.EventType.CLICK, () => { if (!dragged && this.ownerAvailable() && node.activeInHierarchy) action(); }, this);
+    node.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => {
+      if (matchesTouch(event) && !canActivate(event)) this.cancelTouch();
+    }, this);
+    node.on(Node.EventType.TOUCH_CANCEL, (event: EventTouch) => {
+      if (matchesTouch(event)) this.cancelTouch();
+    }, this);
+    // Button's CLICK omits the touch ID. Consume the matching release once.
+    node.on(Node.EventType.TOUCH_END, (event: EventTouch) => {
+      if (!matchesTouch(event)) return;
+      if (!canActivate(event)) {
+        this.cancelTouch();
+        return;
+      }
+      this.activeTouch = null;
+      action();
+    }, this);
+  }
+  private cancelOnMultiTouch(event: EventTouch): void {
+    if (event.getAllTouches().length > 1) this.cancelTouch();
+  }
+  private cancelTouch(): void {
+    const touch = this.activeTouch;
+    this.activeTouch = null;
+    if (touch) this.resetPress(touch.button);
+  }
+  private resetPress(button: Button): void {
+    if (!button.isValid || !button.interactable) return;
+    // Reset the engine's pressed state while preserving the binding's availability.
+    button.interactable = false;
+    button.interactable = true;
   }
   private clearBindings(): void {
+    this.cancelTouch();
     this.revision++;
     this.ownerAvailable = () => false;
     for (const node of this.boundNodes) if (node.isValid) node.targetOff(this);

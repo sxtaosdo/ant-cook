@@ -21,7 +21,7 @@ function fixture() {
     on(key, fn, owner) { const list=this.handlers.get(key)??[]; list.push({fn,owner}); this.handlers.set(key,list); }
     off(key, fn, owner) { if (!fn) this.handlers.delete(key); else this.handlers.set(key,(this.handlers.get(key)??[]).filter(h=>h.fn!==fn||h.owner!==owner)); }
     targetOff(owner) { for (const [key,list] of this.handlers) this.handlers.set(key,list.filter(h=>h.owner!==owner)); }
-    emit(key) { return Promise.all((this.handlers.get(key)??[]).map(h=>h.fn.call(h.owner))); }
+    emit(key, ...args) { return Promise.all((this.handlers.get(key)??[]).map(h=>h.fn.call(h.owner, ...args))); }
     owned(owner) { return [...this.handlers.values()].flat().filter(h=>h.owner===owner).length; }
   }
   class Component { isValid=true; node=null; }
@@ -92,7 +92,7 @@ function fixture() {
     }
     return view;
   }
-  return {load,view,Control,tool,View,Model,Node,Button,Label,Sprite,Events,ui,assets,errors};
+  return {load,view,Control,tool,View,Model,Node,Button,Label,Sprite,UITransform,Events,ui,assets,errors};
 }
 
 test('actual MK parent-first Settings destruction survives synchronous Cocos field destruction before the child resumes',async()=>{
@@ -240,6 +240,64 @@ test('actual social icon resolve and reject during close or after destroy never 
     } else {view.onDestroy();view.isValid=false;view.node=null;}
     if(phase!=='microtask-closing') {if(reject)f.assets[0].reject(Error('cancelled'));else f.assets[0].resolve({});}await task;await tick();assert.equal(f.errors.length,0);assert.equal(view.stallSprite.spriteFrame,frame);
   }
+});
+
+test('social touch activation requires a fresh, owned press after cancellation or row reuse', async () => {
+  const f = fixture();
+  const { ColonySocialView } = f.load('assets/Colony/popups/social/script/socialView.ts');
+  const view = new ColonySocialView();
+  view.node = new f.Node();
+  view.ownerAvailable = () => true;
+  view.onLoad();
+  const action = view.node.getChildByName('Action');
+  const events = f.Node.EventType;
+  const hitTests = [];
+  action.getComponent(f.UITransform).hitTest = ({ x }, windowId) => {
+    hitTests.push(windowId);
+    return x >= 0 && x < 164;
+  };
+  const calls = [];
+  const bind = (value, enabled = true) => view.bind(action, enabled, () => calls.push(value));
+  const touch = (x, id = 1, count = 1, start = 2) => ({
+    getLocation: () => ({ x, y: 0 }),
+    getStartLocation: () => ({ x: start, y: 0 }),
+    getID: () => id,
+    getAllTouches: () => Array(count),
+    windowId: 17,
+  });
+  const start = () => action.emit(events.TOUCH_START, touch(2));
+  const end = () => action.emit(events.TOUCH_END, touch(2));
+  bind('old row');
+  await start();
+  await action.emit(events.TOUCH_MOVE, touch(-2));
+  await action.emit(events.TOUCH_MOVE, touch(2));
+  await end();
+  await start();
+  await action.emit(events.TOUCH_MOVE, touch(20));
+  await end();
+  await start();
+  await action.emit(events.TOUCH_CANCEL, touch(2));
+  await end();
+  await start();
+  await view.node.emit(events.TOUCH_START, touch(2, 2, 2));
+  await end();
+  await start();
+  bind('reused row');
+  await end();
+  bind('disabled', false);
+  await start();
+  await end();
+  assert.deepEqual(calls, []);
+  bind('reused row');
+  await start();
+  await action.emit(events.TOUCH_END, touch(2, 2));
+  await end();
+  await end();
+  await start();
+  view.cancelPending();
+  await end();
+  assert.deepEqual(calls, ['reused row']);
+  assert.ok(hitTests.length > 0 && hitTests.every(windowId => windowId === 17));
 });
 
 test('actual construction icon and second-stage board load are fenced by destruction and preserve late failure silence',async()=>{
