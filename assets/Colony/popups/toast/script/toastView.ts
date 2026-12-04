@@ -2,7 +2,7 @@ import { _decorator, Label, tween, Tween, UITransform, Vec3, view } from 'cc';
 import mk from 'mk';
 const { ccclass, property } = _decorator;
 const TOAST_BOTTOM_MARGIN = 24;
-const COMMUNITY_TOAST_HEIGHT = 48;
+const COMMUNITY_TOAST_HEIGHT = 72;
 const COMMUNITY_TOAST_MARGIN = 16;
 
 @ccclass('ColonyToastView')
@@ -27,7 +27,7 @@ export class ColonyToastView extends mk.ViewBase {
     const transform = node.getComponent(UITransform)!;
     const captionTransform = this.caption.node.getComponent(UITransform)!;
     transform.height = communityOpen ? COMMUNITY_TOAST_HEIGHT : 100;
-    captionTransform.height = communityOpen ? COMMUNITY_TOAST_HEIGHT : 88;
+    captionTransform.height = communityOpen ? 48 : 88;
     const bottomY = center.y - height / 2;
     const topY = center.y + height / 2;
     const halfHeight = transform.height / 2;
