@@ -24,6 +24,7 @@ function fixture() {
       call(done) { animation.done = done; return this; }, start() { animations.push(animation); },
     }; } }
     : name === 'mk' ? { default: { StaticViewBase: class {}, uiManage: { get: () => stack } } }
+    : name.endsWith('/popupView') ? { registerPopupTouchSources: () => () => {} }
     : name.includes('progressView') ? { ColonyProgressView: Progress }
     : name.includes('speedView') ? { ColonySpeedView: Speed }
     : Object.fromEntries(['ColonyCommunityView','ColonySettingsView','ColonyConfirmView','ColonyShopView','ColonyToolView','ColonyResultSuccessView','ColonyResultFailView'].map(key => [key, Business])) });
