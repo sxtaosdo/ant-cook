@@ -1,4 +1,4 @@
-import { _decorator, Color, EditBox, Label, Node, Sprite, SpriteFrame, UITransform, tween, Tween, Vec3 } from 'cc';
+import { _decorator, Color, EditBox, Label, Node, Sprite, SpriteFrame, sys, UITransform, tween, Tween, Vec3, view } from 'cc';
 import { ColonyPopupView } from './popupView';
 import mk from 'mk';
 import { type ProgressRow } from './progressModel';
@@ -42,6 +42,14 @@ export class ColonyProgressView extends ColonyPopupView {
     const hasTabs = Boolean(page.activeTab);
     const height = (hasSummary ? 410 : 350) + 640 + (hasTabs ? 158 : 0);
     panel.getComponent(UITransform)!.setContentSize(698, height);
+    const visibleHeight = view.getVisibleSize().height;
+    const safeArea = sys.getSafeAreaRect(false);
+    const safeTop = Math.min(visibleHeight, safeArea.y + safeArea.height);
+    // Reserve space for wallet input and the profile line above tall business panels.
+    const centeredMargin = (visibleHeight - height) / 2;
+    const clearance = this.countsAsBusinessPopup() ? Math.max(0, 100 + visibleHeight - safeTop - centeredMargin) : 0;
+    const bottomRoom = Math.max(0, centeredMargin - Math.max(0, safeArea.y) - 24);
+    panel.setPosition(panel.position.x, -Math.min(clearance, bottomRoom), panel.position.z);
     const place = (name: string, x: number, y: number): void => {
       panel.getChildByName(name)!.setPosition(x, y, 0);
     };
