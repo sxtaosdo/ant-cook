@@ -13,8 +13,8 @@ export function registerPopupTouchSources(owner: Node, sources: readonly Node[])
 }
 
 /** Observe touches in the modal, its wallet controls, and unclaimed global input. */
-export function observePopupMultiTouch(root: Node, owner: object, cancel: () => void, fallbackBoundary: Node | null = null): () => void {
-  let boundary = fallbackBoundary;
+export function observePopupMultiTouch(root: Node, owner: object, cancel: () => void, activeBoundaries: readonly Node[] = []): () => void {
+  let boundary: Node | null = null;
   let sources: readonly Node[] = [];
   for (let node: Node | null = root; node; node = node.parent) {
     if (node.getComponent(BlockInputEvents)?.enabledInHierarchy) boundary = node;
@@ -23,15 +23,15 @@ export function observePopupMultiTouch(root: Node, owner: object, cancel: () => 
   const onStart = (event: EventTouch): void => {
     if (event.getAllTouches().length > 1) cancel();
   };
-  boundary?.on(Node.EventType.TOUCH_START, onStart, owner, true);
-  for (const source of sources) {
-    if (source.isValid) source.on(Node.EventType.TOUCH_START, onStart, owner, true);
+  const targets = new Set([...sources, ...activeBoundaries]);
+  if (boundary) targets.add(boundary);
+  for (const target of targets) {
+    if (target.isValid) target.on(Node.EventType.TOUCH_START, onStart, owner, true);
   }
   input.on(Input.EventType.TOUCH_START, onStart, owner);
   return () => {
-    if (boundary?.isValid) boundary.off(Node.EventType.TOUCH_START, onStart, owner, true);
-    for (const source of sources) {
-      if (source.isValid) source.off(Node.EventType.TOUCH_START, onStart, owner, true);
+    for (const target of targets) {
+      if (target.isValid) target.off(Node.EventType.TOUCH_START, onStart, owner, true);
     }
     input.off(Input.EventType.TOUCH_START, onStart, owner);
   };

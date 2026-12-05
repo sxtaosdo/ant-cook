@@ -1,4 +1,4 @@
-import { _decorator, Button, EventTouch, Label, Node, sys, tween, Tween, UITransform, Vec3, view, Widget } from 'cc';
+import { _decorator, BlockInputEvents, Button, Color, EventTouch, Label, Node, sys, tween, Tween, UITransform, Vec3, view, Widget } from 'cc';
 import mk from 'mk';
 import { ColonyProgressView } from '../../popups/progress/script/progressView';
 import { observePopupMultiTouch, registerPopupTouchSources, resetPopupPress } from '../../popups/progress/script/popupView';
@@ -44,12 +44,10 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     this.popupOwner = owner; this.readWallet = readWallet;
     this.amountsMeasured = false;
     this.coverPageProfiles = coverPageProfiles ?? null;
-    this.stopTouchObservation?.();
     this.cancelShopTouch();
     this.unregisterTouchSources?.();
     this.unregisterTouchSources = registerPopupTouchSources(owner, [this.diamondButton.node, this.plusButton.node]);
-    this.stopTouchObservation = observePopupMultiTouch(owner, this, () => this.cancelShopTouch(), owner);
-    for (const button of [this.diamondButton, this.plusButton]) this.bindShopButton(button, onShop);
+    for (const button of [this.diamondButton, this.plusButton]) this.bindShopButton(owner, button, onShop);
     Tween.stopAllByTarget(this.bars);
     this.displayWanted = false;
     this.fitSafeArea();
@@ -60,8 +58,12 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     this.coverPageProfiles?.(false);
   }
 
-  private bindShopButton(button: Button, onShop: () => void): void {
+  private bindShopButton(owner: Node, button: Button, onShop: () => void): void {
     const node = button.node, bounds = node.getComponent(UITransform)!;
+    button.transition = Button.Transition.COLOR;
+    button.hoverColor = button.normalColor;
+    button.pressedColor = new Color(224, 229, 242);
+    button.disabledColor = button.normalColor;
     node.targetOff(this);
     const available = (): boolean => button.interactable && node.activeInHierarchy && this.displayWanted;
     const matches = (event: EventTouch): boolean =>
@@ -75,8 +77,15 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
       if (event.target !== node) return;
       this.cancelShopTouch();
       const id = event.getID();
-      if (id !== null && event.getAllTouches().length === 1 && canActivate(event)) this.shopTouch = { button, id };
-      else resetPopupPress(button);
+      if (id === null || event.getAllTouches().length !== 1 || !canActivate(event)) {
+        resetPopupPress(button);
+        return;
+      }
+      this.shopTouch = { button, id };
+      // Capture only at modal surfaces that already participate in hit testing.
+      const boundaries = owner.getComponentsInChildren(BlockInputEvents)
+        .filter(blocker => blocker.enabledInHierarchy).map(blocker => blocker.node);
+      this.stopTouchObservation = observePopupMultiTouch(owner, this, () => this.cancelShopTouch(), boundaries);
     }, this);
     node.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => {
       if (matches(event) && !canActivate(event)) this.cancelShopTouch();
@@ -90,12 +99,14 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
         this.cancelShopTouch();
         return;
       }
-      this.shopTouch = null;
+      this.cancelShopTouch();
       onShop();
     }, this);
   }
 
   private cancelShopTouch(): void {
+    this.stopTouchObservation?.();
+    this.stopTouchObservation = null;
     const touch = this.shopTouch;
     this.shopTouch = null;
     if (touch) resetPopupPress(touch.button);
@@ -222,8 +233,6 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
 
   protected onDestroy(): void {
     this.animationEpoch++;
-    this.stopTouchObservation?.();
-    this.stopTouchObservation = null;
     this.cancelShopTouch();
     view.off('canvas-resize', this.fitSafeArea, this);
     if (this.bars?.isValid) Tween.stopAllByTarget(this.bars);

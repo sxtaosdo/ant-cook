@@ -6,7 +6,7 @@ import ts from 'typescript';
 
 function fixture() {
   class Vec3 { constructor(x=0,y=0,z=0) { Object.assign(this,{x,y,z}); } clone() { return new Vec3(this.x,this.y,this.z); } }
-  class Widget {} class UITransform {}
+  class Widget {} class UITransform {} class Color {}
   let height = 1334, safeTop = height;
   const callbacks = new Map();
   const touchEvents = { TOUCH_START: 'start', TOUCH_MOVE: 'move', TOUCH_CANCEL: 'cancel', TOUCH_END: 'end' };
@@ -17,7 +17,7 @@ function fixture() {
   const exports = {}, decorator = () => () => {};
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS,
     target: ts.ScriptTarget.ES2022, experimentalDecorators: true, useDefineForClassFields: false } }).outputText,
-  { exports, require: name => name === 'cc' ? { _decorator: { ccclass: decorator, property: decorator }, Button: class {}, Node: { EventType: touchEvents }, Vec3,
+  { exports, require: name => name === 'cc' ? { _decorator: { ccclass: decorator, property: decorator }, Button: { Transition: { COLOR: 1 } }, Node: { EventType: touchEvents }, Vec3, Color,
     Widget, UITransform, sys: { getSafeAreaRect: () => ({ y: 0, height: safeTop }) },
     view: { on(name, callback) { callbacks.set(name, callback); }, off(name) { callbacks.delete(name); } },
     Tween: { stopAllByTarget(target) { for (const animation of animations) if (animation.target === target) animation.stopped = true; } },
@@ -35,7 +35,7 @@ function fixture() {
     : name.includes('progressView') ? { ColonyProgressView: Progress }
     : name.includes('speedView') ? { ColonySpeedView: Speed }
     : Object.fromEntries(['ColonyCommunityView','ColonySettingsView','ColonyConfirmView','ColonyShopView','ColonyToolView','ColonyResultSuccessView','ColonyResultFailView'].map(key => [key, Business])) });
-  const owner = { isValid: true }, overlay = new exports.ColonyCurrencyOverlayView();
+  const owner = { isValid: true, getComponentsInChildren: () => [] }, overlay = new exports.ColonyCurrencyOverlayView();
   const makeButton = () => {
     const listeners = new Map();
     const node = {
