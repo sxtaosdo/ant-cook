@@ -13,8 +13,8 @@ export function registerPopupTouchSources(owner: Node, sources: readonly Node[])
 }
 
 /** Observe touches in the modal, its wallet controls, and unclaimed global input. */
-export function observePopupMultiTouch(root: Node, owner: object, cancel: () => void): () => void {
-  let boundary: Node | null = null;
+export function observePopupMultiTouch(root: Node, owner: object, cancel: () => void, fallbackBoundary: Node | null = null): () => void {
+  let boundary = fallbackBoundary;
   let sources: readonly Node[] = [];
   for (let node: Node | null = root; node; node = node.parent) {
     if (node.getComponent(BlockInputEvents)?.enabledInHierarchy) boundary = node;

@@ -171,15 +171,15 @@ export class ColonySocialView extends Component {
       });
     }
     const commands = [
-      ['Previous', '上一主题', profile.previous, `theme:${theme.themeIndex - 1}`],
-      ['Next', '下一主题', profile.next, `theme:${theme.themeIndex + 1}`],
-      ['Follow', profile.partner.followed ? '取消关注' : '关注常客', profile.canFollow, 'follow'],
-      ['Like', profile.liked ? '今日已赞' : '点赞', profile.canInteract && !profile.liked, 'like'],
-      ['Message', profile.commented ? '今日已留言' : '留句话', profile.canInteract && !profile.commented, 'messages'],
-      ['Request', '求助补给券', profile.canRequest, 'request'],
+      [profile.previous ? '上一主题' : '已到首个主题', profile.previous, `theme:${theme.themeIndex - 1}`],
+      [profile.next ? '下一主题' : '已到最后主题', profile.next, `theme:${theme.themeIndex + 1}`],
+      [profile.canFollow ? (profile.partner.followed ? '取消关注' : '关注常客') : '常客已满', profile.canFollow, 'follow'],
+      [profile.liked ? '今日已赞' : '点赞', profile.canInteract && !profile.liked, 'like'],
+      [profile.commented ? '今日已留言' : '留句话', profile.canInteract && !profile.commented, 'messages'],
+      [profile.canRequest ? '求助补给券' : '已有求助记录', profile.canRequest, 'request'],
     ] as const;
-    commands.forEach(([, text, enabled, value], index) => {
-      this.profileButtonLabels[index]!.string = text;
+    commands.forEach(([text, enabled, value], index) => {
+      this.profileButtonLabels[index]!.string = index >= 2 && !profile.canInteract ? '互动暂缓' : text;
       this.bind(this.profileButtons[index]!, enabled, () => action(value));
     });
   }

@@ -9,13 +9,15 @@ function fixture() {
   class Widget {} class UITransform {}
   let height = 1334, safeTop = height;
   const callbacks = new Map();
+  const touchEvents = { TOUCH_START: 'start', TOUCH_MOVE: 'move', TOUCH_CANCEL: 'cancel', TOUCH_END: 'end' };
+  let cancelMultiTouch;
   const animations = [];
   const stack = []; class Business {} class Speed {} class Progress { countsAsBusinessPopup() { return !this.gm; } } class Toast {}
   const source = readFileSync(new URL('../../assets/Colony/scripts/views/currencyOverlayView.ts', import.meta.url), 'utf8');
   const exports = {}, decorator = () => () => {};
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS,
     target: ts.ScriptTarget.ES2022, experimentalDecorators: true, useDefineForClassFields: false } }).outputText,
-  { exports, require: name => name === 'cc' ? { _decorator: { ccclass: decorator, property: decorator }, Button: { EventType: { CLICK: 'click' } }, Vec3,
+  { exports, require: name => name === 'cc' ? { _decorator: { ccclass: decorator, property: decorator }, Button: class {}, Node: { EventType: touchEvents }, Vec3,
     Widget, UITransform, sys: { getSafeAreaRect: () => ({ y: 0, height: safeTop }) },
     view: { on(name, callback) { callbacks.set(name, callback); }, off(name) { callbacks.delete(name); } },
     Tween: { stopAllByTarget(target) { for (const animation of animations) if (animation.target === target) animation.stopped = true; } },
@@ -24,12 +26,34 @@ function fixture() {
       call(done) { animation.done = done; return this; }, start() { animations.push(animation); },
     }; } }
     : name === 'mk' ? { default: { StaticViewBase: class {}, uiManage: { get: () => stack } } }
-    : name.endsWith('/popupView') ? { registerPopupTouchSources: () => () => {} }
+    : name.endsWith('/popupView') ? { registerPopupTouchSources: () => () => {},
+      observePopupMultiTouch: (_root, _owner, cancel) => {
+        cancelMultiTouch = cancel;
+        return () => { cancelMultiTouch = undefined; };
+      },
+      resetPopupPress: button => { button.pressed = false; } }
     : name.includes('progressView') ? { ColonyProgressView: Progress }
     : name.includes('speedView') ? { ColonySpeedView: Speed }
     : Object.fromEntries(['ColonyCommunityView','ColonySettingsView','ColonyConfirmView','ColonyShopView','ColonyToolView','ColonyResultSuccessView','ColonyResultFailView'].map(key => [key, Business])) });
   const owner = { isValid: true }, overlay = new exports.ColonyCurrencyOverlayView();
-  const listeners = [], button = { node: { isValid: true, targetOff() {}, on(_event, action) { listeners.push(action); } } };
+  const makeButton = () => {
+    const listeners = new Map();
+    const node = {
+      isValid: true, activeInHierarchy: true,
+      targetOff() { listeners.clear(); },
+      on(event, action) { listeners.set(event, action); },
+      getComponent() { return { hitTest: ({x}) => Math.abs(x) <= 20 }; },
+    };
+    const button = { node, interactable: true, pressed: false };
+    const emit = (kind, count, id = 1, x = 0) => {
+      if (kind === touchEvents.TOUCH_START) button.pressed = button.interactable;
+      if (kind === touchEvents.TOUCH_END || kind === touchEvents.TOUCH_CANCEL) button.pressed = false;
+      listeners.get(kind)?.({ target: node, getID: () => id, getAllTouches: () => Array(count),
+        getStartLocation: () => ({ x: 0, y: 0 }), getLocation: () => ({ x, y: 0 }) });
+    };
+    return { button, emit };
+  };
+  const diamond = makeButton(), plus = makeButton();
   const screenWidget = { updateAlignment() {} }, transform = { get height() { return height; }, anchorY: 0.5,
     convertToWorldSpaceAR: p => new Vec3(p.x, p.y + height / 2), convertToNodeSpaceAR: p => new Vec3(p.x, p.y - height / 2) };
   overlay.node = { getComponent: type => type === Widget ? screenWidget : transform };
@@ -39,15 +63,16 @@ function fixture() {
     position: new Vec3(0,548), setPosition(x,y,z) { this.position = typeof x === 'object' ? x.clone() : new Vec3(x,y,z); } };
   overlay.profileStrip = { active: true, getComponent: () => profileWidget };
   overlay.coins = { string: '' }; overlay.diamonds = { string: '' };
-  overlay.diamondButton = button; overlay.plusButton = button;
+  overlay.diamondButton = diamond.button; overlay.plusButton = plus.button;
   let wallet = { coins: 40, diamonds: 30 }, clicks = 0;
   const profileCoverage = [];
   overlay.bind(owner, () => wallet, () => clicks++, covered => profileCoverage.push(covered));
   const popup = (Type = Business, parent = owner) => Object.assign(new Type(), { node: { parent, activeInHierarchy: false } });
-  return { stack, overlay, popup, Progress, Speed, Toast, owner, listeners, barsWidget, profileWidget, callbacks, animations, profileCoverage,
+  return { stack, overlay, popup, Progress, Speed, Toast, owner, diamond, plus, barsWidget, profileWidget, callbacks, animations, profileCoverage,
     finish(animation = animations.at(-1)) { if (!animation.stopped) { animation.target.setPosition(animation.end.position); animation.done(); } },
     resize(nextHeight, nextSafeTop = nextHeight) { height = nextHeight; safeTop = nextSafeTop; callbacks.get('canvas-resize').call(overlay); },
-    setWallet: value => { wallet = value; }, clicks: () => clicks };
+    setWallet: value => { wallet = value; }, clicks: () => clicks,
+    cancelMultiTouch: () => cancelMultiTouch?.() };
 }
 
 test('actual manager stack excludes Toast, GM and foreign owners, including a hidden underlying business popup', () => {
@@ -102,8 +127,38 @@ test('popup replacement holds only an existing real business stack, releases aft
   f.setWallet({ coins: 81, diamonds: 20 }); f.overlay.lateUpdate(); assert.equal(f.overlay.coins.string, '81'); assert.equal(f.overlay.diamonds.string, '20');
   release(); release(); f.overlay.lateUpdate(); assert.equal(f.overlay.bars.active, true);
   f.finish(); assert.equal(f.overlay.bars.active, false);
-  f.listeners.forEach(action => action()); assert.equal(f.clicks(), 2);
+  f.diamond.emit('start', 1); f.diamond.emit('end', 0); assert.equal(f.clicks(), 0);
   f.overlay.onDestroy(); f.stack.push(f.popup()); f.overlay.lateUpdate(); assert.equal(f.overlay.bars.active, false);
+});
+
+test('diamond and plus open once per uninterrupted touch and cancel when either finger participates in a pair', () => {
+  const f = fixture(); f.stack.push(f.popup()); f.overlay.lateUpdate(); f.finish();
+  for (const entry of [f.diamond, f.plus]) {
+    const before = f.clicks();
+    entry.emit('start', 2);
+    assert.equal(entry.button.pressed, false);
+    entry.emit('end', 0);
+    entry.emit('start', 1);
+    assert.equal(entry.button.pressed, true);
+    f.cancelMultiTouch();
+    assert.equal(entry.button.pressed, false);
+    entry.emit('end', 0);
+    entry.emit('start', 1);
+    entry.emit('move', 1, 1, 21);
+    entry.emit('move', 1);
+    entry.emit('end', 0);
+    assert.equal(f.clicks(), before);
+    entry.emit('start', 1);
+    entry.emit('end', 0, 2);
+    entry.emit('end', 0);
+    entry.emit('end', 0);
+    assert.equal(f.clicks(), before + 1);
+  }
+  f.diamond.emit('start', 1);
+  f.overlay.onDestroy();
+  assert.equal(f.diamond.button.pressed, false);
+  f.diamond.emit('end', 0);
+  assert.equal(f.clicks(), 2);
 });
 
 test('quick close/reopen cancels retraction and ignores a stale hide callback', () => {
