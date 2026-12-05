@@ -78,7 +78,10 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
       this.cancelShopTouch();
       const id = event.getID();
       if (id === null || event.getAllTouches().length !== 1 || !canActivate(event)) {
-        resetPopupPress(button);
+        // Cocos Button can apply its own pressed state later in this dispatch.
+        void Promise.resolve().then(() => {
+          if (this.shopTouch?.button !== button) resetPopupPress(button);
+        });
         return;
       }
       this.shopTouch = { button, id };

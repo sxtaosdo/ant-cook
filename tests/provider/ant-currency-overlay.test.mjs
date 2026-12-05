@@ -46,10 +46,10 @@ function fixture() {
     };
     const button = { node, interactable: true, pressed: false };
     const emit = (kind, count, id = 1, x = 0) => {
-      if (kind === touchEvents.TOUCH_START) button.pressed = button.interactable;
       if (kind === touchEvents.TOUCH_END || kind === touchEvents.TOUCH_CANCEL) button.pressed = false;
       listeners.get(kind)?.({ target: node, getID: () => id, getAllTouches: () => Array(count),
         getStartLocation: () => ({ x: 0, y: 0 }), getLocation: () => ({ x, y: 0 }) });
+      if (kind === touchEvents.TOUCH_START) button.pressed = button.interactable;
     };
     return { button, emit };
   };
@@ -131,11 +131,12 @@ test('popup replacement holds only an existing real business stack, releases aft
   f.overlay.onDestroy(); f.stack.push(f.popup()); f.overlay.lateUpdate(); assert.equal(f.overlay.bars.active, false);
 });
 
-test('diamond and plus open once per uninterrupted touch and cancel when either finger participates in a pair', () => {
+test('diamond and plus open once per uninterrupted touch and clear late presses when either finger participates in a pair', async () => {
   const f = fixture(); f.stack.push(f.popup()); f.overlay.lateUpdate(); f.finish();
   for (const entry of [f.diamond, f.plus]) {
     const before = f.clicks();
     entry.emit('start', 2);
+    await Promise.resolve();
     assert.equal(entry.button.pressed, false);
     entry.emit('end', 0);
     entry.emit('start', 1);
