@@ -78,6 +78,7 @@ test('Home keeps the original trim and releases only its derived frames', () => 
     getChildByName: (button) => ({
       getChildByName: (name) => name === `Glyph-${button}` ? { getComponent: () => sprites.get(button) } : null,
       getComponent: () => null,
+      setPosition() {},
       targetOff() {},
     }),
   };

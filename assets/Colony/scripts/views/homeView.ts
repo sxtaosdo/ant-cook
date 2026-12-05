@@ -59,6 +59,9 @@ export class ColonyHomeView extends mk.StaticViewBase {
       const bounds = this.node.getChildByName(name)?.getComponent(UITransform);
       if (bounds) bounds.height = 88;
     }
+    // Clear the edges of the neighboring leaderboard target in the top shortcut row.
+    this.node.getChildByName('DailyButton')?.setPosition(72, 520);
+    this.node.getChildByName('SettingsButton')?.setPosition(297, 520);
     if (this.stageTargetButton && this.stageTargetLabel && this.trackedObjectButton && this.trackedObjectLabel) {
       const links = [
         { button: this.stageTargetButton, label: this.stageTargetLabel, y: 378 },
