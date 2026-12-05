@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, EventTouch, Label, Node, Sprite, SpriteFrame, UITransform, view } from 'cc';
+import { _decorator, Button, Color, director, Director, EventTouch, Label, Node, Sprite, SpriteFrame, UITransform, view } from 'cc';
 import mk from 'mk';
 import { observePopupMultiTouch, resetPopupPress } from '../../popups/progress/script/popupView';
 import type { ConstructionItem, ConstructionModel } from '../presentation/constructionPresentation';
@@ -199,13 +199,16 @@ export class ColonyConstructionView extends mk.StaticViewBase {
 
   private onCanvasResize(): void {
     this.cancelPress();
-    this.layout();
+    // Cocos can emit resize before applying the new visible size.
+    director.off(Director.EVENT_BEFORE_DRAW, this.layout, this);
+    director.once(Director.EVENT_BEFORE_DRAW, this.layout, this);
   }
 
   protected onEnable(): void { view.on('canvas-resize', this.onCanvasResize, this); }
   protected onDisable(): void {
     this.revision++;
     view.off('canvas-resize', this.onCanvasResize, this);
+    director.off(Director.EVENT_BEFORE_DRAW, this.layout, this);
     this.stopTouchObservation?.();
     this.stopTouchObservation = null;
     this.cancelPress();
