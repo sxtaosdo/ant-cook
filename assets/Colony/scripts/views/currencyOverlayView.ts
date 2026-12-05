@@ -225,8 +225,10 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     const capsuleGap = 28;
     coinCapsule.getComponent(UITransform)!.width = coinWidth;
     diamondCapsule.getComponent(UITransform)!.width = diamondWidth;
+    const diamondHit = this.diamondButton!.node;
+    diamondHit.getComponent(UITransform)!.width = diamondWidth;
     coinCapsule.setPosition(-(diamondWidth + capsuleGap) / 2, 0);
-    diamondCapsule.setPosition((coinWidth + capsuleGap) / 2, 0);
+    diamondHit.setPosition((coinWidth + capsuleGap) / 2, 0);
     coinCapsule.getChildByName('WalletCoinIcon')!.setPosition(-coinWidth / 2 + 46, 3);
     diamondCapsule.getChildByName('WalletDiamondIcon')!.setPosition(-diamondWidth / 2 + 46, 3);
     coins.node.setPosition(-coinWidth / 2 + 96 + coinSlot / 2, 0);
