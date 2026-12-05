@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Component, EventTouch, Label, Node, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
+import { _decorator, Button, Color, Component, EventTouch, Label, Node, Sprite, SpriteFrame, UITransform, Vec3, Widget, view } from 'cc';
 import { observePopupMultiTouch, resetPopupPress } from '../../progress/script/popupView';
 import mk from 'mk';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
@@ -47,6 +47,7 @@ export class ColonySocialView extends Component {
   private revision = 0;
   private pageKey = '';
   private listTop = 0;
+  private profileLayout: { streetY: number; streetScale: Vec3; buttonY: number[] } | null = null;
   private readonly boundNodes = new Set<Node>();
   private stopTouchObservation: (() => void) | null = null;
   private activeTouch: { node: Node; button: Button; id: number } | null = null;
@@ -101,8 +102,10 @@ export class ColonySocialView extends Component {
     profile.active = page.tab === 'profile' && Boolean(page.profile);
     const list = this.list;
     list.node.active = !profile.active;
-    if (profile.active) this.profile(page.profile!, revision, action);
-    else {
+    if (profile.active) {
+      this.profile(page.profile!, revision, action);
+      this.layoutProfileActions(profile, this.footerLabel);
+    } else {
       list.renderItemFn = (node, index) => this.card(node, page.cards[index]!, page.tab === 'dialogue', action);
       list.refreshList(page.cards.length);
       const key = page.tab;
@@ -144,6 +147,34 @@ export class ColonySocialView extends Component {
     row.render(card, dialogue);
     this.bind(row.actionButton!, card.enabled, () => action(card.action));
   }
+
+  private layoutProfileActions(profile: Node, footer: Label): void {
+    const street = profile.getChildByName('Street')!;
+    const bounds = street.getComponent(UITransform)!;
+    const footerBounds = footer.node.getComponent(UITransform)!;
+    const profileBounds = profile.getComponent(UITransform)!;
+    const layout = this.profileLayout ??= {
+      streetY: street.position.y,
+      streetScale: street.scale.clone(),
+      buttonY: this.profileButtons.map(button => button.position.y),
+    };
+    const footerTop = footerBounds.convertToWorldSpaceAR(new Vec3(0, footerBounds.height * (1 - footerBounds.anchorY), 0));
+    const footerEdge = profileBounds.convertToNodeSpaceAR(footerTop).y;
+    const actionBottom = Math.min(...this.profileButtons.map((button, i) => {
+      const transform = button.getComponent(UITransform)!;
+      return layout.buttonY[i]! - transform.height * transform.anchorY;
+    }));
+    const lift = Math.max(0, footerEdge + 24 - actionBottom);
+    // Give the controls space by shortening the decorative street from the bottom.
+    const height = bounds.height * layout.streetScale.y;
+    const scale = (height - Math.min(lift, height - 1)) / height;
+    street.setScale(layout.streetScale.x * scale, layout.streetScale.y * scale, layout.streetScale.z);
+    street.setPosition(street.position.x, layout.streetY + height * (1 - scale) * (1 - bounds.anchorY), street.position.z);
+    for (const [i, button] of this.profileButtons.entries()) {
+      button.setPosition(button.position.x, layout.buttonY[i]! + lift, button.position.z);
+    }
+  }
+
   private profile(profile: DeepReadonly<SocialProfile>, revision: number, action: (value: string) => void): void {
     if (!this.profileAvatar || !this.profileInitial || !this.themeNameLabel || !this.emptyLabel || !this.stallSprite
       || this.produceSprites.length !== 8 || !this.lanternSprite || !this.signSprite || !this.planterSprite
