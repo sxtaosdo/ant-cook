@@ -29,7 +29,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
   @property(Texture2D) private homeIconAtlas: Texture2D | null = null;
   private readonly homeIconFrames: SpriteFrame[] = [];
   private readonly shortcutObservationOwner = {};
-  private shortcutTouch: { button: Button; id: number } | null = null;
+  private shortcutTouch: { button: Button; id: number; outline: Node } | null = null;
   private stopShortcutObservation: (() => void) | null = null;
 
   public setProfile(nickname: string, version: string): void {
@@ -54,10 +54,14 @@ export class ColonyHomeView extends mk.StaticViewBase {
       // Both the fixed icon and caption belong to the same control.
       shopBounds.setContentSize(124, 144);
       shopBounds.setAnchorPoint(0.5, 0.65);
+      shopBounds.node.setPosition(-280, 532);
     }
     for (const name of ['CollectionButton', 'EventsButton']) {
       const bounds = this.node.getChildByName(name)?.getComponent(UITransform);
-      if (bounds) bounds.height = 88;
+      if (bounds) {
+        bounds.height = 88;
+        bounds.node.setPosition(bounds.node.position.x, -509);
+      }
     }
     // Clear the edges of the neighboring leaderboard target in the top shortcut row.
     this.node.getChildByName('DailyButton')?.setPosition(72, 520);
@@ -123,11 +127,9 @@ export class ColonyHomeView extends mk.StaticViewBase {
     startButton.node.targetOff(this);
     startButton.node.on(Button.EventType.CLICK, onStart, this);
     if (!this.stageTargetButton) throw new Error('Home stage target button binding is missing');
-    this.stageTargetButton.node.targetOff(this);
-    this.stageTargetButton.node.on(Button.EventType.CLICK, () => onOpen?.('stages'), this);
+    this.bindShortcut(this.stageTargetButton, () => onOpen?.('stages'));
     if (!this.trackedObjectButton) throw new Error('Home collection target button binding is missing');
-    this.trackedObjectButton.node.targetOff(this);
-    this.trackedObjectButton.node.on(Button.EventType.CLICK, () => onOpen?.('tracked-object'), this);
+    this.bindShortcut(this.trackedObjectButton, () => onOpen?.('tracked-object'));
     for (const [name, section] of HOME_SHORTCUTS) {
       const button = this.node.getChildByName(name)?.getComponent(Button);
       if (button) this.bindShortcut(button, () => onOpen?.(section));
@@ -137,6 +139,26 @@ export class ColonyHomeView extends mk.StaticViewBase {
   private bindShortcut(button: Button, open: () => void): void {
     const node = button.node;
     const bounds = node.getComponent(UITransform)!;
+    if (this.shortcutTouch?.button === button) this.cancelShortcutTouch();
+    // Press feedback belongs to a visual child. The engine hit test uses the stationary root.
+    if (button.transition === Button.Transition.SCALE) button.transition = Button.Transition.NONE;
+    let outline = node.getChildByName('ShortcutPressOutline');
+    if (!outline) {
+      outline = new Node('ShortcutPressOutline');
+      outline.layer = node.layer;
+      outline.active = false;
+      outline.parent = node;
+      const border = outline.addComponent(Graphics);
+      const left = -bounds.width * bounds.anchorX;
+      const bottom = -bounds.height * bounds.anchorY;
+      border.lineWidth = 4;
+      border.strokeColor = new Color(255, 239, 208);
+      border.roundRect(left + 3, bottom + 3, bounds.width - 6, bounds.height - 6, 14);
+      border.stroke();
+      border.strokeColor = new Color(105, 57, 26);
+      border.roundRect(left + 7, bottom + 7, bounds.width - 14, bounds.height - 14, 10);
+      border.stroke();
+    }
     const inside = (event: EventTouch): boolean => bounds.hitTest(event.getLocation(), event.windowId);
     const owns = (event: EventTouch): boolean => this.shortcutTouch?.button === button && this.shortcutTouch.id === event.getID();
     node.targetOff(this);
@@ -144,7 +166,8 @@ export class ColonyHomeView extends mk.StaticViewBase {
       this.cancelShortcutTouch();
       const id = event.getID();
       if (id !== null && button.interactable && event.getAllTouches().length === 1 && inside(event)) {
-        this.shortcutTouch = { button, id };
+        outline.active = true;
+        this.shortcutTouch = { button, id, outline };
       } else {
         resetPopupPress(button);
       }
@@ -161,6 +184,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
         this.cancelShortcutTouch();
         return;
       }
+      outline.active = false;
       this.shortcutTouch = null;
       open();
     }, this);
@@ -172,7 +196,10 @@ export class ColonyHomeView extends mk.StaticViewBase {
   private cancelShortcutTouch(): void {
     const touch = this.shortcutTouch;
     this.shortcutTouch = null;
-    if (touch) resetPopupPress(touch.button);
+    if (touch) {
+      if (isValid(touch.outline, true)) touch.outline.active = false;
+      resetPopupPress(touch.button);
+    }
   }
 
   protected onEnable(): void {

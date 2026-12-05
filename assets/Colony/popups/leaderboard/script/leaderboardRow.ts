@@ -39,6 +39,6 @@ export class ColonyLeaderboardRow extends Component {
     this.change.lineHeight = 32;
     this.progress.string = `${entry.cleared} 关`;
     this.change.string = entry.isNew ? '新上榜' : entry.change > 0 ? `↑ ${entry.change}` : entry.change < 0 ? `↓ ${-entry.change}` : '—';
-    this.change.color = new Color(entry.isNew ? '#B77B17' : entry.change > 0 ? '#328D73' : entry.change < 0 ? '#B76C60' : '#A69985');
+    this.change.color = new Color(entry.isNew ? '#75470E' : entry.change > 0 ? '#1F5948' : entry.change < 0 ? '#833C32' : '#655747');
   }
 }
