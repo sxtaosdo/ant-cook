@@ -55,7 +55,7 @@ function fixture() {
     getChildByName(name) { let child=this.children.find(n=>n.name===name); if(!child){ child=new Node(name); child.parent=this; this.children.push(child); } return child; }
     getComponent(Key) { if(Key===BlockInputEvents) return this.components.get(Key)??null; if(!this.components.has(Key)){ const c=new Key(); c.node=this; this.components.set(Key,c); } return this.components.get(Key); }
     getComponentInChildren(Key) { return this.getChildByName('Text').getComponent(Key); }
-    setContentSize() {} setSiblingIndex() {} setPosition() {} setRotationFromEuler() {}
+    setContentSize() {} setSiblingIndex() {} setPosition() {} setScale() {} setRotationFromEuler() {}
     destroy() { this.isValid=false; this.handlers.clear(); for(const child of this.children)child.destroy(); for(const c of this.components.values()){ c.isValid=false; c.node=null; } }
   }
   class View extends Component {
@@ -110,7 +110,7 @@ function fixture() {
     }
     return view;
   }
-  return {load,view,input,viewport,Control,tool,View,Model,Node,BlockInputEvents,Button,Label,Sprite,UITransform,Events,ui,assets,errors};
+  return {load,view,input,viewport,Control,tool,View,Model,Node,BlockInputEvents,Button,Label,Sprite,UITransform,Widget,Events,ui,assets,errors};
 }
 
 test('actual MK parent-first Settings destruction survives synchronous Cocos field destruction before the child resumes',async()=>{
@@ -430,6 +430,29 @@ test('actual construction icon and second-stage board load are fenced by destruc
     view.onDestroy();view.isValid=false;view.node=null;
     if(stage==='reject')f.assets[0].reject(Error('cancelled'));else f.assets.at(-1).resolve({});await task;assert.equal(f.errors.length,0);
   }
+});
+
+test('construction layouts align the background to the current root size on each viewport change', () => {
+  const f = fixture();
+  const { ColonyConstructionView } = f.load('assets/Colony/scripts/views/constructionView.ts');
+  const view = new ColonyConstructionView();
+  view.node = new f.Node();
+  const rootTransform = view.node.getComponent(f.UITransform);
+  rootTransform.setContentSize = (width, height) => Object.assign(rootTransform, { width, height });
+  const alignedSizes = [];
+  const background = view.node.getChildByName('Background').getComponent(f.Widget);
+  background.updateAlignment = () => alignedSizes.push([rootTransform.width, rootTransform.height]);
+
+  const tropical = view.node.getChildByName('Street').getChildByName('TropicalFruit');
+  for (const node of [tropical.getChildByName('Stall'), view.node.getChildByName('Header'),
+    view.node.getChildByName('Selection')]) {
+    node.getComponent(f.UITransform).getBoundingBox = () => ({ yMin: -100, yMax: 100 });
+  }
+  for (const height of [1334, 750 * 852 / 393, 1334]) {
+    f.viewport.getVisibleSize = () => ({ height });
+    view.layout();
+  }
+  assert.deepEqual(alignedSizes, [[750, 1334], [750, 750 * 852 / 393], [750, 1334]]);
 });
 
 test('actual toolbar refresh maps existing free-use state to count/plus through 0→1→0 without disabling the original click action',async()=>{

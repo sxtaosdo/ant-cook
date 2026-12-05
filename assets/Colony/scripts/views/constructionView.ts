@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, director, Director, EventTouch, Label, Node, Sprite, SpriteFrame, UITransform, view } from 'cc';
+import { _decorator, Button, Color, director, Director, EventTouch, Label, Node, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
 import mk from 'mk';
 import { observePopupMultiTouch, resetPopupPress } from '../../popups/progress/script/popupView';
 import type { ConstructionItem, ConstructionModel } from '../presentation/constructionPresentation';
@@ -172,6 +172,8 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     const header = this.child('Header');
     const headerTransform = header.getComponent(UITransform)!;
     this.node.getComponent(UITransform)!.setContentSize(750, height);
+    // The scheduled Widget pass can run before this resize layout.
+    this.child('Background').getComponent(Widget)!.updateAlignment();
     this.child('Navigation').setPosition(0, -top + 70, 0);
     selection.setPosition(0, -top + 410, 0);
     header.setPosition(-126, top - 100, 0);
