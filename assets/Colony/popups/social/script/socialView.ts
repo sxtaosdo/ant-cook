@@ -149,6 +149,8 @@ export class ColonySocialView extends Component {
   }
 
   private layoutProfileActions(profile: Node, footer: Label): void {
+    // The profile is activated in this render. Resolve its Widget before reading sibling bounds.
+    profile.getComponent(Widget)!.updateAlignment();
     const street = profile.getChildByName('Street')!;
     const bounds = street.getComponent(UITransform)!;
     const footerBounds = footer.node.getComponent(UITransform)!;
