@@ -20,18 +20,30 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     const height = view.getVisibleSize().height;
     this.node.getComponent(UITransform)!.setContentSize(750, height);
     const top = height / 2;
-    this.child('Header').setPosition(0, top - 100, 0);
     this.child('Street').setPosition(0, top - (model.themeIndex === 0 ? 600 : 440), 0);
-    this.child('Selection').setPosition(0, -top + 330, 0);
+    this.child('Selection').setPosition(0, -top + 354, 0);
     this.child('Navigation').setPosition(0, -top + 70, 0);
     const header = this.child('Header');
+    header.setPosition(-126, top - 100, 0);
+    header.getComponent(UITransform)!.setContentSize(438, 140);
+    for (const [name, y, size, lineHeight] of [['Title', 28, 36, 44], ['Stars', -26, 24, 32]] as const) {
+      const node = header.getChildByName(name)!;
+      node.setPosition(0, y);
+      node.getComponent(UITransform)!.setContentSize(390, 48);
+      const label = node.getComponent(Label)!;
+      label.fontSize = size;
+      label.lineHeight = lineHeight;
+      label.overflow = Label.Overflow.CLAMP;
+    }
     this.text(header, 'Title', model.title);
     this.text(header, 'Stars', `已收集 ${model.items.reduce((sum, item) => sum + item.count, 0)}/12 件`);
-    this.button(header.getChildByName('Home')!, 'home', true);
+    const home = header.getChildByName('Home')!;
+    home.setPosition(306, 0);
+    this.button(home, 'home', true);
     const social = header.getChildByName('Social')!;
     social.active = model.socialAvailable;
     social.getComponent(UITransform)!.height = 88;
-    social.setPosition(social.position.x, -104);
+    social.setPosition(421, 0);
     this.button(social, 'social', model.socialAvailable); this.refreshSocialNotice(model.socialUnread);
     const display = this.child('Street');
     const tropical = display.getChildByName('TropicalFruit')!;
@@ -42,8 +54,13 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     const selection = this.child('Selection');
     this.text(selection, 'Detail', model.detail);
     this.text(selection, 'Feedback', model.feedback);
-    this.text(selection.getChildByName('Primary')!, 'Text', model.primary.label);
-    this.button(selection.getChildByName('Primary')!, model.primary.action, model.primary.enabled);
+    const primary = selection.getChildByName('Primary')!;
+    const primaryLabel = primary.getChildByName('Text')!.getComponent(Label)!;
+    primaryLabel.string = model.primary.label;
+    primaryLabel.fontSize = 28;
+    primaryLabel.lineHeight = 36;
+    primaryLabel.overflow = Label.Overflow.CLAMP;
+    this.button(primary, model.primary.action, model.primary.enabled);
     for (const item of model.items) {
       const card = selection.getChildByName(`Item${item.index}`)!;
       this.text(card, 'Name', item.name);

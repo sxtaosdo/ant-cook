@@ -1,7 +1,8 @@
-import { _decorator, Button, Color, Graphics, isValid, Label, Node, Rect, Size, Sprite, SpriteFrame, Texture2D, UITransform, Vec2 } from 'cc';
+import { _decorator, Button, Color, EventTouch, Graphics, isValid, Label, Node, Rect, Size, Sprite, SpriteFrame, Texture2D, UITransform, Vec2 } from 'cc';
 import mk from 'mk';
 import type { PlayerProgress } from '../application/playerProgress';
 import { StageTargetSelector } from '../application/stageTargetSelector';
+import { observePopupMultiTouch, resetPopupPress } from '../../popups/progress/script/popupView';
 
 const { ccclass, property } = _decorator;
 
@@ -10,6 +11,10 @@ const HOME_ICON_LAYOUT = [
   { button: 'LeaderboardButton', rect: [12, 30, 138, 109], offsetY: -3.5 },
   { button: 'SettingsButton', rect: [183, 37, 120, 88], offsetY: 0 },
   { button: 'ShopButton', rect: [355, 34, 100, 98], offsetY: -2 },
+] as const;
+const HOME_SHORTCUTS = [
+  ['NightMarketButton', 'market'], ['DailyButton', 'tasks'], ['CollectionButton', 'collection'],
+  ['EventsButton', 'events'], ['ShopButton', 'shop'], ['SettingsButton', 'settings'], ['LeaderboardButton', 'leaderboard'],
 ] as const;
 
 @ccclass('ColonyHomeView')
@@ -23,6 +28,9 @@ export class ColonyHomeView extends mk.StaticViewBase {
   @property(Button) private trackedObjectButton: Button | null = null;
   @property(Texture2D) private homeIconAtlas: Texture2D | null = null;
   private readonly homeIconFrames: SpriteFrame[] = [];
+  private readonly shortcutObservationOwner = {};
+  private shortcutTouch: { button: Button; id: number } | null = null;
+  private stopShortcutObservation: (() => void) | null = null;
 
   public setProfile(nickname: string, version: string): void {
     if (!this.nicknameLabel || !this.buildVersionLabel) throw new Error('Home profile bindings are missing');
@@ -41,6 +49,16 @@ export class ColonyHomeView extends mk.StaticViewBase {
     this.requireStartButton();
     this.applyHomeIconAtlas();
     this.applyShortcutCaptions();
+    const shopBounds = this.node.getChildByName('ShopButton')?.getComponent(UITransform);
+    if (shopBounds) {
+      // Both the fixed icon and caption belong to the same control.
+      shopBounds.setContentSize(124, 144);
+      shopBounds.setAnchorPoint(0.5, 0.65);
+    }
+    for (const name of ['CollectionButton', 'EventsButton']) {
+      const bounds = this.node.getChildByName(name)?.getComponent(UITransform);
+      if (bounds) bounds.height = 88;
+    }
     if (this.stageTargetButton && this.stageTargetLabel && this.trackedObjectButton && this.trackedObjectLabel) {
       const links = [
         { button: this.stageTargetButton, label: this.stageTargetLabel, y: 378 },
@@ -68,6 +86,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
     const shortcuts = [
       { button: 'NightMarketButton', caption: 'MarketCaption', x: 0 },
       { button: 'DailyButton', caption: 'DailyCaption', x: -7 },
+      { button: 'ShopButton', caption: 'Text', x: 0 },
     ];
     for (const { button, caption, x } of shortcuts) {
       const owner = this.node.getChildByName(button);
@@ -106,11 +125,62 @@ export class ColonyHomeView extends mk.StaticViewBase {
     if (!this.trackedObjectButton) throw new Error('Home collection target button binding is missing');
     this.trackedObjectButton.node.targetOff(this);
     this.trackedObjectButton.node.on(Button.EventType.CLICK, () => onOpen?.('tracked-object'), this);
-    for (const [name, section] of [['NightMarketButton', 'market'], ['DailyButton', 'tasks'], ['CollectionButton', 'collection'], ['EventsButton', 'events'], ['ShopButton', 'shop'], ['SettingsButton', 'settings'], ['LeaderboardButton', 'leaderboard']] as const) {
-      const node = this.node.getChildByName(name);
-      node?.targetOff(this);
-      node?.on(Button.EventType.CLICK, () => onOpen?.(section), this);
+    for (const [name, section] of HOME_SHORTCUTS) {
+      const button = this.node.getChildByName(name)?.getComponent(Button);
+      if (button) this.bindShortcut(button, () => onOpen?.(section));
     }
+  }
+
+  private bindShortcut(button: Button, open: () => void): void {
+    const node = button.node;
+    const bounds = node.getComponent(UITransform)!;
+    const inside = (event: EventTouch): boolean => bounds.hitTest(event.getLocation(), event.windowId);
+    const owns = (event: EventTouch): boolean => this.shortcutTouch?.button === button && this.shortcutTouch.id === event.getID();
+    node.targetOff(this);
+    node.on(Node.EventType.TOUCH_START, (event: EventTouch) => {
+      this.cancelShortcutTouch();
+      const id = event.getID();
+      if (id !== null && button.interactable && event.getAllTouches().length === 1 && inside(event)) {
+        this.shortcutTouch = { button, id };
+      } else {
+        resetPopupPress(button);
+      }
+    }, this);
+    node.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => {
+      if (owns(event) && !inside(event)) this.cancelShortcutTouch();
+    }, this);
+    node.on(Node.EventType.TOUCH_CANCEL, (event: EventTouch) => {
+      if (owns(event)) this.cancelShortcutTouch();
+    }, this);
+    node.on(Node.EventType.TOUCH_END, (event: EventTouch) => {
+      if (!owns(event)) return;
+      if (event.getAllTouches().length || !inside(event) || !button.interactable) {
+        this.cancelShortcutTouch();
+        return;
+      }
+      this.shortcutTouch = null;
+      open();
+    }, this);
+    node.on(Button.EventType.CLICK, (source?: Button) => {
+      if (source === undefined && node.activeInHierarchy && button.interactable) open();
+    }, this);
+  }
+
+  private cancelShortcutTouch(): void {
+    const touch = this.shortcutTouch;
+    this.shortcutTouch = null;
+    if (touch) resetPopupPress(touch.button);
+  }
+
+  protected onEnable(): void {
+    const targets = this.node.children.filter(child => child.getComponent(Button));
+    this.stopShortcutObservation = observePopupMultiTouch(this.node, this.shortcutObservationOwner, () => this.cancelShortcutTouch(), targets);
+  }
+
+  protected onDisable(): void {
+    this.stopShortcutObservation?.();
+    this.stopShortcutObservation = null;
+    this.cancelShortcutTouch();
   }
 
   public refresh(progress: PlayerProgress): void {
@@ -153,9 +223,11 @@ export class ColonyHomeView extends mk.StaticViewBase {
   }
 
   protected onDestroy(): void {
+    this.onDisable();
     this.startButton?.node?.targetOff(this);
     this.stageTargetButton?.node?.targetOff(this);
     this.trackedObjectButton?.node?.targetOff(this);
+    for (const [name] of HOME_SHORTCUTS) this.node.getChildByName(name)?.targetOff(this);
     for (const frame of this.homeIconFrames) {
       if (isValid(frame, true)) frame.destroy();
     }

@@ -67,6 +67,7 @@ test('Home keeps the original trim and releases only its derived frames', () => 
         Rect: Array,
         Size: Array,
         Vec2: Array,
+        UITransform: class {},
         isValid: (frame, strict) => strict && !frame.destroyed,
       };
     },
@@ -76,6 +77,8 @@ test('Home keeps the original trim and releases only its derived frames', () => 
   view.node = {
     getChildByName: (button) => ({
       getChildByName: (name) => name === `Glyph-${button}` ? { getComponent: () => sprites.get(button) } : null,
+      getComponent: () => null,
+      targetOff() {},
     }),
   };
   view.startButton = {};

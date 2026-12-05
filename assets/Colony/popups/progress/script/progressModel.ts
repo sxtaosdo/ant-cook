@@ -26,6 +26,7 @@ export interface ProgressPage {
   readonly title: string;
   readonly summary: string;
   readonly rows: readonly ProgressRow[];
+  readonly collectionListKey?: string;
   readonly layout?: 'confirm' | 'collection' | 'leaderboard' | 'social' | 'settings' | 'shop' | 'speed' | 'gm';
   readonly speed?: { readonly durationText: string; readonly remainingText: string };
   readonly settings?: { readonly soundEnabled: boolean; readonly musicEnabled: boolean; readonly inRound: boolean; readonly version: string; readonly userId: string; readonly gmAvailable: boolean;

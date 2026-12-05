@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, Label, Node, Sprite } from 'cc';
+import { _decorator, Color, Component, Label, Node, Sprite, UITransform } from 'cc';
 import type { LeaderboardEntry } from '../../../scripts/application/leaderboard/leaderboard';
 
 const { ccclass, property } = _decorator;
@@ -23,7 +23,20 @@ export class ColonyLeaderboardRow extends Component {
     this.rank.color = new Color(entry.rank === 1 ? '#B77B17' : entry.rank === 2 ? '#7E8992' : entry.rank === 3 ? '#A76836' : '#654632');
     this.avatar.color = new Color(entry.avatarColor);
     this.initial.string = [...entry.name][0]!;
+    // The fixed self slot and the virtual rows share the same nickname column.
+    this.playerName.node.setPosition(-13, 0);
+    this.playerName.node.getComponent(UITransform)!.setContentSize(222, 80);
+    this.playerName.fontSize = 28;
+    this.playerName.lineHeight = 36;
+    this.playerName.enableWrapText = true;
+    this.playerName.overflow = Label.Overflow.CLAMP;
     this.playerName.string = entry.name;
+    this.progress.fontSize = 28;
+    this.progress.lineHeight = 36;
+    this.change.node.setPosition(185, -28);
+    this.change.node.getComponent(UITransform)!.setContentSize(140, 36);
+    this.change.fontSize = 24;
+    this.change.lineHeight = 32;
     this.progress.string = `${entry.cleared} 关`;
     this.change.string = entry.isNew ? '新上榜' : entry.change > 0 ? `↑ ${entry.change}` : entry.change < 0 ? `↓ ${-entry.change}` : '—';
     this.change.color = new Color(entry.isNew ? '#B77B17' : entry.change > 0 ? '#328D73' : entry.change < 0 ? '#B76C60' : '#A69985');

@@ -501,7 +501,10 @@ export class ProgressPresentation {
         break;
       }
     }
-    return { title, summary, rows, layout: this.section.startsWith('confirm-') ? 'confirm' : this.section === 'shop' ? 'shop' : this.section === 'themes' || this.section === 'theme-detail' ? 'collection' : undefined,
+    const collectionListKey = this.section === 'themes' ? this.section
+      : this.section === 'theme-detail' || this.section === 'theme-levels' ? `${this.section}:${this.themeIndex}`
+      : this.section === 'object-detail' ? `${this.section}:${this.objectId}` : undefined;
+    return { title, summary, rows, collectionListKey, layout: this.section.startsWith('confirm-') ? 'confirm' : this.section === 'shop' ? 'shop' : this.section === 'themes' || this.section === 'theme-detail' ? 'collection' : undefined,
       showBack: !this.section.startsWith('tool-') && !(['market', 'themes', 'task-achievements', 'daily', 'settings', 'speed'] as ProgressSection[]).includes(this.section) && (this.section !== 'shop' || Boolean(this.returnSection)),
       activeTab: this.section === 'themes' || this.section === 'task-achievements' || this.section === 'daily' ? this.section : undefined };
   }

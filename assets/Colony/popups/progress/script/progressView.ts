@@ -12,6 +12,8 @@ export class ColonyProgressView extends ColonyPopupView {
   private selectedTabFrame: SpriteFrame | null = null;
   private normalTabFrame: SpriteFrame | null = null;
   private listTitle = '';
+  private collectionListKey: string | undefined;
+  private readonly collectionScrollPositions = new Map<string, number>();
   private readonly renderedRows = new WeakMap<Node, ProgressRow>();
 
   @property(Node)
@@ -22,6 +24,8 @@ export class ColonyProgressView extends ColonyPopupView {
 
   protected prepareOpen(): void {
     this.listTitle = '';
+    this.collectionListKey = undefined;
+    this.collectionScrollPositions.clear();
     this.observeViewportLayout(() => this.fitPanel());
   }
 
@@ -35,6 +39,10 @@ export class ColonyProgressView extends ColonyPopupView {
     const { page, feedback } = this._model;
     const list = this.list;
     if (!list) throw new Error('Progress list binding is missing');
+    const collectionPageChanged = this.collectionListKey !== page.collectionListKey;
+    if (collectionPageChanged && this.collectionListKey && list.content) {
+      this.collectionScrollPositions.set(this.collectionListKey, list.content.position.y);
+    }
     const selector = panel.getChildByName('GmLevelSelector');
     if (selector) selector.active = page.layout === 'gm';
     for (const name of ['Title', 'Summary', 'Close', 'Back']) panel.getChildByName(name)!.active = true;
@@ -110,7 +118,12 @@ export class ColonyProgressView extends ColonyPopupView {
     }
     list.renderItemFn = (card, index) => this.renderRow(card, page.rows[index]!, isObjectDetail);
     list.refreshList(page.rows.length);
-    if (this.listTitle !== page.title) list.scrollToTop(false);
+    if (collectionPageChanged || this.listTitle !== page.title) {
+      const position = page.collectionListKey && this.collectionScrollPositions.get(page.collectionListKey);
+      if (typeof position === 'number') list.scrollToPosition(position, false);
+      else list.scrollToTop(false);
+    }
+    this.collectionListKey = page.collectionListKey;
     this.listTitle = page.title;
     this.bind(panel.getChildByName('Close')!, true, () => this.event.emit('close'));
     this.bind(panel.getChildByName('Back')!, true, () => this.event.emit('action', 'back'));
