@@ -149,7 +149,7 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -360,
+      "x": -343,
       "y": 0,
       "z": 0
     },
@@ -190,8 +190,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 500,
-      "height": 28
+      "width": 300,
+      "height": 34
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -229,10 +229,10 @@
     "_string": "蚂蚁摊主",
     "_horizontalAlign": 0,
     "_verticalAlign": 0,
-    "_actualFontSize": 20,
-    "_fontSize": 20,
+    "_actualFontSize": 24,
+    "_fontSize": 24,
     "_fontFamily": "Arial",
-    "_lineHeight": 24,
+    "_lineHeight": 32,
     "_overflow": 2,
     "_enableWrapText": false,
     "_font": null,
@@ -308,7 +308,7 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 360,
+      "x": 343,
       "y": 0,
       "z": 0
     },
@@ -349,8 +349,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 190,
-      "height": 28
+      "width": 146,
+      "height": 34
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -388,10 +388,10 @@
     "_string": "v0.3.0.34",
     "_horizontalAlign": 2,
     "_verticalAlign": 0,
-    "_actualFontSize": 20,
-    "_fontSize": 20,
+    "_actualFontSize": 24,
+    "_fontSize": 24,
     "_fontFamily": "Arial",
-    "_lineHeight": 24,
+    "_lineHeight": 32,
     "_overflow": 2,
     "_enableWrapText": false,
     "_font": null,
@@ -459,7 +459,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 750,
-      "height": 28
+      "height": 34
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -488,7 +488,7 @@
     "_target": null,
     "_left": 0,
     "_right": 0,
-    "_top": 73,
+    "_top": 70,
     "_bottom": 0,
     "_horizontalCenter": 0,
     "_verticalCenter": 0,
@@ -874,10 +874,10 @@
     "_string": "0",
     "_horizontalAlign": 1,
     "_verticalAlign": 0,
-    "_actualFontSize": 34,
-    "_fontSize": 34,
+    "_actualFontSize": 38,
+    "_fontSize": 38,
     "_fontFamily": "Arial",
-    "_lineHeight": 38,
+    "_lineHeight": 50,
     "_overflow": 2,
     "_enableWrapText": false,
     "_font": null,
@@ -1372,10 +1372,10 @@
     "_string": "0",
     "_horizontalAlign": 1,
     "_verticalAlign": 0,
-    "_actualFontSize": 34,
-    "_fontSize": 34,
+    "_actualFontSize": 38,
+    "_fontSize": 38,
     "_fontFamily": "Arial",
-    "_lineHeight": 38,
+    "_lineHeight": 50,
     "_overflow": 2,
     "_enableWrapText": false,
     "_font": null,

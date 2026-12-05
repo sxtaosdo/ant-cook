@@ -42,7 +42,7 @@ function fixture() {
       isValid: true, activeInHierarchy: true,
       targetOff() { listeners.clear(); },
       on(event, action) { listeners.set(event, action); },
-      getComponent() { return { hitTest: ({x}) => Math.abs(x) <= 20 }; },
+      getComponent() { return { height: 136, anchorY: 88 / 136, hitTest: ({x}) => Math.abs(x) <= 20 }; },
     };
     const button = { node, interactable: true, pressed: false };
     const emit = (kind, count, id = 1, x = 0) => {
@@ -59,7 +59,7 @@ function fixture() {
   overlay.node = { getComponent: type => type === Widget ? screenWidget : transform };
   const barsWidget = { top: 0, enabled: true, isValid: true, updateAlignment() { overlay.bars.setPosition(0, height / 2 - this.top - 32.5, 0); } };
   const profileWidget = { top: 73, updateAlignment() { overlay.profileStrip.position = new Vec3(0, height / 2 - this.top - 14); } };
-  overlay.bars = { isValid: true, active: true, scale: new Vec3(0.65, 0.65, 1), getComponent: type => type === Widget ? barsWidget : { height: 100 },
+  overlay.bars = { isValid: true, active: true, scale: new Vec3(0.65, 0.65, 1), getComponent: type => type === Widget ? barsWidget : { height: 100, anchorY: 0.5 },
     position: new Vec3(0,548), setPosition(x,y,z) { this.position = typeof x === 'object' ? x.clone() : new Vec3(x,y,z); } };
   overlay.profileStrip = { active: true, getComponent: () => profileWidget };
   overlay.coins = { string: '' }; overlay.diamonds = { string: '' };
@@ -101,20 +101,22 @@ test('dedicated speed popup retains the owner wallet while foreign speed and Toa
 
 test('top placement follows the Canvas and safe-area inset instead of the old fixed y, including resize', () => {
   const f = fixture();
-  assert.equal(f.overlay.bars.position.y, 634.5);
-  assert.equal(f.barsWidget.top, 0);
-  assert.equal(f.profileWidget.top, 73);
+  assert.equal(f.overlay.bars.position.y, 611.5);
+  assert.equal(f.barsWidget.top, 23);
+  const hitTop = f.overlay.bars.position.y + (136 - 88) * 0.65;
+  assert.ok(667 - hitTop >= 24);
+  assert.ok(Math.abs(f.overlay.bars.position.y - 48 * 0.65 - (667 - f.profileWidget.top) - 8) < 0.001);
   assert.equal(f.overlay.profileStrip.active, false);
   f.stack.push(f.popup()); f.overlay.lateUpdate();
   f.resize(1334, 1290);
   assert.equal(f.barsWidget.enabled, true);
-  assert.equal(f.barsWidget.top, 44);
-  assert.equal(f.overlay.bars.position.y, 590.5);
-  assert.equal(f.overlay.profileStrip.position.y, 536);
+  assert.equal(f.barsWidget.top, 67);
+  assert.equal(f.overlay.bars.position.y, 567.5);
+  assert.ok(Math.abs(f.overlay.profileStrip.position.y - 514.3) < 0.001);
   assert.equal(f.overlay.bars.active, true);
   f.resize(1600);
-  assert.equal(f.overlay.bars.position.y, 767.5);
-  assert.equal(f.barsWidget.top, 0);
+  assert.equal(f.overlay.bars.position.y, 744.5);
+  assert.equal(f.barsWidget.top, 23);
   f.overlay.onDestroy();
   assert.equal(f.callbacks.size, 0);
 });
@@ -172,6 +174,7 @@ test('quick close/reopen cancels retraction and ignores a stale hide callback', 
   assert.equal(f.overlay.bars.position.y, resting + 35);
   retract.done(); assert.equal(f.overlay.bars.active, true);
   assert.equal(f.barsWidget.enabled, false);
+  assert.equal(f.overlay.plusButton.interactable, false);
   f.finish(); assert.equal(f.overlay.bars.position.y, resting); assert.equal(f.barsWidget.enabled, true);
   assert.equal(f.overlay.plusButton.interactable, true);
 });
@@ -224,7 +227,7 @@ test('resize settles a closing animation and destruction cancels outstanding com
   f.resize(1334, 1290);
   assert.equal(retract.stopped, true); assert.equal(f.overlay.bars.active, false);
   assert.equal(f.overlay.profileStrip.active, false); assert.equal(f.barsWidget.enabled, true);
-  retract.done(); assert.equal(f.overlay.bars.position.y, 590.5);
+  retract.done(); assert.equal(f.overlay.bars.position.y, 567.5);
   f.stack.push(f.popup()); f.overlay.lateUpdate(); const entrance = f.animations.at(-1);
   f.overlay.onDestroy(); assert.equal(entrance.stopped, true); entrance.done();
   assert.equal(f.barsWidget.enabled, false); assert.equal(f.callbacks.size, 0);

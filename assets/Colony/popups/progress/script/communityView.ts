@@ -1,4 +1,4 @@
-import { _decorator, Color, Label, Node, Sprite, UITransform, view, Widget } from 'cc';
+import { _decorator, Color, Label, Node, Sprite, sys, UITransform, Vec3, view, Widget } from 'cc';
 import { ColonyPopupView } from './popupView';
 const { ccclass, property } = _decorator;
 
@@ -27,7 +27,17 @@ export class ColonyCommunityView extends ColonyPopupView {
   public render(): void {
     if (!this.panel || !this.contentRoot || !this.leaderboardTab || !this.socialTab || !this.closeButton
       || !this.loadingRoot || !this.loadingLabel || !this.retryButton || !this.feedbackLabel) throw new Error('Community shell binding is missing');
-    this.panel.height = Math.min(1200, view.getVisibleSize().height - 100);
+    const fullHeight = Math.min(1200, view.getVisibleSize().height - 100);
+    const root = this.node.getComponent(UITransform)!;
+    const screenTop = root.convertToWorldSpaceAR(new Vec3(0, root.height * (1 - root.anchorY), 0)).y;
+    const safeArea = sys.getSafeAreaRect(false);
+    const safeTop = Math.min(screenTop, safeArea.y + safeArea.height);
+    const panelTop = root.convertToWorldSpaceAR(new Vec3(0, fullHeight / 2, 0)).y;
+    // Keep the community header below the wallet and its associated profile line.
+    const trim = Math.max(0, panelTop - safeTop + 148);
+    this.panel.height = fullHeight - trim;
+    const panelNode = this.panel.node;
+    panelNode.setPosition(panelNode.position.x, -trim / 2, panelNode.position.z);
     for (const [tab, center] of [[this.leaderboardTab, -112], [this.socialTab, 112]] as const) {
       tab.getComponent(UITransform)!.setContentSize(200, 88);
       const widget = tab.getComponent(Widget)!;

@@ -1,4 +1,4 @@
-import { _decorator, BlockInputEvents, Button, Color, EventTouch, Label, Node, sys, tween, Tween, UITransform, Vec3, view, Widget } from 'cc';
+import { _decorator, BlockInputEvents, Button, Color, EventTouch, Graphics, Label, Node, sys, tween, Tween, UITransform, Vec3, view, Widget } from 'cc';
 import mk from 'mk';
 import { ColonyProgressView } from '../../popups/progress/script/progressView';
 import { observePopupMultiTouch, registerPopupTouchSources, resetPopupPress } from '../../popups/progress/script/popupView';
@@ -51,6 +51,7 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     Tween.stopAllByTarget(this.bars);
     this.displayWanted = false;
     this.fitSafeArea();
+    if (this.nicknameLabel && this.versionLabel) this.drawProfileBacking();
     view.off('canvas-resize', this.fitSafeArea, this);
     view.on('canvas-resize', this.fitSafeArea, this);
     this.bars.active = false;
@@ -115,7 +116,7 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     if (touch) resetPopupPress(touch.button);
   }
 
-  /** Saved Widgets own screen placement; code only supplies the device's safe-area inset. */
+  /** Align the interactive wallet and the profile strip to the device's safe area. */
   private fitSafeArea(): void {
     this.cancelShopTouch();
     const screenWidget = this.node.getComponent(Widget);
@@ -128,16 +129,41 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     const safeArea = sys.getSafeAreaRect(false);
     const origin = transform.convertToNodeSpaceAR(new Vec3(0, top, 0));
     const safe = transform.convertToNodeSpaceAR(new Vec3(0, Math.min(top, safeArea.y + safeArea.height), 0));
-    barsWidget.top = Math.max(0, origin.y - safe.y);
+    const bars = this.bars!;
+    const barsBounds = bars.getComponent(UITransform)!;
+    const hit = this.diamondButton!.node.getComponent(UITransform)!;
+    const barsTop = barsBounds.height * (1 - barsBounds.anchorY);
+    const hitTop = hit.height * (1 - hit.anchorY);
+    const scale = Math.abs(bars.scale.y);
+    barsWidget.top = Math.ceil(Math.max(0, origin.y - safe.y) + 24 + (hitTop - barsTop) * scale);
     Tween.stopAllByTarget(this.bars!);
     this.animationEpoch++;
     barsWidget.enabled = true;
     barsWidget.updateAlignment();
     this.restingPosition = this.bars!.position.clone();
-    profileWidget.top = barsWidget.top + this.bars!.getComponent(UITransform)!.height * Math.abs(this.bars!.scale.y) + 8;
+    // The name and version occupy the outer ends of the line below the visible capsules.
+    profileWidget.top = barsWidget.top + (barsTop + hitTop) * scale + 8;
     profileWidget.updateAlignment();
     this.bars!.active = this.displayWanted;
     this.profileStrip!.active = this.displayWanted;
+    this.setShopInteractable(this.displayWanted);
+  }
+
+  private drawProfileBacking(): void {
+    const strip = this.profileStrip!;
+    const graphics = strip.getComponent(Graphics) ?? strip.addComponent(Graphics);
+    graphics.clear();
+    graphics.fillColor = new Color(48, 35, 27);
+    for (const label of [this.nicknameLabel!, this.versionLabel!]) {
+      const { width, height, anchorX, anchorY } = label.node.getComponent(UITransform)!;
+      const { x, y } = label.node.position;
+      graphics.roundRect(x - width * anchorX - 8, y - height * anchorY, width + 16, height, 6);
+    }
+    graphics.fill();
+  }
+
+  private setShopInteractable(interactable: boolean): void {
+    for (const button of [this.diamondButton, this.plusButton]) if (button) button.interactable = interactable;
   }
 
   public hasBusinessPopup(): boolean {
@@ -178,11 +204,16 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
       const barsWidget = this.bars.getComponent(Widget)!;
       // Keep rendering through retraction; stale completion cannot hide a reopened popup.
       barsWidget.enabled = false;
+      this.setShopInteractable(false);
       if (visible) {
         if (!this.bars.active) this.bars.setPosition(end.x, end.y + 100, end.z);
         this.bars.active = true;
         tween(this.bars).to(0.32, { position: end.clone() }, { easing: 'quadOut' })
-          .call(() => { if (epoch === this.animationEpoch && barsWidget.isValid) barsWidget.enabled = true; }).start();
+          .call(() => {
+            if (epoch !== this.animationEpoch || !barsWidget.isValid) return;
+            barsWidget.enabled = true;
+            this.setShopInteractable(true);
+          }).start();
       } else {
         tween(this.bars).to(0.32, { position: new Vec3(end.x, end.y + 100, end.z) }, { easing: 'quadIn' })
           .call(() => {
@@ -192,7 +223,6 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
             if (this.profileStrip) this.profileStrip.active = false;
           }).start();
       }
-      for (const button of [this.diamondButton, this.plusButton]) if (button) button.interactable = visible;
     }
     if (this.profileStrip) this.profileStrip.active = this.bars.active;
     // The page's pair stays hidden until the foreground strip finishes retracting.
