@@ -26,7 +26,7 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     this.node.getComponent(UITransform)!.setContentSize(750, height);
     const top = height / 2;
     this.child('Street').setPosition(0, top - (model.themeIndex === 0 ? 600 : 440), 0);
-    this.child('Selection').setPosition(0, -top + 388, 0);
+    this.child('Selection').setPosition(0, -top + 410, 0);
     this.child('Navigation').setPosition(0, -top + 70, 0);
     const header = this.child('Header');
     header.setPosition(-126, top - 100, 0);
@@ -75,9 +75,13 @@ export class ColonyConstructionView extends mk.StaticViewBase {
       void this.projectItem(item, model.stallCollected, revision, card, tropical.active ? tropical : display);
     }
     const navigation = this.child('Navigation');
-    for (const [name, action] of [['Previous', model.previous], ['Next', model.next]] as const) {
+    const pageButtons = [
+      ['Previous', model.previous, '已到首个主题'],
+      ['Next', model.next, '已到最后主题'],
+    ] as const;
+    for (const [name, action, boundary] of pageButtons) {
       const node = navigation.getChildByName(name)!;
-      this.text(node, 'Text', action.label);
+      this.text(node, 'Text', action.enabled ? action.label : boundary);
       this.button(node, action.action, action.enabled);
     }
     this.stopTouchObservation?.();
