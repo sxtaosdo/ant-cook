@@ -22,6 +22,7 @@ export class ColonyProgressView extends ColonyPopupView {
 
   protected prepareOpen(): void {
     this.listTitle = '';
+    this.observeViewportLayout(() => this.fitPanel());
   }
 
   public countsAsBusinessPopup(): boolean { return this._model?.page.layout !== 'gm'; }
@@ -42,14 +43,7 @@ export class ColonyProgressView extends ColonyPopupView {
     const hasTabs = Boolean(page.activeTab);
     const height = (hasSummary ? 410 : 350) + 640 + (hasTabs ? 158 : 0);
     panel.getComponent(UITransform)!.setContentSize(698, height);
-    const visibleHeight = view.getVisibleSize().height;
-    const safeArea = sys.getSafeAreaRect(false);
-    const safeTop = Math.min(visibleHeight, safeArea.y + safeArea.height);
-    // Reserve space for wallet input and the profile line above tall business panels.
-    const centeredMargin = (visibleHeight - height) / 2;
-    const clearance = this.countsAsBusinessPopup() ? Math.max(0, 100 + visibleHeight - safeTop - centeredMargin) : 0;
-    const bottomRoom = Math.max(0, centeredMargin - Math.max(0, safeArea.y) - 24);
-    panel.setPosition(panel.position.x, -Math.min(clearance, bottomRoom), panel.position.z);
+    this.fitPanel();
     const place = (name: string, x: number, y: number): void => {
       panel.getChildByName(name)!.setPosition(x, y, 0);
     };
@@ -120,6 +114,19 @@ export class ColonyProgressView extends ColonyPopupView {
     this.listTitle = page.title;
     this.bind(panel.getChildByName('Close')!, true, () => this.event.emit('close'));
     this.bind(panel.getChildByName('Back')!, true, () => this.event.emit('action', 'back'));
+  }
+
+  private fitPanel(): void {
+    const panel = this.panel!;
+    const height = panel.getComponent(UITransform)!.height;
+    const visibleHeight = view.getVisibleSize().height;
+    const safeArea = sys.getSafeAreaRect(false);
+    const safeTop = Math.min(visibleHeight, safeArea.y + safeArea.height);
+    // Reserve space for wallet input and the profile line above tall business panels.
+    const centeredMargin = (visibleHeight - height) / 2;
+    const clearance = this.countsAsBusinessPopup() ? Math.max(0, 100 + visibleHeight - safeTop - centeredMargin) : 0;
+    const bottomRoom = Math.max(0, centeredMargin - Math.max(0, safeArea.y) - 24);
+    panel.setPosition(panel.position.x, -Math.min(clearance, bottomRoom), panel.position.z);
   }
 
   private renderRow(card: Node, row: ProgressRow, isObjectDetail: boolean): void {
@@ -242,6 +249,7 @@ export class ColonyProgressView extends ColonyPopupView {
     actionLabel.lineHeight = 36;
     actionLabel.overflow = Label.Overflow.CLAMP;
     actionLabel.string = row.button;
+    actionLabel.color = new Color('#100C08');
     this.bind(button, row.enabled, () => {
       const action = row.action === 'gm:level' ? `${row.action}:${this.panel!.getChildByName('GmLevelSelector')!.getComponent(EditBox)!.string}` : row.action;
       this.event.emit('action', action);

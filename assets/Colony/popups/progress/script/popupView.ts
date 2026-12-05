@@ -1,4 +1,4 @@
-import { BlockInputEvents, Button, Color, EventTouch, Input, input, Node, Sprite, UITransform } from 'cc';
+import { BlockInputEvents, Button, Color, Director, director, EventTouch, Input, input, Node, Sprite, UITransform, view } from 'cc';
 import mk from 'mk';
 import { ProgressModel } from './progressModel';
 
@@ -49,6 +49,7 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
   private activeTouch: { node: Node; button: Button; id: number; restoreFeedback?: () => void } | null = null;
   private readonly tintFeedback = new WeakSet<Button>();
   private stopTouchObservation: (() => void) | null = null;
+  private stopViewportObservation: (() => void) | null = null;
   private viewRoot: Node | null = null;
   protected revision = 0;
 
@@ -66,6 +67,22 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
     this.render();
   }
   protected prepareOpen(): void {}
+  protected observeViewportLayout(layout: () => void): void {
+    const apply = (): void => {
+      if (this.isAvailable()) layout();
+    };
+    const resize = (): void => {
+      this.cancelTouch();
+      // The viewport event can precede the Canvas and Widget updates.
+      director.off(Director.EVENT_BEFORE_DRAW, apply, this);
+      director.once(Director.EVENT_BEFORE_DRAW, apply, this);
+    };
+    view.on('canvas-resize', resize, this);
+    this.stopViewportObservation = () => {
+      view.off('canvas-resize', resize, this);
+      director.off(Director.EVENT_BEFORE_DRAW, apply, this);
+    };
+  }
   public isAvailable(): boolean { return this.valid && !!this.viewRoot?.isValid && this.viewRoot.activeInHierarchy; }
   public abstract render(): void;
 
@@ -157,6 +174,8 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
     // MK awaits parent hooks; Cocos may destruct fields before a child hook resumes.
     const nodes = this.bindings;
     if (!nodes) return;
+    this.stopViewportObservation?.();
+    this.stopViewportObservation = null;
     this.stopTouchObservation?.();
     this.stopTouchObservation = null;
     this.cancelTouch();

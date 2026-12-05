@@ -148,6 +148,13 @@ export class ColonySocialView extends Component {
     this.bind(row.actionButton!, card.enabled, () => action(card.action));
   }
 
+  public fitEmbeddedProfile(): void {
+    if (!this.embeddedMode || !this.node.activeInHierarchy || !this.profileRoot?.active || !this.footerLabel) return;
+    this.rootWidget?.updateAlignment();
+    this.footerLabel.node.getComponent(Widget)?.updateAlignment();
+    this.layoutProfileActions(this.profileRoot, this.footerLabel);
+  }
+
   private layoutProfileActions(profile: Node, footer: Label): void {
     // The profile is activated in this render. Resolve its Widget before reading sibling bounds.
     profile.getComponent(Widget)!.updateAlignment();
