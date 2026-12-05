@@ -30,7 +30,12 @@ function fixture() {
   class Button extends Component {
     static EventType={CLICK:'click'};
     static Transition={NONE:0,SCALE:3};
-    interactable=true;
+    enabledForTouch = true;
+    get interactable() { return this.enabledForTouch; }
+    set interactable(value) {
+      this.enabledForTouch = value;
+      if (!value) this._pressed = false;
+    }
     get target() { return this.transitionTarget ?? this.node; }
     set target(value) { this.transitionTarget=value; }
   }
@@ -63,9 +68,10 @@ function fixture() {
   class Model { static async new(){return new this();} close(){Object.freeze(this);} }
   class Base { static instance(){return new this();} }
   const input = new Events();
+  const viewport = Object.assign(new Events(), { getVisibleSize: () => ({ width: 750, height: 1667 }) });
   const cc={Input:{EventType:Node.EventType},input,Component,Node,BlockInputEvents,Button,Label,Sprite,SpriteFrame:class {},EditBox:class {},Layout:class {},UITransform,Widget,Color,Vec3:class {},
     _decorator:{ccclass:()=>Class=>Class,property:(_target,key)=>key === undefined ? () => {} : undefined}, Tween:{stopAllByTarget(){}},
-    tween:()=>({repeatForever(){return this;},to(){return this;},start(){}}),view:{getVisibleSize:()=>({width:750,height:1667})},
+    tween:()=>({repeatForever(){return this;},to(){return this;},start(){}}),view:viewport,
     js:{getSuper:Class=>{const parent=Object.getPrototypeOf(Class);return parent?.prototype?parent:null;}}};
   const ui={async open(Class,{init}){const view=new Class();view.node=new Node();view._model=init;return view;},
     async close(view){view.available=false;view.event=null;view.node=null;}};
@@ -104,7 +110,7 @@ function fixture() {
     }
     return view;
   }
-  return {load,view,input,Control,tool,View,Model,Node,BlockInputEvents,Button,Label,Sprite,UITransform,Events,ui,assets,errors};
+  return {load,view,input,viewport,Control,tool,View,Model,Node,BlockInputEvents,Button,Label,Sprite,UITransform,Events,ui,assets,errors};
 }
 
 test('actual MK parent-first Settings destruction survives synchronous Cocos field destruction before the child resumes',async()=>{
@@ -359,6 +365,13 @@ test('social touch activation requires a fresh, owned press after cancellation o
   const end = () => action.emit(events.TOUCH_END, touch(2, 1, 0));
   bind('old row');
   await start();
+  action.getComponent(f.Button)._pressed = true;
+  await f.viewport.emit('canvas-resize');
+  assert.equal(view.activeTouch, null);
+  assert.equal(action.getComponent(f.Button)._pressed, false);
+  await f.viewport.emit('canvas-resize');
+  await end();
+  await start();
   await action.emit(events.TOUCH_MOVE, touch(-2));
   await action.emit(events.TOUCH_MOVE, touch(2));
   await end();
@@ -398,6 +411,7 @@ test('social touch activation requires a fresh, owned press after cancellation o
   await end();
   assert.deepEqual(calls, ['reused row']);
   view.onDisable();
+  assert.equal(f.viewport.owned(view), 0);
   assert.equal(modal.owned(view), 0);
   assert.equal(f.input.owned(view), 0);
   view.onEnable();

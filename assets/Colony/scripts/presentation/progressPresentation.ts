@@ -322,7 +322,12 @@ export class ProgressPresentation {
         break;
       case 'collection':
         title = '收藏与成就';
-        rows = COLLECTIONS.map(item => row(item.name, `固定兑换 · ${item.cost}枚印章`, `collection:${item.id}`, s.collections.includes(item.id) ? '已收藏' : '兑换', !s.collections.includes(item.id) && s.stamps >= item.cost));
+        rows = COLLECTIONS.map(item => {
+          const owned = s.collections.includes(item.id);
+          const affordable = s.stamps >= item.cost;
+          return row(item.name, `固定兑换 · ${item.cost}枚印章`, `collection:${item.id}`,
+            owned ? '已收藏' : affordable ? '兑换' : '印章不足', !owned && affordable);
+        });
         rows.unshift(row('长期成就', `已领取 ${s.achievements.length}/${ACHIEVEMENTS.length} 项`, 'section:achievements', '查看'));
         break;
       case 'task-achievements':
@@ -346,17 +351,35 @@ export class ProgressPresentation {
       }
       case 'weekend': {
         title = '周末补给节'; const key = p.calendar().weekend; const period = s.weekends[key];
-        rows = WEEKEND_THRESHOLDS.map((target, i) => row(`累计 ${target} 积分`, `当前 ${period?.points ?? 0} 分 · ${['60金币', '100金币 +1印章', '2印章 +1装饰券'][i]}`, `weekend:${i}`, period?.claimed.includes(i) ? '已领取' : '领取', Boolean(period && period.points >= target && !period.claimed.includes(i))));
+        rows = WEEKEND_THRESHOLDS.map((target, i) => {
+          const claimed = period?.claimed.includes(i) ?? false;
+          const ready = (period?.points ?? 0) >= target;
+          return row(`累计 ${target} 积分`, `当前 ${period?.points ?? 0} 分 · ${['60金币', '100金币 +1印章', '2印章 +1装饰券'][i]}`,
+            `weekend:${i}`, claimed ? '已领取' : ready ? '领取' : '积分未达', ready && !claimed);
+        });
         break;
       }
       case 'season': {
         title = '免费夜市季'; const period = s.seasons[p.calendar().season];
-        rows = Array.from({ length: 30 }, (_, i) => { const tier = i + 1; return row(`第 ${tier} 级 · ${tier * SEASON_XP_PER_TIER} 经验`, `当前 ${period?.points ?? 0} 经验 · ${tier === 30 ? '主题灯饰 +3印章' : tier % 5 === 0 ? '1枚印章' : '30金币'}`, `season:${tier}`, period?.claimed.includes(tier) ? '已领取' : '领取', Boolean(period && period.points >= tier * SEASON_XP_PER_TIER && !period.claimed.includes(tier))); });
+        rows = Array.from({ length: 30 }, (_, i) => {
+          const tier = i + 1;
+          const target = tier * SEASON_XP_PER_TIER;
+          const claimed = period?.claimed.includes(tier) ?? false;
+          const ready = (period?.points ?? 0) >= target;
+          return row(`第 ${tier} 级 · ${target} 经验`, `当前 ${period?.points ?? 0} 经验 · ${tier === 30 ? '主题灯饰 +3印章' : tier % 5 === 0 ? '1枚印章' : '30金币'}`,
+            `season:${tier}`, claimed ? '已领取' : ready ? '领取' : '等级未达', ready && !claimed);
+        });
         break;
       }
       case 'return':
         title = '欢迎回来';
-        rows = [1, 3, 5].map((target, i) => row(`累计完成 ${target} 次配送`, `${s.returnVisit ? s.totals.validWins - s.returnVisit.baseline : 0}/${target} · ${[40,60,80][i]}金币 +1补给`, `return:${i}`, s.returnVisit?.claimed.includes(i) ? '已领取' : '领取', Boolean(s.returnVisit && !s.returnVisit.claimed.includes(i) && s.totals.validWins - s.returnVisit.baseline >= target)));
+        const deliveries = s.returnVisit ? s.totals.validWins - s.returnVisit.baseline : 0;
+        rows = [1, 3, 5].map((target, i) => {
+          const claimed = s.returnVisit?.claimed.includes(i) ?? false;
+          const ready = deliveries >= target;
+          return row(`累计完成 ${target} 次配送`, `${deliveries}/${target} · ${[40, 60, 80][i]}金币 +1补给`,
+            `return:${i}`, claimed ? '已领取' : ready ? '领取' : '次数未达', ready && !claimed);
+        });
         break;
       case 'decorations':
         title = '收集装饰';

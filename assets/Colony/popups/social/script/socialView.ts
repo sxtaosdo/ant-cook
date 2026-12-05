@@ -63,6 +63,7 @@ export class ColonySocialView extends Component {
 
   protected onEnable(): void {
     this.stopTouchObservation = observePopupMultiTouch(this.node, this, () => this.cancelTouch());
+    view.on('canvas-resize', this.cancelTouch, this);
   }
 
   public cancelPending(): void { this.clearBindings(); }
@@ -276,6 +277,7 @@ export class ColonySocialView extends Component {
     this.boundNodes.clear();
   }
   protected onDisable(): void {
+    view.off('canvas-resize', this.cancelTouch, this);
     this.stopTouchObservation?.();
     this.stopTouchObservation = null;
     this.clearBindings();
