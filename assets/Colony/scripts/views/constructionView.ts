@@ -22,15 +22,7 @@ export class ColonyConstructionView extends mk.StaticViewBase {
   public render(model: ConstructionModel): void {
     this.cancelPress();
     const revision = ++this.revision;
-    const height = view.getVisibleSize().height;
-    this.node.getComponent(UITransform)!.setContentSize(750, height);
-    const top = height / 2;
-    this.child('Street').setPosition(0, top - (model.themeIndex === 0 ? 600 : 440), 0);
-    this.child('Selection').setPosition(0, -top + 410, 0);
-    this.child('Navigation').setPosition(0, -top + 70, 0);
     const header = this.child('Header');
-    header.setPosition(-126, top - 100, 0);
-    header.getComponent(UITransform)!.setContentSize(438, 140);
     for (const [name, y, size, lineHeight] of [['Title', 28, 36, 44], ['Stars', -26, 24, 32]] as const) {
       const node = header.getChildByName(name)!;
       node.setPosition(0, y);
@@ -56,6 +48,7 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     if (tropical.active) display.children.forEach(node => { if (node !== tropical && node.name !== 'Empty') node.active = false; });
     display.getChildByName('Empty')!.active = !model.stallCollected;
     this.text(display, 'Empty', model.themeIndex === 0 ? '开摊位置\n第2关收集摊位，摆上已取得的芒果' : model.unlocked ? '收集摊位，开始你的夜市\n第1件：空摊位' : '集齐前一主题后，来这里开摊');
+    this.layout();
     const selection = this.child('Selection');
     this.text(selection, 'Detail', model.detail);
     this.text(selection, 'Feedback', model.feedback);
@@ -171,10 +164,48 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     for (const node of this.boundNodes) if (node.isValid) node.targetOff(this);
     this.boundNodes.clear();
   }
-  protected onEnable(): void { view.on('canvas-resize', this.cancelPress, this); }
+  private layout(): void {
+    const height = view.getVisibleSize().height;
+    const top = height / 2;
+    const street = this.child('Street');
+    const selection = this.child('Selection');
+    const header = this.child('Header');
+    const headerTransform = header.getComponent(UITransform)!;
+    this.node.getComponent(UITransform)!.setContentSize(750, height);
+    this.child('Navigation').setPosition(0, -top + 70, 0);
+    selection.setPosition(0, -top + 410, 0);
+    header.setPosition(-126, top - 100, 0);
+    headerTransform.setContentSize(438, 140);
+
+    const tropical = street.getChildByName('TropicalFruit')!;
+    const empty = street.getChildByName('Empty')!;
+    // Reserve room for the complete theme so collecting an item never moves the display.
+    const exhibits = tropical.active ? tropical.children : street.children.filter(node => node !== tropical && node !== empty);
+    const bounds = exhibits.map(node => node.getComponent(UITransform)!.getBoundingBox());
+    const exhibitBottom = Math.min(...bounds.map(box => box.yMin));
+    const exhibitTop = Math.max(...bounds.map(box => box.yMax));
+    const gap = 16;
+    const lower = selection.getComponent(UITransform)!.getBoundingBox().yMax + gap;
+    const upper = headerTransform.getBoundingBox().yMin - gap;
+    const scale = Math.min(1, Math.max(0, upper - lower) / (exhibitTop - exhibitBottom));
+    const preferredY = top - (tropical.active ? 600 : 440);
+    const y = Math.max(lower - exhibitBottom * scale, Math.min(preferredY, upper - exhibitTop * scale));
+    street.setScale(scale, scale, 1);
+    // Keep the empty-state message at its authored size when the artwork has to shrink.
+    const textScale = scale > 0 ? 1 / scale : 1;
+    empty.setScale(textScale, textScale, 1);
+    street.setPosition(0, y, 0);
+  }
+
+  private onCanvasResize(): void {
+    this.cancelPress();
+    this.layout();
+  }
+
+  protected onEnable(): void { view.on('canvas-resize', this.onCanvasResize, this); }
   protected onDisable(): void {
     this.revision++;
-    view.off('canvas-resize', this.cancelPress, this);
+    view.off('canvas-resize', this.onCanvasResize, this);
     this.stopTouchObservation?.();
     this.stopTouchObservation = null;
     this.cancelPress();
