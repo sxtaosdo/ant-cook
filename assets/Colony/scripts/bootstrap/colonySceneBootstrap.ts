@@ -71,6 +71,7 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
   private ready = false;
   private exitSaveFailed = false;
   private closePromise: Promise<void> | null = null;
+  private stopUiCameraAlignment?: () => void;
   @property(SpriteFrame)
   antCourierFrame: SpriteFrame | null = null;
 
@@ -244,6 +245,8 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
 
   /** 标记销毁、关闭结算弹窗并清理测试桥。 */
   protected onDestroy(): void {
+    this.stopUiCameraAlignment?.();
+    this.stopUiCameraAlignment = undefined;
     void this.close('recovery').catch(cause => console.error('[Ant] cleanup failed', cause));
   }
 
@@ -309,6 +312,8 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
 
   private async closeModule(): Promise<void> {
     this.destroyed = true;
+    this.stopUiCameraAlignment?.();
+    this.stopUiCameraAlignment = undefined;
     this.toast.clear();
     this.generation += 1;
     this.inputLocked = true;
@@ -353,5 +358,22 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
     camera.orthoHeight = transform.height / 2;
     camera.visibility = Layers.Enum.UI_2D;
     canvas.cameraComponent = camera;
+
+    const alignAfterLayout = (): void => {
+      const { x, y } = canvasNode.worldPosition;
+      camera.node.setWorldPosition(x, y, 1000);
+    };
+    const scheduleAlignment = (): void => {
+      // Canvas handles projection on resize. Widget moves the Canvas later in the frame.
+      director.off(Director.EVENT_BEFORE_DRAW, alignAfterLayout);
+      director.once(Director.EVENT_BEFORE_DRAW, alignAfterLayout);
+    };
+    view.on('canvas-resize', scheduleAlignment);
+    view.on('design-resolution-changed', scheduleAlignment);
+    this.stopUiCameraAlignment = () => {
+      view.off('canvas-resize', scheduleAlignment);
+      view.off('design-resolution-changed', scheduleAlignment);
+      director.off(Director.EVENT_BEFORE_DRAW, alignAfterLayout);
+    };
   }
 }
