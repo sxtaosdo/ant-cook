@@ -1,5 +1,6 @@
-import { _decorator, Button, Color, Label, Node, Sprite, SpriteFrame, UITransform, view } from 'cc';
+import { _decorator, Button, Color, EventTouch, Label, Node, Sprite, SpriteFrame, UITransform, view } from 'cc';
 import mk from 'mk';
+import { observePopupMultiTouch, resetPopupPress } from '../../popups/progress/script/popupView';
 import type { ConstructionItem, ConstructionModel } from '../presentation/constructionPresentation';
 
 const { ccclass } = _decorator;
@@ -10,18 +11,22 @@ export class ColonyConstructionView extends mk.StaticViewBase {
   private onAction: ((action: string) => void) | null = null;
   private revision = 0;
   private readonly boundNodes = new Set<Node>();
+  private readonly fixedScaleButtons = new WeakSet<Button>();
+  private stopTouchObservation: (() => void) | null = null;
+  private held: { button: Button; id: number; restore: () => void } | null = null;
 
   public bind(onAction: (action: string) => void): void { this.onAction = onAction; }
   public setVisible(visible: boolean): void { this.node.active = visible; if (!visible) this.revision += 1; }
   public refreshSocialNotice(unread: number): void { this.child('Header').getChildByName('Social')!.getChildByName('Notice')!.active = unread > 0; }
 
   public render(model: ConstructionModel): void {
+    this.cancelPress();
     const revision = ++this.revision;
     const height = view.getVisibleSize().height;
     this.node.getComponent(UITransform)!.setContentSize(750, height);
     const top = height / 2;
     this.child('Street').setPosition(0, top - (model.themeIndex === 0 ? 600 : 440), 0);
-    this.child('Selection').setPosition(0, -top + 354, 0);
+    this.child('Selection').setPosition(0, -top + 388, 0);
     this.child('Navigation').setPosition(0, -top + 70, 0);
     const header = this.child('Header');
     header.setPosition(-126, top - 100, 0);
@@ -75,6 +80,8 @@ export class ColonyConstructionView extends mk.StaticViewBase {
       this.text(node, 'Text', action.label);
       this.button(node, action.action, action.enabled);
     }
+    this.stopTouchObservation?.();
+    this.stopTouchObservation = observePopupMultiTouch(this.node, this, () => this.cancelPress(), [...this.boundNodes]);
   }
 
   private async projectItem(item: ConstructionItem, stallCollected: boolean, revision: number, card: Node, display: Node): Promise<void> {
@@ -103,8 +110,54 @@ export class ColonyConstructionView extends mk.StaticViewBase {
   private button(node: Node, action: string, enabled: boolean): void {
     this.boundNodes.add(node);
     node.targetOff(this);
-    node.getComponent(Button)!.interactable = enabled;
-    node.on(Button.EventType.CLICK, () => this.onAction?.(action), this);
+    const button = node.getComponent(Button)!;
+    const bounds = node.getComponent(UITransform)!;
+    if (button.transition === Button.Transition.SCALE && button.target === node) {
+      button.transition = Button.Transition.NONE;
+      this.fixedScaleButtons.add(button);
+    }
+    button.interactable = enabled;
+    const surface = this.fixedScaleButtons.has(button) ? node.getComponent(Sprite) : null;
+    if (surface) surface.grayscale = !enabled;
+    const available = (): boolean => button.interactable && node.activeInHierarchy;
+    const inside = (event: EventTouch): boolean => bounds.hitTest(event.getLocation(), event.windowId);
+    const owns = (event: EventTouch): boolean => this.held?.button === button && this.held.id === event.getID();
+    node.on(Node.EventType.TOUCH_START, (event: EventTouch) => {
+      this.cancelPress();
+      const id = event.getID();
+      if (id === null || event.getAllTouches().length !== 1 || !available() || !inside(event)) {
+        resetPopupPress(button);
+        return;
+      }
+      const normal = surface?.color.clone();
+      if (surface && normal) surface.color = new Color(normal.r * 0.88, normal.g * 0.85, normal.b * 0.82, normal.a);
+      this.held = { button, id, restore: () => {
+        if (surface?.isValid && normal) surface.color = normal;
+      } };
+    }, this);
+    node.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => {
+      if (owns(event) && (event.getAllTouches().length !== 1 || !inside(event))) this.cancelPress();
+    }, this);
+    node.on(Node.EventType.TOUCH_CANCEL, (event: EventTouch) => {
+      if (owns(event)) this.cancelPress();
+    }, this);
+    node.on(Node.EventType.TOUCH_END, (event: EventTouch) => {
+      if (!owns(event)) return;
+      const activate = event.getAllTouches().length === 0 && available() && inside(event);
+      this.cancelPress();
+      if (activate) this.onAction?.(action);
+    }, this);
+    node.on(Button.EventType.CLICK, (source?: Button) => {
+      if (source === undefined && available()) this.onAction?.(action);
+    }, this);
+  }
+  private cancelPress(): void {
+    const held = this.held;
+    this.held = null;
+    if (held) {
+      held.restore();
+      resetPopupPress(held.button);
+    }
   }
   private text(node: Node, name: string, value: string): void { node.getChildByName(name)!.getComponent(Label)!.string = value; }
   private child(name: string): Node { return this.node.getChildByName(name)!; }
@@ -114,6 +167,13 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     for (const node of this.boundNodes) if (node.isValid) node.targetOff(this);
     this.boundNodes.clear();
   }
-  protected onDisable(): void { this.revision++; }
+  protected onEnable(): void { view.on('canvas-resize', this.cancelPress, this); }
+  protected onDisable(): void {
+    this.revision++;
+    view.off('canvas-resize', this.cancelPress, this);
+    this.stopTouchObservation?.();
+    this.stopTouchObservation = null;
+    this.cancelPress();
+  }
   protected onDestroy(): void { this.clearBindings(); }
 }

@@ -5184,7 +5184,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -67,
+      "y": -64,
       "z": 0
     },
     "_lrot": {
@@ -5224,8 +5224,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 620,
-      "height": 72
+      "width": 642,
+      "height": 112
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -5264,10 +5264,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 22,
+    "_fontSize": 28,
     "_fontFamily": "Arial",
-    "_lineHeight": 28,
-    "_overflow": 2,
+    "_lineHeight": 36,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -5343,7 +5343,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -115,
+      "y": -143,
       "z": 0
     },
     "_lrot": {
@@ -5383,7 +5383,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 620,
+      "width": 642,
       "height": 36
     },
     "_anchorPoint": {
@@ -5423,10 +5423,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 24,
     "_fontFamily": "Arial",
-    "_lineHeight": 26,
-    "_overflow": 2,
+    "_lineHeight": 32,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -5509,7 +5509,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -177,
+      "y": -211,
       "z": 0
     },
     "_lrot": {
@@ -5872,8 +5872,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -240,
-      "y": 130,
+      "x": -249,
+      "y": 155,
       "z": 0
     },
     "_lrot": {
@@ -6055,8 +6055,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": 15,
+      "x": 28,
+      "y": 21,
       "z": 0
     },
     "_lrot": {
@@ -6096,8 +6096,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 85,
-      "height": 42
+      "width": 90,
+      "height": 38
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -6136,10 +6136,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 28,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 36,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -6214,8 +6214,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": -20,
+      "x": 28,
+      "y": -21,
       "z": 0
     },
     "_lrot": {
@@ -6256,7 +6256,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 78,
-      "height": 28
+      "height": 34
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -6295,10 +6295,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 24,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 32,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -6528,8 +6528,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -80,
-      "y": 130,
+      "x": -83,
+      "y": 155,
       "z": 0
     },
     "_lrot": {
@@ -6711,8 +6711,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": 15,
+      "x": 28,
+      "y": 21,
       "z": 0
     },
     "_lrot": {
@@ -6752,8 +6752,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 85,
-      "height": 42
+      "width": 90,
+      "height": 38
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -6792,10 +6792,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 28,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 36,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -6870,8 +6870,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": -20,
+      "x": 28,
+      "y": -21,
       "z": 0
     },
     "_lrot": {
@@ -6912,7 +6912,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 78,
-      "height": 28
+      "height": 34
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -6951,10 +6951,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 24,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 32,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -7184,8 +7184,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 80,
-      "y": 130,
+      "x": 83,
+      "y": 155,
       "z": 0
     },
     "_lrot": {
@@ -7367,8 +7367,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": 15,
+      "x": 28,
+      "y": 21,
       "z": 0
     },
     "_lrot": {
@@ -7408,8 +7408,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 85,
-      "height": 42
+      "width": 90,
+      "height": 38
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -7448,10 +7448,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 28,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 36,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -7526,8 +7526,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": -20,
+      "x": 28,
+      "y": -21,
       "z": 0
     },
     "_lrot": {
@@ -7568,7 +7568,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 78,
-      "height": 28
+      "height": 34
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -7607,10 +7607,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 24,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 32,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -7840,8 +7840,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 240,
-      "y": 130,
+      "x": 249,
+      "y": 155,
       "z": 0
     },
     "_lrot": {
@@ -8023,8 +8023,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": 15,
+      "x": 28,
+      "y": 21,
       "z": 0
     },
     "_lrot": {
@@ -8064,8 +8064,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 85,
-      "height": 42
+      "width": 90,
+      "height": 38
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -8104,10 +8104,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 28,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 36,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -8182,8 +8182,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": -20,
+      "x": 28,
+      "y": -21,
       "z": 0
     },
     "_lrot": {
@@ -8224,7 +8224,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 78,
-      "height": 28
+      "height": 34
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -8263,10 +8263,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 24,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 32,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -8496,8 +8496,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -240,
-      "y": 24,
+      "x": -249,
+      "y": 45,
       "z": 0
     },
     "_lrot": {
@@ -8679,8 +8679,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": 15,
+      "x": 28,
+      "y": 21,
       "z": 0
     },
     "_lrot": {
@@ -8720,8 +8720,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 85,
-      "height": 42
+      "width": 90,
+      "height": 38
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -8760,10 +8760,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 28,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 36,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -8838,8 +8838,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": -20,
+      "x": 28,
+      "y": -21,
       "z": 0
     },
     "_lrot": {
@@ -8880,7 +8880,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 78,
-      "height": 28
+      "height": 34
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -8919,10 +8919,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 24,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 32,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -9152,8 +9152,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -80,
-      "y": 24,
+      "x": -83,
+      "y": 45,
       "z": 0
     },
     "_lrot": {
@@ -9335,8 +9335,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": 15,
+      "x": 28,
+      "y": 21,
       "z": 0
     },
     "_lrot": {
@@ -9376,8 +9376,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 85,
-      "height": 42
+      "width": 90,
+      "height": 38
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -9416,10 +9416,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 28,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 36,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -9494,8 +9494,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": -20,
+      "x": 28,
+      "y": -21,
       "z": 0
     },
     "_lrot": {
@@ -9536,7 +9536,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 78,
-      "height": 28
+      "height": 34
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -9575,10 +9575,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 24,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 32,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -9808,8 +9808,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 80,
-      "y": 24,
+      "x": 83,
+      "y": 45,
       "z": 0
     },
     "_lrot": {
@@ -9991,8 +9991,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": 15,
+      "x": 28,
+      "y": 21,
       "z": 0
     },
     "_lrot": {
@@ -10032,8 +10032,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 85,
-      "height": 42
+      "width": 90,
+      "height": 38
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -10072,10 +10072,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 28,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 36,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -10150,8 +10150,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": -20,
+      "x": 28,
+      "y": -21,
       "z": 0
     },
     "_lrot": {
@@ -10192,7 +10192,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 78,
-      "height": 28
+      "height": 34
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -10231,10 +10231,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 24,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 32,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -10464,8 +10464,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 240,
-      "y": 24,
+      "x": 249,
+      "y": 45,
       "z": 0
     },
     "_lrot": {
@@ -10647,8 +10647,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": 15,
+      "x": 28,
+      "y": 21,
       "z": 0
     },
     "_lrot": {
@@ -10688,8 +10688,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 85,
-      "height": 42
+      "width": 90,
+      "height": 38
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -10728,10 +10728,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 28,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 36,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -10806,8 +10806,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 30,
-      "y": -20,
+      "x": 28,
+      "y": -21,
       "z": 0
     },
     "_lrot": {
@@ -10848,7 +10848,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 78,
-      "height": 28
+      "height": 34
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -10887,10 +10887,10 @@
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 0,
-    "_fontSize": 20,
+    "_fontSize": 24,
     "_fontFamily": "Arial",
-    "_lineHeight": 25,
-    "_overflow": 2,
+    "_lineHeight": 32,
+    "_overflow": 1,
     "_enableWrapText": true,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -11099,12 +11099,12 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 690,
-      "height": 460
+      "height": 480
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
       "x": 0.5,
-      "y": 0.5
+      "y": 0.54
     },
     "_id": ""
   },

@@ -123,9 +123,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
 
   /** 绑定开始按钮回调。 */
   public bind(onStart: () => void, onOpen?: (section: 'market' | 'tasks' | 'collection' | 'events' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'stages' | 'tracked-object') => void): void {
-    const startButton = this.requireStartButton();
-    startButton.node.targetOff(this);
-    startButton.node.on(Button.EventType.CLICK, onStart, this);
+    this.bindShortcut(this.requireStartButton(), onStart);
     if (!this.stageTargetButton) throw new Error('Home stage target button binding is missing');
     this.bindShortcut(this.stageTargetButton, () => onOpen?.('stages'));
     if (!this.trackedObjectButton) throw new Error('Home collection target button binding is missing');
@@ -153,10 +151,13 @@ export class ColonyHomeView extends mk.StaticViewBase {
       const bottom = -bounds.height * bounds.anchorY;
       border.lineWidth = 4;
       border.strokeColor = new Color(255, 239, 208);
-      border.roundRect(left + 3, bottom + 3, bounds.width - 6, bounds.height - 6, 14);
+      const circular = button === this.startButton;
+      if (circular) border.circle(0, 0, bounds.width / 2 - 3);
+      else border.roundRect(left + 3, bottom + 3, bounds.width - 6, bounds.height - 6, 14);
       border.stroke();
       border.strokeColor = new Color(105, 57, 26);
-      border.roundRect(left + 7, bottom + 7, bounds.width - 14, bounds.height - 14, 10);
+      if (circular) border.circle(0, 0, bounds.width / 2 - 7);
+      else border.roundRect(left + 7, bottom + 7, bounds.width - 14, bounds.height - 14, 10);
       border.stroke();
     }
     const inside = (event: EventTouch): boolean => bounds.hitTest(event.getLocation(), event.windowId);
@@ -173,7 +174,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
       }
     }, this);
     node.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => {
-      if (owns(event) && !inside(event)) this.cancelShortcutTouch();
+      if (owns(event) && (event.getAllTouches().length !== 1 || !inside(event))) this.cancelShortcutTouch();
     }, this);
     node.on(Node.EventType.TOUCH_CANCEL, (event: EventTouch) => {
       if (owns(event)) this.cancelShortcutTouch();
