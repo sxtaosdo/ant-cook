@@ -12,17 +12,23 @@ export class ColonyToastView extends mk.ViewBase {
   private speedPopup: Node | null = null;
   private opacity: UIOpacity | null = null;
 
-  protected lateUpdate(): void {
-    if (this.speedPopup && !this.speedPopup.activeInHierarchy) {
-      // Dismissing the modal immediately reveals the game toolbar behind this strip.
-      this.opacity!.opacity = 0;
-      this.speedPopup = null;
-    }
+  private hideSpeedToast(): void {
+    // Dismissing the modal reveals the game toolbar behind this strip in the same frame.
+    this.opacity!.opacity = 0;
+    this.unbindSpeedPopup();
+  }
+
+  private unbindSpeedPopup(): void {
+    const popup = this.speedPopup;
+    this.speedPopup = null;
+    if (!popup?.isValid) return;
+    popup.off(Node.EventType.ACTIVE_IN_HIERARCHY_CHANGED, this.hideSpeedToast, this);
+    popup.off(Node.EventType.NODE_DESTROYED, this.hideSpeedToast, this);
   }
 
   public animate(text: string, complete: () => void): void {
     const revision = ++this.revision;
-    this.speedPopup = null;
+    this.unbindSpeedPopup();
     if (this.opacity) this.opacity.opacity = 255;
     if (!this.caption) throw new Error('Toast caption binding is missing');
     this.caption.string = text;
@@ -57,6 +63,8 @@ export class ColonyToastView extends mk.ViewBase {
       if (speed && !shopOpen) {
         this.speedPopup = speed.node;
         this.opacity ??= node.getComponent(UIOpacity) ?? node.addComponent(UIOpacity);
+        speed.node.once(Node.EventType.ACTIVE_IN_HIERARCHY_CHANGED, this.hideSpeedToast, this);
+        speed.node.once(Node.EventType.NODE_DESTROYED, this.hideSpeedToast, this);
       }
       hidden = new Vec3(center.x, bottomY - halfHeight, 0);
       resting = new Vec3(center.x, bottomY + halfHeight + TOAST_BOTTOM_MARGIN, 0);
@@ -70,7 +78,7 @@ export class ColonyToastView extends mk.ViewBase {
   }
   public cancel(): void {
     ++this.revision;
-    this.speedPopup = null;
+    this.unbindSpeedPopup();
     if (this.node?.isValid) Tween.stopAllByTarget(this.node);
   }
   public close(): void { this.cancel(); }
