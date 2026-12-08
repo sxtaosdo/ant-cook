@@ -35,7 +35,6 @@ const normalizeSection = (section: ProgressSection): ProgressSection => section 
 /** 导航与命令留在表现协调层；MK 弹窗只接收投影。 */
 export class ProgressPresentation {
   private themeIndex = 0;
-  private routeChapterFromMap = false;
   private objectId = '';
   private control: ProgressControl | ToolControl | CommunityControl | null = null;
   private returnSection: ProgressSection | null = null;
@@ -237,16 +236,14 @@ export class ProgressPresentation {
         summary = basket.unlocked ? `已收集 ${basket.cleared}/${basket.items.reduce((sum, item) => sum + item.target, 0)} 件 · 通关自动展示\n重玩不重复增加` : '集齐前一主题后开放\n现在可以预览本主题的收集物';
         rows = basket.items.map(item => ({ ...row(item.name, `${item.count}/${item.target}${item.count >= item.target ? ' · 已集齐' : ''}${s.trackedObjectId === item.id ? ' · 正在追踪' : ''}`, `object:${item.id}`, '详情'), itemId: item.id, count: item.count, target: item.target, kind: item.kind, iconPath: item.iconPath }));
         rows.push(row('主题摊位', '查看已经摆上摊位的收集成果', `stall:${this.themeIndex}`, '查看摊位'));
-        const next = Array.from({ length: 12 }, (_, i) => this.themeIndex * 12 + i + 1).find(levelId => !s.clearedLevels.includes(levelId) && levelId <= p.nextLevel());
-        if (basket.unlocked && next !== undefined) rows.push(row('下一件收集物', `完成第 ${next} 关，收集${themeForLevel(next)?.item.name ?? '物品'}`, `level:${next}`, '去收集'));
-        if (basket.unlocked) rows.push(row(basket.cleared === 12 ? '本主题已集齐' : '本主题关卡', `第 ${this.themeIndex * 12 + 1}—${this.themeIndex * 12 + 12} 关 · 重玩不重复收集`, 'section:theme-levels', '查看关卡'));
+
         break;
       }
       case 'theme-levels': {
         const basket = p.themeBasketProgress()[this.themeIndex];
         title = `${basket.name} · 补给路线`;
         summary = `${basket.cleared}/12 关已完成 · 每关一种收集目标\n通关后可免费重玩，不重复收集`;
-        const stages = this.routeChapterFromMap ? p.readStageGoals() : [];
+        const stages = p.readStageGoals();
         rows = Array.from({ length: 12 }, (_, i) => {
           const levelId = this.themeIndex * 12 + i + 1;
           const target = themeForLevel(levelId)?.item.name ?? '物品';
@@ -259,10 +256,8 @@ export class ProgressPresentation {
             goal.claimed ? '已领取' : ready ? '领取' : '进行中', ready && !goal.claimed);
           return [level, milestone];
         }).flat();
-        if (this.routeChapterFromMap) {
-          const index = rows.findIndex(entry => entry.enabled && entry.action.startsWith('stage-goal:'));
-          if (index >= 0) focusRow = index;
-        }
+        const index = rows.findIndex(entry => entry.enabled && entry.action.startsWith('stage-goal:'));
+        if (index >= 0) focusRow = index;
         break;
       }
       case 'object-detail': {
@@ -300,10 +295,10 @@ export class ProgressPresentation {
         else rows.push(row('每日挑战', '完成第10关后开放 · 今日首胜奖励40金币', 'noop', '未开放', false));
         break;
       case 'stages': {
-        title = '主线配送地图';
+        activeTab = this.section;
         const stages = p.readStageGoals();
         const pending = stages.filter(goal => goal.progress >= goal.target && !goal.claimed);
-        summary = `给兔子餐厅送货 · 已完成 ${s.clearedLevels.length}/${MAIN_LEVEL_COUNT} 关\n${pending.length ? `${pending.length} 份阶段奖待领 · 进入对应站点` : '在对应关号领取阶段奖励 · 重玩不重复'}`;
+        summary = `主线配送 · 已完成 ${s.clearedLevels.length}/${MAIN_LEVEL_COUNT} 关\n${pending.length ? `${pending.length} 份阶段奖待领 · 进入对应站点` : '在对应关号领取阶段奖励 · 重玩不重复'}`;
         rows = p.themeBasketProgress().map((basket, index) => {
           const start = index * 12 + 1, end = start + 11;
           const due = pending.filter(goal => goal.target >= start && goal.target <= end).length;
@@ -510,7 +505,7 @@ export class ProgressPresentation {
       }
     }
     return { title: activeTab ? '配送手册' : title, summary, rows, layout: this.section.startsWith('confirm-') ? 'confirm' : this.section === 'shop' ? 'shop' : this.section === 'themes' || this.section === 'theme-detail' ? 'collection' : undefined,
-      showBack: !activeTab && !this.section.startsWith('tool-') && !(['market', 'stages', 'settings', 'speed'] as ProgressSection[]).includes(this.section) && (this.section !== 'shop' || Boolean(this.returnSection)),
+      showBack: !activeTab && !this.section.startsWith('tool-') && !(['market', 'settings', 'speed'] as ProgressSection[]).includes(this.section) && (this.section !== 'shop' || Boolean(this.returnSection)),
       focusRow, activeTab };
   }
 
@@ -676,7 +671,6 @@ export class ProgressPresentation {
       if (value === 'market') { await this.close(); await ConstructionState.open(this.context); return ''; }
       if (value === 'shop' && this.section !== 'shop') this.returnSection = this.section;
       this.section = normalizeSection(value as ProgressSection);
-      if (this.section === 'theme-levels') this.routeChapterFromMap = false;
       return '';
     }
     if (this.section === 'social') {
@@ -695,7 +689,7 @@ export class ProgressPresentation {
     }
     if (kind === 'route-chapter') {
       if (this.section !== 'stages' || !this.read().rows.some(entry => entry.action === action)) return '';
-      this.themeIndex = Number(value); this.routeChapterFromMap = true; this.section = 'theme-levels'; return '';
+      this.themeIndex = Number(value); this.section = 'theme-levels'; return '';
     }
     if (kind === 'theme') { this.themeIndex = Number(value); this.section = 'theme-detail'; return ''; }
     if (kind === 'object') {
@@ -715,8 +709,8 @@ export class ProgressPresentation {
         this.section = this.returnSection; this.returnSection = null; return '';
       }
       if (this.section === 'shop' && this.returnSection) { this.section = this.returnSection; this.returnSection = null; await this.switchControl(); }
-      else this.section = this.section === 'theme-levels' && this.routeChapterFromMap ? 'stages'
-        : this.section === 'theme-levels' || this.section === 'object-detail' ? 'theme-detail'
+      else this.section = this.section === 'theme-levels' ? 'stages'
+        : this.section === 'object-detail' ? 'theme-detail'
         : this.section === 'theme-detail' ? 'themes'
         : this.section === 'themes' ? 'collection'
         : this.section === 'orders' ? 'daily'

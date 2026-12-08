@@ -80,16 +80,16 @@ export class ColonyProgressView extends ColonyPopupView {
       tabs.setPosition(0, height / 2 - 220, 0);
       this.selectedTabFrame ??= tabs.getChildByName('TabMarket')!.getComponent(Sprite)!.spriteFrame;
       this.normalTabFrame ??= tabs.getChildByName('TabThemes')!.getComponent(Sprite)!.spriteFrame;
-      DELIVERY_HANDBOOK_TABS.forEach(({ section, title }, index) => {
-        const name = ['TabDaily', 'TabEvents', 'TabThemes', 'TabMarket'][index]!;
+      const tabPitch = 560 / DELIVERY_HANDBOOK_TABS.length;
+      DELIVERY_HANDBOOK_TABS.forEach(({ section, title, node: name }, index) => {
         let tab = tabs.getChildByName(name);
         if (!tab) { tab = instantiate(tabs.getChildByName('TabDaily')!); tab.name = name; tab.parent = tabs; }
         const selected = page.activeTab === section;
-        tab.setPosition((index - 1.5) * 134, 0, 0);
-        tab.getComponent(UITransform)!.setContentSize(124, 66);
+        tab.setPosition((index - (DELIVERY_HANDBOOK_TABS.length - 1) / 2) * tabPitch, 0, 0);
+        tab.getComponent(UITransform)!.setContentSize(tabPitch - 8, 66);
         tab.getComponent(Sprite)!.spriteFrame = selected ? this.selectedTabFrame : this.normalTabFrame;
         const text = tab.getChildByName('Text')!;
-        text.getComponent(UITransform)!.setContentSize(116, 44);
+        text.getComponent(UITransform)!.setContentSize(tabPitch - 16, 44);
         const heading = text.getComponent(Label)!;
         heading.string = title;
         heading.fontSize = 25;

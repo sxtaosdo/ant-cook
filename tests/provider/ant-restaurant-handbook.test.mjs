@@ -40,7 +40,7 @@ test('the delivery handbook exposes one row set for both former achievements rou
   const menu = open('tasks');
   const before = writes();
   assert.equal(menu.read().activeTab, 'daily');
-  for (const section of ['events', 'achievements', 'collection', 'daily']) {
+  for (const section of ['events', 'achievements', 'collection', 'stages', 'daily']) {
     await menu.act(`section:${section}`);
     assert.equal(menu.read().title, '配送手册');
     assert.equal(menu.read().activeTab, section);
@@ -84,9 +84,18 @@ test('the collection tab keeps existing tracked objects reachable without a Home
   assert.equal(writes(), before);
 });
 
-test('chapter route carries the canonical phase reward at its level and pays it once', async () => {
+test('only the handbook route tab lists chapter levels and pays each canonical stage reward once', async () => {
   const { open, progress } = fixture(6);
-  const menu = open('stages');
+  const menu = open('tasks');
+  await menu.act('section:collection');
+  await menu.act('section:themes');
+  await menu.act('theme:0');
+  assert.ok(menu.read().rows.some(r => r.action === 'object:mango'));
+  assert.ok(!menu.read().rows.some(r => r.action === 'section:theme-levels' || r.action.startsWith('level:')));
+  await menu.act('back');
+  await menu.act('back');
+  await menu.act('section:stages');
+  assert.equal(menu.read().activeTab, 'stages');
   const gold = progress.wallet().coins;
   assert.equal(menu.read().rows.length, 5);
   await menu.act('route-chapter:0');
@@ -100,7 +109,8 @@ test('chapter route carries the canonical phase reward at its level and pays it 
   await assert.rejects(menu.act('stage-goal:6'));
   assert.equal(progress.wallet().coins, gold + 20);
   await menu.act('back');
-  assert.equal(menu.read().title, '主线配送地图');
+  assert.equal(menu.read().title, '配送手册');
+  assert.equal(menu.read().activeTab, 'stages');
 });
 
 test('the candidate changes only Lv7–10 and does not replace the live collection identities', () => {

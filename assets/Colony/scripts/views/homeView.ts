@@ -9,7 +9,6 @@ const { ccclass } = _decorator;
 const ENTRIES = [
   ['NightMarketButton', 'market'], ['DailyButton', 'tasks'],
   ['ShopButton', 'shop'], ['LeaderboardButton', 'leaderboard'], ['SettingsButton', 'settings'],
-  ['HomeStageTarget', 'stages'],
 ] as const;
 type HomeSection = typeof ENTRIES[number][1];
 const TIPS: Readonly<Record<string, string>> = {
@@ -38,7 +37,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
     plate.setSiblingIndex(this.child('HomeSubtitleLabel').getSiblingIndex());
     plate.active = false;
     view.on('canvas-resize', this.fit, this);
-    for (const name of ['EventsButton', 'CollectionButton', 'HomeTrackedObject']) this.child(name).active = false;
+    for (const name of ['EventsButton', 'CollectionButton', 'HomeTrackedObject', 'HomeStageTarget']) this.child(name).active = false;
     this.fit();
   }
 
@@ -87,7 +86,6 @@ export class ColonyHomeView extends mk.StaticViewBase {
     note.active = progress.socialAvailable() && progress.readSocial().unread > 0;
     RollingNumber.write(this.label(this.child('HomeCoin'), 'Amount'), coins);
     RollingNumber.write(this.label(this.child('HomeGem'), 'Amount'), diamonds);
-    RollingNumber.write(this.label(this.child('HomeStageTarget'), 'HomeStageText'), level);
     const nextPath = themeForLevel(level)?.item.iconPath ?? null;
     if (nextPath !== this.targetPath) {
       this.targetPath = nextPath;
@@ -193,8 +191,6 @@ export class ColonyHomeView extends mk.StaticViewBase {
     place('NightMarketButton', -52, dock, 62, 68);
     place('DailyButton', 52, dock, 62, 68);
     place('StartButton', 0, bottom + 166 * unit, 134, 80);
-    const flag = place('HomeStageTarget', 0, bottom + 230 * unit, 64, 33.07);
-    fitLabel(flag, 'HomeStageText', 13.5, 0, 28, 26, 16);
     if (this.gmButton?.active) {
       const gm = place('HomeGmButton', -116, bottom + 229 * unit, 50, 39.42);
       skinMarketNode(gm, this.gmAutoEnabled ? 'active' : 'paper', 13 * unit);
