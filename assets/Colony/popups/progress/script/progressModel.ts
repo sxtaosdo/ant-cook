@@ -22,6 +22,14 @@ export interface ProgressRow {
   readonly basketItems?: readonly { readonly id: string; readonly name: string; readonly count: number; readonly kind: 'stall' | 'produce' | 'decoration'; readonly target: number; readonly iconPath: string }[];
 }
 
+export const DELIVERY_HANDBOOK_TABS = [
+  { section: 'daily', title: '每日' },
+  { section: 'events', title: '活动' },
+  { section: 'achievements', title: '成就' },
+  { section: 'collection', title: '收藏' },
+] as const;
+export type DeliveryHandbookTab = typeof DELIVERY_HANDBOOK_TABS[number]['section'];
+
 export interface ProgressPage {
   readonly title: string;
   readonly summary: string;
@@ -36,7 +44,8 @@ export interface ProgressPage {
   readonly leaderboard?: { readonly entries: readonly LeaderboardEntry[]; readonly self: LeaderboardEntry; readonly canVisit?: boolean };
   readonly social?: SocialPage;
   readonly showBack?: boolean;
-  readonly activeTab?: 'themes' | 'task-achievements' | 'daily';
+  readonly focusRow?: number;
+  readonly activeTab?: DeliveryHandbookTab;
 }
 
 /** The fixed speed popup has one video offer and a close action, without a generic back row. */

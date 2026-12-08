@@ -62,7 +62,7 @@ export class SocialPresentation {
         card(actor.name, actor.avatar, '问来源', `我：${detail.item.name}从哪里来？`, 'dialogue:ask', '问来源'),
         card(actor.name, actor.avatar, '查看真实来源', `首次通关第 ${detail.sourceLevels.join('、')} 关，各收集1件\n${PARTNER_DIALOGUE_LINES[1]}`, 'dialogue-source', '看来源'),
         card(actor.name, actor.avatar, '一起关注目标', `${PARTNER_DIALOGUE_LINES[2]}\n目标：${detail.item.name}`, 'dialogue:track', '一起关注'),
-        card(actor.name, actor.avatar, '完成反馈', tracked ? `${PARTNER_DIALOGUE_LINES[3]}\n已收集 ${detail.count}/${detail.item.target}` : '首页已关注其他对象，可以恢复这个共同目标', tracked ? 'dialogue:complete' : 'dialogue-retrack', tracked ? detail.complete ? '查看完成' : '等待收集' : '恢复关注', !tracked || detail.complete),
+        card(actor.name, actor.avatar, '完成反馈', tracked ? `${PARTNER_DIALOGUE_LINES[3]}\n已收集 ${detail.count}/${detail.item.target}` : '当前正在追踪其他物件，可以恢复这个共同目标', tracked ? 'dialogue:complete' : 'dialogue-retrack', tracked ? detail.complete ? '查看完成' : '等待收集' : '恢复关注', !tracked || detail.complete),
         card(actor.name, actor.avatar, '收集已完成', `${PARTNER_DIALOGUE_LINES[4]}\n${detail.item.name} ${detail.count}/${detail.item.target}`, 'noop', '已完成', false),
       ];
       social.cards = [steps[dialogue.step]!, ...PARTNER_DIALOGUE_LINES.slice(0, dialogue.step).map((line, index) => card(actor.name, actor.avatar, `对话记录 ${index + 1}`, line, 'noop', '', false))];

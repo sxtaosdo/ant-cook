@@ -11,7 +11,7 @@ import { ColonyShopView } from '../../popups/shop/script/shopView';
 import { ColonySpeedView } from '../../popups/speed/script/speedView';
 import { ToolControl } from '../../popups/tool/script/toolControl';
 import { ColonyToolView } from '../../popups/tool/script/toolView';
-import type { ProgressPage, ProgressRow, SpeedProgressPage } from '../../popups/progress/script/progressModel';
+import type { DeliveryHandbookTab, ProgressPage, ProgressRow, SpeedProgressPage } from '../../popups/progress/script/progressModel';
 import { swallowMkInterrupt } from '../../popups/resultPopupNav';
 import { ACHIEVEMENTS, COLLECTIONS, MAIN_LEVEL_COUNT, SEASON_XP_PER_TIER, WEEKEND_THRESHOLDS, TOOL_PRODUCTS } from '../application/playerProgress';
 import type { SupplyTool } from '../application/playerProgress';
@@ -29,10 +29,13 @@ import { SocialPresentation } from './social/socialPresentation';
 export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'theme-levels' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'newcomer' | 'stages' | 'collection' | 'achievements' | 'events' | 'weekend' | 'season' | 'return' | 'decorations' | 'levels' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-home' | 'confirm-restart' | `tool-${SupplyTool | 'slot'}` | `confirm-tool-${SupplyTool | 'slot'}`;
 const row = <Action extends string>(title: string, detail: string, action: Action, button: string, enabled = true): ProgressRow & { readonly action: Action } => ({ title, detail, action, button, enabled });
 const date = (time: number): string => new Date(time + 8 * 3600000).toISOString().slice(0, 10);
+const normalizeSection = (section: ProgressSection): ProgressSection => section === 'tasks' ? 'daily'
+  : section === 'task-achievements' ? 'achievements' : section === 'levels' ? 'stages' : section;
 
 /** 导航与命令留在表现协调层；MK 弹窗只接收投影。 */
 export class ProgressPresentation {
   private themeIndex = 0;
+  private routeChapterFromMap = false;
   private objectId = '';
   private control: ProgressControl | ToolControl | CommunityControl | null = null;
   private returnSection: ProgressSection | null = null;
@@ -64,7 +67,7 @@ export class ProgressPresentation {
   constructor(private readonly context: ColonySceneBootstrap, private section: ProgressSection, private readonly onClosed?: () => void) {
     this.accountGeneration = context.generation;
     this.toolOrigin = { page: context.StateMachine?.current, play: context.play, roundId: context.round?.id ?? null };
-    if (this.section === 'tasks') this.section = 'daily';
+    this.section = normalizeSection(this.section);
     if (this.section === 'tracked-object') {
       this.objectId = context.progress?.snapshot().trackedObjectId ?? '';
       this.section = this.objectId ? 'object-detail' : 'themes';
@@ -211,13 +214,15 @@ export class ProgressPresentation {
     }
     const s = p.snapshot();
     const unlock = p.availability();
+    let activeTab: DeliveryHandbookTab | undefined;
     let summary = `金币 ${s.coins}    钻石 ${s.diamonds}\n${s.clockRolledBack ? '时间回退：每日领奖暂缓' : `${s.clearedLevels.length}/60 关 · 连胜 ${s.streak}`}`;
     let title = '';
     let rows: ProgressRow[] = [];
+    let focusRow: number | undefined;
     switch (this.section) {
       case 'themes': {
-        title = '收集 · 主题摊位';
-        summary = '蚂蚁收集摊位、果蔬与装饰\n每主题12关，收集成果永久展示';
+        title = '配送收集';
+        summary = '蚂蚁给兔子餐厅运送食材、器具和陈设\n主线首通获得，永久展示';
         rows = p.themeBasketProgress().map((basket, index) => {
           const collected = basket.items.reduce((total, item) => total + item.count, 0);
           const target = basket.items.reduce((total, item) => total + item.target, 0);
@@ -241,12 +246,23 @@ export class ProgressPresentation {
         const basket = p.themeBasketProgress()[this.themeIndex];
         title = `${basket.name} · 补给路线`;
         summary = `${basket.cleared}/12 关已完成 · 每关一种收集目标\n通关后可免费重玩，不重复收集`;
+        const stages = this.routeChapterFromMap ? p.readStageGoals() : [];
         rows = Array.from({ length: 12 }, (_, i) => {
           const levelId = this.themeIndex * 12 + i + 1;
           const target = themeForLevel(levelId)?.item.name ?? '物品';
           const cleared = s.clearedLevels.includes(levelId);
-          return row(`第 ${levelId} 关 · ${target}`, cleared ? '已收集 · 重玩不重复增加' : levelId > p.nextLevel() ? '完成前一关后解锁' : '首次通关展示到主题摊位', `level:${levelId}`, cleared ? '重玩' : '出发', levelId <= p.nextLevel());
-        });
+          const level = row(`第 ${levelId} 关 · ${target}`, cleared ? '已收集 · 重玩不重复增加' : levelId > p.nextLevel() ? '完成前一关后解锁' : '首通后摆到供货摊', `level:${levelId}`, cleared ? '重玩' : '出发', levelId <= p.nextLevel());
+          const goal = stages.find(stage => stage.target === levelId);
+          if (!goal) return [level];
+          const ready = goal.progress >= goal.target;
+          const milestone = row(`第 ${levelId} 关 · 阶段奖励`, `${goal.name}\n首通 ${goal.progress}/${goal.target} 关 · ${goal.coins}金币`, `stage-goal:${goal.id}`,
+            goal.claimed ? '已领取' : ready ? '领取' : '进行中', ready && !goal.claimed);
+          return [level, milestone];
+        }).flat();
+        if (this.routeChapterFromMap) {
+          const index = rows.findIndex(entry => entry.enabled && entry.action.startsWith('stage-goal:'));
+          if (index >= 0) focusRow = index;
+        }
         break;
       }
       case 'object-detail': {
@@ -260,7 +276,7 @@ export class ProgressPresentation {
           row('如何获得', `首次通关第 ${detail.sourceLevels.join('、')} 关，各收集1件\n确定获得，重玩和每日挑战不重复增加`, 'noop', '', false),
           row('真实用途', `${detail.purpose}\n不作为货币或可消耗道具`, `stall:${detail.themeIndex}`, '看摊位'),
           row('当前数量', `${detail.count}/${detail.item.target} 件 · 来自保存的首通记录`, 'noop', '', false),
-          row('追踪目标', s.trackedObjectId === detail.item.id ? '首页正在关注此对象，可随时取消' : '一次关注一个对象，完成仅提示，不增发奖励', s.trackedObjectId === detail.item.id ? 'untrack-object' : `track-object:${detail.item.id}`, s.trackedObjectId === detail.item.id ? '取消追踪' : '追踪')];
+          row('追踪目标', s.trackedObjectId === detail.item.id ? '配送清单正在关注此对象，可随时取消' : '一次关注一个对象，完成仅提示，不增发奖励', s.trackedObjectId === detail.item.id ? 'untrack-object' : `track-object:${detail.item.id}`, s.trackedObjectId === detail.item.id ? '取消追踪' : '追踪')];
         if (detail.nextLevel !== null) rows.push(row('下一步', detail.nextSource === detail.nextLevel ? `首次通关第 ${detail.nextLevel} 关收集下一件` : `先完成第 ${detail.nextLevel} 关，逐步解锁来源第 ${detail.nextSource} 关`, `level:${detail.nextLevel}`, '去收集'));
         else rows.push(row('下一步', '此对象已经集齐，可返回清单关注其他对象', `theme:${detail.themeIndex}`, '看清单'));
         break;
@@ -270,7 +286,7 @@ export class ProgressPresentation {
         rows = [row('收集成果', '摊位、果蔬和装饰均由关卡收集', 'section:market', '查看摊位')];
         break;
       case 'daily':
-        title = '每日任务';
+        activeTab = this.section;
         summary = `今日 ${s.daily.day}${s.clockRolledBack ? ' · 时间回退，领奖暂缓' : ''}\n每日目标和奖励在北京时间零点更新`;
         if (!unlock.daily) {
           summary = '完成第3关后开放每日签到';
@@ -283,10 +299,18 @@ export class ProgressPresentation {
         if (unlock.challenge) rows.push(row('每日挑战', `${s.daily.day} · 无限免费重试\n${s.dailyCompleted.includes(s.daily.day) ? '今日首胜已领取，可再挑战' : '首次完成40金币'}`, 'challenge', '出发'));
         else rows.push(row('每日挑战', '完成第10关后开放 · 今日首胜奖励40金币', 'noop', '未开放', false));
         break;
-      case 'levels':
-        title = s.clearedLevels.length === 60 ? '本期补给完成 · 免费重玩' : '补给路线';
-        rows = Array.from({ length: p.nextLevel() }, (_, i) => row(`第 ${i + 1} 关`, s.clearedLevels.includes(i + 1) ? '已完成 · 无首次奖励' : '首次完成40金币，并收集目标物品', `level:${i + 1}`, s.clearedLevels.includes(i + 1) ? '重玩' : '出发'));
+      case 'stages': {
+        title = '主线配送地图';
+        const stages = p.readStageGoals();
+        const pending = stages.filter(goal => goal.progress >= goal.target && !goal.claimed);
+        summary = `给兔子餐厅送货 · 已完成 ${s.clearedLevels.length}/${MAIN_LEVEL_COUNT} 关\n${pending.length ? `${pending.length} 份阶段奖待领 · 进入对应站点` : '在对应关号领取阶段奖励 · 重玩不重复'}`;
+        rows = p.themeBasketProgress().map((basket, index) => {
+          const start = index * 12 + 1, end = start + 11;
+          const due = pending.filter(goal => goal.target >= start && goal.target <= end).length;
+          return row(basket.name, `第 ${start}–${end} 关 · ${basket.cleared}/12\n${due ? `${due} 份阶段奖待领` : basket.unlocked ? '食材、器具与陈设配送' : '集齐前一站后开放'}`, `route-chapter:${index}`, due ? '领奖' : basket.unlocked ? '查看路线' : '预览');
+        });
         break;
+      }
       case 'orders': {
         title = '每日目标'; summary = '八项目标分别领取 · 每日共60金币\n免费收尾不计入加速任务';
         const tasks = s.daily.tasks;
@@ -300,40 +324,44 @@ export class ProgressPresentation {
         });
         break;
       }
-      case 'stages':
-        title = '主线阶段目标';
-        summary = '主线首通累计 · 每份奖励只领一次\n跨天保留，重玩与每日挑战不重复推进';
-        rows = p.readStageGoals().map(goal => {
-          const ready = goal.progress >= goal.target;
-          return row(goal.name, `首次通关 ${goal.progress}/${goal.target} 关 · ${goal.coins}金币`, `stage-goal:${goal.id}`,
-            goal.claimed ? '已领取' : ready ? '领取' : '进行中', ready && !goal.claimed);
-        });
-        break;
       case 'newcomer':
-        title = '七组新手目标';
+        title = '成长手册';
         summary = unlock.daily ? '长期累计，不会每日重置\n每组完成后领取50金币' : '长期累计，不会每日重置\n完成第3关后开放领奖';
         rows = Array.from({ length: 7 }, (_, i) => { const goal = p.newcomerProgress(i); const canClaim = unlock.daily && goal.progress >= goal.target; return row(`${i + 1}. ${goal.name}`, `${Math.min(goal.progress, goal.target)}/${goal.target} · 奖励50金币${i === 2 ? ' +3印章' : ''}`, `newcomer:${i}`, s.newcomer.includes(i) ? '已领取' : canClaim ? '领取' : '进行中', !s.newcomer.includes(i) && canClaim); });
         break;
-      case 'collection':
-        title = '收藏与成就';
-        rows = COLLECTIONS.map(item => row(item.name, `固定兑换 · ${item.cost}枚印章`, `collection:${item.id}`, s.collections.includes(item.id) ? '已收藏' : '兑换', !s.collections.includes(item.id) && s.stamps >= item.cost));
-        rows.unshift(row('长期成就', `已领取 ${s.achievements.length}/${ACHIEVEMENTS.length} 项`, 'section:achievements', '查看'));
+      case 'collection': {
+        activeTab = this.section;
+        summary = `收藏 · 持有 ${s.stamps} 枚印章\n配送收集与印章纪念品分开记录`;
+        rows = [row('配送收集', '查看主线首通的食材、器具和陈设', 'section:themes', '打开清单')];
+        const tracked = s.trackedObjectId ? readCollectionObject(s.clearedLevels, s.trackedObjectId) : null;
+        if (tracked) rows.unshift(row(`追踪中 · ${tracked.item.name}`, `${tracked.theme.name} · ${tracked.count}/${tracked.item.target} 件${tracked.complete ? ' · 已集齐' : ''}`, `object:${tracked.item.id}`, '详情'));
+        if (unlock.collection) rows.push(...COLLECTIONS.map(item => row(item.name, `印章纪念品 · ${item.cost}枚印章`, `collection:${item.id}`, s.collections.includes(item.id) ? '已收藏' : '兑换', !s.collections.includes(item.id) && s.stamps >= item.cost)));
+        else rows.push(row('印章纪念品', '完成第15关后可兑换', 'noop', '未开放', false));
         break;
-      case 'task-achievements':
+      }
       case 'achievements':
-        title = '成就 · 长期目标';
-        summary = '长期累计，不会每日重置\n完成目标后领取金币奖励';
+        activeTab = this.section;
+        summary = '成就 · 长期累计，不会每日重置\n完成后领取金币奖励';
         rows = ACHIEVEMENTS.map(item => row(item.name, `${{ wins: '完成主线配送', builds: '历史建设记录', transported: '搬运货物', challenges: '完成每日挑战' }[item.kind]} ${Math.min(s.totals[item.kind], item.target)}/${item.target} · 奖励 ${item.coins}金币`, `achievement:${item.id}`, s.achievements.includes(item.id) ? '已领取' : s.totals[item.kind] >= item.target ? '领取' : '进行中', !s.achievements.includes(item.id) && s.totals[item.kind] >= item.target));
-        const stages = p.readStageGoals();
-        const readyStages = stages.filter(goal => goal.progress >= goal.target && !goal.claimed).length;
-        const nextStage = stages.find(goal => goal.progress < goal.target);
-        rows.unshift(row('主线阶段目标', readyStages > 0 ? `${readyStages}份阶段奖励可领取 · 永久保留`
-          : nextStage ? `下一站第${nextStage.target}关 · 首通累计，不按日重置` : '本期阶段目标全部完成 · 奖励只领一次', 'section:stages', '查看'));
-        if (this.section === 'task-achievements') rows.unshift(row('七组新手目标', `已领取 ${s.newcomer.length}/7 组 · 长期累计，不限连续登录`, 'section:newcomer', '查看'));
+        rows.unshift(row('成长手册', `已领取 ${s.newcomer.length}/7 组 · 长期累计，不限连续登录`, 'section:newcomer', '查看'));
         break;
       case 'events': {
-        const cal = p.calendar(); title = '夜市活动';
-        rows = [row('28日夜市季', `免费30级 · ${cal.season} 至 ${date(cal.seasonEnd)}零点`, 'section:season', '查看'), row('周末补给节', '北京时间每周五至周日\n主线首胜1分 · 每日挑战首胜5分', 'section:weekend', cal.weekend ? '进行中' : '周五开放', Boolean(cal.weekend))];
+        activeTab = this.section;
+        summary = '活动 · 限时餐厅补给\n每日任务和长期成就不受活动换期影响';
+        if (!unlock.events) {
+          rows = [row('活动尚未开放', '完成第20关后开放补给季和周末补给节', 'noop', '未开放', false)];
+          break;
+        }
+        const cal = p.calendar();
+        const season = s.seasons[cal.season];
+        const points = season?.points ?? 0;
+        const tier = Array.from({ length: 30 }, (_, i) => i + 1).find(level => !season?.claimed.includes(level));
+        const nextSeason = tier === undefined ? '本季奖励已领完'
+          : `${points}/${tier * SEASON_XP_PER_TIER}经验 · ${tier === 30 ? '灯饰＋3印章' : tier % 5 === 0 ? '1印章' : '30金币'}`;
+        const weekend = s.weekends[cal.weekend];
+        const nextWeekend = WEEKEND_THRESHOLDS.findIndex((_, index) => !weekend?.claimed.includes(index));
+        rows = [row('28日补给季', `至 ${date(cal.seasonEnd)} 零点 · 首胜计分\n主线+40 · 每日挑战+70经验\n${nextSeason}`, 'section:season', '查看'),
+          row('周末补给节', `每周五至周日 · 首胜计分\n主线+1 · 每日挑战+5\n${nextWeekend < 0 ? '本周奖励已领完' : `${weekend?.points ?? 0}/${WEEKEND_THRESHOLDS[nextWeekend]}分 · ${['60金币', '100金币＋1印章', '2印章＋1装饰券'][nextWeekend]}`}`, 'section:weekend', cal.weekend ? '查看' : '周五开放', Boolean(cal.weekend))];
         if (s.returnVisit) rows.push(row('回归欢迎', '固定任务奖励，无需观看广告', 'section:return', '查看'));
         if (s.pendingMessages.length) rows.push(row('奖励补发', [...new Set(s.pendingMessages)].join('\n'), 'messages', '知道了'));
         break;
@@ -344,7 +372,7 @@ export class ProgressPresentation {
         break;
       }
       case 'season': {
-        title = '免费夜市季'; const period = s.seasons[p.calendar().season];
+        title = '免费补给季'; const period = s.seasons[p.calendar().season];
         rows = Array.from({ length: 30 }, (_, i) => { const tier = i + 1; return row(`第 ${tier} 级 · ${tier * SEASON_XP_PER_TIER} 经验`, `当前 ${period?.points ?? 0} 经验 · ${tier === 30 ? '主题灯饰 +3印章' : tier % 5 === 0 ? '1枚印章' : '30金币'}`, `season:${tier}`, period?.claimed.includes(tier) ? '已领取' : '领取', Boolean(period && period.points >= tier * SEASON_XP_PER_TIER && !period.claimed.includes(tier))); });
         break;
       }
@@ -481,9 +509,9 @@ export class ProgressPresentation {
         break;
       }
     }
-    return { title, summary, rows, layout: this.section.startsWith('confirm-') ? 'confirm' : this.section === 'shop' ? 'shop' : this.section === 'themes' || this.section === 'theme-detail' ? 'collection' : undefined,
-      showBack: !this.section.startsWith('tool-') && !(['market', 'themes', 'task-achievements', 'daily', 'settings', 'speed'] as ProgressSection[]).includes(this.section) && (this.section !== 'shop' || Boolean(this.returnSection)),
-      activeTab: this.section === 'themes' || this.section === 'task-achievements' || this.section === 'daily' ? this.section : undefined };
+    return { title: activeTab ? '配送手册' : title, summary, rows, layout: this.section.startsWith('confirm-') ? 'confirm' : this.section === 'shop' ? 'shop' : this.section === 'themes' || this.section === 'theme-detail' ? 'collection' : undefined,
+      showBack: !activeTab && !this.section.startsWith('tool-') && !(['market', 'stages', 'settings', 'speed'] as ProgressSection[]).includes(this.section) && (this.section !== 'shop' || Boolean(this.returnSection)),
+      focusRow, activeTab };
   }
 
   private toolOwner(): PlayState | null {
@@ -647,7 +675,9 @@ export class ProgressPresentation {
     if (kind === 'section') {
       if (value === 'market') { await this.close(); await ConstructionState.open(this.context); return ''; }
       if (value === 'shop' && this.section !== 'shop') this.returnSection = this.section;
-      this.section = value === 'tasks' ? 'daily' : value as ProgressSection; return '';
+      this.section = normalizeSection(value as ProgressSection);
+      if (this.section === 'theme-levels') this.routeChapterFromMap = false;
+      return '';
     }
     if (this.section === 'social') {
       if (kind === 'dialogue-source') {
@@ -663,29 +693,35 @@ export class ProgressPresentation {
       this.context.homeView?.refresh(p);
       return feedback;
     }
+    if (kind === 'route-chapter') {
+      if (this.section !== 'stages' || !this.read().rows.some(entry => entry.action === action)) return '';
+      this.themeIndex = Number(value); this.routeChapterFromMap = true; this.section = 'theme-levels'; return '';
+    }
     if (kind === 'theme') { this.themeIndex = Number(value); this.section = 'theme-detail'; return ''; }
     if (kind === 'object') {
       if (!readCollectionObject(p.snapshot().clearedLevels, value)) throw new Error('收集对象不存在');
+      if (this.section === 'collection') this.returnSection = 'collection';
       this.objectId = value; this.section = 'object-detail'; return '';
     }
     if (kind === 'track-object' || kind === 'untrack-object') {
       p.trackObject(kind === 'track-object' ? value : null);
       this.context.homeView?.refresh(p);
-      return kind === 'track-object' ? '已在首页追踪此对象' : '已取消追踪';
+      return kind === 'track-object' ? '已在配送清单追踪此对象' : '已取消追踪';
     }
     if (kind === 'stall') { await this.close(); await ConstructionState.open(this.context, Number(value)); return ''; }
     if (['build', 'finish', 'decoration', 'equip'].includes(kind)) return '摊位和装饰改为关卡收集，不再花费资源';
     if (kind === 'back') {
-      if (this.section === 'object-detail' && this.returnSection === 'social') {
-        this.section = 'social'; this.returnSection = null; return '';
+      if (this.section === 'object-detail' && (this.returnSection === 'social' || this.returnSection === 'collection')) {
+        this.section = this.returnSection; this.returnSection = null; return '';
       }
       if (this.section === 'shop' && this.returnSection) { this.section = this.returnSection; this.returnSection = null; await this.switchControl(); }
-      else this.section = this.section === 'theme-levels' || this.section === 'object-detail' ? 'theme-detail'
-          : this.section === 'theme-detail' ? 'themes'
-          : this.section === 'orders' ? 'daily'
-          : this.section === 'newcomer' || this.section === 'stages' ? 'task-achievements'
-        : this.section === 'season' || this.section === 'weekend' || this.section === 'return' ? 'events'
-          : this.section === 'achievements' ? 'collection' : 'market';
+      else this.section = this.section === 'theme-levels' && this.routeChapterFromMap ? 'stages'
+        : this.section === 'theme-levels' || this.section === 'object-detail' ? 'theme-detail'
+        : this.section === 'theme-detail' ? 'themes'
+        : this.section === 'themes' ? 'collection'
+        : this.section === 'orders' ? 'daily'
+        : this.section === 'newcomer' ? 'achievements'
+        : this.section === 'season' || this.section === 'weekend' || this.section === 'return' ? 'events' : 'market';
       if (this.section === 'market') { await this.close(); await ConstructionState.open(this.context); }
       return '';
     }

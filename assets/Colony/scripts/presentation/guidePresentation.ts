@@ -47,7 +47,12 @@ export class GuidePresentation {
       const owner: Owner = { view, manager, running: Promise.resolve() };
       this.active = owner;
       const texts = ['完成一次搬运', '首次通关收集', '关注一个目标', '和伙伴一起关注'];
-      const descriptions = [page === 'play' ? '点亮出的数字块：它先占一个槽，蚂蚁只搬外侧够得到的同色方格。' : '开始补给，搬回第一件摊位物品。', '收集物已保存。第 2 关开摊后，芒果会自动摆上。', '打开收集清单，选择一个对象并关注；首页会持续显示它的进度。', p.socialAvailable() ? '打开排行榜，切到伙伴；选一位系统伙伴，留言里的固定对话可查看来源并一起关注。' : '继续通关至第3关解锁伙伴；回来后选择一位系统伙伴，一起关注收集目标。'];
+      const descriptions = [
+        page === 'play' ? '点亮出的数字块：它先占一个槽，蚂蚁只搬外侧够得到的同色方格。' : '给兔子餐厅送货，先运回第一份食材。',
+        '食材已收下。第 2 关开摊后，芒果会自动摆上。',
+        '打开配送手册 → 收藏，从配送清单选一件货物追踪。',
+        p.socialAvailable() ? '打开排行榜，切到伙伴；选一位系统伙伴，留言里的固定对话可查看来源并一起关注。' : '继续通关至第3关解锁伙伴；回来后选择一位系统伙伴，一起关注收集目标。',
+      ];
       const advance = (): void => {
         if (!current() || this.active !== owner) return;
         try { p.advanceGuide(state.segment, this.receipt()); void this.cancel(); if (page === 'home') this.open('home'); }
@@ -94,7 +99,8 @@ export class GuidePresentation {
       const stack = c.play?.snapshot().stacks.find(s => s.accessible);
       return stack ? c.stackRoot?.getChildByName(`stack-${stack.id}`) ?? null : null;
     }
-    const name = segment === 1 || segment === 2 ? 'HomeTrackedObject' : segment === 3 && c.progress?.socialAvailable() ? 'LeaderboardButton' : 'StartButton';
+    const name = segment === 1 ? 'NightMarketButton' : segment === 2 ? 'DailyButton'
+      : segment === 3 && c.progress?.socialAvailable() ? 'LeaderboardButton' : 'StartButton';
     return c.homeView?.node.getChildByName(name) ?? null;
   }
   /** Cancel synchronously revokes input; await drains only captured old owners. */

@@ -54,6 +54,13 @@ test('the first real transport switches the guide from the stack to the stable s
   scheduled(); assert.equal(holes.length, count);
 });
 
+test('Home collection teaching points to retained supply and handbook buttons, not the removed tracker', () => {
+  const Subject = subject({});
+  const guide = new Subject({ homeView: { node: { getChildByName: name => name } } });
+  assert.equal(guide.target('home', 1), 'NightMarketButton');
+  assert.equal(guide.target('home', 2), 'DailyButton');
+});
+
 test('actual Guide view destroy uses cached component owners after engine child traversal is unavailable',()=>{
  const path='assets/Colony/ui/guide/guideView.ts',ast=ts.createSourceFile(path,readFileSync(new URL('../../'+path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true);
  const cls=ast.statements.find(n=>ts.isClassDeclaration(n)),printed=ts.createPrinter().printNode(ts.EmitHint.Unspecified,cls,ast).replace('export class ColonyGuideView','class Subject');

@@ -1,8 +1,8 @@
-import { _decorator, Button, Color, Graphics, Label, Node, Sprite, SpriteFrame, UITransform, tween, Tween, Vec3 } from 'cc';
+import { _decorator, Button, Color, Graphics, instantiate, Label, Node, Sprite, SpriteFrame, UITransform, tween, Tween, Vec3 } from 'cc';
 import { ColonyPopupView } from './popupView';
 import { GmLevelGrid } from './gmLevelGrid';
 import mk from 'mk';
-import { type ProgressRow } from './progressModel';
+import { DELIVERY_HANDBOOK_TABS, type ProgressRow } from './progressModel';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 
 const { ccclass, property } = _decorator;
@@ -18,6 +18,7 @@ export class ColonyProgressView extends ColonyPopupView {
   private compactRows = false;
   private gmGrid: GmLevelGrid | null = null;
   private pickerVisible = false;
+  private panelRowTemplate: Node | null = null;
   private readonly gmToggles = new Map<string, Node>();
   private readonly renderedRows = new WeakMap<Node, ProgressRow>();
 
@@ -30,6 +31,18 @@ export class ColonyProgressView extends ColonyPopupView {
   protected prepareOpen(): void {
     this.listTitle = '';
     this.pickerVisible = false;
+    if (this.list && this.panelRowTemplate) this.list.itemNode = this.panelRowTemplate;
+  }
+
+  public override close(): void {
+    super.close();
+    // Row0 is owned by the panel, not the list. Do not let VirtualScrollView
+    // destroy that scene node again when closing this reusable popup.
+    const template = this.list?.itemNode;
+    if (this.list && template && template === this.panel?.getChildByName('Row0')) {
+      this.panelRowTemplate = template;
+      this.list.itemNode = null;
+    }
   }
 
   public countsAsBusinessPopup(): boolean {
@@ -67,21 +80,23 @@ export class ColonyProgressView extends ColonyPopupView {
       tabs.setPosition(0, height / 2 - 220, 0);
       this.selectedTabFrame ??= tabs.getChildByName('TabMarket')!.getComponent(Sprite)!.spriteFrame;
       this.normalTabFrame ??= tabs.getChildByName('TabThemes')!.getComponent(Sprite)!.spriteFrame;
-      for (const [name, section, label] of [['TabMarket', 'themes', '收集'], ['TabThemes', 'task-achievements', '成就'], ['TabDaily', 'daily', '每日']] as const) {
-        const tab = tabs.getChildByName(name)!;
+      DELIVERY_HANDBOOK_TABS.forEach(({ section, title }, index) => {
+        const name = ['TabDaily', 'TabEvents', 'TabThemes', 'TabMarket'][index]!;
+        let tab = tabs.getChildByName(name);
+        if (!tab) { tab = instantiate(tabs.getChildByName('TabDaily')!); tab.name = name; tab.parent = tabs; }
         const selected = page.activeTab === section;
-        tab.setPosition(section === 'themes' ? -170 : section === 'daily' ? 170 : 0, 0, 0);
-        tab.getComponent(UITransform)!.setContentSize(156, 56);
+        tab.setPosition((index - 1.5) * 134, 0, 0);
+        tab.getComponent(UITransform)!.setContentSize(124, 66);
         tab.getComponent(Sprite)!.spriteFrame = selected ? this.selectedTabFrame : this.normalTabFrame;
         const text = tab.getChildByName('Text')!;
-        text.getComponent(UITransform)!.setContentSize(140, 44);
+        text.getComponent(UITransform)!.setContentSize(116, 44);
         const heading = text.getComponent(Label)!;
-        heading.string = label;
+        heading.string = title;
         heading.fontSize = 25;
         heading.isBold = selected;
         heading.color = selected ? new Color(71, 44, 60) : new Color(116, 99, 83);
         this.bind(tab, true, () => this.event.emit('action', `section:${section}`));
-      }
+      });
     }
     place('Feedback', 0, -height / 2 + 130);
     panel.getChildByName('Feedback')!.active = Boolean(feedback);
@@ -106,8 +121,12 @@ export class ColonyProgressView extends ColonyPopupView {
       list.node.setPosition(0, height / 2 - (compact ? hasSummary ? 318 : 270 : hasSummary ? hasTabs ? 350 : 270 : hasTabs ? 290 : 210), 0);
       list.renderItemFn = (card, index) => this.renderRow(card, this._model.page.rows[index]!, compact);
       list.refreshList(page.rows.length);
-      if (this.listTitle !== page.title) list.scrollToTop(false);
-      this.listTitle = page.title;
+      const pageKey = `${page.title}:${page.activeTab ?? ''}`;
+      if (this.listTitle !== pageKey) {
+        if (page.focusRow !== undefined) list.scrollToIndex(page.focusRow, false, undefined, undefined, true);
+        else list.scrollToTop(false);
+      }
+      this.listTitle = pageKey;
     }
     this.pickerVisible = Boolean(picker);
     const toggleY = height / 2 - 222;
