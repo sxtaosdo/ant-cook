@@ -150,7 +150,7 @@
       "__id__": 2
     },
     "_children": [],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 4
@@ -348,7 +348,7 @@
       "__id__": 2
     },
     "_children": [],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 12
@@ -442,7 +442,7 @@
       "b": 60,
       "a": 255
     },
-    "_string": "虚拟伙伴 · 同进度先达到者在前\n主线首通排名 · 升降相对上次更新",
+    "_string": "",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 24,
@@ -1358,8 +1358,8 @@
     "_target": null,
     "_left": 0,
     "_right": 0,
-    "_top": 240,
-    "_bottom": 180,
+    "_top": 22,
+    "_bottom": 190,
     "_horizontalCenter": 0,
     "_verticalCenter": 0,
     "_isAbsLeft": true,
@@ -2829,7 +2829,7 @@
       "b": 102,
       "a": 255
     },
-    "_string": "夜市伙伴 · 趣味排行",
+    "_string": "本地模拟伙伴 · 趣味排行",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 21,
@@ -2892,7 +2892,7 @@
     "_left": 0,
     "_right": 0,
     "_top": 0,
-    "_bottom": 49,
+    "_bottom": 23,
     "_horizontalCenter": 0,
     "_verticalCenter": 0,
     "_isAbsLeft": true,
@@ -3149,9 +3149,6 @@
     },
     "title": {
       "__id__": 6
-    },
-    "summary": {
-      "__id__": 14
     },
     "closeButton": {
       "__id__": 19

@@ -33,7 +33,7 @@ test('actual currency animations start only on visibility edges and switch holds
   class Widget {} class UITransform {}
   const Subject = subject('assets/Colony/scripts/views/currencyOverlayView.ts', { Node: class {}, Label: class {}, Button, Vec3,
     Widget, UITransform, sys: { getSafeAreaRect: () => ({ y: 0, height: 1334 }) }, view: { on() {}, off() {} },
-    mk: { StaticViewBase: class {} }, MARKET_WALLET_TOP: 38, MARKET_PROFILE_TOP: 4, RollingNumber, Tween: { stopAllByTarget() { stopped++; } },
+    mk: { StaticViewBase: class {} }, MARKET_WALLET_TOP: 38, MARKET_PROFILE_TOP: 4, RollingNumber, fitPopupWallet() {}, Tween: { stopAllByTarget() { stopped++; } },
     tween: target => ({ to(duration, props) { animation = { target, duration, props }; return this; },
       call(complete) { animation.complete = complete; return this; }, start() { started++; } }) });
   const view = new Subject();

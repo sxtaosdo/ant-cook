@@ -213,7 +213,7 @@ export class ProgressPresentation {
     if (this.section === 'social') return this.socialPresentation().read();
     if (this.section === 'leaderboard') {
       const entries = this.context.profile?.leaderboard(p.readLeaderboard(), this.context.leaderboardConfig!.avatarColors) ?? p.readLeaderboard();
-      return { title: '排行榜', summary: '虚拟伙伴 · 同进度先达到者在前\n主线首通排名 · 升降相对上次更新', rows: [], layout: 'leaderboard', showBack: false,
+      return { title: '排行榜', summary: '', rows: [], layout: 'leaderboard', showBack: false,
         leaderboard: { entries, self: entries.find(entry => entry.isSelf)!, canVisit: p.socialAvailable() } };
     }
     const s = p.snapshot();

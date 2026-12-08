@@ -1,14 +1,15 @@
-import { _decorator, Button, Color, Graphics, Label, Node, Sprite, SpriteFrame, sys, UITransform, view } from 'cc';
+import { _decorator, Button, Color, Graphics, Label, Node, Sprite, SpriteFrame, UITransform, view } from 'cc';
 import mk from 'mk';
 import type { PlayerProgress } from '../application/playerProgress';
 import { themeForLevel } from '../application/operationalLevels';
 import { RollingNumber } from '../presentation/rollingNumber';
 import { skinMarketNode } from '../presentation/marketSkin';
+import { fitWalletCapsule, marketViewport, WALLET_HEIGHT, WALLET_PITCH, WALLET_WIDTH } from '../presentation/marketWallet';
 
 const { ccclass } = _decorator;
 const ENTRIES = [
   ['NightMarketButton', 'market'], ['DailyButton', 'tasks'],
-  ['ShopButton', 'shop'], ['LeaderboardButton', 'leaderboard'], ['SettingsButton', 'settings'],
+  ['HomeGem', 'shop'], ['LeaderboardButton', 'leaderboard'], ['SettingsButton', 'settings'],
 ] as const;
 type HomeSection = typeof ENTRIES[number][1];
 
@@ -37,11 +38,15 @@ export class ColonyHomeView extends mk.StaticViewBase {
 
   protected onLoad(): void {
     view.on('canvas-resize', this.fit, this);
+    view.on('design-resolution-changed', this.fit, this);
     for (const name of ['EventsButton', 'CollectionButton', 'HomeTrackedObject']) this.child(name).active = false;
     this.fit();
   }
 
   public bind(onStart: () => void, onOpen?: (section: HomeSection) => void): void {
+    const gem = this.child('HomeGem');
+    const shop = gem.getComponent(Button) ?? gem.addComponent(Button);
+    shop.transition = Button.Transition.NONE;
     const start = this.child('StartButton');
     start.targetOff(this);
     start.on(Button.EventType.CLICK, onStart, this);
@@ -102,7 +107,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
   public setHeaderVisible(visible: boolean): void {
     if (visible === this.headerVisible) return;
     this.headerVisible = visible;
-    for (const name of ['HomeCoin', 'HomeGem', 'ShopButton', 'LeaderboardButton', 'SettingsButton']) this.child(name).active = visible;
+    for (const name of ['HomeCoin', 'HomeGem', 'LeaderboardButton', 'SettingsButton']) this.child(name).active = visible;
   }
 
   public setFeedback(message: string): void { this.showFeedback(message); }
@@ -118,13 +123,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
 
   private readonly fit = (): void => {
     if (!this.node.activeInHierarchy) return;
-    const { width, height } = view.getVisibleSize(), origin = view.getVisibleOrigin();
-    const safe = sys.getSafeAreaRect(false);
-    const left = -width / 2 + Math.max(0, safe.x - origin.x);
-    const right = width / 2 - Math.max(0, origin.x + width - safe.x - safe.width);
-    const top = height / 2 - Math.max(0, origin.y + height - safe.y - safe.height);
-    const bottom = -height / 2 + Math.max(0, safe.y - origin.y);
-    const unit = Math.min((right - left) / 360, (top - bottom) / 625);
+    const { width, height, left, right, top, bottom, unit } = marketViewport();
     if (!Number.isFinite(unit) || unit <= 0) return;
     const center = (left + right) / 2;
     this.node.getComponent(UITransform)!.setContentSize(width, height);
@@ -137,23 +136,21 @@ export class ColonyHomeView extends mk.StaticViewBase {
       set(node, center + x * unit, y, w, h);
       return node;
     };
-    const fitLabel = (parent: Node, name: string, x: number, y: number, w: number, h: number, font: number): Label => {
-      const label = this.label(parent, name);
-      set(label.node, x * unit, y * unit, w, h);
-      label.fontSize = font * unit; label.lineHeight = (font + 3) * unit;
-      return label;
-    };
     const backdrop = this.child('BackgroundArt');
     const rect = backdrop.getComponent(Sprite)!.spriteFrame!.rect;
     const cover = Math.max(width / rect.width, height / rect.height);
     backdrop.getComponent(UITransform)!.setContentSize(rect.width * cover, rect.height * cover);
 
     const header = top - 35 * unit;
-    const coin = place('HomeCoin', -118, header, 91, 35);
-    const gem = place('HomeGem', -38, header, 64, 35);
-    fitLabel(coin, 'Amount', 10, 0, 59, 31, 14);
-    fitLabel(gem, 'Amount', 9, 0, 37, 31, 14);
-    place('ShopButton', 43, header, 46, 49.68);
+    const coin = place('HomeCoin', -118, header, WALLET_WIDTH, WALLET_HEIGHT);
+    const gem = place('HomeGem', -118 + WALLET_PITCH, header, WALLET_WIDTH, WALLET_HEIGHT);
+    let shopMark = gem.getChildByName('WalletDiamondPlus');
+    if (!shopMark) {
+      shopMark = new Node('WalletDiamondPlus'); shopMark.layer = gem.layer; shopMark.parent = gem;
+      shopMark.addComponent(UITransform);
+    }
+    fitWalletCapsule(this.label(coin, 'Amount'), unit);
+    fitWalletCapsule(this.label(gem, 'Amount'), unit, shopMark);
     const leaderboard = place('LeaderboardButton', 94, header, 46, 49.68);
     place('SettingsButton', 145, header, 46, 49.68);
     const notice = leaderboard.getChildByName('Notice')!;
@@ -195,6 +192,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
 
   protected onDestroy(): void {
     view.off('canvas-resize', this.fit, this);
+    view.off('design-resolution-changed', this.fit, this);
     this.unschedule(this.hideFeedback);
     for (const node of this.node.children) node.targetOff(this);
     this.frames.clear(); this.targetPath = null;

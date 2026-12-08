@@ -11,6 +11,7 @@ import { ColonyResultSuccessView } from '../../popups/resultSuccess/script/resul
 import { ColonyResultFailView } from '../../popups/resultFail/script/resultFailView';
 import { RollingNumber } from '../presentation/rollingNumber';
 import { MARKET_PROFILE_TOP, MARKET_WALLET_TOP } from '../presentation/marketSkin';
+import { fitPopupWallet } from '../presentation/marketWallet';
 
 const { ccclass, property } = _decorator;
 interface WalletReadout { readonly coins: number; readonly diamonds: number; readonly owner?: object }
@@ -52,8 +53,10 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     Tween.stopAllByTarget(this.bars);
     this.displayWanted = false;
     this.fitSafeArea();
-    view.off('canvas-resize', this.fitSafeArea, this);
-    view.on('canvas-resize', this.fitSafeArea, this);
+    for (const event of ['canvas-resize', 'design-resolution-changed']) {
+      view.off(event, this.fitSafeArea, this);
+      view.on(event, this.fitSafeArea, this);
+    }
     this.bars.active = false;
     this.profileStrip!.active = false;
     this.coverPageProfiles?.(false);
@@ -80,6 +83,7 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     const origin = transform.convertToNodeSpaceAR(new Vec3(0, top, 0));
     const safe = transform.convertToNodeSpaceAR(new Vec3(0, Math.min(top, safeArea.y + safeArea.height), 0));
     const safeInset = Math.max(0, origin.y - safe.y);
+    fitPopupWallet(this.bars!, this.coins!, this.diamonds!, this.plusButton!.node);
     barsWidget.top = safeInset + MARKET_WALLET_TOP;
     barsWidget.enabled = true;
     barsWidget.updateAlignment();
@@ -200,6 +204,7 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
   protected onDestroy(): void {
     this.animationEpoch++;
     view.off('canvas-resize', this.fitSafeArea, this);
+    view.off('design-resolution-changed', this.fitSafeArea, this);
     if (this.bars?.isValid) Tween.stopAllByTarget(this.bars);
     this.heldCoins = null;
     this.readWallet = null; this.lastWallet = null; this.onWalletChanged = null;

@@ -10,7 +10,6 @@ const { ccclass, property } = _decorator;
 export class ColonyLeaderboardView extends ColonyPopupView {
   @property(Node) public panel: Node | null = null;
   @property(Label) public title: Label | null = null;
-  @property(Label) public summary: Label | null = null;
   @property(Node) public closeButton: Node | null = null;
   @property(VirtualScrollView) public leaderboardList: VirtualScrollView | null = null;
   @property(ColonyLeaderboardRow) public leaderboardSelf: ColonyLeaderboardRow | null = null;
@@ -21,14 +20,15 @@ export class ColonyLeaderboardView extends ColonyPopupView {
 
   public render(): void {
     const board = this._model.page.leaderboard;
-    if (!board || !this.panel || !this.title || !this.summary || (!this.embeddedMode && !this.closeButton) || !this.leaderboardList || !this.leaderboardSelf || !this.hint) {
+    if (!board || !this.panel || (!this.embeddedMode && (!this.title || !this.closeButton)) || !this.leaderboardList || !this.leaderboardSelf || !this.hint) {
       throw new Error('Leaderboard popup binding is missing');
     }
-    // Only the available viewport changes; fixed positions and margins belong to Widgets in the Prefab.
-    if (!this.embeddedMode) this.panel.getComponent(UITransform)!.height = Math.min(this.maximumHeight, view.getVisibleSize().height - this.viewportMargin);
-    this.title.string = this._model.page.title;
-    this.summary.string = this._model.page.summary;
-    if (!this.embeddedMode) this.bind(this.closeButton!, true, () => this.event.emit('close'));
+    // The embedded board already has a title in the tab. The standalone board still needs its heading.
+    if (!this.embeddedMode) {
+      this.panel.getComponent(UITransform)!.height = Math.min(this.maximumHeight, view.getVisibleSize().height - this.viewportMargin);
+      this.title!.string = this._model.page.title;
+      this.bind(this.closeButton!, true, () => this.event.emit('close'));
+    }
     this.leaderboardList.renderItemFn = (card, index) => this.renderRow(card.getComponent(ColonyLeaderboardRow)!, board.entries[index]!);
     this.leaderboardList.refreshList(board.entries.length);
     this.leaderboardList.scrollToTop(false);

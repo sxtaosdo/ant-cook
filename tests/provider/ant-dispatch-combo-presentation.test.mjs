@@ -32,6 +32,7 @@ function fixture() {
   }
   class UITransform {
     get width() { return this.contentSize.width; }
+    get height() { return this.contentSize.height; }
     setContentSize(width, height) { this.contentSize = { width, height }; }
     convertToNodeSpaceAR(point, out) { const { x, y, z } = this.node.worldPosition; out.set(point.x - x, point.y - y, point.z - z); }
   }
@@ -93,6 +94,7 @@ function fixture() {
     render: (count, continuityMs, remainingMs = 0, rate = remainingMs > 0 ? 1.5 : 1, visualDeltaMs = 0) =>
       view.render({ count, target: 100, windowMs: 2500, continuityMs, remainingMs, durationMs: 8000 }, rate, visualDeltaMs),
     badgeAnimation: () => animations.findLast(a => a.target === badge.getChildByName('ComboCaption')), animations, viewport,
+    drift: () => scenery.getChildByName('SpeedBackgroundGlow')?.children.map(node => ({ node, sprite: node.getComponent(Sprite), size: node.getComponent(UITransform) })),
     screen: kind => {
       const node = kind === 'Wave' ? play.getChildByName('RushScreenWave') : scenery.getChildByName('SpeedBackgroundGlow');
       return node && { node, size: node.getComponent(UITransform).contentSize, sprite: node.getComponent(Sprite) };
@@ -273,6 +275,37 @@ test('accelerated scenery breathes gently without moving the opaque edges or lig
   assert.equal(node.active, false);
   f.render(0, 0, 0, 2);
   assert.equal(sprite.color.a, start, 'a new boost starts at the original hue and intensity');
+});
+
+test('speed drifts along all four edge lanes, reuses one soft mask, and cleans up with the base', () => {
+  const f = fixture();
+  f.render(0, 0, 0, 2, 160);
+  const edges = f.drift(), owner = f.screen('Glow').node;
+  assert.equal(edges.length, 4);
+  assert.ok(edges.every(e => e.node.owner === owner));
+  assert.deepEqual([...edges.map(e => e.node.angle)], [0, 180, -90, 90]);
+  const frame = edges[0].sprite.spriteFrame, texture = frame.texture;
+  assert.ok(edges.every(e => e.sprite.spriteFrame === frame));
+  const px = (x, y) => texture.pixels[(y * texture.size + x) * 4 + 3];
+  assert.ok(px(0, 64) > 180 && px(127, 64) === 0, 'mask fades inward, not across the middle');
+  assert.equal(px(0, 0), 0, 'no hard line at the start or end of a band');
+  const left = edges[0].node.position, top = edges[2].node.position;
+  f.render(0, 0, 0, 2, 480);
+  assert.equal(edges[0].node.position.x, left.x);
+  assert.ok(edges[0].node.position.y - left.y > 160);
+  assert.equal(edges[2].node.position.y, top.y);
+  assert.ok(Math.abs(edges[2].node.position.x - top.x) > 80);
+  f.viewport.height = 1626;
+  f.render(0, 0, 0, 3);
+  assert.equal(edges[0].size.height, 1626 * 0.48);
+  assert.equal(edges[0].sprite.spriteFrame, frame);
+  assert.equal(f.screen('Wave'), undefined);
+  f.render(0, 0);
+  assert.ok(edges.every(e => !e.node.active));
+  f.view.dispose();
+  assert.ok(edges.every(e => !e.node.isValid));
+  assert.equal(frame.destroyed, true);
+  assert.equal(texture.destroyed, true);
 });
 
 test('manual or finish speed immediately reuses the scenery gradient but never allocates a wave', () => {

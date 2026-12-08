@@ -7,6 +7,8 @@ const GLOW_SETTLE_MS = 380;
 const GLOW_FADE_MS = 300;
 const GLOW_BREATH_MS = 3600;
 const GLOW_BREATH_DEPTH = 0.16;
+const EDGE_DRIFT_MS = 3200;
+const EDGE_DRIFT_TURN = [0, 180, -90, 90] as const;
 const RIM_RADIUS = 0.88;
 const PALETTE = {
   1.5: [104, 248, 175, 174], // pale mint
@@ -39,6 +41,8 @@ export class SpeedBoostScreen {
   private radius = 0;
   private baseAlpha = 0;
   private glowTime = 0;
+  private driftTime = 0;
+  private readonly drift: LightLayer[] = [];
   private armed = false;
   private wave: LightLayer | null = null;
   private glow: LightLayer | null = null;
@@ -57,17 +61,28 @@ export class SpeedBoostScreen {
       if (this.wave) this.wave.sprite.node.active = false;
     }
     if (rate === 1) {
-      this.glowTime = 0;
+      this.glowTime = this.driftTime = 0;
       if (this.glow) this.glow.sprite.node.active = false;
+      for (const edge of this.drift) edge.sprite.node.active = false;
       return;
     }
     this.glowTime = (this.glowTime + visualDeltaMs) % GLOW_BREATH_MS;
-    // Draw as a child of the scenery sprite, never as a full-screen layer over gameplay/UI.
-    if (!this.glow && this.scenery) this.glow = this.layer(this.scenery, 'SpeedBackgroundGlow', (x, y) => {
-      const side = smooth(0.78, 1, Math.abs(x));
-      const cap = smooth(0.82, 1, Math.abs(y));
-      return 0.43 * (side + cap - side * cap) + 0.06 * side * cap;
-    });
+    this.driftTime = (this.driftTime + visualDeltaMs) % EDGE_DRIFT_MS;
+    // Keep both the base and the drifting highlights on scenery, behind board and UI.
+    if (!this.glow && this.scenery) {
+      this.glow = this.layer(this.scenery, 'SpeedBackgroundGlow', (x, y) => {
+        const side = smooth(0.78, 1, Math.abs(x));
+        const cap = smooth(0.82, 1, Math.abs(y));
+        return 0.43 * (side + cap - side * cap) + 0.06 * side * cap;
+      });
+      const parent = this.glow.sprite.node;
+      EDGE_DRIFT_TURN.forEach((angle, index) => {
+        const edge = this.layer(parent, `SpeedEdgeDrift${index}`, (x, y) =>
+          (1 - smooth(-1, 1, x)) * (1 - smooth(0.05, 1, Math.abs(y))) ** 2, this.drift[0]);
+        edge.sprite.node.angle = angle;
+        this.drift.push(edge);
+      });
+    }
     if (this.armed && !this.wave) this.wave = this.layer(this.playRoot, 'RushScreenWave', (x, y) => {
       const distance = Math.hypot(x, y);
       const rim = (distance - RIM_RADIUS) / 0.019;
@@ -98,6 +113,16 @@ export class SpeedBoostScreen {
   }
 
   public dispose(): void {
+    const textureOwner = this.drift[0];
+    for (const edge of this.drift) {
+      if (edge.sprite.isValid && edge.sprite.node.isValid) {
+        edge.sprite.node.active = false;
+        edge.sprite.spriteFrame = null;
+      }
+    }
+    this.drift.length = 0;
+    textureOwner?.frame.destroy();
+    textureOwner?.texture.destroy();
     for (const layer of [this.wave, this.glow]) {
       if (!layer) continue;
       if (layer.sprite.isValid && layer.sprite.node.isValid) {
@@ -124,6 +149,11 @@ export class SpeedBoostScreen {
       glow.parentTransform.convertToNodeSpaceAR(this.viewPoint, this.viewPoint);
       glow.transform.setContentSize(width / Math.abs(this.scenery.worldScale.x), height / Math.abs(this.scenery.worldScale.y));
       glow.sprite.node.setPosition(this.viewPoint);
+      this.drift.forEach((edge, i) => {
+        const along = i < 2 ? glow.transform.height : glow.transform.width;
+        const across = i < 2 ? glow.transform.width * 0.10 : glow.transform.height * 0.08;
+        edge.transform.setContentSize(across, along * 0.48);
+      });
     }
     if (wave) {
       this.viewPoint.set(centerX, centerY, 0);
@@ -146,6 +176,19 @@ export class SpeedBoostScreen {
     const alpha = Math.round(opacity * this.breath());
     sprite.node.active = alpha > 0;
     if (alpha > 0) this.paint(sprite, r, g, b, alpha);
+    const { width, height } = this.glow!.transform;
+    this.drift.forEach(({ sprite: light, transform }, i) => {
+      const phase = (this.driftTime / EDGE_DRIFT_MS + i * 0.25) % 1;
+      const travel = phase * 1.24 - 0.62;
+      const intensity = Math.round(alpha * 0.43 * smooth(0, 0.20, phase) * (1 - smooth(0.80, 1, phase)));
+      light.node.active = intensity > 0;
+      if (!light.node.active) return;
+      const side = (i % 2 === 0 ? -1 : 1);
+      const outer = side * ((i < 2 ? width : height) - transform.width) / 2;
+      if (i < 2) light.node.setPosition(outer, travel * height, 0);
+      else light.node.setPosition(-side * travel * width, -outer, 0);
+      this.paint(light, Math.round(r * 0.7 + 45), Math.round(g * 0.7 + 77), Math.round(b * 0.7 + 65), intensity);
+    });
   }
 
   private paint(sprite: Sprite, r: number, g: number, b: number, value: number): void {
@@ -154,19 +197,21 @@ export class SpeedBoostScreen {
     if (color.a !== a || color.r !== r || color.g !== g || color.b !== b) sprite.color = new Color(r, g, b, a);
   }
 
-  private layer(parent: Node, name: string, opacity: (x: number, y: number) => number): LightLayer {
-    // Two small, static masks. Scaling/tinting sprites avoids rebuilding geometry or uploading pixels each frame.
-    const size = 128;
-    const rgba = new Uint8Array(size * size * 4).fill(255);
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      rgba[(y * size + x) * 4 + 3] = Math.round(255 * opacity(2 * x / (size - 1) - 1, 2 * y / (size - 1) - 1));
+  private layer(parent: Node, name: string, opacity: (x: number, y: number) => number, shared?: LightLayer): LightLayer {
+    // Static masks; the four moving highlights share a texture, and nothing uploads pixels per frame.
+    const texture = shared?.texture ?? new Texture2D();
+    const frame = shared?.frame ?? new SpriteFrame();
+    if (!shared) {
+      const size = 128;
+      const rgba = new Uint8Array(size * size * 4).fill(255);
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        rgba[(y * size + x) * 4 + 3] = Math.round(255 * opacity(2 * x / (size - 1) - 1, 2 * y / (size - 1) - 1));
+      }
+      texture.reset({ width: size, height: size, format: Texture2D.PixelFormat.RGBA8888 });
+      texture.uploadData(rgba);
+      frame.packable = false;
+      frame.texture = texture;
     }
-    const texture = new Texture2D();
-    texture.reset({ width: size, height: size, format: Texture2D.PixelFormat.RGBA8888 });
-    texture.uploadData(rgba);
-    const frame = new SpriteFrame();
-    frame.packable = false;
-    frame.texture = texture;
     const node = new Node(name);
     node.layer = parent.layer;
     node.active = false;

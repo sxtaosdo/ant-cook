@@ -29,6 +29,7 @@ function fixture() {
     : name.includes('progressView') ? { ColonyProgressView: Progress }
     : name.includes('speedView') ? { ColonySpeedView: Speed }
     : name.includes('marketSkin') ? { MARKET_WALLET_TOP: 38, MARKET_PROFILE_TOP: 4 }
+    : name.includes('marketWallet') ? { fitPopupWallet() {} }
     : name.includes('result') ? { ColonyResultSuccessView: Result, ColonyResultFailView: Result }
     : Object.fromEntries(['ColonyCommunityView','ColonySettingsView','ColonyConfirmView','ColonyShopView','ColonyToolView'].map(key => [key, Business])) });
   const owner = { isValid: true }, overlay = new exports.ColonyCurrencyOverlayView();
@@ -203,6 +204,23 @@ test('popups show the top profile and balances; a settlement does not offer an o
   assert.equal(f.overlay.plusButton.node.active, false); assert.equal(f.overlay.diamondButton.interactable, false);
   f.stack.pop(); f.overlay.lateUpdate();
   assert.equal(f.overlay.plusButton.node.active, true); assert.equal(f.overlay.plusButton.interactable, true);
+});
+
+test('the Home and popup wallets reference the same assets, with no standalone Home shop icon', () => {
+  const readPrefab = name => JSON.parse(readFileSync(new URL(`../../assets/Colony/ui/${name}.prefab`, import.meta.url), 'utf8'));
+  const home = readPrefab('home'), overlay = readPrefab('currencyOverlay');
+  const sprite = (prefab, name) => prefab.find(n => n._name === name && n.__type__ === 'cc.Node')._components
+    .map(ref => prefab[ref.__id__]).find(c => c.__type__ === 'cc.Sprite');
+  assert.ok(!home.some(n => n._name === 'ShopButton'));
+  assert.deepEqual(sprite(home, 'HomeCoin')._spriteFrame, sprite(overlay, 'WalletCoinCapsule')._spriteFrame);
+  assert.deepEqual(sprite(home, 'HomeGem')._spriteFrame, sprite(overlay, 'WalletDiamondCapsule')._spriteFrame);
+  assert.equal(sprite(overlay, 'WalletCoinIcon')._enabled, false, 'flight anchor is not another visible icon');
+  assert.ok(!overlay.some(n => n._name === 'WalletDiamondIcon'), 'icon is already painted in shared Home art');
+  const pngSize = name => {
+    const bytes = readFileSync(new URL(`../../assets/Colony/art/toy-market/home/wallet-${name}.png`, import.meta.url));
+    return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+  };
+  assert.deepEqual(pngSize('gem'), pngSize('coin'), 'stretch the plain portion of the art, not the icon');
 });
 
 test('the departure screen omits the profile strip while the play HUD keeps its profile updates', () => {
