@@ -1,6 +1,7 @@
-import { _decorator, Color, Label, Node, Sprite, UITransform, view, Widget } from 'cc';
+import { _decorator, Label, Node, UITransform, view, Widget } from 'cc';
 import { ColonyPopupView } from './popupView';
 import { fitMarketDialog, skinMarketClose, skinMarketDialog, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { layoutMarketTabs } from '../../../scripts/presentation/marketTabs';
 const { ccclass, property } = _decorator;
 
 @ccclass('ColonyCommunityView')
@@ -35,8 +36,22 @@ export class ColonyCommunityView extends ColonyPopupView {
     this.contentRoot.getComponent(Widget)!.updateAlignment();
     this.loadingRoot.getComponent(Widget)!.updateAlignment();
     const social = this._model.page.layout === 'social';
-    this.leaderboardTab.getComponent(Sprite)!.color = new Color(social ? '#FFF9EB' : '#FFE2A7');
-    this.socialTab.getComponent(Sprite)!.color = new Color(social ? '#FFE2A7' : '#FFF9EB');
+    const panel = this.panel.node;
+    let tabs = panel.getChildByName('CommunityTabs');
+    if (!tabs) {
+      tabs = new Node('CommunityTabs'); tabs.layer = panel.layer; tabs.parent = panel;
+      tabs.addComponent(UITransform);
+      for (const tab of [this.leaderboardTab, this.socialTab]) {
+        const widget = tab.getComponent(Widget);
+        if (widget) widget.enabled = false;
+        tab.parent = tabs;
+      }
+    }
+    tabs.setPosition(-24, this.panel.height / 2 - 70);
+    layoutMarketTabs(tabs, 520, [
+      { node: this.leaderboardTab, title: '排行榜', icon: 'leaderboard', selected: !social },
+      { node: this.socialTab, title: '伙伴', icon: 'social', selected: social },
+    ]);
     this.bind(this.leaderboardTab, true, () => this.event.emit('action', 'community-tab:leaderboard'));
     this.bind(this.socialTab, true, () => this.event.emit('action', 'community-tab:social'));
     this.bind(this.closeButton, true, () => this.event.emit('action', 'community-close'));

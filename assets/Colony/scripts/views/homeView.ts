@@ -11,15 +11,9 @@ const ENTRIES = [
   ['ShopButton', 'shop'], ['LeaderboardButton', 'leaderboard'], ['SettingsButton', 'settings'],
 ] as const;
 type HomeSection = typeof ENTRIES[number][1];
-const TIPS: Readonly<Record<string, string>> = {
-  construction: '首个供货摊就绪！去看看给兔子餐厅送的货', daily: '配送手册已开放签到，漏签不清零',
-  orders: '配送手册已开放每日目标', challenge: '每日挑战开放：免费无限重试',
-  collection: '配送手册 → 收藏：可用印章兑换纪念品', events: '配送手册 → 活动：补给季和周末补给节开放',
-};
 
 @ccclass('ColonyHomeView')
 export class ColonyHomeView extends mk.StaticViewBase {
-  public tutorial: string | null = null;
   private targetPath: string | null = null;
   private headerVisible = true;
   private readonly frames = new Map<string, Promise<SpriteFrame | null>>();
@@ -30,7 +24,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
   };
 
   private noticePlate(): Node {
-    // A saved tutorial can request feedback while the prefab is still being activated on startup.
+    // A launch error can request feedback before the prefab finishes activation.
     const existing = this.node.getChildByName('HomeNoticePlate');
     if (existing) return existing;
     const plate = new Node('HomeNoticePlate');
@@ -73,9 +67,6 @@ export class ColonyHomeView extends mk.StaticViewBase {
       if (nextPath) void this.loadTarget(nextPath, item);
     }
     this.fit();
-    const hint = this.tutorial && TIPS[this.tutorial];
-    this.tutorial = null;
-    if (hint && this.node.activeInHierarchy) this.showFeedback(hint, 6);
   }
 
   private async loadTarget(path: string, item: Sprite): Promise<void> {

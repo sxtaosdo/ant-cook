@@ -13,25 +13,6 @@ function subject(path, globals) {
   return vm.runInNewContext(code, { ccclass: () => v => v, property: () => () => {}, Promise, Error, console, ...globals });
 }
 
-test('actual guide keeps an eligible segment visible until its Continue callback', async () => {
-  let scheduled, next, writes = 0;
-  const step = { ready: true, unload() {} };
-  const view = { node: { active: false }, steps: [step], feedback: {}, next: {}, stop() {}, validate() {},
-    show(...args) { next = args[6]; }, refreshHole() {}, schedule(fn) { scheduled = fn; } };
-  const node = { getComponent: () => view, setPosition() {}, destroy() {} };
-  view.node = node;
-  class GuideManage { regis(steps) { this.steps = steps; } async run() { this.steps[0].activate(); } }
-  const Subject = subject('assets/Colony/scripts/presentation/guidePresentation.ts', { Prefab: class {}, Node: class {}, ColonyGuideView: class {}, instantiate: () => node,
-    ColonyUtil: { applyUiLayer() {} }, mk: { GuideManage, asset: { get: async () => ({}) }, Release: { followRelease() {} } } });
-  const context = { generation: 1, destroyed: false, popupRoot: {}, playRoot: { activeInHierarchy: true }, round: { mode: 'main', id: 'r' },
-    stackRoot: { getChildByName: () => ({}) }, play: { snapshot: () => ({ transported: 1, stacks: [{ accessible: true, id: 1 }] }) },
-    progress: { socialAvailable: () => false, readGuide: () => ({ status: 'pending', segment: 0 }), canAdvanceGuide: () => true, advanceGuide() { writes++; } } };
-  const guide = new Subject(context); guide.open('play'); await guide.mounting;
-  for (let i = 0; i < 40; i++) scheduled();
-  assert.equal(writes, 0); assert.equal(node.active, true); assert.equal(view.next.interactable, true);
-  next(); await guide.closing; assert.equal(writes, 1); assert.equal(node.active, false);
-});
-
 test('actual tool count binds a separate popup route, retaining icon use across rebinds', () => {
   class Button { static EventType = { CLICK: 'click' }; }
   const Subject = subject('assets/Colony/scripts/views/toolBarView.ts', { Button, Label: class {}, mk: { StaticViewBase: class {} } });

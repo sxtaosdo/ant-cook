@@ -235,6 +235,22 @@ def render():
     cards.save(OUT/'contact-sheet.jpg', quality=92, optimize=True)
 
 
+def export_cells():
+    """Machine-readable color grids for isolated board prototypes."""
+    palette = {rgb: color for color, rgb in RGB.items()}
+    manifest = json.loads((OUT/'manifest.json').read_text())
+    result = []
+    for station in manifest['stations']:
+        for item in station['items']:
+            mask = png(OUT/item['mask'])
+            assert mask.size == (32, 32) and item['colors'] == stats(mask)
+            cells = [{'id': f'cell-{y}-{x}', 'row': y, 'column': x, 'color': palette[(r, g, b)]}
+                     for i, (r, g, b, a) in enumerate(mask.getdata()) if a
+                     for x, y in [(i % 32, i // 32)]]
+            result.append({'themeId': station['theme'], 'level': item['level'], 'itemId': item['id'], 'name': item['name'], 'cells': cells})
+    print(json.dumps(result, ensure_ascii=False))
+
+
 def check():
     saved = json.loads((OUT/'manifest.json').read_text())
     items = [item for station in saved['stations'] for item in station['items']]
@@ -253,7 +269,13 @@ def check():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--write', action='store_true', help='regenerate candidate assets from committed source sheets')
-    source_paths = {}
-    if parser.parse_args().write:
-        render()
-    check()
+    parser.add_argument('--cells', action='store_true', help='export validated candidate grids to stdout')
+    args = parser.parse_args()
+    if args.cells:
+        if args.write:
+            parser.error('--cells is read-only')
+        export_cells()
+    else:
+        if args.write:
+            render()
+        check()

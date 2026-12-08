@@ -22,7 +22,6 @@ export class HomeState implements IState<ColonySceneBootstrap> {
     session.homeView!.setVisible(true);
     session.inputLocked = false;
     if (session.progress) {
-      session.homeView!.tutorial = session.progress.takeTutorial() ?? session.homeView!.tutorial;
       session.homeView!.refresh(session.progress);
       session.refreshProfile();
       ProgressPresentation.notifyPartnerUnlock(session);
@@ -35,7 +34,6 @@ export class HomeState implements IState<ColonySceneBootstrap> {
         if (session.homeView?.node.activeInHierarchy && session.app.error) session.homeView.setFeedback(session.app.error.message);
       });
     });
-    session.guide?.open('home');
   }
 
   /** 隐藏首页。 */

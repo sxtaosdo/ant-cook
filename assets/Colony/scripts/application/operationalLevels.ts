@@ -4,7 +4,12 @@ import { OPERATIONAL_THEME_DATA } from './operationalThemeData';
 import { DAILY_DIFFICULTY_GROUPS } from './dailyDifficultyGroups';
 
 export const OPERATIONAL_CONTENT_VERSION = 'night-market-1';
-export const THEME_BASKETS = OPERATIONAL_THEME_DATA.themes;
+// Display art only: preserve the generated item IDs, counts, names and sources for existing saves.
+export const THEME_BASKETS = OPERATIONAL_THEME_DATA.themes.map(theme => ({ ...theme, items: theme.items.map(item => {
+  if (item.kind === 'produce') return item;
+  const part = item.id.slice(theme.id.length + 1);
+  return { ...item, iconPath: `assets/Colony/art/toy-market/themes/${theme.id}/collection/${part}-new.png` };
+}) }));
 /** Sparse relief rounds use the existing sixth slot; ordinary and daily rounds remain unchanged. */
 export { MAIN_SUPPLY_LEVELS } from './levelCatalog';
 

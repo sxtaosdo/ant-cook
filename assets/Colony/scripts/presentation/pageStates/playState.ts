@@ -268,13 +268,13 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     this.comboView = new DispatchComboPresentation(hudView.node, scenery, session.playRoot!);
     this.speedBoost.syncCombo();
     if (session.gm?.levelInfoVisible) this.refreshLevelInfo();
-    hudView.setFeedback(themeTarget ? GameplayFeedbackText.mainEntry(read.currentLevel, read.snapshot.stacks.some(stack => stack.linkId))
-      : session.round?.mode === 'daily' ? '每日挑战 · 免费无限重试' : GameplayFeedbackText.status(session.play!.feedback()));
     if (warning) await warning;
     if (!current()) return;
     session.inputLocked = false;
     ProgressPresentation.notifyPartnerUnlock(session);
-    if (!session.gm?.autoEnabled || session.gm.autoNeedsIsolation) session.guide?.open('play');
+    session.guide?.open();
+    if (!session.guide?.visible) hudView.setFeedback(themeTarget ? GameplayFeedbackText.mainEntry(read.currentLevel, read.snapshot.stacks.some(stack => stack.linkId))
+      : session.round?.mode === 'daily' ? '每日挑战 · 免费无限重试' : GameplayFeedbackText.status(session.play!.feedback()));
   }
 
   public resumeArmedGmAuto(): void {
@@ -396,13 +396,14 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const slots = events.filter(event => event.phase === 'SLOT' && event.stackId !== undefined && event.slotIndex !== undefined);
     if (slots.length) this.lastSelectedStackIds = slots.map(slot => slot.stackId!);
     const feedback = play.feedback();
-    session.hudView?.setFeedback(isMain && read.currentLevel <= 4
+    if (!session.guide?.visible) session.hudView?.setFeedback(isMain && read.currentLevel <= 4
       ? GameplayFeedbackText.earlySelection(feedback, slots.flatMap(slot => slot.color ? [slot.color] : [])) : GameplayFeedbackText.status(feedback));
     for (const slot of slots) { board.markMoving(slot.stackId!, true); this.waitingStacks.add(slot.stackId!); }
     this.pendingSelections += 1;
     try {
     void this.playSound('click');
     board.applySelection(events, read);
+    if (slots[0]) session.guide?.selected(slots[0].stackId!, slots[0].slotIndex!);
     await Promise.all(slots.map(async slot => {
       await board.moveStackToSlot(slot.stackId!, slot.slotIndex!);
       await board.pulseSlot(slot.slotIndex!);
@@ -571,7 +572,10 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const session = this.context;
     const generation = session.generation;
     const read = PlayState.read(session);
-    if (!preview) this.speedBoost?.finishRound(read.result === 'FAIL');
+    if (!preview) {
+      this.speedBoost?.finishRound(read.result === 'FAIL');
+      void session.guide?.cancel();
+    }
     let reward: Settlement | null = null;
     let collection: ReturnType<typeof readReceiptItem>;
     let coinFlight: ResultPopupNav['coinFlight'];
@@ -826,6 +830,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       const released = play.finishSlotExit(index, stackId);
       if (!released.length) return;
       this.projectCounts(board, released, PlayState.read(session));
+      session.guide?.released(stackId, index);
       session.hudView?.setFeedback(GameplayFeedbackText.status(play.feedback()));
       // A shovel can finish a zero block while no transport loop owns the round.
       if (!this.transportLoop) void this.runTransportLoop();

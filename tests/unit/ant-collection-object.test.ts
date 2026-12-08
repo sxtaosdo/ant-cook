@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { collectionObject, readCollectionObject } from '../../assets/Colony/scripts/application/collectionObject';
-import { THEME_BASKETS } from '../../assets/Colony/scripts/application/operationalLevels';
+import { THEME_BASKETS, themeForLevel } from '../../assets/Colony/scripts/application/operationalLevels';
+import { OPERATIONAL_THEME_DATA } from '../../assets/Colony/scripts/application/operationalThemeData';
+import { readFileSync } from 'node:fs';
 import { PlayerProgress, PROGRESS_SAVE_KEY, PROGRESS_BACKUP_KEY, PROGRESS_CALENDAR_START, type ProgressSavePort } from '../../assets/Colony/scripts/application/playerProgress';
 import { leaderboardTestConfig, socialTestConfig } from '../ant/support/leaderboardTestConfig';
 function setup() {
@@ -25,6 +27,22 @@ test('all forty existing objects have deterministic campaign sources and permane
   });
   assert.deepEqual(sources.sort((a, b) => a - b), Array.from({ length: 60 }, (_, i) => i + 1));
   assert.equal(collectionObject('made-up-reward'), null); assert.equal(readCollectionObject([], 'made-up-reward'), null);
+});
+test('five distinct stall art sets change pixels, not existing item identity, counts or source levels', () => {
+  const visuals = THEME_BASKETS.flatMap(theme => theme.items.filter(item => item.kind !== 'produce').map(item => item.iconPath));
+  assert.equal(new Set(visuals).size, 20);
+  for (const path of visuals) {
+    const url = new URL(`../../${path}.meta`, import.meta.url);
+    assert.equal(JSON.parse(readFileSync(url, 'utf8')).userData.type, 'sprite-frame');
+  }
+  for (const level of OPERATIONAL_THEME_DATA.levels) {
+    const displayed = themeForLevel(level.level)!;
+    const legacy = OPERATIONAL_THEME_DATA.themes[displayed.themeIndex]!.items[displayed.itemIndex]!;
+    assert.equal(displayed.item.id, level.targetItemId);
+    assert.equal(displayed.item.target, legacy.target);
+    assert.equal(displayed.item.boardPath, legacy.boardPath);
+    assert.equal(displayed.level.sourceId, level.sourceId);
+  }
 });
 test('tracking persists exactly one valid object and failed replacement leaves it unchanged', () => {
   const f = setup(); assert.equal(f.p.snapshot().trackedObjectId, null);

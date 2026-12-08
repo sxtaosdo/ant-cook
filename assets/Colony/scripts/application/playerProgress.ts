@@ -1,7 +1,7 @@
 import { THEME_BASKETS, themeForLevel } from './operationalLevels';
 import { collectionObject, readCollectionObject } from './collectionObject';
 import type { PartnerDialogue } from './partnerDialogue';
-import { guideCanAdvance, type GuideProgress, type GuideTransportReceipt } from './guideProgress';
+import type { GuideProgress } from './guideProgress';
 import { advanceLeaderboard, readLeaderboard, recordLeaderboardFirstClear, type LeaderboardConfig, type LeaderboardEntry, type LeaderboardState } from './leaderboard/leaderboard';
 import { fresh, ordersFor, parseSave } from './progressSave';
 import { claimDailyTask, completeDailyTasks, freshDailyTasks, recordDailyTime, recordDailyTool, type DailyTasksState, type DailyTimeReceipt } from './dailyTasks';
@@ -330,11 +330,11 @@ export class PlayerProgress {
   }
   public readPartnerDialogue(): PartnerDialogue | null { return clone(this.data.partnerDialogue); }
   public readGuide(): GuideProgress { return clone(this.data.guide); }
-  public canAdvanceGuide(receipt?: GuideTransportReceipt): boolean { return guideCanAdvance(this.data, receipt) && (this.data.guide.segment !== 3 || this.socialAvailable()); }
-  public advanceGuide(segment: number, receipt?: GuideTransportReceipt): boolean {
-    if (this.data.guide.status !== 'pending' || this.data.guide.segment !== segment) return false;
-    if (!this.canAdvanceGuide(receipt)) throw new Error('请先完成当前引导中的实际操作');
-    return this.change(s => { s.guide.segment++; if (s.guide.segment === 4) s.guide.status = 'done'; return true; });
+  /** Play calls this only after the observed block leaves its slot. Keep the legacy save shape. */
+  public finishPlayGuide(roundId: string): boolean {
+    const round = this.data.rounds[roundId];
+    if (this.data.guide.status !== 'pending' || this.data.clearedLevels.length || round?.mode !== 'main' || round.levelId !== 1 || round.settled) return false;
+    return this.change(s => { s.guide = { status: 'done', segment: 4 }; return true; });
   }
   public skipGuide(): boolean {
     if (this.data.guide.status !== 'pending') return false;

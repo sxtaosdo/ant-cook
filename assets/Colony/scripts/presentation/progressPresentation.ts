@@ -170,7 +170,7 @@ export class ProgressPresentation {
           this.context.constructionView?.refreshSocialNotice(this.context.progress!.readSocial().unread);
           this.onClosed?.();
           PlayState.current(this.context)?.resumeArmedGmAuto();
-          if (this.context.homeView?.node?.activeInHierarchy && !this.context.progressPopup) this.context.guide?.open('home');
+          if (!this.context.progressPopup) this.context.guide?.open();
         } catch (cause) {
           this.context.app.setError({ code: 'INVALID_OPERATION', message: String(cause) });
           this.context.hudView?.setFeedback('页面刷新未完成，请重试');

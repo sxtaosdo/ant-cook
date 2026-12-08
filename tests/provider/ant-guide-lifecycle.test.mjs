@@ -1,72 +1,71 @@
-import assert from 'node:assert/strict';import test from 'node:test';import {readFileSync} from 'node:fs';import vm from 'node:vm';import ts from 'typescript';
-function subject(globals) {
-  const path='assets/Colony/scripts/presentation/guidePresentation.ts',ast=ts.createSourceFile(path,readFileSync(new URL('../../'+path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true);
-  const cls=ast.statements.find(n=>ts.isClassDeclaration(n));
-  const printed=ts.createPrinter().printNode(ts.EmitHint.Unspecified,cls,ast).replace('export class GuidePresentation','class Subject');
-  return vm.runInNewContext(ts.transpileModule(printed+'; Subject',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,{...globals,Promise,Error,console});
-}
-const tick=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
-test('actual Guide late prefab is released after exit; no mask or owner is created',async()=>{
-  let resolve,released=0,instantiated=0;const gate=new Promise(r=>resolve=r);
-  const Subject=subject({Prefab:class{},Node:class{},mk:{asset:{get:()=>gate},Release:{release:async()=>released++}},instantiate:()=>{instantiated++;},ColonyGuideView:class{},ColonyUtil:{}});
-  const context={generation:1,destroyed:false,homeView:{node:{activeInHierarchy:true,getChildByName:()=>({})}},progress:{readGuide:()=>({status:'pending',segment:0})}};
-  const guide=new Subject(context);guide.open('home');await tick();const closed=guide.cancel();context.generation++;resolve({});await closed;
-  assert.equal(released,1);assert.equal(instantiated,0);assert.equal(guide.active,null);
-});
-test('actual cancel synchronously removes input, drains captured run and unloads all old steps',async()=>{
-  let release;const running=new Promise(r=>release=r),events=[];
-  const Subject=subject({});const guide=new Subject({});const node={active:true,destroy:()=>events.push('destroy')};
-  const old={running,view:{node,stop:()=>events.push('stop'),steps:[{unload:()=>events.push('unload')}]}};guide.active=old;
-  const closing=guide.cancel();assert.equal(node.active,false);assert.equal(guide.active,null);assert.deepEqual(events,['stop']);
-  const fresh={view:{node:{active:true}}};guide.active=fresh;release();await closing;
-  assert.equal(guide.active,fresh);assert.equal(fresh.view.node.active,true);assert.deepEqual(events,['stop','unload','destroy']);
-});
-test('the first real transport switches the guide from the stack to the stable slot and explains freeing it', async () => {
-  let transported = 0, scheduled;
-  const stack = {}, slot = {}, holes = [], node = { destroy() {}, setPosition() {} };
-  class GuideView {}
-  const view = Object.assign(new GuideView(), {
-    node, steps: Array.from({ length: 4 }, () => ({ ready: true, unload() {} })),
-    next: { interactable: false }, detail: { string: '' },
-    stop() {}, validate() {}, show(_number, _title, body) { this.detail.string = body; },
-    refreshHole: target => holes.push(target), schedule: callback => { scheduled = callback; },
-  });
-  node.getComponent = () => view;
-  class GuideManage {
-    regis(steps) { this.steps = steps; }
-    async run() { this.steps[0].activate(); }
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+
+const path = new URL('../../assets/Colony/scripts/presentation/guidePresentation.ts', import.meta.url);
+const code = ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+
+function setup() {
+  const beats = [], writes = [];
+  let callback, timer, cleared = 0, disposed = 0, skip = 0, unlocked = 1, state = 'pending';
+  const stack = { name: 'stack-right' }, slot = {};
+  class GuideView {
+    constructor(_parent, _frame, dismiss) { callback = dismiss; }
+    show(beat, target) { beats.push([beat, target]); }
+    dispose() { disposed++; }
   }
-  const Subject = subject({ Prefab: class {}, ColonyGuideView: GuideView, instantiate: () => node, ColonyUtil: { applyUiLayer() {} },
-    mk: { GuideManage, asset: { get: async () => ({}) }, Release: { followRelease() {} } } });
-  const context = {
-    generation: 1, round: { id: 'opening', mode: 'main' }, playRoot: { activeInHierarchy: true }, stackRoot: { getChildByName: () => stack },
-    slotView: { slots: [slot] }, play: { snapshot: () => ({ transported, stacks: [{ id: 'first', accessible: true }] }) },
-    progress: { readGuide: () => ({ status: 'pending', segment: 0 }), socialAvailable: () => false, canAdvanceGuide: receipt => receipt.transported > 0 },
-  };
-  const guide = new Subject(context);
-  guide.open('play'); await tick();
-  assert.equal(holes.at(-1), stack); assert.equal(view.next.interactable, false);
-  assert.match(view.detail.string, /外侧.*同色/);
-  transported = 1; scheduled();
-  assert.equal(holes.at(-1), slot); assert.equal(view.next.interactable, true);
-  assert.match(view.detail.string, /搬到 0.*腾槽.*留在槽里/);
-  await guide.cancel(); const count = holes.length;
-  scheduled(); assert.equal(holes.length, count);
+  const exports = {};
+  vm.runInNewContext(code, { exports, require: () => ({ ColonyGuideView: GuideView }),
+    setTimeout: fn => { timer = fn; return 1; }, clearTimeout: () => cleared++ });
+  const board = { result: 'PLAYING', slots: [null], exposedCellIds: ['edge'], board: [{ id: 'edge', color: 'gold' }, { id: 'center', color: 'berry' }],
+    stacks: [{ id: 'covered', accessible: true, color: 'berry' }, { id: 'mystery', mystery: true, accessible: true, color: 'gold' }, { id: 'right', accessible: true, color: 'gold' }] };
+  const context = { generation: 1, round: { id: 'opening', mode: 'main', levelId: 1 }, playRoot: { activeInHierarchy: true },
+    gm: { autoEnabled: false }, slotView: { slots: [slot] }, stackRoot: { getChildByName: n => n === stack.name ? stack : null },
+    boardView: { node: { getChildByName: () => ({ activeInHierarchy: true }) } },
+    play: { snapshot: () => board }, progress: { nextLevel: () => unlocked, readGuide: () => ({ status: state, segment: 2 }),
+      finishPlayGuide: id => { writes.push(id); state = 'done'; }, skipGuide: () => { skip++; state = 'skipped'; } } };
+  return { context, guide: new exports.GuidePresentation(context), board, beats, writes, slot, stack,
+    dismiss: () => callback(), elapsed: () => timer(), disposed: () => disposed, cleared: () => cleared, skip: () => skip, setLevel: n => { unlocked = n; } };
+}
+
+test('first board shows a usable color hint, advances on acceptance and only teaches reuse at real slot release', () => {
+  const f = setup(); f.guide.open(); f.guide.open();
+  assert.deepEqual(f.beats, [['choose', f.stack]]);
+  f.guide.released('right', 0);
+  assert.equal(f.writes.length, 0);
+  f.guide.selected('right', 0);
+  f.guide.selected('other', 0);
+  f.guide.released('not-selected', 0);
+  assert.deepEqual(f.beats, [['choose', f.stack], ['carry', f.slot]]);
+  // If the first selected block gets stuck, another selected block can teach release.
+  f.guide.released('other', 0); f.guide.released('right', 0);
+  assert.deepEqual(f.beats.at(-1), ['free', f.slot]);
+  assert.deepEqual(f.writes, ['opening']);
+  f.dismiss(); assert.equal(f.disposed(), 1); assert.equal(f.skip(), 0); assert.equal(f.cleared(), 1);
+  f.elapsed(); assert.equal(f.disposed(), 1);
 });
 
-test('Home collection teaching points to retained supply and handbook buttons, not the removed tracker', () => {
-  const Subject = subject({});
-  const guide = new Subject({ homeView: { node: { getChildByName: name => name } } });
-  assert.equal(guide.target('home', 1), 'NightMarketButton');
-  assert.equal(guide.target('home', 2), 'DailyButton');
+test('no tutorial on Home, returning archives, daily, GM auto or later boards', () => {
+  const f = setup();
+  const round = f.context.round;
+  f.context.round = null; f.guide.open(); assert.equal(f.guide.visible, false);
+  f.context.round = { ...round, mode: 'daily' }; f.guide.open(); assert.equal(f.guide.visible, false);
+  f.context.round = { ...round, levelId: 2 }; f.guide.open(); assert.equal(f.guide.visible, false);
+  f.context.round = round;
+  f.context.gm.autoEnabled = true; f.guide.open(); assert.equal(f.guide.visible, false);
+  f.context.gm.autoEnabled = false;
+  f.setLevel(2); f.guide.open(); assert.equal(f.guide.visible, false);
+  assert.deepEqual(f.beats, []);
 });
 
-test('actual Guide view destroy uses cached component owners after engine child traversal is unavailable',()=>{
- const path='assets/Colony/ui/guide/guideView.ts',ast=ts.createSourceFile(path,readFileSync(new URL('../../'+path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true);
- const cls=ast.statements.find(n=>ts.isClassDeclaration(n)),printed=ts.createPrinter().printNode(ts.EmitHint.Unspecified,cls,ast).replace('export class ColonyGuideView','class Subject');
- const code=ts.transpileModule(printed+'; Subject',{compilerOptions:{target:ts.ScriptTarget.ES2022,experimentalDecorators:true}}).outputText;
- const list=[{stepNum:0,polygon:{isValid:true,unscheduleAllCallbacks(){}}}];let reads=0,invalid=false;
- class Component{getComponentsInChildren(){reads++;if(invalid)throw Error('engine children destroyed');return list;}unscheduleAllCallbacks(){}}
- const Subject=vm.runInNewContext(code,{Component,ccclass:()=>v=>v,property:()=>()=>undefined,ColonyGuideStep:class{},Label:class{},Button:class{},Mask:class{},Node:class{},Vec3:class{}});
- const view=new Subject();view.stop();invalid=true;list[0].polygon.isValid=false;view.onDestroy();assert.equal(reads,1);
+test('resume existing slot after modal; stale generations cannot dismiss or complete a new guide', async () => {
+  const f = setup(); f.board.slots = [{ stackId: 'right' }]; f.guide.open();
+  assert.deepEqual(f.beats, [['carry', f.slot]]);
+  f.context.generation++; f.dismiss(); f.guide.released('right', 0);
+  assert.equal(f.skip(), 0); assert.equal(f.writes.length, 0);
+  await f.guide.cancel(); assert.equal(f.disposed(), 1);
+  f.guide.open(); f.dismiss(); assert.equal(f.skip(), 1); assert.equal(f.guide.visible, false);
+  f.guide.open(); assert.equal(f.guide.visible, false);
 });

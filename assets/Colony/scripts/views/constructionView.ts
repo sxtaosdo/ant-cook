@@ -13,6 +13,9 @@ const INACTIVE = '#9C8570';
 const HEADER_ACTION_X = 303;
 const NAV_BUTTON_SIZE = 84;
 const NAV_BUTTON_RADIUS = 27;
+// Fractional anchors measured from the trimmed artwork's bottom center.
+const STALL_COUNTER = [0.30, 0.255, 0.28, 0.267, 0.30] as const;
+const STALL_HANG = [0.58, 0.62, 0.57, 0.58, 0.62] as const;
 type NavigationGlyph = 'left' | 'right' | 'visit' | 'home';
 type Glyph = NavigationGlyph | 'play' | 'check';
 
@@ -161,20 +164,22 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     }
     const booth = model.items.find(item => item.kind === 'stall')!;
     const fitStage = (art: SpriteFrame): void => {
-      const tropical = model.themeIndex === 0;
-      const size = this.fit(frame, art, tropical ? 690 : 734, Math.max(130, ceiling - floor));
-      // Both booth sheets carry transparent padding. Align the opaque feet to the painted ground.
-      const lift = 4 - size.height * (tropical ? 0.076 : 0.072);
+      const i = model.themeIndex;
+      const size = this.fit(frame, art, 642, Math.max(130, ceiling - floor));
+      const lift = model.stallPath ? -size.height * 0.07 : 4;
+      const counter = model.stallPath ? 0.42 : STALL_COUNTER[i] ?? 0.3;
       frame.node.setPosition(0, size.height / 2 + lift, 0);
       const produce = model.items.filter(i => i.kind === 'produce');
       produce.forEach((item, column) => {
         for (const [j, letter] of ['a', 'b'].entries()) {
           this.stageItem(stage, `Produce${column}${letter}`, item, j, size.width * (-0.286 + 0.168 * column + 0.058 * j),
-            lift + size.height * (0.420 + 0.013 * j), size.width * 0.114, size.height * 0.138, revision, newTheme);
+            lift + size.height * (counter + 0.014 * j) + 23, size.width * 0.114, size.height * 0.162, revision, newTheme);
         }
       });
       const decor: Array<[string, string, number, number, number]> = [
-        ['Lantern', '-lantern', 0.311, 0.645, 0.16], ['Sign', '-sign', 0, 0.806, 0.22], ['Planter', '-planter', 0.407, 0.083, 0.17],
+        ['Lantern', '-lantern', 0.33, model.stallPath ? 0.645 : STALL_HANG[i] ?? 0.58, 0.135],
+        ['Sign', '-sign', 0, model.stallPath ? 0.806 : i === 2 || i === 3 ? 0.71 : 0.89, 0.19],
+        ['Planter', '-planter', 0.44, 0.105, 0.165],
       ];
       for (const [name, suffix, x, y, span] of decor) {
         const item = model.items.find(i => i.id.endsWith(suffix));
@@ -186,9 +191,12 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     }
     if (!model.stallCollected) return;
     if (frame.spriteFrame) fitStage(frame.spriteFrame);
-    else void this.projectFrame(model.stallPath ?? booth.boardPath, revision, fitStage).then(found => {
-      if (!found && model.stallPath && this.owns(revision)) void this.projectFrame(booth.boardPath, revision, fitStage);
-    });
+    else {
+      const theme = THEME_BASKETS[model.themeIndex]!;
+      void this.projectFrame(model.stallPath ?? `${SCENERY}/${theme.id}/collection/stall-street.png`, revision, fitStage).then(found => {
+        if (!found && this.owns(revision)) void this.projectFrame(booth.boardPath, revision, fitStage);
+      });
+    }
   }
 
   private stageItem(stage: Node, name: string, item: ConstructionItem, copy: number, x: number, y: number,

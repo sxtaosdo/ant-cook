@@ -6,6 +6,8 @@ import { DELIVERY_HANDBOOK_TABS, type DeliveryHandbookTab, type ProgressRow } fr
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import { fitMarketDialog, MARKET_CREAM, MARKET_INK, skinMarketBack, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 
+import { layoutMarketTabs } from '../../../scripts/presentation/marketTabs';
+
 const { ccclass, property } = _decorator;
 const PANEL_WIDTH = 698;
 const HANDBOOK_HEIGHT = 1112;
@@ -13,31 +15,6 @@ const ROW_HEIGHT = 156;
 const BASKET_ROW_HEIGHT = 224;
 const GM_ROW_HEIGHT = 112;
 const ROW_SPACING = 12;
-
-function drawTabIcon(art: Graphics, tab: DeliveryHandbookTab, color: string): void {
-  const path = (...p: number[]): void => {
-    art.moveTo(p[0]!, p[1]!);
-    for (let i = 2; i < p.length; i += 2) art.lineTo(p[i]!, p[i + 1]!);
-    art.stroke();
-  };
-  art.clear(); art.strokeColor = new Color(color); art.lineWidth = 3;
-  art.lineCap = Graphics.LineCap.ROUND; art.lineJoin = Graphics.LineJoin.ROUND;
-  switch (tab) {
-    case 'daily':
-      art.roundRect(-13, -12, 26, 23, 4); art.stroke();
-      path(-12, 4, 12, 4); path(-6, 14, -6, 8); path(6, 14, 6, 8);
-      path(-5, -3, -1, -7, 6, 0); break;
-    case 'events':
-      path(-10, -13, -10, 13, -2, 13, 4, 9, 12, 11, 12, -2, 4, -4, -2, 0, -10, 0); break;
-    case 'achievements':
-      art.circle(0, 4, 9); art.stroke();
-      path(-7, -3, -10, -14, -3, -11, 0, -14, 3, -11, 10, -14, 7, -3);
-      path(-4, 4, -1, 1, 4, 7); break;
-    case 'collection':
-      path(-13, 4, 13, 4, 9, -11, -9, -11, -13, 4); path(-8, 4, -3, 12); path(8, 4, 3, 12);
-      path(-4, 0, -3, -6); path(4, 0, 3, -6); break;
-  }
-}
 
 @ccclass('ColonyProgressView')
 export class ColonyProgressView extends ColonyPopupView {
@@ -164,27 +141,13 @@ export class ColonyProgressView extends ColonyPopupView {
 
   private renderTabs(tabs: Node, active: DeliveryHandbookTab, y: number): void {
     tabs.setPosition(0, y, 0);
-    skinMarketNode(tabs, 'secondary', 24, 610, 88);
-    const pitch = 147;
-    DELIVERY_HANDBOOK_TABS.forEach(({ section, title, node: name }, index) => {
+    layoutMarketTabs(tabs, 610, DELIVERY_HANDBOOK_TABS.map(({ section, title, node: name }) => {
       let tab = tabs.getChildByName(name);
       if (!tab) { tab = instantiate(tabs.getChildByName('TabDaily')!); tab.name = name; tab.parent = tabs; }
       const selected = active === section;
-      const ink = selected ? MARKET_CREAM : '#68523C';
-      tab.setPosition((index - 1.5) * pitch, 0, 0);
-      tab.getComponent(UITransform)!.setContentSize(pitch - 6, 68);
-      skinMarketNode(tab, selected ? 'primary' : 'paper', 17);
-      const text = tab.getChildByName('Text')!;
-      text.setPosition(18, 0, 0);
-      text.getComponent(UITransform)!.setContentSize(84, 44);
-      const heading = text.getComponent(Label)!;
-      heading.string = title; heading.fontSize = 25; heading.lineHeight = 34;
-      heading.isBold = selected; heading.color = new Color(ink);
-      let icon = tab.getChildByName('TabIcon');
-      if (!icon) { icon = new Node('TabIcon'); icon.layer = tab.layer; icon.parent = tab; icon.setPosition(-35, 0, 0); }
-      drawTabIcon(icon.getComponent(Graphics) ?? icon.addComponent(Graphics), section, ink);
       this.bind(tab, true, () => { if (!selected || this._model.page.showBack) this.event.emit('action', `section:${section}`); });
-    });
+      return { node: tab, title, icon: section, selected };
+    }));
   }
 
   private renderGmToggle(panel: Node, name: string, caption: string, action: string, x: number, y: number, width: number, checked: boolean | undefined): void {
