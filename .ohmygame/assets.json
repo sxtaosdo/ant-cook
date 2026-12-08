@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "assets": {
+    "59956aa1-b806-4dc3-bb93-043c6aebe427": {
+      "name": "far.png",
+      "path": "assets/Colony/art/toy-market/themes/tropical-fruit/far.png"
+    },
+    "3ae36d00-e012-4d65-99b8-ac58449e4692": {
+      "name": "Production-background-only-for-the-portr.png",
+      "path": ".ohmygame/media/generated/Production-background-only-for-the-portr.png",
+      "origin": "generated",
+      "purpose": "asset",
+      "prompt": "Production background only for the portrait mobile game Ant's tropical fruit collection street. The reference is style and palette only: polished miniature toy-world illustrative 3D, Caribbean/fantasy warm stucco, sunset violet and peach sky, palms and warm lanterns. Redesign the composition into an actual walkable old tropical harbor market street; stone-paved street visibly continues into a distant small harbor opening on the upper-right third; pale peach stucco shop facades on both sides with restrained warm lamps, greenery and distant indistinct little side awnings. View standing in front of a future central stall with a level almost straight-on view, slight downward view of the pavement, low perspective depth. CENTER MUST BE COMPLETELY CLEAR, across central 84% of width of image from y 23% to 62%, so the game can put a mint-and-cream standing user stall there. Face the street at a slight angle to show paved depth extending behind the stall; quiet midtone, a clean uninterrupted solid paved forecourt at y 52–100%; ground stretch directly under the stall approximately y 59%. Ambient detail at the side fringes only; no props poking into center. Upper 10% uncomplicated tones so game title plate will be legible. Colors less saturated behind the main stall than at margins. Do not put any large stall, tent, center canopy, table, UI, large frames, buttons, title, icons, people, animals, actual lettering or watermark in this image. No pool or water cutting off the walkway. Fill canvas edge to edge."
+    },
+    "eb3e3247-d4dd-40d2-8c57-07b810d6588d": {
+      "name": "ant-home-wireframe.png",
+      "path": "docs/design/ant-home-wireframe.png"
+    },
+    "2ea25707-9823-4840-b823-a9be9ac4c31f": {
+      "name": "Create-ONE-polished-production-BACKGROUN.png",
+      "path": ".ohmygame/media/generated/Create-ONE-polished-production-BACKGROUN.png",
+      "origin": "generated",
+      "purpose": "asset",
+      "prompt": "Create ONE polished production BACKGROUND PLATE, portrait 9:16 full bleed, for a cozy stylized mobile ant puzzle about a night market. The reference is a TWO-STATE wireframe; use only the single LEFT phone's background composition and relative spacing, but DO NOT draw the phone, border, any UI, pushcart, ant, cargo, buttons, digits, text, icons or signs. Art direction: charming hand-painted storybook 2.5D toy diorama like a premium cozy mobile game, warm honey lantern light and subdued mauve/purple dusk, rich but not busy, small clay and timber houses with mint cloth awnings flanking a warm sandstone cobbled pedestrian path with a soft perspective to distant hills in center. Gentle warm window light, a SINGLE swag of small amber lanterns near y=17%, distant moon. Keep top 10% calm/mostly sky for UI, central road widening into a broad empty plaza starting at y=51%, clear warm muted ground extending to the bottom, large sparse rounded stones with subtle grain, avoid any dominant three dimensional objects below y=55%. There must be a completely unobstructed area in the center at y=48%-66% for a separately composited toy handcart. No major stall canopies at the front, no player storefront, no puzzle board, no canopy across the top. Single continuous environment edge to edge, NO layouts or text. Balanced geometry, readable lighting, crisp clean crafted edges."
+    },
+    "2f2bbca8-bdd8-4b72-8d73-200994aa48be": {
+      "name": "Single-isolated-toy-miniature-handcart-a.png",
+      "path": ".ohmygame/media/generated/Single-isolated-toy-miniature-handcart-a.png",
+      "origin": "generated",
+      "purpose": "asset",
+      "prompt": "Single isolated toy miniature handcart and tiny ant asset on a uniform flat solid bright cyan #00FFFF backdrop to key out, no gradient no texture on BACKGROUND, no scenery, no cast shadow on backdrop. Landscape 3:2 image. Match hand-painted toy diorama craft and warm lamplight from street art in first reference, and silhouette/action of small cart and ant in LEFT wireframe. A short adorable wooden four-wheel market handcart, viewed low three-quarter side perspective, warm honey wood plank construction and two clearly visible dark wood wheels. On cart is an empty low-sided simple open kraft and wood carrying crate, with the interior visible and no contents; real fruit target will be placed there by code. The crate is visually AT THE CENTER of the entire image (not behind ant), with unobstructed empty cyan above the top of the crate. On right a small round cute chestnut ant, three body segments, antennae and insect legs, alert eyes, actually holding the cart handle with its forelegs. Ant size about 46% of cart body height, recognizable but secondary. Full silhouette visible, well framed, tight but generous margin, with no detached pieces, no text, no metals aside from small bronze pins. Light from upper left, strong material relief, clean production asset, not anthropomorphic clothes or shoes. Uniform #00FFFF only in all negative space. No oval mat, no white border."
+    },
+    "789743b5-7276-4120-af5c-f1d3df8ad22c": {
+      "name": "2a2dd472327be8b998c8417447d84cbd.jpg",
+      "path": ".ohmygame/local/references/2a2dd472327be8b998c8417447d84cbd.jpg",
+      "origin": "uploaded",
+      "purpose": "reference"
+    }
+  }
+}

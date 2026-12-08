@@ -7,3 +7,5 @@ build/
 extensions/creator-ai-bridge/
 .creator/
 scripts/__pycache__/
+.ohmygame/jobs/
+.ohmygame/settings.json

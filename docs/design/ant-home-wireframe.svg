@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="940" height="942" viewBox="0 0 940 942">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#705b80"/><stop offset=".52" stop-color="#cf8581"/><stop offset="1" stop-color="#f0be8a"/></linearGradient>
+    <linearGradient id="road" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f2bc88"/><stop offset="1" stop-color="#e4aa75"/></linearGradient>
+    <linearGradient id="play" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#3c7759"/><stop offset="1" stop-color="#23503c"/></linearGradient>
+    <clipPath id="screen"><rect width="360" height="720" rx="30"/></clipPath>
+    <g id="miniPlate"><rect x="-24" y="-22" width="48" height="48" rx="15" fill="#aa7759" opacity=".43"/><rect x="-24" y="-25" width="48" height="48" rx="15" fill="#f6e7c9" stroke="#c89769" stroke-width="1.4"/></g>
+    <g id="navPlate"><rect x="-30" y="-26" width="60" height="60" rx="18" fill="#af805f" opacity=".45"/><rect x="-30" y="-30" width="60" height="60" rx="18" fill="#f8ead4" stroke="#cfab81" stroke-width="1.4"/></g>
+    <g id="coin"><circle r="10" fill="#ae662a"/><circle cy="-.7" r="8.4" fill="#f8cf68"/><path d="M0-5 4 0 0 5-4 0Z" fill="#fbebac" stroke="#bb782c" stroke-width="1"/></g>
+    <g id="gem"><path d="M0-9 9-3 8 4 0 9-8 4-9-3Z" fill="#7db3c8" stroke="#376479" stroke-width="1.4"/><path d="M-9-3 9-3 0 9Z" fill="#a2e0de"/><path d="M0-8 4-3 0 8-4-3Z" fill="#d7f5ec"/></g>
+    <g id="chest"><path d="M-12-3Q-12-12-3-12H4Q12-12 12-3V10H-12Z" fill="#d5a369" stroke="#6a4935" stroke-width="1.8"/><path d="M-12-2H12M-5-11V9M5-11V9" stroke="#80583c" stroke-width="1.6"/><rect x="-3" y="-3" width="6" height="7" rx="2" fill="#ffc672" stroke="#80583c"/></g>
+    <g id="cup" fill="none" stroke="#664733" stroke-width="1.8" stroke-linejoin="round"><path d="M-6-9h12v7a6 6 0 0 1-12 0Z" fill="#e6b661"/><path d="M-6-7h-4c0 6 1 7 5 7M6-7h4c0 6-1 7-5 7M0 4v5M-6 10h12"/></g>
+    <g id="gear"><path d="m-3-11 1 3h4l1-3 4 2-1 3 2 2 3-1 1 4-3 2v3l2 2-2 3-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-3 2-2V1l-3-2 1-4 3 1 2-2-1-3Z" fill="#9eb29c" stroke="#3d6652" stroke-width="1.5"/><circle cy="0" r="4" fill="#fff0d7" stroke="#3d6652" stroke-width="1.5"/></g>
+    <g id="stall" stroke="#674c34" stroke-width="1.9" stroke-linejoin="round"><path d="M-12 14V-3h24v17M-15 4h30v10h-30Z" fill="#8ab09a"/><path d="M-15-14h30l5 12h-40Z" fill="#f3c383"/><path d="M-8-14-10-2M0-14v12M8-14l2 12M-8 5v8M0 5v8M8 5v8" fill="none"/><path d="M-20-2Q-17 7-12-2q4 8 8 0 4 8 8 0 4 8 8 0 5 9 8 0Z" fill="#d88b67"/></g>
+    <g id="ticket"><path d="M-17-11H17V-5a5 5 0 0 0 0 10v6h-34V5a5 5 0 0 0 0-10Z" fill="#f5bf81" stroke="#80523c" stroke-width="1.8"/><path d="m-4-8 2 5 5 .5L0 1l1 5-5-2-4 2 .7-5-4-3.5 5-.5Z" fill="#f9edbf" stroke="#896048" stroke-width="1.2"/><path d="M10-8v4m0 3v3m0 3v3" stroke="#9d7049" stroke-width="1.2"/></g>
+    <g id="book" stroke="#406a54" stroke-width="1.7" stroke-linejoin="round"><path d="M0-9Q-8-15-18-10V12q13-4 18 2 7-6 18-2v-22Q8-15 0-9Z" fill="#e4ebca"/><path d="M0-8v21"/><path d="M-13 0q8-6 8-3-2 8-8 6Z" fill="#7ea884"/><path d="M5-4l8-1M5 0l8-1M5 4l8-1" fill="none"/></g>
+    <g id="tasks" stroke="#6b5037" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="-12" y="-13" width="24" height="29" rx="4" fill="#dcae78"/><rect x="-8.5" y="-10" width="17" height="22" rx="2" fill="#faf0d5"/><rect x="-6" y="-16" width="12" height="6" rx="2" fill="#8eaa90"/><path d="M-6 0-2 4 5-4" fill="none" stroke="#3c7858" stroke-width="2.8"/></g>
+    <g id="flag" stroke="#70533c" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M-6 9V-9H7L3-4l4 5H-6" fill="#ecc177"/></g>
+    <g id="mango"><path d="M1-17C18-16 20-3 10 10-3 25-20 19-16 5c2-8 7-19 17-22Z" fill="#f0af53" stroke="#98673b" stroke-width="1.6"/><path d="M2-18q1-10 14-7-3 9-14 7Z" fill="#63875d" stroke="#486a4b" stroke-width="1.3"/><path d="M-10 3q3-8 8-11" fill="none" stroke="#ffde93" stroke-linecap="round" stroke-width="3"/></g>
+    <g id="peach"><path d="M0-12c-17-9-23 13-12 24l12 6 12-6C23 1 17-21 0-12Z" fill="#e89079" stroke="#a65e56" stroke-width="1.7"/><path d="M0-11q-2 8 3 15" fill="none" stroke="#bf6b62" stroke-width="1.7"/><path d="M0-13q7-13 19-6-4 8-19 6Z" fill="#75956a" stroke="#4e714e" stroke-width="1.4"/><path d="M-12 0q0-5 5-8" stroke="#ffc4a5" stroke-width="3" stroke-linecap="round" fill="none"/></g>
+    <g id="town">
+      <rect width="360" height="720" fill="url(#sky)"/>
+      <circle cx="253" cy="133" r="42" fill="#f1b888" opacity=".2"/><circle cx="253" cy="133" r="29" fill="#f7d29b" opacity=".93"/>
+      <path d="M0 190 44 152 72 172 118 128 172 186 218 170 256 183 294 154 360 174v142H0Z" fill="#b57a7d"/>
+      <path d="M0 242q69-78 143-50t114 8q59-31 103 9v101H0Z" fill="#956e75"/>
+      <path d="M0 241h360v479H0Z" fill="#a77b65"/>
+      <path d="M144 246h47l62 117 107 100v257H0V455l58-78Z" fill="url(#road)"/>
+      <path d="M189 247Q155 305 206 365T336 511M144 259q-29 96-98 151M69 364q48 24 150 11M42 429q99 24 237 2M9 516q152 27 339-11M9 582q154 13 342-1" stroke="#b98564" stroke-width="1.6" fill="none" opacity=".43"/>
+      <path d="M93 252v-46l27-25 28 25v66l-34 21Z" fill="#ae7a67"/><path d="M206 251v-38l19-20 29 18v74l-35-19Z" fill="#bc8a72"/>
+      <path d="M0 212 58 158l44 40v152L0 405Z" fill="#bd8e72"/><path d="M0 211 59 154l47 48-35 10-31-13L0 241Z" fill="#7c5a64"/>
+      <path d="M360 186 314 162l-55 45v127l101 46Z" fill="#b28571"/><path d="M360 187 314 157l-58 50 33 6 30-19 41 25Z" fill="#755965"/>
+      <path d="M0 221 65 224l25 27L0 277Z" fill="#83a289"/><path d="M0 243 74 234l17 16-91 30Z" fill="#e9c291" opacity=".82"/><path d="M360 231 293 224l-20 25 87 22Z" fill="#83a289"/><path d="M360 253 284 234l-14 15 90 30Z" fill="#ecc695" opacity=".85"/>
+      <path d="M11 344v-46q15-21 31-2v43Zm56-24v-45q11-16 22-2v37Zm254 27v-58q14-19 30 1v66Zm-36-25v-47q12-13 20 4v50Z" fill="#85644f"/>
+      <g fill="#f8cf80"><rect x="17" y="302" width="18" height="29" rx="6"/><rect x="72" y="279" width="12" height="27" rx="4"/><rect x="323" y="293" width="20" height="37" rx="6"/><rect x="288" y="282" width="14" height="28" rx="4"/><rect x="114" y="214" width="10" height="20" rx="4"/><rect x="227" y="219" width="9" height="19" rx="4"/></g>
+      <path d="M-7 90q114 67 208 54T374 81" stroke="#593e50" stroke-width="2.5" fill="none"/>
+      <g stroke="#c58c61" stroke-width="1.6" fill="#ffd494"><rect x="29" y="105" width="16" height="24" rx="6" transform="rotate(12 37 105)"/><rect x="95" y="130" width="16" height="26" rx="6"/><rect x="160" y="143" width="14" height="22" rx="5"/><rect x="229" y="140" width="14" height="22" rx="5"/><rect x="300" y="119" width="16" height="25" rx="6" transform="rotate(-10 308 120)"/></g>
+      <path d="M0 381q53-25 80 12L0 434Zm360-12q-35-35-68 0l68 49Z" fill="#817b61"/>
+      <ellipse cx="184" cy="425" rx="100" ry="22" fill="#9e7357" opacity=".22"/>
+    </g>
+    <g id="cart" stroke="#705241" stroke-width="2.5" stroke-linejoin="round">
+      <ellipse cx="0" cy="44" rx="85" ry="14" fill="#8b6248" opacity=".22" stroke="none"/>
+      <path d="M-60-20 46-20 59 5-50 15Z" fill="#bd8f69"/>
+      <path d="M-60-20 46-20 56 3-47 5Z" fill="#edc392"/>
+      <path d="M-52 3h112l-12 33H-41Z" fill="#ac7855"/>
+      <path d="M-52 6H58L47 29h-88Z" fill="#cc9b70"/><path d="M-49 16H52M-45 24H48" fill="none" stroke="#a77554"/>
+      <path d="M57 10 76 6l14-12" fill="none" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="-30" cy="34" r="13.5" fill="#675346"/><circle cx="36" cy="34" r="13.5" fill="#675346"/>
+      <circle cx="-30" cy="34" r="7" fill="#dcb283"/><circle cx="36" cy="34" r="7" fill="#dcb283"/>
+    </g>
+    <g id="ant" stroke="#754736" stroke-width="2" stroke-linecap="round" fill="none">
+      <path d="M10-7q7-12 13-11m-12 9 3-14m-18 26-15 11m20-7-9 16m15-12-1 14m5-19 12 9m-12-14 14 5"/>
+      <ellipse cx="-15" cy="3" rx="12" ry="8" fill="#a7684b"/><ellipse cx="0" cy="2" rx="8" ry="7" fill="#af7557"/><ellipse cx="13" cy="-3" rx="11" ry="10" fill="#c58b63"/>
+      <circle cx="17" cy="-5" r="2.5" fill="#503c36" stroke="none"/>
+    </g>
+    <g id="top">
+      <rect x="17" y="17" width="89" height="33" rx="15" fill="#faecd5" stroke="#d0a67c"/>
+      <use href="#coin" x="32" y="33"/>
+      <rect x="111" y="17" width="62" height="33" rx="15" fill="#faecd5" stroke="#d0a67c"/>
+      <use href="#gem" x="125" y="33"/>
+      <g transform="translate(222 33) scale(.75)"><use href="#miniPlate"/><use href="#chest"/></g>
+      <g transform="translate(273 33) scale(.75)"><use href="#miniPlate"/><use href="#cup"/></g>
+      <g transform="translate(324 33) scale(.75)"><use href="#miniPlate"/><use href="#gear"/></g>
+    </g>
+    <g id="bottom">
+      <rect x="22" y="620" width="316" height="79" rx="26" fill="#80583f" opacity=".2"/>
+      <rect x="22" y="617" width="316" height="79" rx="26" fill="#eed1a9" stroke="#c39366" stroke-width="1.2"/>
+    </g>
+    <g id="actions">
+      <rect x="151" y="474" width="58" height="29" rx="13" fill="#f9e8c9" stroke="#c09771"/><use href="#flag" x="169" y="488"/>
+      <rect x="114" y="522" width="132" height="71" rx="28" fill="#9b704b" opacity=".62"/>
+      <rect x="114" y="516" width="132" height="71" rx="27" fill="url(#play)" stroke="#174c36" stroke-width="2"/>
+      <rect x="118" y="520" width="124" height="63" rx="23" fill="none" stroke="#86a584" stroke-width="1.3" opacity=".74"/>
+      <path d="M172 533q-4-3-4 3v30q0 5 5 2l28-15q4-2 0-5Z" fill="#fff0ce"/>
+    </g>
+  </defs>
+  <rect width="940" height="942" fill="#f8efdf"/>
+  <g font-family="PingFang SC,Hiragino Sans GB,system-ui,sans-serif" fill="#533f38">
+    <text x="44" y="36" font-size="14" font-weight="700" fill="#6b795b" letter-spacing="2">ANT · PORTRAIT HOME / DRAFT 01</text>
+    <text x="44" y="76" font-size="30" font-weight="700">夜市补给站 · 首页草图</text>
+    <text x="895" y="74" text-anchor="end" font-size="14" fill="#795e4c">布局与图标层级示意，非最终美术</text>
+    <rect x="43" y="106" width="374" height="734" rx="36" fill="#d4b7a0"/>
+    <rect x="523" y="106" width="374" height="734" rx="36" fill="#d4b7a0"/>
+    <g transform="translate(50 113)" clip-path="url(#screen)">
+      <use href="#town"/>
+      <use href="#top"/><g font-size="14" font-weight="700"><text x="69" y="38" text-anchor="middle">0</text><text x="153" y="38" text-anchor="middle">0</text></g>
+      <use href="#ant" transform="translate(263 397) scale(-1.1 1.1)"/><use href="#cart" transform="translate(171 375) rotate(-4)"/>
+      <path d="M151 338q34-15 63 1l-7 46h-53Z" fill="#d9af73" stroke="#80583e" stroke-width="1.9"/><use href="#mango" transform="translate(181 337) scale(1.2)"/>
+      <use href="#actions"/><text x="193" y="494" text-anchor="middle" font-size="15" font-weight="700">1</text>
+      <use href="#bottom"/>
+      <g transform="translate(69 657)"><use href="#navPlate"/><use href="#stall"/></g><g transform="translate(291 657)"><use href="#navPlate"/><use href="#tasks"/></g>
+      <path d="M142 708h76" stroke="#704e40" opacity=".45" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(530 113)" clip-path="url(#screen)">
+      <use href="#town"/>
+      <use href="#top"/><g font-size="14" font-weight="700"><text x="69" y="38" text-anchor="middle">1280</text><text x="153" y="38" text-anchor="middle">15</text></g>
+      <use href="#ant" transform="translate(263 397) scale(-1.1 1.1)"/><use href="#cart" transform="translate(171 375) rotate(-4)"/>
+      <path d="M151 338q34-15 63 1l-7 46h-53Z" fill="#d9af73" stroke="#80583e" stroke-width="1.9"/><use href="#peach" transform="translate(181 337) scale(1.2)"/>
+      <use href="#actions"/><text x="193" y="494" text-anchor="middle" font-size="15" font-weight="700">33</text>
+      <use href="#bottom"/>
+      <g transform="translate(69 657)"><use href="#navPlate"/><use href="#stall"/></g><g transform="translate(143 657)"><use href="#navPlate"/><use href="#ticket"/><circle cx="21" cy="-21" r="5" fill="#c56d5e" stroke="#f9e5ce" stroke-width="1.5"/></g>
+      <g transform="translate(217 657)"><use href="#navPlate"/><use href="#book"/></g><g transform="translate(291 657)"><use href="#navPlate"/><use href="#tasks"/></g>
+      <path d="M142 708h76" stroke="#704e40" opacity=".45" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g fill="#4f6249" font-size="14" font-weight="700"><text x="50" y="873">A / 初次进入</text><text x="530" y="873">B / 活动、收藏开放后</text></g>
+    <g font-size="14" fill="#795e4c"><text x="50" y="901">芒果是本关目标；大三角是唯一开始键。</text><text x="530" y="901">底部固定：我的摊位 · 活动 · 收藏 · 任务。</text></g>
+    <path d="M465 116v715" stroke="#dfcdb8" stroke-dasharray="3 9" stroke-linecap="round"/>
+  </g>
+</svg>
