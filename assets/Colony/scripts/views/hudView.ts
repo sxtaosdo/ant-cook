@@ -2,6 +2,7 @@ import { _decorator, Button, Color, Graphics, instantiate, Label, Node, Prefab, 
 import mk from 'mk';
 import { LevelRailView, levelRailCaption } from './levelRailView';
 import { ColonyGmButtonView } from './gmButtonView';
+import type { LocalStoragePort } from '../../../shell/contracts';
 import { drawSpeedBolt } from '../presentation/speedBolt';
 import { RollingNumber } from '../presentation/rollingNumber';
 import { MARKET_INK, skinMarketNode } from '../presentation/marketSkin';
@@ -58,7 +59,8 @@ export class ColonyHudView extends mk.StaticViewBase {
   }
 
   /** 绑定倍速及功能入口。 */
-  public bind(onSpeed: () => void, onSettings?: () => void, onLeaderboard?: () => void, onGm?: () => void, gmAvailable = false): void {
+  public bind(onSpeed: () => void, onSettings?: () => void, onLeaderboard?: () => void, onGm?: () => void,
+    gmAvailable = false, gmStorage?: LocalStoragePort): void {
     const speedButton = this.requireSpeedButton();
     for (const node of this.boundNodes) if (node.isValid) node.targetOff(this);
     this.boundNodes.clear();
@@ -71,7 +73,7 @@ export class ColonyHudView extends mk.StaticViewBase {
       node.targetOff(this);
       if (action) node.on(Button.EventType.CLICK, action, this);
     }
-    this.gmButton!.bind(gmAvailable, () => onGm?.());
+    this.gmButton!.bind(gmAvailable, () => onGm?.(), gmStorage);
   }
   public setSpeedBoost(multiplier: 1 | 2 | 3, remainingMs: number, source: 'manual' | 'freeFinish' = 'manual'): void {
     const text = this.speedText!;

@@ -26,7 +26,7 @@ import { PlayState } from './pageStates/playState';
 import { ConstructionState } from './pageStates/constructionState';
 import { SocialPresentation } from './social/socialPresentation';
 
-export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'theme-levels' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'newcomer' | 'stages' | 'collection' | 'achievements' | 'events' | 'weekend' | 'season' | 'return' | 'decorations' | 'levels' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-home' | 'confirm-restart' | `tool-${SupplyTool | 'slot'}` | `confirm-tool-${SupplyTool | 'slot'}`;
+export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'theme-levels' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'newcomer' | 'stages' | 'collection' | 'achievements' | 'events' | 'weekend' | 'season' | 'return' | 'decorations' | 'levels' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | `tool-${SupplyTool | 'slot'}` | `confirm-tool-${SupplyTool | 'slot'}`;
 const row = <Action extends string>(title: string, detail: string, action: Action, button: string, enabled = true): ProgressRow & { readonly action: Action } => ({ title, detail, action, button, enabled });
 const date = (time: number): string => new Date(time + 8 * 3600000).toISOString().slice(0, 10);
 const normalizeSection = (section: ProgressSection): ProgressSection => section === 'tasks' ? 'daily'
@@ -430,7 +430,7 @@ export class ProgressPresentation {
       }
       case 'gm': {
         if (!this.context.gm?.available) throw new Error('GM仅在开发与Preview可用');
-        const { active, isolated, levelInfoVisible, autoEnabled } = this.context.gm;
+        const { isolated, levelInfoVisible, autoEnabled } = this.context.gm;
         const level = this.context.round?.levelId ?? this.context.play?.snapshot().level ?? 1;
         const balance = isolated ? '写入隔离档' : '写入当前用户存档';
         rows = [row('下一关', '直接跳转，不领取通关奖励', 'gm:next', '下一关', level < MAIN_LEVEL_COUNT && this.context.round?.mode !== 'daily'),
@@ -438,7 +438,7 @@ export class ProgressPresentation {
           row('金币 +1000', balance, 'gm:coins', '+1000'),
           row('钻石 +100', balance, 'gm:diamonds', '+100'), row('倍速补足3分钟', '余额超过3分钟时保留', 'gm:speed', '补足'),
           row('胜利弹窗', '仅预览，不结算', 'gm:success', '预览', Boolean(this.context.round)), row('失败弹窗', '仅预览，不结算', 'gm:fail', '预览', Boolean(this.context.round)),
-          row('退出测试档', '恢复正式档，测试变化不保留', 'gm:exit', '退出', active)];
+          row('清除缓存', '清空 Ant 本机存档，创建新玩家', 'gm-clear-cache', '清除')];
         return { title: 'GM', summary: isolated ? '' : '隔离已关闭 · GM 修改将写入正式档', rows, layout: 'gm', gm: { isolated, levelInfoVisible, autoEnabled }, showBack: false };
       }
       case 'gm-levels': {
@@ -453,6 +453,11 @@ export class ProgressPresentation {
         rows = [row('将结束当前棋盘', '正式进度不变，测试变化退出后丢弃', 'gm-confirm', '进入测试'), row('继续本局', '不切换档案', 'section:gm', '取消')];
         break;
       }
+      case 'confirm-gm-cache':
+        title = '清除 Ant 本机数据？';
+        rows = [row('正式存档也会清除，无法撤销', '进度、备份、资料、设置和 GM 位置都会重置（即使已开隔离）。\n不会退出平台账号，也不影响 Cook。', 'gm-confirm-cache', '确认清除'),
+          row('保留数据', '', 'section:gm', '取消')];
+        break;
       case 'confirm-home':
         title = '确认返回首页？';
         summary = '';
@@ -601,7 +606,27 @@ export class ProgressPresentation {
       PlayState.current(this.context)?.refreshLevelInfo();
       return '';
     }
-    if (kind === 'back' && this.section === 'gm-levels') { this.section = 'gm'; return ''; }
+    if (kind === 'back' && (this.section === 'gm-levels' || this.section === 'confirm-gm-cache')) { this.section = 'gm'; return ''; }
+    if (kind === 'gm-clear-cache' || kind === 'gm-confirm-cache') {
+      const context = this.context, gm = context.gm;
+      if (!gm?.available || this.cancelled || context.generation !== this.accountGeneration) return '';
+      if (kind === 'gm-clear-cache') {
+        if (this.section === 'gm') this.section = 'confirm-gm-cache';
+        return '';
+      }
+      if (this.section !== 'confirm-gm-cache') return '';
+      try {
+        const cleared = await gm.clearLocalCache(async () => {
+          await this.close();
+          return !context.destroyed && context.generation === this.accountGeneration && context.progress === p && !context.progressPopup;
+        });
+        if (cleared && !context.destroyed) context.toast.show('清除完成，已创建新的本机玩家', 'gm-cache-reset');
+      } catch (cause) {
+        if (!this.cancelled) throw cause;
+        if (!context.destroyed) context.toast.show(cause instanceof Error ? cause.message : String(cause), 'gm-error');
+      }
+      return '';
+    }
     if (kind === 'gm' || kind === 'gm-level' || kind === 'gm-confirm' || kind === 'gm-save') {
       const gm = this.context.gm;
       if (!gm?.available) throw new Error('GM仅在开发与Preview可用');

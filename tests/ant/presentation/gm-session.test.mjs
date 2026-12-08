@@ -21,7 +21,7 @@ function fixture(mode = 'main', development = true, cleared = 0) {
   const clock = { now: () => Date.now() };
   const original = new PlayerProgress(save, clock, leaderboardTestConfig, socialTestConfig);
   for (let level = 1; level <= cleared; level++) original.settleRound(original.startRound(level).id, 'SUCCESS', 1);
-  const realAds = { hasPendingReward: () => false };
+  const realAds = { hasPendingReward: () => false, isShowing: () => false, dispose: () => { calls.push('dispose-formal'); } };
   const ctx = { progress: original, ads: realAds, leaderboardConfig: leaderboardTestConfig, socialConfig: socialTestConfig,
     destroyed: false, progressPopup: null, app: { error: null }, round: { levelId: 7, mode }, play: { snapshot: () => ({ level: 7, result: 'PLAYING' }) } };
   const makePage = () => ({ showResultPreview: async success => { calls.push(success ? 'success' : 'fail'); },
@@ -43,7 +43,7 @@ function fixture(mode = 'main', development = true, cleared = 0) {
     } };
   const { GmTestSession } = compile('../../../assets/Colony/scripts/testing/gmTestSession.ts', {
     'cc/env': { DEBUG: development, PREVIEW: false }, '../presentation/pageStates/playState': { PlayState }, './gmTestProfile': { GmTestProfile },
-    '../application/rewardedAds': { RewardedAds: class { hasPendingReward() { return false; } dispose() { calls.push('dispose'); } } },
+    '../application/rewardedAds': { RewardedAds: class { hasPendingReward() { return false; } isShowing() { return false; } dispose() { calls.push('dispose'); } } },
   });
   const baseline = JSON.stringify(original.snapshot()), saved = writes;
   return { gm: new GmTestSession(ctx), ctx, original, realAds, calls, PlayState, reload: () => new PlayerProgress(save, clock, leaderboardTestConfig, socialTestConfig),
@@ -192,6 +192,53 @@ test('GM save toggle is immediate in both directions and exiting an active isola
   assert.deepEqual(f.calls, ['level:32', 'home', 'dispose', 'home', 'popup:gm']); f.unchanged();
 });
 
+test('GM cache reset needs confirmation; old exit command is not offered and cancellation does not switch owners', async () => {
+  const f = fixture(), view = gmPresentation(f);
+  f.ctx.resetLocalPlayerCache = () => { throw Error('unconfirmed clear'); };
+  assert.ok(view.read().rows.some(row => row.action === 'gm-clear-cache'));
+  assert.ok(!view.read().rows.some(row => row.action === 'gm:exit'));
+  await view.act('gm-confirm-cache');
+  await view.act('gm-clear-cache');
+  assert.equal(view.read().layout, 'confirm');
+  assert.match(view.read().rows[0].title, /正式存档.*无法撤销/);
+  await view.act('back');
+  assert.equal(view.read().layout, 'gm');
+  await view.act('gm-clear-cache'); await view.act('section:gm');
+  assert.equal(view.read().layout, 'gm');
+  assert.deepEqual(f.calls, []); f.unchanged();
+  assert.equal(await f.gm.clearLocalCache(async () => false), false);
+  assert.equal(f.ctx.progress, f.original); f.unchanged();
+  await assert.rejects(fixture('main', false).gm.clearLocalCache(async () => true), /仅在开发与Preview/);
+});
+
+test('confirmed reset leaves the old round before resetting the local player and drops the isolated owner', async () => {
+  const f = fixture('main', true, 3), view = gmPresentation(f);
+  await f.gm.run('level', 12); f.gm.toggleAuto(); f.gm.toggleLevelInfo();
+  const isolated = f.ctx.progress;
+  f.ctx.resetLocalPlayerCache = () => {
+    assert.equal(f.ctx.round, null); assert.equal(f.ctx.progress, isolated); assert.equal(f.ctx.progressPopup, null);
+    f.calls.push('reset-local'); f.ctx.ads.dispose();
+    f.ctx.progress = fixture().original; f.ctx.ads = f.realAds;
+  };
+  f.ctx.toast = { show: message => { f.calls.push(message); } };
+  f.ctx.progressPopup = view.control = { close: () => { assert.equal(f.gm.autoEnabled, false); f.calls.push('close'); } };
+  await view.act('gm-clear-cache'); await view.act('gm-confirm-cache');
+  assert.deepEqual(f.calls, ['level:12', 'stop-auto', 'close', 'home', 'reset-local', 'dispose', 'dispose-formal', 'home', '清除完成，已创建新的本机玩家']);
+  assert.equal(f.ctx.progress.nextLevel(), 1);
+  assert.equal(f.gm.active, false); assert.equal(f.gm.isolated, true);
+  assert.equal(f.gm.autoEnabled, false); assert.equal(f.gm.levelInfoVisible, false);
+});
+
+test('GM cannot reset a pending video reward or during a stale confirmation', async () => {
+  const f = fixture(), view = gmPresentation(f);
+  f.ctx.resetLocalPlayerCache = () => { throw Error('unexpected reset'); };
+  f.realAds.hasPendingReward = () => true;
+  await assert.rejects(f.gm.clearLocalCache(async () => { throw Error('closed too soon'); }), /重试领奖/);
+  f.realAds.hasPendingReward = () => false; f.ctx.generation = 1;
+  await view.act('gm-clear-cache');
+  assert.equal(view.read().layout, 'gm'); f.unchanged();
+});
+
 test('explicit formal mode persists grants and jumps without replacing the save owner or finishing skipped levels', async () => {
   const f = fixture();
   f.gm.selectSave(false);
@@ -211,7 +258,7 @@ test('explicit formal mode persists grants and jumps without replacing the save 
   assert.deepEqual(f.original.snapshot().clearedLevels, before.clearedLevels);
   f.gm.selectSave(true);
   await f.gm.run('level', 3);
-  assert.throws(() => f.gm.selectSave(false), /先退出/);
+  assert.throws(() => f.gm.selectSave(false), /隔离存档开关/);
   await f.gm.exit();
   assert.equal(f.ctx.progress, f.original);
 });

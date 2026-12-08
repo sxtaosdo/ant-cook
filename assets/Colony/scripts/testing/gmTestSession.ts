@@ -40,7 +40,7 @@ export class GmTestSession {
   }
   public selectSave(isolated: boolean): void {
     this.guard();
-    if (this.transitioning || (this.active && !isolated)) throw new Error('请先退出测试档');
+    if (this.transitioning || (this.active && !isolated)) throw new Error('请先通过隔离存档开关结束测试');
     this.preferIsolated = isolated;
   }
   public async enter(targetLevel?: number): Promise<void> {
@@ -86,13 +86,47 @@ export class GmTestSession {
       await PlayState.goHome(this.context);
     } finally { this.transitioning = false; }
   }
+  /** Confirmed destructive reset; deliberately targets the Ant local player, not just the test Map. */
+  public async clearLocalCache(closeConfirmation: () => Promise<boolean>): Promise<boolean> {
+    this.guard();
+    const ctx = this.context;
+    if (this.transitioning || ctx.navigating) throw new Error('正在切换档案，请稍后重试');
+    const adBusy = (): boolean => [ctx.ads, this.originalAds].some(ad => ad?.isShowing() || ad?.hasPendingReward());
+    if (adBusy()) throw new Error('请先结束视频或重试领奖');
+    this.transitioning = true;
+    const previousAuto = this.automatic;
+    let cleared = false;
+    this.automatic = false;
+    try {
+      PlayState.current(ctx)?.stopGmAutoSelection();
+      if (!await closeConfirmation() || ctx.destroyed) return false;
+      if (adBusy()) throw new Error('请先结束视频或重试领奖');
+      await PlayState.goHome(ctx);
+      if (ctx.destroyed) return false;
+      if (PlayState.current(ctx) || ctx.app.error) throw new Error('当前对局未能安全结束');
+      ctx.resetLocalPlayerCache();
+      cleared = true;
+      this.originalAds?.dispose();
+      this.original = this.originalAds = null;
+      this.preferIsolated = true;
+      this.showLevelInfo = false;
+      await PlayState.goHome(ctx);
+      return true;
+    } finally {
+      this.transitioning = false;
+      if (!cleared) {
+        this.automatic = previousAuto;
+        ctx.homeView?.setGmAutoState(this.autoEnabled);
+        if (!ctx.destroyed && !ctx.progressPopup) PlayState.current(ctx)?.resumeArmedGmAuto();
+      }
+    }
+  }
   public async run(action: string, selectedLevel?: number): Promise<void> {
     this.guard();
     const ctx = this.context;
     if (!ctx.progress || !ctx.play || this.transitioning || ctx.navigating) throw new Error('当前无法执行GM命令');
     if (ctx.ads?.hasPendingReward()) throw new Error('视频奖励待保存，请先重试领取');
     const level = selectedLevel ?? ctx.round?.levelId ?? ctx.play.snapshot().level;
-    if (action === 'exit') { await this.exit(); return; }
     if (action === 'level' || action === 'next') {
       if (action === 'next' && (ctx.round?.mode === 'daily' || level >= 60)) throw new Error('当前没有下一关');
       const target = action === 'next' ? level + 1 : level;

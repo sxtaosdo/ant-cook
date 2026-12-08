@@ -18,7 +18,7 @@ import {
 } from 'cc';
 import { DEBUG, PREVIEW } from 'cc/env';
 import { StateMachine } from 'db://shidai3/index';
-import { ModuleEntryGate, type GameplayModule, type LeaveStatus, type ModuleEntry, type SaveOutcome } from '../../../shell/contracts';
+import { ModuleEntryGate, type GameplayModule, type LeaveStatus, type LocalStoragePort, type ModuleEntry, type SaveOutcome } from '../../../shell/contracts';
 import mk from 'mk';
 import GlobalConfig from 'GlobalConfig';
 import { ColonyResultFailView } from '../../popups/resultFail/script/resultFailView';
@@ -32,6 +32,7 @@ import type { SocialConfig } from '../application/social/social';
 import { RewardedAds, type WeChatAdsPort } from '../application/rewardedAds';
 import { UserSettings } from '../application/userSettings';
 import { InstallationIdentity } from '../application/installationIdentity';
+import { replaceAntLocalCache } from '../application/localPlayerCache';
 import type { GmTestSession } from '../testing/gmTestSession';
 import { ProgressControl } from '../../popups/progress/script/progressControl';
 import { ColonyProgressView } from '../../popups/progress/script/progressView';
@@ -172,34 +173,53 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
   public leaderboardConfig: LeaderboardConfig | null = null;
   public socialConfig: SocialConfig | null = null;
   public prepareProgress(): void {
-    // MK storage.set queues writes and cannot report a disk failure. This synchronous port
-    // lets the product transaction retain its previous snapshot if persistence fails.
-    const storage = this.requireEntry().storage;
-    const legacyPlayer = Boolean(storage.getItem(PROGRESS_SAVE_KEY) || storage.getItem(PROGRESS_BACKUP_KEY));
-    this.progress = new PlayerProgress({
-      allowDeveloperWrites: DEBUG || PREVIEW,
-      read: (key) => storage.getItem(key),
-      write: (key, value) => storage.setItem(key, value),
-    }, { now: () => Date.now() }, this.leaderboardConfig!, this.socialConfig!);
-    this.settings = new UserSettings({
-      read: (key) => storage.getItem(key),
-      write: (key, value) => storage.setItem(key, value),
-    });
-    this.identity = new InstallationIdentity({
-      read: key => storage.getItem(key), write: (key, value) => storage.setItem(key, value),
-    }, () => globalThis.crypto.getRandomValues(new Uint8Array(16)));
-    this.identity.read();
-    this.profile = new PlayerProfile({ read: key => storage.getItem(key), write: (key, value) => storage.setItem(key, value) },
-      this.leaderboardConfig!.avatarColors.length,
+    this.installLocalPlayer(this.createLocalPlayer(this.requireEntry().storage));
+    game.on(Game.EVENT_HIDE, this.cancelAd, this);
+    game.on(Game.EVENT_SHOW, this.advanceSocial, this);
+    this.schedule(this.advanceSocial, 30);
+  }
+
+  /** Only the Ant product namespace is visible here, including in a GM-isolated round. */
+  public get developerStorage(): LocalStoragePort | undefined {
+    return (DEBUG || PREVIEW) && this.moduleEntry?.isCurrent() && !this.destroyed ? this.moduleEntry.storage : undefined;
+  }
+
+  public resetLocalPlayerCache(): void {
+    const storage = this.developerStorage;
+    if (!storage || !this.homeView?.node.activeInHierarchy || this.round || this.navigating || this.progressPopup
+      || this.ads?.isShowing() || this.ads?.hasPendingReward()) throw new Error('当前不能清除本机数据');
+    const fresh = replaceAntLocalCache(storage, () => this.createLocalPlayer(storage, true));
+    this.installLocalPlayer(fresh);
+    this.exitSaveFailed = false;
+  }
+
+  private createLocalPlayer(storage: LocalStoragePort, requireNewIdentity = false) {
+    // Synchronous storage lets a failed reset preserve the old player's durable data.
+    const port = { read: (key: string) => storage.getItem(key), write: (key: string, value: string) => storage.setItem(key, value) };
+    const legacyPlayer = Boolean(port.read(PROGRESS_SAVE_KEY) || port.read(PROGRESS_BACKUP_KEY));
+    const progress = new PlayerProgress({ ...port, allowDeveloperWrites: DEBUG || PREVIEW },
+      { now: () => Date.now() }, this.leaderboardConfig!, this.socialConfig!);
+    const settings = new UserSettings(port);
+    const identity = new InstallationIdentity(port, () => globalThis.crypto.getRandomValues(new Uint8Array(16)));
+    if (!identity.read() && requireNewIdentity) throw new Error('本机身份未保存');
+    const profile = new PlayerProfile(port, this.leaderboardConfig!.avatarColors.length,
       () => `local-${Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')}`,
       () => Date.now(), legacyPlayer);
+    return { progress, settings, identity, profile };
+  }
+
+  private installLocalPlayer(player: ReturnType<ColonySceneBootstrap['createLocalPlayer']>): void {
+    // Discard buffers from the previous owner rather than replaying them on the new player.
+    this.dailyActivity?.dispose(false);
+    this.ads?.dispose();
+    this.progress = player.progress;
+    this.settings = player.settings;
+    this.identity = player.identity;
+    this.profile = player.profile;
     this.dailyActivity = new DailyActivityPresentation(this);
     this.applyAudioSettings();
     const platform = (globalThis as typeof globalThis & { wx?: WeChatAdsPort }).wx ?? null;
     this.ads = new RewardedAds(platform, { clear: this.clearAdUnitId, supply: this.supplyAdUnitId, speed: this.speedAdUnitId || this.supplyAdUnitId }, () => this.round?.id ?? '');
-    game.on(Game.EVENT_HIDE, this.cancelAd, this);
-    game.on(Game.EVENT_SHOW, this.advanceSocial, this);
-    this.schedule(this.advanceSocial, 30);
   }
 
   public refreshProfile(): void {

@@ -8,7 +8,8 @@ export interface UserSettingsSnapshot {
   readonly musicEnabled: boolean;
 }
 
-const SETTINGS_KEY = 'colony.settings.v1';
+export const SETTINGS_KEY = 'colony.settings.v1';
+export const GM_BUTTON_POSITION_KEY = 'colony.gm-button-position.v1';
 
 /** Small local preference store. It contains no gameplay or paid balance. */
 export class UserSettings {

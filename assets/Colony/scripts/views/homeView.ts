@@ -30,12 +30,19 @@ export class ColonyHomeView extends mk.StaticViewBase {
     if (plate) plate.active = false;
   };
 
-  protected onLoad(): void {
+  private noticePlate(): Node {
+    // A saved tutorial can request feedback while the prefab is still being activated on startup.
+    const existing = this.node.getChildByName('HomeNoticePlate');
+    if (existing) return existing;
     const plate = new Node('HomeNoticePlate');
     plate.layer = this.node.layer; plate.parent = this.node;
     plate.addComponent(UITransform);
     plate.setSiblingIndex(this.child('HomeSubtitleLabel').getSiblingIndex());
     plate.active = false;
+    return plate;
+  }
+
+  protected onLoad(): void {
     view.on('canvas-resize', this.fit, this);
     for (const name of ['EventsButton', 'CollectionButton', 'HomeTrackedObject', 'HomeStageTarget']) this.child(name).active = false;
     this.fit();
@@ -135,7 +142,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
     const node = this.child('HomeSubtitleLabel');
     this.unschedule(this.hideFeedback);
     node.getComponent(Label)!.string = message;
-    this.child('HomeNoticePlate').active = node.active = Boolean(message);
+    this.noticePlate().active = node.active = Boolean(message);
     if (node.active) this.fit();
     if (node.active && seconds > 0) this.scheduleOnce(this.hideFeedback, seconds);
   }
@@ -225,7 +232,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
 
     const feedback = this.child('HomeSubtitleLabel');
     if (feedback.active) {
-      const plate = this.child('HomeNoticePlate');
+      const plate = this.noticePlate();
       set(feedback, center, top - 85 * unit, 289, 38);
       set(plate, center, top - 85 * unit, 315, 41);
       skinMarketNode(plate, 'paper', 13 * unit);
