@@ -424,8 +424,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 540,
-      "height": 70
+      "width": 376,
+      "height": 62
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -491,9 +491,9 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 255,
-      "b": 255,
+      "r": 80,
+      "g": 44,
+      "b": 29,
       "a": 255
     },
     "_string": "补给路线受阻",
@@ -622,8 +622,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 520,
-      "height": 100
+      "width": 366,
+      "height": 108
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -689,9 +689,9 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 255,
-      "b": 255,
+      "r": 80,
+      "g": 44,
+      "b": 29,
       "a": 255
     },
     "_string": "所有暂存槽都已占用",
@@ -880,7 +880,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 308,
+      "width": 268,
       "height": 64
     },
     "_anchorPoint": {

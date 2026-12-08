@@ -21,6 +21,39 @@ test('actual cancel synchronously removes input, drains captured run and unloads
   const fresh={view:{node:{active:true}}};guide.active=fresh;release();await closing;
   assert.equal(guide.active,fresh);assert.equal(fresh.view.node.active,true);assert.deepEqual(events,['stop','unload','destroy']);
 });
+test('the first real transport switches the guide from the stack to the stable slot and explains freeing it', async () => {
+  let transported = 0, scheduled;
+  const stack = {}, slot = {}, holes = [], node = { destroy() {}, setPosition() {} };
+  class GuideView {}
+  const view = Object.assign(new GuideView(), {
+    node, steps: Array.from({ length: 4 }, () => ({ ready: true, unload() {} })),
+    next: { interactable: false }, detail: { string: '' },
+    stop() {}, validate() {}, show(_number, _title, body) { this.detail.string = body; },
+    refreshHole: target => holes.push(target), schedule: callback => { scheduled = callback; },
+  });
+  node.getComponent = () => view;
+  class GuideManage {
+    regis(steps) { this.steps = steps; }
+    async run() { this.steps[0].activate(); }
+  }
+  const Subject = subject({ Prefab: class {}, ColonyGuideView: GuideView, instantiate: () => node, ColonyUtil: { applyUiLayer() {} },
+    mk: { GuideManage, asset: { get: async () => ({}) }, Release: { followRelease() {} } } });
+  const context = {
+    generation: 1, round: { id: 'opening', mode: 'main' }, playRoot: { activeInHierarchy: true }, stackRoot: { getChildByName: () => stack },
+    slotView: { slots: [slot] }, play: { snapshot: () => ({ transported, stacks: [{ id: 'first', accessible: true }] }) },
+    progress: { readGuide: () => ({ status: 'pending', segment: 0 }), socialAvailable: () => false, canAdvanceGuide: receipt => receipt.transported > 0 },
+  };
+  const guide = new Subject(context);
+  guide.open('play'); await tick();
+  assert.equal(holes.at(-1), stack); assert.equal(view.next.interactable, false);
+  assert.match(view.detail.string, /外侧.*同色/);
+  transported = 1; scheduled();
+  assert.equal(holes.at(-1), slot); assert.equal(view.next.interactable, true);
+  assert.match(view.detail.string, /搬到 0.*腾槽.*留在槽里/);
+  await guide.cancel(); const count = holes.length;
+  scheduled(); assert.equal(holes.length, count);
+});
+
 test('actual Guide view destroy uses cached component owners after engine child traversal is unavailable',()=>{
  const path='assets/Colony/ui/guide/guideView.ts',ast=ts.createSourceFile(path,readFileSync(new URL('../../'+path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true);
  const cls=ast.statements.find(n=>ts.isClassDeclaration(n)),printed=ts.createPrinter().printNode(ts.EmitHint.Unspecified,cls,ast).replace('export class ColonyGuideView','class Subject');

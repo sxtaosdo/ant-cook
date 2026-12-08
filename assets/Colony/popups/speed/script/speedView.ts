@@ -1,5 +1,6 @@
 import { _decorator, Label, Node } from 'cc';
 import { ColonyPopupView } from '../../progress/script/popupView';
+import { RollingNumber } from '../../../scripts/presentation/rollingNumber';
 
 const { ccclass, property } = _decorator;
 
@@ -37,7 +38,7 @@ export class ColonySpeedView extends ColonyPopupView {
     this.titleLabel.string = page.title;
     this.summaryLabel.string = page.summary;
     this.durationLabel.string = page.speed.durationText;
-    this.remainingLabel.string = page.speed.remainingText;
+    RollingNumber.write(this.remainingLabel, page.speed.remainingSeconds, { format: () => page.speed!.remainingText });
     this.offerDetailLabel.string = offer.detail;
     this.actionLabel.string = this.actionPending ? '处理中' : offer.button;
     this.feedbackLabel.string = feedback;

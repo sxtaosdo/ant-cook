@@ -1,6 +1,8 @@
 import { _decorator, Color, EditBox, Label, Layout, Node, Sprite, SpriteFrame } from 'cc';
 import { ColonyPopupView } from '../../progress/script/popupView';
 import { PlayerProfile } from '../../../scripts/application/playerProfile';
+import { MARKET_INK, skinMarketNode } from '../../../scripts/presentation/marketSkin';
+import { installQueueRulesEntry, QueueRulesBoard } from './queueRulesBoard';
 import { UNAVAILABLE_ACCOUNT, type ProductAccountAction, type ProductAccountProjection } from '../../../../shell/contracts';
 
 const { ccclass, property } = _decorator;
@@ -35,6 +37,8 @@ export class ColonySettingsView extends ColonyPopupView {
   @property(Label) public accountStatusLabel: Label | null = null;
   @property(Node) public accountActionButton: Node | null = null;
   @property(Label) public accountActionLabel: Label | null = null;
+  private queueRulesEntry: Node | null = null;
+  private queueRulesBoard: QueueRulesBoard | null = null;
   private accountRefreshElapsed = 0;
   private accountBindingKey = '';
   private accountUiDiagnosed = false;
@@ -51,6 +55,24 @@ export class ColonySettingsView extends ColonyPopupView {
   @property public roundSpacing = 24;
 
   protected prepareOpen(): void {
+    const settings = this.settingsRoot;
+    if (settings?.parent && this.feedbackButton && this.agreementButton && this.privacyButton && this.productNavigationButton) {
+      this.queueRulesEntry ??= installQueueRulesEntry(settings, [this.feedbackButton, this.agreementButton, this.privacyButton, this.productNavigationButton]);
+      this.bind(this.queueRulesEntry, true, () => {
+        this.queueRulesBoard ??= new QueueRulesBoard(settings, (node, enabled, action) => this.bind(node, enabled, action));
+        this.queueRulesBoard.show();
+      });
+    }
+    const frame = settings?.getChildByName?.('Frame');
+    skinMarketNode(frame, 'paper', 37);
+    const title = this.settingsRoot?.getChildByName?.('Title')?.getComponent(Label);
+    if (title) title.color = new Color(MARKET_INK);
+    skinMarketNode(this.nicknameEdit?.node, 'secondary', 19);
+    for (const node of [this.feedbackButton, this.agreementButton, this.privacyButton, this.productNavigationButton, this.accountActionButton]) {
+      skinMarketNode(node, 'secondary', 16);
+      const text = node?.getChildByName?.('Text')?.getComponent(Label);
+      if (text) text.color = new Color(MARKET_INK);
+    }
     this.accountRefreshElapsed = 0;
     this.accountBindingKey = '';
     this.profileKey = ''; this.persistedDraftKey = ''; this.lastSubmittedProfile = null;
@@ -71,10 +93,10 @@ export class ColonySettingsView extends ColonyPopupView {
     if (this.profileEditNode?.isValid) this.profileEditNode.targetOff(this);
     this.profileEditNode = null;
   }
-  public close(): void { this.clearProfileBindings(); super.close(); }
-  public suspend(): void { this.clearProfileBindings(); super.suspend(); }
-  protected onDisable(): void { this.clearProfileBindings(); super.onDisable(); }
-  protected onDestroy(): void { this.clearProfileBindings(); super.onDestroy(); }
+  public close(): void { this.queueRulesBoard?.hide(); this.clearProfileBindings(); super.close(); }
+  public suspend(): void { this.queueRulesBoard?.hide(); this.clearProfileBindings(); super.suspend(); }
+  protected onDisable(): void { this.queueRulesBoard?.hide(); this.clearProfileBindings(); super.onDisable(); }
+  protected onDestroy(): void { this.queueRulesBoard?.hide(); this.clearProfileBindings(); super.onDestroy(); }
 
   protected update(dt: number): void {
     if (!this.isAvailable()) return;

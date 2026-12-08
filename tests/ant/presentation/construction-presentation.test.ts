@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { leaderboardTestConfig, socialTestConfig } from '../support/leaderboardTestConfig';
-import { PlayerProgress, PROGRESS_CALENDAR_START, PROGRESS_SAVE_KEY } from '../../assets/Colony/scripts/application/playerProgress.js';
-import { readCollectionFeedback, readConstruction } from '../../assets/Colony/scripts/presentation/constructionPresentation.js';
+import { PlayerProgress, PROGRESS_CALENDAR_START, PROGRESS_SAVE_KEY } from '../../../assets/Colony/scripts/application/playerProgress.js';
+import { readReceiptItem, readConstruction } from '../../../assets/Colony/scripts/presentation/constructionPresentation.js';
 
 function setup(cleared = 0) {
   const values = new Map<string, string>();
@@ -80,7 +80,7 @@ test('legacy construction stage and decorations do not grant unrelated collectio
 test('first-theme first-clear feedback projects actual item quantities without changing the save', () => {
   for (const level of [2, 6, 7, 12]) {
     const snapshot = setup(level).progress.snapshot(), original = structuredClone(snapshot);
-    const feedback = readCollectionFeedback(snapshot, level, true, false)!;
+    const feedback = readReceiptItem(snapshot, level, true, false)!;
     assert.equal(feedback.collected, level);
     assert.equal(feedback.count, level === 7 ? 2 : 1);
     assert.equal(feedback.target, level === 7 ? 2 : 1);
@@ -91,20 +91,30 @@ test('first-theme first-clear feedback projects actual item quantities without c
   }
 });
 
-test('tutorial, replay, daily challenge and other themes keep the original result projection', () => {
+test('main receipts show each board target, while replays and daily do not suggest another reward', () => {
+  const tutorial = readReceiptItem(setup(1).progress.snapshot(), 1, true, false)!;
+  assert.equal(tutorial.itemId, 'mango');
+  assert.equal(tutorial.collected, 1);
+  assert.equal(tutorial.total, 12);
   const snapshot = setup(13).progress.snapshot();
-  assert.equal(readCollectionFeedback(snapshot, 1, true, false), undefined);
-  assert.equal(readCollectionFeedback(snapshot, 7, false, false), undefined);
-  assert.equal(readCollectionFeedback(snapshot, 7, true, true), undefined);
-  assert.equal(readCollectionFeedback(snapshot, 13, true, false), undefined);
+  const secondTheme = readReceiptItem(snapshot, 13, true, false)!;
+  assert.equal(secondTheme.collected, 1);
+  assert.equal(secondTheme.total, 12);
+  assert.equal(secondTheme.milestone, undefined);
+  const replay = readReceiptItem(snapshot, 7, false, false)!;
+  assert.equal(replay.earned, false); assert.equal(replay.count, 2);
+  assert.equal(readReceiptItem(snapshot, 7, true, true), undefined);
+  const firstCoconut = readReceiptItem(setup(5).progress.snapshot(), 5, true, false)!;
+  const secondCoconut = readReceiptItem(setup(10).progress.snapshot(), 10, true, false)!;
+  assert.deepEqual([firstCoconut.itemId, firstCoconut.count, secondCoconut.itemId, secondCoconut.count], ['coconut', 1, 'coconut', 2]);
 });
 
 test('duplicate settlement and failed save never create another collection receipt', () => {
   const env = setup(1), round = env.progress.startRound(2);
   const first = env.progress.settleRound(round.id, 'SUCCESS', 566);
-  assert.equal(readCollectionFeedback(env.progress.snapshot(), 2, first.firstClear, false)!.count, 1);
+  assert.equal(readReceiptItem(env.progress.snapshot(), 2, first.firstClear, false)!.count, 1);
   const duplicate = env.progress.settleRound(round.id, 'SUCCESS', 566);
-  assert.equal(readCollectionFeedback(env.progress.snapshot(), 2, duplicate.firstClear, false), undefined);
+  assert.equal(readReceiptItem(env.progress.snapshot(), 2, duplicate.firstClear, false)?.earned, false);
   const failure = setup(1), failedRound = failure.progress.startRound(2);
   failure.fail();
   assert.throws(() => failure.progress.settleRound(failedRound.id, 'SUCCESS', 566), /disk full/);

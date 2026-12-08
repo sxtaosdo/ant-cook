@@ -1,8 +1,11 @@
 import { director, Director, game, Game } from 'cc';
-import { SpeedBoostSession } from '../application/speedBoost';
+import { SpeedBoostSession, type SpeedMultiplier } from '../application/speedBoost';
+import { DISPATCH_RUSH_MULTIPLIER, type DispatchComboManager, type DispatchComboStatus } from '../application/dispatchCombo';
 import type { ColonySceneBootstrap } from '../bootstrap/colonySceneBootstrap';
 import { ProgressPresentation } from './progressPresentation';
 import type { TransportPresentation } from './transportPresentation';
+
+export type EffectiveSpeedMultiplier = SpeedMultiplier | typeof DISPATCH_RUSH_MULTIPLIER;
 
 /** Round-local rate and lifecycle; the durable time balance belongs to progress. */
 export class SpeedBoostPresentation {
@@ -10,12 +13,17 @@ export class SpeedBoostPresentation {
   private suspended = false;
   private fractionMs = 0;
   private skipResumeFrame = false;
+  private lastComboTick = this.now();
   private disposed = false;
+  private finished = false;
   private queuedExhaustion = false;
   private popupAttempt = false;
   private popupEpoch = 0;
   private readonly ownsRound: () => boolean;
-  public constructor(private readonly context: ColonySceneBootstrap, private readonly transport: TransportPresentation) {
+  public constructor(private readonly context: ColonySceneBootstrap, private readonly transport: TransportPresentation,
+    private readonly combo?: DispatchComboManager,
+    private readonly renderCombo?: (status: DispatchComboStatus, shownRate: EffectiveSpeedMultiplier, visualDeltaMs: number) => void,
+    private readonly onBoostStart?: () => void) {
     this.boost = new SpeedBoostSession(context.progress!);
     const generation = context.generation, page = context.StateMachine.current, roundId = context.round?.id;
     this.ownsRound = () => !this.disposed && !context.destroyed && !context.navigating
@@ -48,13 +56,40 @@ export class SpeedBoostPresentation {
   public startFreeFinish(): void {
     this.cancelExhaustion();
     this.fractionMs = 0;
+    const wasAtFullSpeed = this.boost.multiplier === 3;
     try { this.boost.startFreeFinish(); } catch { this.context.hudView?.setFeedback('未用加速时间待保存，将自动重试'); }
     this.render();
+    if (!wasAtFullSpeed && this.boost.multiplier === 3) this.cueBoostStart();
   }
   public get evidence(): { multiplier: number; source: string; remainingMs: number } {
     return { multiplier: this.boost.multiplier, source: this.boost.source, remainingMs: this.boost.read().remainingMs };
   }
+  public recordDispatch(cellId: string): void {
+    if (this.suspended || this.disposed || !this.combo) return;
+    // Check the deadline before accepting a launch, even if no frame arrived during the gap.
+    const hadStreak = this.combo.snapshot().count > 0;
+    const active = this.combo.active;
+    this.tickCombo();
+    if (active !== this.combo.active || (hadStreak && this.combo.snapshot().count === 0)) this.syncCombo();
+    if (this.combo.recordDispatch(cellId, this.boost.multiplier)) {
+      this.syncCombo();
+      if (this.combo.active) this.cueBoostStart();
+    }
+  }
   public stopForNavigation(): void {
+    this.combo?.breakStreak();
+    this.combo?.endRush();
+    this.resetLegacy();
+  }
+  /** Render a hundred immediately, including a refresh while already at 1.5×. */
+  public syncCombo(): void { if (!this.disposed) this.renderTransportRate(); }
+  public finishRound(failed = false): void {
+    this.finished = true;
+    if (failed) this.combo?.fail();
+    else this.combo?.endRush();
+    this.syncCombo();
+  }
+  private resetLegacy(): void {
     this.cancelExhaustion();
     this.boost.stop();
     this.fractionMs = 0;
@@ -62,15 +97,17 @@ export class SpeedBoostPresentation {
   }
   public refreshBalance(): void {
     if (this.boost.source === 'freeFinish') this.startFreeFinish();
-    else this.stopForNavigation();
+    else this.resetLegacy();
   }
   private readonly cycle = (): void => {
     if (this.context.inputLocked || !this.ownsRound()) return;
     try {
+      const previous = this.boost.multiplier;
       const exhausted = this.boost.cycle();
       this.suspended = false;
       this.fractionMs = 0;
       this.render();
+      if (this.boost.multiplier > previous) this.cueBoostStart();
       if (exhausted) this.queuedExhaustion = true;
       else this.cancelExhaustion();
       this.tryShowExhaustion();
@@ -80,17 +117,26 @@ export class SpeedBoostPresentation {
     if (this.suspended || this.disposed) return;
     try {
       if (this.skipResumeFrame) { this.skipResumeFrame = false; this.render(); this.tryShowExhaustion(); return; }
+      const elapsedMs = director.getDeltaTime() * 1000;
       const timed = this.boost.multiplier !== 1 && this.boost.source === 'manual';
       const consuming = timed && this.transport.evidence.activeWorkers > 0;
-      this.fractionMs = consuming ? this.fractionMs + director.getDeltaTime() * 1000 : 0;
+      this.fractionMs = consuming ? this.fractionMs + elapsedMs : 0;
       const ms = Math.floor(this.fractionMs);
       this.fractionMs -= ms;
+      this.tickCombo();
       this.boost.advance(ms, consumed => this.context.dailyActivity?.boost(consumed));
-      this.render();
+      this.render(elapsedMs);
       if (timed && this.boost.multiplier === 1 && this.boost.read().remainingMs === 0) this.queuedExhaustion = true;
       this.tryShowExhaustion();
     } catch { this.fail(); }
   };
+  private now(): number { return globalThis.performance?.now() ?? Date.now(); }
+  private tickCombo(): void {
+    if (!this.combo) return;
+    const now = this.now();
+    this.combo.advance(now - this.lastComboTick);
+    this.lastComboTick = now;
+  }
   private stillExhausted(): boolean {
     return this.boost.source === 'manual' && this.boost.multiplier === 1 && this.boost.read().remainingMs === 0;
   }
@@ -114,23 +160,45 @@ export class SpeedBoostPresentation {
       .catch(() => { if (epoch === this.popupEpoch && this.ownsRound()) this.fail(); })
       .finally(() => { if (epoch === this.popupEpoch) this.popupAttempt = false; });
   }
-  private render(): void {
-    this.transport.setSpeedMultiplier(this.boost.multiplier);
+  private cueBoostStart(): void {
+    if (!this.finished && !this.suspended && this.ownsRound()) this.onBoostStart?.();
+  }
+  private renderTransportRate(visualDeltaMs = 0): void {
+    if (this.boost.multiplier !== 1) this.combo?.endRush();
+    const rate = this.combo?.active ? DISPATCH_RUSH_MULTIPLIER : this.boost.multiplier;
+    this.transport.setSpeedMultiplier(rate);
+    if (this.combo && this.renderCombo) this.renderCombo(this.combo.snapshot(), this.finished || this.suspended ? 1 : rate, visualDeltaMs);
+  }
+  private render(visualDeltaMs = 0): void {
+    this.renderTransportRate(visualDeltaMs);
+    // The legacy button never projects the combo rate or its timer.
     this.context.hudView!.setSpeedBoost(this.boost.multiplier, this.boost.read().remainingMs, this.boost.source);
   }
   private fail(): void {
     this.cancelExhaustion();
     if (this.boost.source === 'freeFinish') {
-      this.transport.setSpeedMultiplier(3);
+      this.renderTransportRate();
       this.context.hudView!.setSpeedBoost(3, 0, 'freeFinish');
       return;
     }
     try { this.boost.stop(); } catch { /* The already reserved second remains spent. */ }
-    this.transport.setSpeedMultiplier(1);
+    this.combo?.endRush();
+    this.renderTransportRate();
     this.context.hudView!.setSpeedBoost(1, 0);
     this.context.hudView!.setFeedback('加速时间保存失败，请稍后重试');
     this.suspended = true;
   }
-  private readonly hide = (): void => { this.suspended = true; this.fractionMs = 0; };
-  private readonly show = (): void => { this.suspended = false; this.fractionMs = 0; this.skipResumeFrame = true; };
+  private readonly hide = (): void => {
+    this.suspended = true;
+    this.fractionMs = 0;
+    this.combo?.breakStreak();
+    this.combo?.endRush();
+    this.syncCombo();
+  };
+  private readonly show = (): void => {
+    this.suspended = false;
+    this.fractionMs = 0;
+    this.lastComboTick = this.now();
+    this.skipResumeFrame = true;
+  };
 }

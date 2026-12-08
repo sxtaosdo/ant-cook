@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { RollingNumber } from '../ant/support/rollingNumberStub.mjs';
 
 function fixture() {
   class Button { static EventType = { CLICK: 'click' }; }
@@ -27,11 +28,12 @@ function fixture() {
     return exports;
   }
   const popup = load('../../assets/Colony/popups/progress/script/popupView.ts');
-  const { ColonySpeedView } = load('../../assets/Colony/popups/speed/script/speedView.ts', { '../../progress/script/popupView': popup });
+  const { ColonySpeedView } = load('../../assets/Colony/popups/speed/script/speedView.ts', { '../../progress/script/popupView': popup,
+    '../../../scripts/presentation/rollingNumber': { RollingNumber } });
   const view = new ColonySpeedView(); view.node = new Node();
   for (const key of ['titleLabel', 'summaryLabel', 'durationLabel', 'remainingLabel', 'offerDetailLabel', 'actionLabel', 'feedbackLabel']) view[key] = { string: '', node: new Node() };
   view.actionButton = new Node(); view.dismissButton = new Node();
-  const page = { layout: 'speed', title: 'Speed', summary: 'Daily 3 minutes', speed: { durationText: '2 minutes', remainingText: '0:00' },
+  const page = { layout: 'speed', title: 'Speed', summary: 'Daily 3 minutes', speed: { durationText: '2 minutes', remainingText: '0:00', remainingSeconds: 0 },
     rows: [{ action: 'ad-speed', detail: 'Rewarded video', button: 'Watch video', enabled: true }] };
   const model = { page, feedback: '' }; view.init(model); view.open(); view.render();
   return { view, model, page };

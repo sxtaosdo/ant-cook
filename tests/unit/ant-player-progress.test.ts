@@ -8,6 +8,7 @@ import {
 
 import { DAILY_TASKS } from '../../assets/Colony/scripts/application/dailyTasks';
 import { readSocialConfig } from '../../assets/Colony/scripts/application/social/social';
+import { readReceiptItem, readConstruction } from '../../assets/Colony/scripts/presentation/constructionPresentation';
 const DAY = 86400000;
 function setup(time = PROGRESS_CALENDAR_START) {
   const values = new Map<string, string>();
@@ -34,6 +35,65 @@ function challenge(progress: PlayerProgress) {
   const round = progress.startRound(progress.dailyChallengeIndex() + 1, 'daily');
   return progress.settleRound(round.id, 'SUCCESS', 100);
 }
+
+test('first stall milestones follow actual saved first clears and offer the next item', () => {
+  const { progress } = setup();
+  clearThrough(progress, 1);
+  const before = readConstruction(progress.snapshot(), 0);
+  assert.equal(before.stallCollected, false);
+  assert.equal(before.primary.action, 'level:2');
+
+  for (const [level, milestone, nextAction, detail] of [
+    [2, 'open', 'level:3', /芒果已摆上/], [6, 'light', 'level:7', /灯笼已挂上/], [12, 'complete', 'theme:1', /摊位已摆满.*\n下一站/],
+  ] as const) {
+    clearThrough(progress, level);
+    const saved = progress.snapshot();
+    const result = readReceiptItem(saved, level, true, false)!;
+    assert.equal(result.milestone, milestone);
+    assert.equal(result.collected, level);
+    assert.equal(readReceiptItem(saved, level, false, false)?.earned, false);
+    assert.equal(readReceiptItem(saved, level, false, false)?.milestone, undefined);
+    assert.equal(readReceiptItem(saved, level, true, true), undefined);
+    const theme = readConstruction(saved, 0);
+    const selected = theme.items.findIndex(item => item.id === result.itemId);
+    const stall = readConstruction(saved, 0, selected);
+    assert.equal(stall.primary.action, nextAction);
+    assert.equal(stall.stallCollected, true);
+    assert.match(stall.detail, detail);
+    assert.equal(stall.completed, level === 12);
+  }
+  assert.equal(readConstruction(progress.snapshot(), 1).primary.action, 'level:13');
+});
+
+test('formal GM grants are dev-only and a locked developer round never corrupts the save', () => {
+  const f = setup(), before = f.progress.snapshot();
+  assert.throws(() => f.progress.applyDeveloperResources('coins'), /Preview/);
+  assert.throws(() => f.progress.startDeveloperRound(6), /Preview/);
+  const dev = new PlayerProgress({ ...f.save, allowDeveloperWrites: true }, f.clock, leaderboardTestConfig, socialTestConfig);
+  assert.throws(() => dev.startRound(6), /前一关/, 'a normal game cannot use the developer bypass');
+  dev.applyDeveloperResources('coins');
+  const round = dev.startDeveloperRound(6);
+  assert.equal(round.levelId, 6);
+  assert.equal(dev.settleRound(round.id, 'SUCCESS', 100).firstClear, false);
+  assert.equal(dev.isAdEligible(round.id, 'clear'), false);
+  const reloaded = f.restart();
+  assert.equal(reloaded.snapshot().coins, before.coins + 1000);
+  assert.deepEqual(reloaded.snapshot().clearedLevels, before.clearedLevels);
+  assert.equal(reloaded.snapshot().rounds[round.id]?.settled, true);
+  assert.equal(clear(reloaded, 1).firstClear, true);
+});
+
+test('a save with nine clears opens level ten after reload, independent of the last GM board', () => {
+  const f = setup(); clearThrough(f.progress, 9);
+  const dev = new PlayerProgress({ ...f.save, allowDeveloperWrites: true }, f.clock, leaderboardTestConfig, socialTestConfig);
+  const skipped = dev.startDeveloperRound(11);
+  assert.equal(dev.settleRound(skipped.id, 'SUCCESS', 100).firstClear, false);
+  dev.startDeveloperRound(27);
+  assert.equal(f.restart().nextLevel(), 10);
+  assert.equal(clear(f.progress, 10).firstClear, true);
+  assert.equal(f.restart().nextLevel(), 11);
+  assert.deepEqual(f.progress.snapshot().clearedLevels, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+});
 
 test('partners depend on the completed level ID, including isolated sparse fixtures', () => {
   const values = new Map<string, string>();

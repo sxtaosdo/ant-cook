@@ -295,6 +295,7 @@ export class VirtualScrollView extends Component {
   public itemPrefabs: Prefab[] = [];
 
   private itemMainSize: number = 100;
+  private fixedItemMainSize: number | null = null;
   private itemCrossSize: number = 100;
 
   @property({
@@ -1104,35 +1105,46 @@ export class VirtualScrollView extends Component {
       this.itemMainSize = uit.width;
       this.itemCrossSize = uit.height;
     }
+    this.itemMainSize = this.fixedItemMainSize ?? this.itemMainSize;
     this._recomputeContentSize();
-    const stride = this.itemMainSize + this.spacing;
-    const visibleLines = Math.ceil(this._viewportSize / stride);
-    this._slots = Math.max(1, (visibleLines + this.buffer + 2) * this.gridCount);
     this._fixedNodePool?.destroy();
     this._fixedNodePool = new mk.ObjectPool.Sync<Node>({
       createFunc: () => instantiate(item_pre),
       minHoldNum: 0, maxHoldNum: 0, initFillNum: 0,
       clearFunc: nodes => { for (const node of nodes) if (node.isValid) node.destroy(); },
     });
-    for (let i = 0; i < this._slots; i++) {
-      const n = this._fixedNodePool.get();
-      n.parent = this.content!;
-      n.active = false;
-      const itf = n.getComponent(UITransform);
-      if (itf) {
-        if (this._isVertical()) {
-          itf.width = this.itemCrossSize;
-          itf.height = this.itemMainSize;
-        } else {
-          itf.width = this.itemMainSize;
-          itf.height = this.itemCrossSize;
-        }
-      }
-      this._slotNodes.push(n);
-    }
+    this._ensureFixedSlots();
     if (ownsTemplate) item_pre.destroy();
     this._slotFirstIndex = 0;
     this._layoutSlots(this._slotFirstIndex, true);
+  }
+
+  /** Configure uniform item dimensions before refreshing the list, including after it has started. */
+  public configureFixedItems(mainSize: number, spacing: number): void {
+    if (this.useDynamicSize) return;
+    this.fixedItemMainSize = this.itemMainSize = mainSize;
+    this.spacing = spacing;
+    if (this._fixedNodePool) {
+      this._viewportSize = this._getViewportMainSize();
+      this._ensureFixedSlots();
+    }
+  }
+
+  private _ensureFixedSlots(): void {
+    const pool = this._fixedNodePool;
+    if (!pool) return;
+    const visibleLines = Math.ceil(this._viewportSize / (this.itemMainSize + this.spacing));
+    const requiredSlots = Math.max(1, (visibleLines + this.buffer + 2) * this.gridCount);
+    for (let i = this._slots; i < requiredSlots; i++) {
+      const n = pool.get();
+      n.parent = this.content!;
+      n.active = false;
+      const itf = n.getComponent(UITransform);
+      if (itf) itf.setContentSize(this._isVertical() ? this.itemCrossSize : this.itemMainSize,
+        this._isVertical() ? this.itemMainSize : this.itemCrossSize);
+      this._slotNodes.push(n);
+    }
+    this._slots = Math.max(this._slots, requiredSlots);
   }
 
   private async _initDynamicSizeMode() {

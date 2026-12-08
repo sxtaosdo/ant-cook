@@ -6,9 +6,13 @@ export class ResultSuccessModel extends mk.MVCModelBase {
   public level = 0;
   public transported = 0;
   public hasNextLevel = false;
+  public coins = 0;
+  public preview = false;
   public rewardText = '';
+  public adPending = false;
   public daily = false;
   public adAvailable = false;
   public firstBuild = false;
   public collection: CollectionFeedback | undefined;
+  public onVictoryStamp?: () => void;
 }

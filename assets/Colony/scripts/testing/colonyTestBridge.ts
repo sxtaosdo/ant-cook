@@ -501,6 +501,7 @@ export class ColonyTestBridge {
         labels: this.ctx.hudView?.node.getChildByName('TopBarRoot')!.getChildByName('SpeedButton')!.getComponentsInChildren(Label).map(label => ({ name: label.node.name, text: label.string, active: label.node.activeInHierarchy })),
         position: this.ctx.hudView?.node.getChildByName('TopBarRoot')!.getChildByName('SpeedButton')!.worldPosition },
       transportEvidence: this.evidence(),
+      dispatchCombo: this.playPage()?.dispatchComboEvidence ?? null,
       progression: this.ctx.progress?.snapshot(),
       progressPanelFeedback: this.ctx.progressPopup?.model?.feedback ?? '',
       progressPanelPage: this.ctx.progressPopup?.model?.page,

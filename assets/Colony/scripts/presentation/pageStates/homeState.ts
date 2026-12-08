@@ -27,6 +27,9 @@ export class HomeState implements IState<ColonySceneBootstrap> {
       session.refreshProfile();
       ProgressPresentation.notifyPartnerUnlock(session);
     }
+    session.homeView!.bindGm?.(session.gm?.available ?? false, session.gm?.autoEnabled ?? false, () => {
+      void ProgressPresentation.open(session, 'gm');
+    });
     session.homeView!.bind(() => {
       void PlayState.enterLevel(session, session.progress?.nextLevel() ?? 1);
     }, (section) => {

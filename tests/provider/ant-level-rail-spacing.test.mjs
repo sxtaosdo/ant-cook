@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { RollingNumber } from '../ant/support/rollingNumberStub.mjs';
+import { DEFAULT_RAIL_LOOK } from '../../assets/Colony/scripts/application/levelCatalog.ts';
 
 function layout(level, single = false) {
   class UITransform { setContentSize(width, height) { Object.assign(this, { width, height }); } }
@@ -21,7 +23,8 @@ function layout(level, single = false) {
   const exports = {}, timers = [];
   vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../../assets/Colony/scripts/views/levelRailView.ts', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText, { exports, require: () => cc, setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {} });
+  }).outputText, { exports, require: name => name === 'cc' ? cc : { RollingNumber, DEFAULT_RAIL_LOOK },
+    setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {} });
   const rail = Object.create(exports.LevelRailView.prototype);
   const content = new Node('RailContent'), strips = new Node('ThemeStrips'); strips.parent = content;
   Object.assign(rail, { content, levels: new Node('Levels'), items: [], fillState: {}, disposed: false,
@@ -31,23 +34,51 @@ function layout(level, single = false) {
     createCard(item) { const node = new Node(`Level${item.index}`); item.node = node; return node; },
   });
   rail.render(level, 'Food', 'tropical-fruit', 100, 100, single); timers.forEach(fn => fn());
-  return rail;
+  return { rail, pose: exports.railHandoffPose };
 }
 
 test('theme rail has readable gaps and keeps the current card reachable at both ends', () => {
   for (const level of [1, 7, 12, 13, 60]) {
-    const rail = layout(level);
+    const { rail } = layout(level);
     assert.equal(rail.items.length, 60);
     for (let index = 1; index < rail.items.length; index++) {
       const previous = rail.items[index - 1], current = rail.items[index];
-      assert.equal(current.left - previous.left - previous.width, 20);
+      assert.equal(current.left - previous.left - previous.width, index % 12 === 0 ? 82 : 20);
+      if (index % 12 === 0) {
+        const strip = [...rail.backgrounds.values()][index / 12 - 1].node;
+        assert.equal(strip.position.x + strip.transform.width / 2, previous.left + previous.width);
+      }
     }
     assert.equal(rail.scroll.offset, rail.items[level - 1].left);
+    assert.equal(rail.railProgress.string, `LV ${level} · 0%`);
+    rail.targetRatio = 1;
+    rail.drawPercent();
+    assert.equal(rail.railProgress.string, `LV ${level} · 100%`);
     assert.ok(rail.content.transform.width >= rail.scroll.offset + 340);
   }
 });
 
 test('single-level daily rail retains its one wide progress card', () => {
-  const rail = layout(1, true);
+  const { rail } = layout(1, true);
   assert.equal(rail.items.length, 1); assert.equal(rail.items[0].width, 328); assert.equal(rail.scroll.offset, 0);
+  assert.doesNotThrow(() => rail.playAdvance(1));
+  assert.equal(rail.railProgress.string, '0%');
+});
+
+test('the handoff matches the stable clip at both ends without overlapping neighbors', () => {
+  const { pose } = layout(2);
+  const start = pose(-1), end = pose(2);
+  assert.equal(start.oldLeft, -170); assert.equal(start.width, 218); assert.equal(start.nextWidth, 64);
+  assert.equal(end.nextLeft, -170); assert.equal(end.nextWidth, 218);
+  assert.ok(end.oldLeft + end.width < -170);
+  for (const gap of [20, 82]) {
+    let previous = pose(0, gap).nextLeft;
+    for (let i = 0; i <= 120; i++) {
+      const frame = pose(i / 120, gap);
+      assert.ok(frame.nextLeft <= previous);
+      assert.ok(Math.abs(frame.nextLeft - frame.oldLeft - frame.width - gap) < 0.001);
+      previous = frame.nextLeft;
+    }
+    assert.equal(pose(1, gap).nextLeft, -170);
+  }
 });

@@ -1,43 +1,59 @@
 import { readThemeCollections, type PlayerProgressSnapshot, type ThemeCollectionItem } from '../application/playerProgress';
 import { themeForLevel } from '../application/operationalLevels';
+import { PRESENTATION_THEMES, presentationStallPath, resolveLevelPresentation, type LevelPresentationConfig } from '../application/levelPresentationConfig';
 
 export interface ConstructionButton { action: string; label: string; enabled: boolean }
 export interface ConstructionItem extends ThemeCollectionItem { index: number; selected: boolean; nextLevel: number | null }
 export interface CollectionFeedback {
   readonly itemId: string; readonly name: string; readonly iconPath: string;
-  readonly count: number; readonly target: number; readonly collected: number;
+  readonly count: number; readonly target: number; readonly collected: number; readonly total: number;
+  readonly milestone?: 'open' | 'light' | 'complete';
+  /** False when the receipt shows the board target rather than a new collection reward. */
+  readonly earned?: boolean;
 }
 export interface ConstructionModel {
   themeIndex: number; title: string; unlocked: boolean; completed: boolean; stallCollected: boolean;
   items: ConstructionItem[]; selected: number; detail: string; primary: ConstructionButton;
   previous: ConstructionButton; next: ConstructionButton; feedback: string;
   socialAvailable: boolean; socialUnread: number;
+  targetIconPath?: string;
+  stallPath?: string;
 }
 const button = (action: string, label: string, enabled = true): ConstructionButton => ({ action, label, enabled });
 
-/** Only the approved first-theme first clears receive the expanded result projection. */
-export function readCollectionFeedback(progress: PlayerProgressSnapshot, level: number, firstClear: boolean, daily: boolean): CollectionFeedback | undefined {
-  if (!firstClear || daily || level < 2 || level > 12) return undefined;
-  const target = themeForLevel(level)!;
-  const theme = readThemeCollections(progress.clearedLevels)[0]!;
+/** Main receipts show the same board target even on replay, without inventing a reward. */
+export function readReceiptItem(progress: PlayerProgressSnapshot, level: number, firstClear: boolean, daily: boolean, config?: LevelPresentationConfig): CollectionFeedback | undefined {
+  if (daily) return undefined;
+  const target = themeForLevel(level);
+  if (!target) return undefined;
+  const theme = readThemeCollections(progress.clearedLevels)[target.themeIndex]!;
   const item = theme.items[target.itemIndex]!;
-  return { itemId: item.id, name: item.name, iconPath: item.iconPath, count: item.count, target: item.target,
-    collected: theme.items.reduce((sum, entry) => sum + entry.count, 0) };
+  const milestone = !firstClear ? undefined : level === 2 ? 'open' : level === 6 ? 'light' : level === 12 ? 'complete' : undefined;
+  const art = resolveLevelPresentation(config, level, target.theme.id);
+  return { itemId: item.id, name: item.name, iconPath: art.collectibleArt === 'board' ? item.boardPath : item.iconPath, count: item.count, target: item.target,
+    collected: theme.items.reduce((sum, entry) => sum + entry.count, 0),
+    total: theme.items.reduce((sum, entry) => sum + entry.target, 0), ...(milestone ? { milestone } : {}), ...(!firstClear ? { earned: false } : {}) };
 }
 
 /** One theme stall displays its permanent first-clear collection; legacy construction assets stay in the save. */
-export function readConstruction(progress: PlayerProgressSnapshot, themeIndex = -1, selected = -1): ConstructionModel {
+export function readConstruction(progress: PlayerProgressSnapshot, themeIndex = -1, selected = -1, config?: LevelPresentationConfig): ConstructionModel {
   const themes = readThemeCollections(progress.clearedLevels);
   if (!Number.isInteger(themeIndex) || themeIndex < 0 || themeIndex >= themes.length) {
     themeIndex = themes.findIndex(theme => theme.items.some(item => item.count < item.target));
     if (themeIndex < 0) themeIndex = themes.length - 1;
   }
   const theme = themes[themeIndex]!;
+  const themeId = PRESENTATION_THEMES[themeIndex];
   const items = theme.items.map((item, index) => {
-    const nextLevel = Array.from({ length: 12 }, (_, offset) => themeIndex * 12 + offset + 1)
-      .find(level => themeForLevel(level)?.itemIndex === index && !progress.clearedLevels.includes(level)) ?? null;
-    return { ...item, index, selected: false, nextLevel };
+    const levels = Array.from({ length: 12 }, (_, offset) => themeIndex * 12 + offset + 1).filter(level => themeForLevel(level)?.itemIndex === index);
+    const nextLevel = levels.find(level => !progress.clearedLevels.includes(level)) ?? null;
+    const chosen = resolveLevelPresentation(config, nextLevel ?? levels[0] ?? 0, themeId);
+    return { ...item, iconPath: chosen.collectibleArt === 'board' ? item.boardPath : item.iconPath, index, selected: false, nextLevel };
   });
+  const booth = items.find(item => item.kind === 'stall');
+  const stallLevel = booth?.nextLevel ?? Array.from({ length: 12 }, (_, i) => themeIndex * 12 + i + 1)
+    .find(level => themeForLevel(level)?.item.kind === 'stall') ?? 0;
+  const stall = resolveLevelPresentation(config, stallLevel, themeId).stallArt;
   if (!Number.isInteger(selected) || selected < 0 || selected >= items.length) {
     const next = items.filter(item => item.nextLevel !== null).sort((a, b) => a.nextLevel! - b.nextLevel!)[0];
     selected = next?.index ?? 0;
@@ -55,18 +71,30 @@ export function readConstruction(progress: PlayerProgressSnapshot, themeIndex = 
     detail += '\n集齐前一主题后开放，摊位和装饰都来自关卡收集';
     primary = button(`level:${unlockedNext}`, `继续收集${themeForLevel(unlockedNext)?.item.name ?? '物品'}`);
   } else if (completed) {
-    detail = '本主题摊位、果蔬和装饰已全部收集，成果永久展示';
-    if (themeIndex < themes.length - 1) primary = button(`theme:${themeIndex + 1}`, '前往下一主题');
+    detail = '摊位已摆满 · 成果永久展示';
+    if (themeIndex < themes.length - 1) {
+      detail += `\n下一站：${themes[themeIndex + 1]!.name}`;
+      primary = button(`theme:${themeIndex + 1}`, '前往下一主题');
+    }
   } else if (targetLevel !== undefined && targetLevel !== null) {
     const target = themeForLevel(targetLevel)!.item;
-    detail += `\n下一件：${target.name} · 第 ${targetLevel} 关，通关后自动展示`;
+    if (themeIndex === 0 && item.count > 0) {
+      if (item.kind === 'stall') detail = '摊位已开张 · 搬回的芒果已摆上';
+      else if (item.id === 'tropical-fruit-lantern') detail = '灯笼已挂上 · 摊位点亮了';
+    }
+    detail += `\n下一件：${target.name} · 第 ${targetLevel} 关`;
     primary = button(`level:${targetLevel}`, `去收集${target.name}`);
   }
   if (!stallCollected) {
     const collectedProduce = items.filter(entry => entry.kind === 'produce' && entry.count > 0);
     if (collectedProduce.length) detail += `\n${collectedProduce.map(entry => entry.name).join('、')}已收集并保留，收集摊位后会自动摆上`;
   }
-  return { themeIndex, title: `${theme.name} · 收集摊位`, unlocked: theme.unlocked, completed,
+  const primaryLevel = /^level:(\d+)$/.exec(primary.action)?.[1];
+  const primaryTarget = primaryLevel ? themeForLevel(Number(primaryLevel)) : null;
+  const primaryArt = primaryTarget && resolveLevelPresentation(config, Number(primaryLevel), primaryTarget.theme.id).collectibleArt;
+  return { ...(stall ? { stallPath: presentationStallPath(stall) } : {}),
+    ...(primaryTarget && primaryArt === 'board' ? { targetIconPath: primaryTarget.item.boardPath } : {}),
+    themeIndex, title: `${theme.name} · 收集摊位`, unlocked: theme.unlocked, completed,
     stallCollected, items, selected, detail, primary, socialAvailable: progress.clearedLevels.length >= 3,
     socialUnread: progress.social.history.filter(event => event.incoming && event.id > progress.social.readThrough).length,
     previous: button(`theme:${themeIndex - 1}`, '上一主题', themeIndex > 0),

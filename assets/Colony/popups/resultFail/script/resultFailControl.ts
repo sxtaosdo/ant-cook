@@ -43,6 +43,7 @@ export class ResultFailControl extends mk.MVCControlBase<ResultFailModel, Colony
     ColonyUtil.applyUiLayer(opened.node);
     opened.event.on('primary', this.onPrimary, this);
     opened.event.on('home', this.onHome, this);
+    if (!this.isClosing && opened.isAvailable()) this._nav.onFailureShown?.();
   }
 
   /** 主按钮：重试本关。 */

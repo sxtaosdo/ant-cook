@@ -87,7 +87,7 @@ export class ConstructionState implements IState<ColonySceneBootstrap> {
     if (!session?.progress || !session.constructionView) return;
     this.feedback = feedback;
     try {
-      const model = readConstruction(session.progress.snapshot(), this.themeIndex, this.selected);
+      const model = readConstruction(session.progress.snapshot(), this.themeIndex, this.selected, session.catalog?.presentation);
       this.themeIndex = model.themeIndex;
       this.selected = model.selected;
       this.lastModel = { ...model, feedback };

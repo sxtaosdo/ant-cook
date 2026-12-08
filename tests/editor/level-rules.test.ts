@@ -16,13 +16,13 @@ const config = (groups: DevelopmentLevelGroup[], queueColumns: 3 | 4 | 5 = 5): D
 const group = (id: string, color: DevelopmentLevelGroup['color'], pile: number, depth = 0, count = 1): DevelopmentLevelGroup => ({id, color, count, pile, depth});
 const move = (events: ReturnType<ColonyFlowModel['dispatchOne']>): string => events.find(event => event.phase === 'MOVE')!.cellId!;
 
-test('queue columns3/4/5 remain independent of five work slots and old five-column coordinates', () => {
+test('configured queue columns3/4/5 remain independent of five slots and sparse queues center', () => {
   for (const queues of [3, 4, 5] as const) {
     const model = new ColonyFlowModel({levels: [config([group('front','berry',0), group('next','citrus',0,1), group('other','leaf',queues-1)], queues)]});
     assert.equal(model.snapshot().slots.length, 5); assert.equal(model.snapshot().queueColumns, queues);
     model.selectStack('front'); assert.equal(model.snapshot().stacks[1]!.accessible, true); assert.equal(model.snapshot().stacks[2]!.accessible, true);
     const snapshot = model.snapshot(), stack = snapshot.stacks[2]!;
-    assert.equal(stackPilePosition(stack, snapshot.stacks, undefined, queues).x, queues === 5 ? 203 : (queues-1)*102/2);
+    assert.equal(stackPilePosition(stack, snapshot.stacks, undefined, queues).x, 51);
   }
 });
 test('positive quantities1/60/70/78 are valid and direct model input cannot bypass shared structural guards', () => {

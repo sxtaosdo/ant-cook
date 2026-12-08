@@ -1,4 +1,4 @@
-import { _decorator, Node, Sprite, SpriteFrame, UITransform, Vec3, view, Widget } from 'cc';
+import { _decorator, instantiate, Node, Prefab, Sprite, SpriteFrame, UITransform, Vec3, view, Widget } from 'cc';
 import mk from 'mk';
 
 const { ccclass, property } = _decorator;
@@ -8,6 +8,9 @@ const { ccclass, property } = _decorator;
 export class ColonyBoardView extends mk.StaticViewBase {
   @property(Node)
   private contentRoot: Node | null = null;
+  /** Optional art-only layer. Clear this field to ship without animated lanterns. */
+  @property(Prefab) public lanternAmbient: Prefab | null = null;
+  private ambient: Node | null = null;
   private defaultBackground: SpriteFrame | null = null;
   private backgroundPosition = new Vec3();
   private contentPosition = new Vec3();
@@ -42,6 +45,7 @@ export class ColonyBoardView extends mk.StaticViewBase {
 
   /** Theme scenery is three independent sprites; daily play restores the serialized backdrop. */
   public setThemeLayers(layers: readonly { frame: SpriteFrame | null; x: number; y: number }[] | null): void {
+    if (this.ambient?.isValid) this.ambient.active = false;
     const frameNode = this.node.getChildByName('BoardFrame');
     if (frameNode) {
       frameNode.active = false;
@@ -73,8 +77,22 @@ export class ColonyBoardView extends mk.StaticViewBase {
   }
 
   /** 首关使用独立场景与棋盘框；背景保持在屏幕中心，不随棋盘位移。 */
-  public setFirstLevelSkin(background: SpriteFrame): void {
-    this.setThemeLayers([{ frame: background, x: 0, y: 90 - this.node.position.y }]);
+  public setFirstLevelSkin(background: SpriteFrame, cover = false): void {
+    this.setThemeLayers([{ frame: background, x: 0, y: (cover ? 0 : 90) - this.node.position.y }]);
+    if (cover) {
+      const scenery = this.node.getChildByName('BackgroundArt')!;
+      const box = scenery.getComponent(UITransform)!;
+      const visible = view.getVisibleSize(), source = background.originalSize;
+      const scale = Math.max(visible.width / source.width, visible.height / source.height);
+      box.setContentSize(source.width * scale, source.height * scale);
+    }
+    if (this.lanternAmbient && !cover) {
+      const scenery = this.node.getChildByName('BackgroundArt')!;
+      const ambient = this.ambient ?? (this.ambient = instantiate(this.lanternAmbient));
+      ambient.layer = scenery.layer;
+      ambient.parent = scenery;
+      ambient.active = true;
+    }
     const frame = this.node.getChildByName('BoardFrame');
     if (!frame) throw new Error('Board Prefab is missing BoardFrame');
     frame.active = true;

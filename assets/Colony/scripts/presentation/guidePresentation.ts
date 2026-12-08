@@ -27,6 +27,8 @@ export class GuidePresentation {
       await oldClose;
       const p = this.context.progress, state = p?.readGuide();
       if (!current() || !p || state?.status !== 'pending' || (page === 'play' && state.segment !== 0)) return;
+      // Keep tracking and partner guidance from covering the first stall loop; entries still unlock normally.
+      if (state.segment >= 2 && p.nextLevel() <= 12) return;
       const target = this.target(page, state.segment);
       if (!target) return;
       const prefab = await mk.asset.get('db://assets/Colony/ui/guide/guide.prefab', Prefab, null);
@@ -45,7 +47,7 @@ export class GuidePresentation {
       const owner: Owner = { view, manager, running: Promise.resolve() };
       this.active = owner;
       const texts = ['完成一次搬运', '首次通关收集', '关注一个目标', '和伙伴一起关注'];
-      const descriptions = [page === 'play' ? '点击亮出的前排数字方块。它先进入槽位，再由蚂蚁搬运；剩余数字表示待搬数量。' : '点击亮出的入口进入关卡，再点一个前排方块；蚂蚁搬运完成后继续。', '首次通关已经把收集物保存。打开清单，查看数量、来源和用途。', '打开收集清单，选择一个对象并关注；首页会持续显示它的进度。', p.socialAvailable() ? '打开排行榜，切到伙伴；选一位系统伙伴，留言里的固定对话可查看来源并一起关注。' : '继续通关至第3关解锁伙伴；回来后选择一位系统伙伴，一起关注收集目标。'];
+      const descriptions = [page === 'play' ? '点亮出的数字块：它先占一个槽，蚂蚁只搬外侧够得到的同色方格。' : '开始补给，搬回第一件摊位物品。', '收集物已保存。第 2 关开摊后，芒果会自动摆上。', '打开收集清单，选择一个对象并关注；首页会持续显示它的进度。', p.socialAvailable() ? '打开排行榜，切到伙伴；选一位系统伙伴，留言里的固定对话可查看来源并一起关注。' : '继续通关至第3关解锁伙伴；回来后选择一位系统伙伴，一起关注收集目标。'];
       const advance = (): void => {
         if (!current() || this.active !== owner) return;
         try { p.advanceGuide(state.segment, this.receipt()); void this.cancel(); if (page === 'home') this.open('home'); }
@@ -61,11 +63,19 @@ export class GuidePresentation {
         if (!current() || this.active !== owner) return;
         const shape = page === 'play' ? 0 : state.segment === 1 || state.segment === 2 ? 1 : state.segment === 3 && p.socialAvailable() ? 3 : 2;
         view.show(state.segment, texts[state.segment]!, descriptions[state.segment]!, target, shape, p.canAdvanceGuide(this.receipt()), advance, skip);
-        view.schedule(() => {
+        const refresh = (): void => {
           if (!current() || this.active !== owner) return;
-          view.refreshHole(target, shape);
-          const eligible = p.canAdvanceGuide(this.receipt()); view.next!.interactable = eligible;
-        }, 0.25);
+          const eligible = p.canAdvanceGuide(this.receipt());
+          // The original stack node may have returned to its pool. Follow a stable slot anchor instead.
+          const slot = page === 'play' && eligible ? this.context.slotView?.slots[0] : null;
+          view.refreshHole(slot ?? target, shape);
+          view.next!.interactable = eligible;
+          if (page === 'play' && eligible && view.detail) {
+            view.detail.string = '数字搬到 0 就会腾槽；外侧没有同色时，这组会留在槽里。';
+          }
+        };
+        refresh();
+        view.schedule(refresh, 0.25);
       };
       owner.running = manager.run(); await owner.running;
       if (current() && this.active === owner && (!view.steps[state.segment]!.ready || view.steps[state.segment]!.failure)) throw Error('引导步骤未显示');

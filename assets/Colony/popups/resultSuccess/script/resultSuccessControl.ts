@@ -31,11 +31,14 @@ export class ResultSuccessControl extends mk.MVCControlBase<ResultSuccessModel, 
     this._model.level = this._seed.level;
     this._model.transported = this._seed.transported;
     this._model.hasNextLevel = this._seed.hasNextLevel;
-    this._model.rewardText = this._seed.rewardText ?? '';
+    this._model.coins = this._seed.coins ?? 0;
+    this._model.preview = this._seed.preview ?? false;
+    this._model.adPending = this._nav.isAdPending?.() ?? false;
     this._model.daily = this._seed.daily ?? false;
     this._model.adAvailable = this._seed.adAvailable ?? false;
     this._model.firstBuild = this._seed.firstBuild ?? false;
     this._model.collection = this._seed.collection;
+    this._model.onVictoryStamp = this._nav.onVictoryStamp;
 
     const opened = await mk.uiManage.open(ColonyResultSuccessView, {
       init: this._model,
@@ -46,38 +49,41 @@ export class ResultSuccessControl extends mk.MVCControlBase<ResultSuccessModel, 
     }
     this._view = opened;
     ColonyUtil.applyUiLayer(opened.node);
+    if (this._nav.coinFlight) opened.setCoinFlight(this._nav.coinFlight);
     opened.event.on('primary', this.onPrimary, this);
     opened.event.on('home', this.onHome, this);
     opened.event.on('ad', this.onAd, this);
   }
 
   private async onAd(): Promise<void> {
-    if (this.isClosing || this.adBusy || !this._model.adAvailable || !this._nav.onAd) return;
+    if (this.isClosing || this.finishing || this.adBusy || !this._model.adAvailable || !this._nav.onAd) return;
     const model = this._model, view = this._view;
     this.adBusy = true;
     try {
       model.adAvailable = false;
+      model.rewardText = '处理中…';
       view.refreshReward();
       const rewardText = await this._nav.onAd();
       if (this.isClosing || this._model !== model || this._view !== view || !view.isAvailable()) return;
       model.rewardText = rewardText;
       model.adAvailable = this._nav.canAd?.() ?? false;
+      model.adPending = this._nav.isAdPending?.() ?? false;
       view.refreshReward();
     } finally { this.adBusy = false; }
   }
 
   /** 主按钮：每日可再挑战；主线有下一关则继续，否则回首页。 */
   private async onPrimary(): Promise<void> {
-    await this.finish(resolveResultPopupAction('success', 'primary', this._seed.hasNextLevel, this._seed.daily));
+    await this.finish(resolveResultPopupAction('success', 'primary', this._seed.hasNextLevel, this._seed.daily), true);
   }
 
   /** 回首页按钮。 */
   private async onHome(): Promise<void> {
-    await this.finish(resolveResultPopupAction('success', 'home', this._seed.hasNextLevel));
+    await this.finish(resolveResultPopupAction('success', 'home', this._seed.hasNextLevel), false);
   }
 
   /** 关闭弹窗后执行导航。 */
-  private async finish(action: 'continue' | 'home'): Promise<void> {
+  private async finish(action: 'continue' | 'home', primary: boolean): Promise<void> {
     if (this.isClosing || this.finishing || this.adBusy) return;
     if (this._nav.canNavigate?.() === false) {
       this._model.rewardText = '奖励待保存，请重试领取，无需再看视频';
@@ -85,7 +91,20 @@ export class ResultSuccessControl extends mk.MVCControlBase<ResultSuccessModel, 
       return;
     }
     this.finishing = true;
-    const navigation = this._nav;
+    const navigation = this._nav, view = this._view;
+    const collectToStall = primary && action === 'continue' && this._seed.hasNextLevel && !this._seed.daily && !this._seed.firstBuild && !this._seed.collection?.milestone;
+    if (navigation.coinFlight || (collectToStall && this._seed.collection)) {
+      try { await view.playDeparture(collectToStall, navigation.coinFlight, navigation.onCollectionSound); }
+      catch (cause) { navigation.coinFlight?.release(); console.warn('Result reward flight failed', cause); }
+      if (this.isClosing || !view.isAvailable()) return;
+    }
+    // Replays or daily clears without any payout still show the stamp and the start of the celebration.
+    await view.waitForReveal();
+    if (this.isClosing || !view.isAvailable()) return;
+    if (collectToStall && !this._seed.preview) {
+      await view.slideAwayForRestock();
+      if (this.isClosing || !view.isAvailable()) return;
+    }
     await swallowMkInterrupt(Promise.resolve(this.close()));
     if (navigation.canNavigate?.() === false) return;
     if (action === 'continue') await navigation.onContinue();

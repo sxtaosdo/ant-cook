@@ -35,7 +35,7 @@ function fixture() {
   }
   const cc = { Node, Button, EditBox, Color, Label: class {}, Layout: class {}, Sprite: class {}, SpriteFrame: class {},
     _decorator: { ccclass: () => Class => Class, property: (_target, key) => typeof key === 'string' ? undefined : () => {} } };
-  const classes = {}, cache = new Map();
+  const classes = { marketSkin: { skinMarketNode() {} } }, cache = new Map();
   const load = (path, mocks = {}) => {
     if (cache.has(path)) return cache.get(path);
     const exports = {};

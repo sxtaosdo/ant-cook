@@ -3,13 +3,15 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { RollingNumber } from '../ant/support/rollingNumberStub.mjs';
 
 function load(path, modules) {
   const source = readFileSync(new URL(`../../assets/Colony/scripts/${path}.ts`, import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS,
     target: ts.ScriptTarget.ES2022, experimentalDecorators: true, useDefineForClassFields: false } }).outputText;
   const exports = {};
-  runInNewContext(compiled, { exports, require: name => modules[name] ?? {} });
+  runInNewContext(compiled, { exports, require: name => name.endsWith('/rollingNumber') ? { RollingNumber }
+    : name.endsWith('/marketSkin') ? { skinMarketNode() {} } : modules[name] ?? {} });
   return exports;
 }
 

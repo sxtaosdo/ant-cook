@@ -9,7 +9,7 @@ import { AD_BOOST_MS, FREE_BOOST_MS, type SpeedBudget, type SpeedLease } from '.
 import { advanceSocial, claimPartnerHelp, followPartner, helpPartner, interactPartner, markSocialRead, readSocial, requestPartnerHelp, socialNeedsAdvance, type SocialConfig, type SocialReadModel, type SocialState } from './social/social';
 
 /** Product progression is independent of Cocos and the current puzzle board. */
-export interface ProgressSavePort { readonly testOnly?: true; read(key: string): string | null; write(key: string, value: string): void }
+export interface ProgressSavePort { readonly testOnly?: true; readonly allowDeveloperWrites?: boolean; read(key: string): string | null; write(key: string, value: string): void }
 export interface ProgressClock { now(): number }
 export type ProgressMode = 'main' | 'daily';
 export type SupplyTool = 'trowel' | 'compass';
@@ -220,9 +220,19 @@ export class PlayerProgress {
       return true;
     });
   }
-  /** Test memory ports alone can use GM grants; live storage never receives this capability. */
   public applyTestResources(kind: 'coins' | 'diamonds' | 'speed'): void {
     if (this.save.testOnly !== true) throw new Error('GM requires an isolated test profile');
+    this.grantGmResources(kind);
+  }
+  /** Only a development save port may apply an explicitly requested GM grant to the real profile. */
+  public applyDeveloperResources(kind: 'coins' | 'diamonds' | 'speed'): void {
+    this.requireDeveloperWrites();
+    this.grantGmResources(kind);
+  }
+  private requireDeveloperWrites(): void {
+    if (!this.save.allowDeveloperWrites) throw new Error('正式档GM仅在开发与Preview可用');
+  }
+  private grantGmResources(kind: 'coins' | 'diamonds' | 'speed'): void {
     this.change(s => {
       if (kind === 'coins') s.coins += 1000;
       else if (kind === 'diamonds') s.diamonds += 100;
@@ -382,9 +392,16 @@ export class PlayerProgress {
   public dailyChallengeIndex(): number { return challengeIndex(this.snapshot().daily.day); }
   public calendar(): { day: string; weekend: string; season: string; weekendEnd: number; seasonEnd: number } { return periods(Math.max(this.now(), this.data.maxTime)); }
   public startRound(levelId: number, mode: ProgressMode = 'main'): ProgressRound {
+    return this.createRound(levelId, mode, this.save.testOnly === true);
+  }
+  public startDeveloperRound(levelId: number): ProgressRound {
+    this.requireDeveloperWrites();
+    return this.createRound(levelId, 'main', true);
+  }
+  private createRound(levelId: number, mode: ProgressMode, allowJump: boolean): ProgressRound {
     return this.change(s => {
       if (!integer(levelId) || levelId < 1 || levelId > (mode === 'main' ? MAIN_LEVEL_COUNT : DAILY_CHALLENGE_COUNT)) throw new Error('关卡不存在');
-      if (mode === 'main' && levelId > s.clearedLevels.length + 1 && this.save.testOnly !== true) throw new Error('请先完成前一关');
+      if (mode === 'main' && levelId > s.clearedLevels.length + 1 && !allowJump) throw new Error('请先完成前一关');
       if (mode === 'daily' && s.clearedLevels.length < 10) throw new Error('第10关后开放每日挑战');
       const p = periods(Math.max(this.now(), s.maxTime));
       if (mode === 'daily' && levelId !== challengeIndex(p.day) + 1) throw new Error('请使用今日挑战棋盘');
@@ -404,6 +421,10 @@ export class PlayerProgress {
       if (round.contentVersion !== PROGRESS_CONTENT_VERSION) throw new Error('对局内容版本不匹配，已保留待结算记录');
       if (!integer(transported) || !['SUCCESS', 'FAIL'].includes(result)) throw new Error('无效结算');
       round.settled = true; round.result = result; round.toolsUsed = [...new Set([...round.toolsUsed, ...toolsUsed])]; round.completedAt = Math.max(this.now(), round.startedAt);
+      // A developer jump can open a locked board, but real saves must keep a contiguous clear history.
+      if (round.mode === 'main' && round.levelId > s.clearedLevels.length + 1 && this.save.testOnly !== true) {
+        return { duplicate: false, firstClear: false, coins: 0, stars: 0 };
+      }
       s.totals.transported += transported;
       if (round.day === s.daily.day && !s.clockRolledBack) this.orderProgress(s, 'transport', transported);
       if (result === 'FAIL') { s.totals.failures++; if (round.mode === 'main') s.streak = 0; return { duplicate: false, firstClear: false, coins: 0, stars: 0 }; }

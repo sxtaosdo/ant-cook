@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { RollingNumber } from '../ant/support/rollingNumberStub.mjs';
 import { PlayerProgress, PROGRESS_SAVE_KEY } from '../../assets/Colony/scripts/application/playerProgress.ts';
 import { RewardedAds } from '../../assets/Colony/scripts/application/rewardedAds.ts';
 import { AD_BOOST_MS, FREE_BOOST_MS } from '../../assets/Colony/scripts/application/speedBoost.ts';
@@ -52,7 +53,7 @@ async function fixture(available = true) {
     settingsView: { ColonySettingsView: class {} }, progressView: { ColonyProgressView: class {} },
     toolControl: { ToolControl: class {} }, communityControl: { CommunityControl: class {} },
     colonyUtil: { ColonyUtil: { applyUiLayer() {} } },
-    resultPopupNav: { swallowMkInterrupt: promise => promise },
+    resultPopupNav: { swallowMkInterrupt: promise => promise }, rollingNumber: { RollingNumber },
     playState: { PlayState: { current: () => null } }, speedBoost: { AD_BOOST_MS, FREE_BOOST_MS },
   };
   const load = name => {

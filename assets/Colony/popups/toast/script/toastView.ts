@@ -1,4 +1,5 @@
-import { _decorator, Label, tween, Tween, UITransform, Vec3, view } from 'cc';
+import { _decorator, Color, Label, tween, Tween, UITransform, Vec3, view } from 'cc';
+import { MARKET_INK, skinMarketNode } from '../../../scripts/presentation/marketSkin';
 import mk from 'mk';
 const { ccclass, property } = _decorator;
 
@@ -11,6 +12,10 @@ export class ColonyToastView extends mk.ViewBase {
     if (!this.caption) throw new Error('Toast caption binding is missing');
     this.caption.string = text;
     const node = this.node;
+    const span = Math.min(610, Math.max(270, 64 + [...text].length * 22));
+    skinMarketNode(node, 'paper', 23, span, 64);
+    this.caption.color = new Color(MARKET_INK);
+    this.caption.node.getComponent(UITransform)?.setContentSize(span - 38, 52);
     Tween.stopAllByTarget(node);
     const height = view.getVisibleSize().height;
     const parent = node.parent?.getComponent(UITransform);

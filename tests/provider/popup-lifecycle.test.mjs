@@ -15,7 +15,12 @@ const popup = name => `assets/Colony/popups/${name}/script/${name}`;
 // Actual View/Control/Provider source runs here. cc, assets, prefab creation and business IO
 // are controlled doubles; real Creator destruction is verified separately in Preview.
 function fixture() {
-  const errors = [], assets = [];
+  const errors = [], assets = [], flights = [], animations = [], papers = [], coinNodes = [];
+  class IconFlight {
+    owned = [];
+    fly(...args) { const land = deferred(); const flight = { args, land }; this.owned.push(flight); flights.push(flight); return { finished: land.promise }; }
+    dispose() { for (const flight of this.owned) flight.land.resolve('cancelled'); }
+  }
   class Events {
     handlers = new Map();
     on(key, fn, owner) { const list=this.handlers.get(key)??[]; list.push({fn,owner}); this.handlers.set(key,list); }
@@ -25,21 +30,32 @@ function fixture() {
     owned(owner) { return [...this.handlers.values()].flat().filter(h=>h.owner===owner).length; }
   }
   class Component { isValid=true; node=null; }
-  class Label extends Component { string=''; }
-  class Sprite extends Component { spriteFrame=null; }
-  class Button extends Component { static EventType={CLICK:'click'}; interactable=true; }
-  class UITransform extends Component { setContentSize() {} }
+  class Label extends Component { static HorizontalAlign={CENTER:0}; static VerticalAlign={CENTER:0}; static Overflow={SHRINK:0}; string=''; }
+  class Sprite extends Component { static SizeMode={CUSTOM:0}; spriteFrame=null; }
+  class Graphics extends Component {
+    fills=0; paths=[]; current=[];
+    clear() {this.fills=0;this.paths=[];this.current=[];} roundRect() {} circle() {} arc() {}
+    fill() {this.fills++;this.paths.push(this.current);this.current=[];}
+    moveTo(x,y) {this.current=[[x,y]];} lineTo(x,y) {this.current.push([x,y]);} stroke() {} close() {}
+  }
+  class Button extends Component { static EventType={CLICK:'click'}; static Transition={SCALE:3}; interactable=true; }
+  class UITransform extends Component { setContentSize(width, height) { this.width = width; this.height = height; } convertToWorldSpaceAR(point) { return point; } convertToNodeSpaceAR(point) { return point; } }
   class Widget extends Component { updateAlignment() {} }
+  class Vec3 { constructor(x=1,y=1,z=1){Object.assign(this,{x,y,z});} clone(){return new Vec3(this.x,this.y,this.z);} }
   class Color { constructor(...args) { this.args=args; } }
   class Node extends Events {
     static EventType={TOUCH_START:'start',TOUCH_MOVE:'move',TOUCH_END:'end',TOUCH_CANCEL:'cancel'};
-    isValid=true; active=true; parent=null; children=[]; components=new Map(); position={x:0,y:0};
-    constructor(name='root') { super(); this.name=name; }
+    isValid=true; active=true; parent=null; children=[]; components=new Map(); position=new Vec3(0,0,0); scale=new Vec3(); angle=0;
+    constructor(name='root') { super(); this.name=name; if(name==='ReceiptFlyingCoin')coinNodes.push(this); }
+    get worldPosition() { return this.position; }
     get activeInHierarchy() { return this.active && (!this.parent || this.parent.activeInHierarchy); }
     getChildByName(name) { let child=this.children.find(n=>n.name===name); if(!child){ child=new Node(name); child.parent=this; this.children.push(child); } return child; }
     getComponent(Key) { if(!this.components.has(Key)){ const c=new Key(); c.node=this; this.components.set(Key,c); } return this.components.get(Key); }
+    addComponent(Key) { const c=this.getComponent(Key); if(Key===Graphics&&this.name==='VictoryConfetti')papers.push(c); return c; }
     getComponentInChildren(Key) { return this.getChildByName('Text').getComponent(Key); }
-    setContentSize() {} setSiblingIndex() {} setPosition() {} setRotationFromEuler() {}
+    setContentSize() {} setSiblingIndex() {} getSiblingIndex() { return 1; } setRotationFromEuler() {}
+    setPosition(x,y,z) { this.position=typeof x==='number'?new Vec3(x,y,z):x.clone(); }
+    setScale(x,y,z) { this.scale=typeof x==='number'?new Vec3(x,y,z):x.clone(); }
     destroy() { this.isValid=false; this.handlers.clear(); for(const child of this.children)child.destroy(); for(const c of this.components.values()){ c.isValid=false; c.node=null; } }
   }
   class View extends Component {
@@ -51,16 +67,22 @@ function fixture() {
   }
   class Model { static async new(){return new this();} close(){Object.freeze(this);} }
   class Base { static instance(){return new this();} }
-  const cc={Component,Node,Button,Label,Sprite,SpriteFrame:class {},EditBox:class {},Layout:class {},UITransform,Widget,Color,Vec3:class {},
-    _decorator:{ccclass:()=>Class=>Class,property:(_target,key)=>key === undefined ? () => {} : undefined}, Tween:{stopAllByTarget(){}},
-    tween:()=>({repeatForever(){return this;},to(){return this;},start(){}}),view:{getVisibleSize:()=>({width:750,height:1667})},
+  const game=new Events();
+  const cc={Component,Node,Button,Label,Sprite,Graphics,SpriteFrame:class {},EditBox:class {},Layout:class {},UITransform,Widget,Color,Vec3,game,Game:{EVENT_HIDE:'hide'},
+    _decorator:{ccclass:()=>Class=>Class,property:(_target,key)=>key === undefined ? () => {} : undefined}, Tween:{stopAllByTarget(target){animations.filter(a=>a.target===target).forEach(a=>a.stop());}},
+    tween:target=>({target,steps:[],union(){return this;},repeatForever(){this.repeats=true;return this;},to(seconds,values,options){this.steps.push({seconds,values,options});return this;},
+      call(callback){this.callback=callback;return this;},start(){animations.push(this);return this;},stop(){this.stopped=true;},
+      sample(t){if(!this.stopped){target.t=t;this.steps[0].options.onUpdate();}},
+      step(i){if(!this.stopped){const step=this.steps[i];Object.assign(target,step.values);step.options?.onUpdate?.();}},
+      finish(){if(!this.stopped){this.step(this.steps.length-1);this.callback?.();}}}),
+    view:{getVisibleSize:()=>({width:750,height:1667}),off(){} },
     js:{getSuper:Class=>{const parent=Object.getPrototypeOf(Class);return parent?.prototype?parent:null;}}};
   const ui={async open(Class,{init}){const view=new Class();view.node=new Node();view._model=init;return view;},
     async close(view){view.available=false;view.event=null;view.node=null;}};
   const mocks={cc, MKInstanceBase:{default:Base},MKLogger:{mkLog:{error:e=>errors.push(e)}},MKMonitor:{default:{clear(){}}},MKUIManage:{default:ui},
-    VScrollView:{VirtualScrollView:class {}},colonyUtil:{ColonyUtil:{applyUiLayer(){}}},
+    VScrollView:{VirtualScrollView:class {}},colonyUtil:{ColonyUtil:{applyUiLayer(){},delay:async()=>{}}},iconFlight:{IconFlight},
     progressModel:{ProgressModel:Model},toolModel:{ToolModel:Model},resultSuccessModel:{ResultSuccessModel:Model},resultFailModel:{ResultFailModel:Model},
-    progressView:{ColonyProgressView:View},toolView:{ColonyToolView:View},resultSuccessView:{ColonyResultSuccessView:View},resultFailView:{ColonyResultFailView:View}};
+    progressView:{ColonyProgressView:View},toolView:{ColonyToolView:View},resultSuccessView:{ColonyResultSuccessView:class extends View { async waitForReveal(){} }},resultFailView:{ColonyResultFailView:View}};
   const cache=new Map(); let mk;
   function load(relative) {
     const file=resolve(root,relative);
@@ -92,7 +114,7 @@ function fixture() {
     }
     return view;
   }
-  return {load,view,Control,tool,View,Model,Node,Button,Label,Sprite,Events,ui,assets,errors};
+  return {load,view,Control,tool,View,Model,Node,Button,Label,Sprite,Events,ui,assets,flights,animations,errors,papers,coinNodes,game,UITransform,Vec3};
 }
 
 test('actual MK parent-first Settings destruction survives synchronous Cocos field destruction before the child resumes',async()=>{
@@ -142,11 +164,152 @@ for(const kind of ['resultSuccess','resultFail']) {
   });
 }
 
+test('success ticket shows only granted rewards and gives daily, replay and stall distinct actions',async()=>{
+  const f=fixture(), view=f.view('resultSuccess');
+  Object.assign(view._model,{level:1,transported:165,coins:40,rewardText:'',adAvailable:false});
+  view.open();
+  const panel=view.node.getChildByName('ResultPanel');
+  assert.equal(view.primaryLabel.string,'下一关');
+  assert.equal(panel.getChildByName('CoinNumber').getComponent(f.Label).string,'+40');
+  assert.equal(panel.getChildByName('DeliveredNumber').getComponent(f.Label).string,'165');
+  assert.equal(view.detailLabel.node.active,false);
+  Object.assign(view._model,{coins:0,daily:true,hasNextLevel:false});
+  view.open();
+  assert.equal(panel.getChildByName('CoinNumber').active,false);
+  assert.equal(view.primaryLabel.string,'再挑战');
+  assert.equal(view.homeButton.node.active,true);
+  Object.assign(view._model,{level:2,daily:false,hasNextLevel:true,adAvailable:true,adPending:true,
+    collection:{iconPath:'stall',milestone:'open',collected:2,total:12}});
+  view.open();
+  assert.equal(view.primaryLabel.string,'看摊位');
+  assert.equal(panel.getChildByName('Collection').getChildByName('Progress').getComponent(f.Label).string,'2/12');
+  assert.equal(panel.getChildByName('RewardAd').getChildByName('Text').getComponent(f.Label).string,'重试领取');
+  view.close();
+});
+
+test('success departure waits for both the last paper and the catch before flying coins; cancellation is silent', async()=>{
+  const f=fixture(), view=f.view('resultSuccess');
+  Object.assign(view._model,{coins:40,collection:{iconPath:'mango',count:1,target:2,collected:1,total:12,earned:false}});
+  view.open();const wallet=new f.Node('WalletCoinIcon').getComponent(f.Sprite);wallet.spriteFrame={name:'coin'};
+  let walletHeld=true, done=false;const cues=[];
+  const coinAudio=[];
+  const coinFlight={target:()=>wallet,release:()=>{walletHeld=false;},startSound:()=>{coinAudio.push('start');return ()=>coinAudio.push('stop');}};view.setCoinFlight(coinFlight);
+  const task=view.playDeparture(true,coinFlight,phase=>cues.push(phase)).then(()=>{done=true;});
+  assert.equal(view.primaryButton.interactable,false);assert.equal(view.homeButton.interactable,false);assert.equal(f.flights.length,0);
+  const mango={name:'mango',rect:{width:205,height:240}};f.assets[0].resolve(mango);await tick();assert.equal(f.flights.length,0);
+  const celebration=f.animations.at(-1);celebration.sample(.61);await tick();
+  assert.deepEqual(f.flights.map(f=>[f.args[1].name,f.args[2].name,f.args[3]]),[['Home','mango',1]]);
+  assert.equal(walletHeld,true);assert.equal(done,false);assert.deepEqual(cues,[]);
+  const size=f.flights[0].args[6].size;
+  assert.equal(size.height,158);
+  assert.ok(Math.abs(size.width/size.height-205/240)<1e-9);
+  assert.equal(f.flights[0].args[6].windup.durationMs,203);
+  assert.equal(f.flights[0].args[4],630);
+  f.flights[0].args[6].onWindupStart();f.flights[0].args[6].onTravelStart();
+  f.flights[0].land.resolve('completed');await tick();
+  assert.deepEqual(cues,['lift','flight','catch']);assert.equal(walletHeld,true);assert.equal(done,false);
+  const pulse=f.animations.at(-1); assert.equal(pulse.target,view.homeButton.node.getChildByName('TicketInk'));
+  pulse.step(0);assert.ok(pulse.target.scale.x>1&&pulse.target.scale.y<1);
+  pulse.step(1);assert.ok(pulse.target.scale.y>1);
+  pulse.finish();await tick();assert.equal(pulse.target.scale.x,1);assert.equal(f.flights.length,1);assert.equal(walletHeld,true);
+  celebration.finish();await tick();assert.equal(f.coinNodes.length,8);
+  const shower=f.animations.at(-1);
+  const visible=()=>f.coinNodes.filter(n=>n.active);
+  assert.equal(visible().length,1);assert.equal(done,false);
+  shower.sample(.10);assert.equal(visible().length,8);assert.ok(visible()[7].position.x-visible()[0].position.x>150);
+  shower.sample(.64);assert.deepEqual(coinAudio,[]);
+  shower.sample(.67);assert.equal(visible().length,7);assert.deepEqual(coinAudio,['start']);assert.equal(walletHeld,true);
+  shower.sample(.90);assert.equal(visible().length,1);assert.deepEqual(coinAudio,['start']);assert.equal(done,false);
+  shower.finish();await task;assert.deepEqual(coinAudio,['start','stop']);assert.equal(visible().length,0);
+  assert.equal(walletHeld,false);assert.equal(done,true);
+  view.open();walletHeld=true;view.setCoinFlight(coinFlight);
+  const interrupted=view.playDeparture(true,coinFlight,phase=>cues.push(phase));
+  f.assets.at(-1).resolve(mango);await tick();f.animations.at(-1).sample(.61);await tick();
+  f.flights.at(-1).args[6].onWindupStart();view.close();await interrupted;
+  f.flights.at(-1).args[6].onTravelStart();assert.equal(f.flights.length,2);
+  assert.deepEqual(cues,['lift','flight','catch','lift']);assert.equal(walletHeld,false);assert.equal(view.isAvailable(),false);
+  view.open();const duringPulse=view.playDeparture(true,undefined,phase=>cues.push(phase));
+  f.assets.at(-1).resolve(mango);await tick();f.animations.at(-1).sample(.61);await tick();
+  f.flights.at(-1).args[6].onWindupStart();f.flights.at(-1).land.resolve('completed');await tick();
+  const pulse2=f.animations.at(-1);pulse2.step(0);view.close();await duringPulse;
+  assert.deepEqual(cues,['lift','flight','catch','lift','lift','catch']);assert.equal(pulse2.stopped,true);assert.equal(pulse2.target.scale.x,1);
+});
+
+test('coin shower is tied to actual arrival; cancellation, hide, and a skipped frame cannot leak sound', async()=>{
+  const f=fixture(),{ResultCoinFlight,receiptCoinCount}=f.load(popup('resultSuccess').replace(/resultSuccess$/, 'resultCoinFlight.ts'));
+  assert.deepEqual([0,3,40,150].map(receiptCoinCount),[0,3,8,16]);
+  const root=new f.Node(),wallet=new f.Node();wallet.setPosition(4,300,0);
+  const coins=new ResultCoinFlight(), events=[];
+  const play=()=>coins.play(root,new f.Vec3(0,0,0),wallet,40,()=>true,()=>{events.push('start');return ()=>events.push('stop');});
+  const cancelled=play();let motion=f.animations.at(-1);motion.sample(.67);coins.dispose();motion.finish();
+  assert.equal(await cancelled,false);assert.deepEqual(events,['start','stop']);
+  const hidden=play();motion=f.animations.at(-1);motion.sample(.67);await f.game.emit('hide');
+  assert.deepEqual(events,['start','stop','start','stop']);motion.finish();assert.equal(await hidden,true);
+  const skipped=play();f.animations.at(-1).finish();assert.equal(await skipped,true);
+  assert.deepEqual(events,['start','stop','start','stop']);
+  assert.ok(f.coinNodes.every(n=>!n.isValid));assert.equal(f.game.handlers.get('hide').length,0);
+});
+
+test('receipt pops the item first, stamps once on contact, and removes falling paper on close', async()=>{
+  const f=fixture(), view=f.view('resultSuccess');let stamps=0;
+  view.init({...view._model,collection:{iconPath:'flowerpot'},onVictoryStamp:()=>stamps++});
+  view.open();const panel=view.node.getChildByName('ResultPanel'), seal=panel.getChildByName('ResultBadge'), icon=panel.getChildByName('Collection').getChildByName('Icon');
+  assert.equal(seal.active,false);
+  const stars=f.animations.at(-1);
+  assert.equal(stars.repeats,true);assert.equal(stars.steps[0].seconds,3.8);
+  f.assets[0].resolve({name:'flowerpot',rect:{width:180,height:220}});await tick();const motion=f.animations.at(-1);
+  const check = seal.getChildByName('CheckMark'), checkX = check.position.x;
+  assert.ok(motion.steps[0].seconds > 2.324);
+  assert.equal(icon.scale.x,.2);motion.sample(.17);assert.ok(icon.scale.x>1);assert.ok(icon.position.y>0);assert.equal(seal.active,false);
+  motion.sample(.39);assert.equal(seal.active,true);assert.ok(seal.position.y>139);assert.equal(stamps,0);assert.equal(f.papers.length,0);
+  motion.sample(.45);assert.equal(stamps,1);assert.equal(f.papers.length,0);
+  motion.sample(.47);assert.ok(check.position.x>checkX+2);assert.ok(check.angle>1);assert.equal(seal.angle,0);
+  assert.equal(f.papers.length,1);assert.ok(f.papers[0].fills>=8,'paper draws on the actual shiver sample');
+  motion.sample(.50);assert.ok(check.position.x<checkX,'check rebounds the other way');
+  motion.sample(.76);assert.equal(stamps,1);assert.ok(f.papers[0].fills>10);assert.equal(icon.scale.x,1);assert.equal(seal.scale.x,1);
+  assert.equal(check.position.x,checkX);assert.equal(check.angle,0);
+  const art=f.papers[0];
+  motion.sample(.65);const first=art.paths[0];
+  motion.sample(.74);const moved=art.paths[0];
+  assert.equal(first.length,6,'the ribbon includes a bending midpoint on both sides');
+  assert.ok(moved[0][1]<first[0][1]);
+  const angle=points=>Math.atan2(points[1][1]-points[0][1],points[1][0]-points[0][0]);
+  assert.ok(Math.abs(angle(moved)-angle(first))>.06,'the individual paper rotates, not just translates');
+  const visible=()=>art.paths.filter(points=>points[0][1]>-833&&points[0][1]<833).length;
+  for(let t=.48;t<2.13;t+=.011){motion.sample(t);assert.ok(visible()>=30&&visible()<=56);}
+  motion.finish();const repeat=f.animations.at(-1), cycle=repeat.steps[0].values.t, phase=motion.steps[0].values.t-.47;
+  assert.equal(stars.stopped,undefined);assert.equal(repeat.repeats,true);
+  repeat.target.t=cycle; // Creator carries the previous target value into repeatForever.
+  const update=fraction=>repeat.steps[0].options.onUpdate(repeat.target,fraction);
+  for(let f=0;f<=1;f+=.004){update(f);assert.ok(visible()>=30&&visible()<=56,'no empty frame or burst in the stream');}
+  update(1);const seam=art.paths.map(path=>path.flat().map(x=>x.toFixed(6)));
+  update(0);assert.deepEqual(art.paths.map(path=>path.flat().map(x=>x.toFixed(6))),seam,'all ribbon poses agree across the repeat seam');
+  motion.sample(.97);const opening=art.fills;
+  update((.97-.47-phase+2*cycle)%cycle/cycle);assert.equal(art.fills,opening);
+  view.close();assert.equal(stars.stopped,true);assert.equal(repeat.stopped,true);assert.equal(f.papers[0].isValid,false);assert.equal(stamps,1);
+  view.init(view._model);view.open();f.assets.at(-1).resolve(null);await tick();const missing=f.animations.at(-1);
+  missing.sample(.19);assert.equal(seal.active,true);assert.equal(stamps,2,'missing art still stamps the receipt');
+  view.close();assert.equal(f.papers[1].isValid,false);
+});
+
+test('a stalled receipt icon cannot suppress the stamp or continuous celebration',async()=>{
+  const f=fixture(),view=f.view('resultSuccess');let stamps=0;
+  view.init({...view._model,collection:{iconPath:'slow'},onVictoryStamp:()=>stamps++});
+  view.open();
+  await new Promise(resolve=>setTimeout(resolve,450));
+  const startup=f.animations.at(-1);
+  startup.sample(.2);assert.equal(stamps,1);assert.equal(f.papers.length,1);
+  startup.finish();assert.equal(f.animations.at(-1).repeats,true);
+  f.assets[0].resolve({rect:{width:30,height:40}});await tick();
+  assert.equal(stamps,1);assert.equal(f.papers.length,1);
+  view.close();assert.equal(f.papers[0].isValid,false);
+});
+
 test('actual success collection load cannot update a reopened view with the same icon path or report obsolete failures',async()=>{
-  const f=fixture(), view=f.view('resultSuccess');view._model.collection={iconPath:'same',name:'fruit',count:1,target:1,collected:1};
+  const f=fixture(), view=f.view('resultSuccess');view._model.collection={iconPath:'same',name:'fruit',count:1,target:1,collected:1,total:12};
   view.open();const old=f.assets[0];view.close();view.open();const fresh=f.assets[1];
   const icon=view.node.getChildByName('ResultPanel').getChildByName('Collection').getChildByName('Icon').getComponent(f.Sprite);
-  const current={name:'new'},stale={name:'old'};fresh.resolve(current);await tick();old.resolve(stale);await tick();assert.equal(icon.spriteFrame,current);
+  const current={name:'new',rect:{width:100,height:200}},stale={name:'old',rect:{width:200,height:100}};fresh.resolve(current);await tick();old.resolve(stale);await tick();assert.equal(icon.spriteFrame,current);
   view.close();view.open();const rejected=f.assets[2];view.onDestroy();view.node=null;rejected.reject(Error('obsolete'));await tick();assert.equal(f.errors.length,0);
 });
 
@@ -242,15 +405,21 @@ test('actual social icon resolve and reject during close or after destroy never 
   }
 });
 
-test('actual construction icon and second-stage board load are fenced by destruction and preserve late failure silence',async()=>{
-  for(const stage of ['icon','board','reject']) {
-    const f=fixture(),Class=f.load('assets/Colony/scripts/views/constructionView.ts').ColonyConstructionView;
-    const view=new Class();view.node=new f.Node();view.revision=1;
-    const task=view.projectItem({kind:'stall',id:'stall',count:1,name:'stall',iconPath:'icon',boardPath:'board'},true,1,new f.Node(),new f.Node());
-    if(stage==='board'){f.assets[0].resolve({});await tick();assert.equal(f.assets.length,2);}
-    view.onDestroy();view.isValid=false;view.node=null;
-    if(stage==='reject')f.assets[0].reject(Error('cancelled'));else f.assets.at(-1).resolve({});await task;assert.equal(f.errors.length,0);
-  }
+test('construction fences obsolete theme and destroyed art requests; uses trimmed proportions',async()=>{
+  const f=fixture(),Class=f.load('assets/Colony/scripts/views/constructionView.ts').ColonyConstructionView;
+  const view=new Class();view.node=new f.Node();view.revision=1;
+  const sprite=new f.Node().getComponent(f.Sprite), frame={rect:{width:160,height:240}};
+  const obsolete=view.projectFrame('fruit',1,()=>assert.fail('old theme must not project'));
+  view.revision=2;
+  const current=view.projectFrame('fruit',2,art=>view.fit(sprite,art,140,90));
+  assert.equal(f.assets.length,1,'pending theme art is reused');
+  f.assets[0].resolve(frame);
+  assert.equal(await obsolete,false);assert.equal(await current,true);
+  assert.equal(sprite.spriteFrame,frame);assert.equal(sprite.trim,true);
+  const fit=view.fit(sprite,frame,140,90);assert.equal(fit.width,60);assert.equal(fit.height,90);
+  const late=view.projectFrame('late',2,()=>assert.fail('destroyed page must not project'));
+  view.onDestroy();view.isValid=false;view.node=null;
+  f.assets[1].reject(Error('cancelled'));assert.equal(await late,false);assert.equal(f.errors.length,0);
 });
 
 test('actual toolbar refresh maps existing free-use state to count/plus through 0→1→0 without disabling the original click action',async()=>{

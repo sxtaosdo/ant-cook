@@ -1,4 +1,4 @@
-import { boardRoute, type BoardBounds } from './application/boardRoute';
+import { smoothBoardRoute, type BoardBounds } from './application/boardRoute';
 import type { DevelopmentLevelCatalog, DevelopmentLevelConfig } from './application/levelCatalog';
 import { GAME_COLORS, validateDevelopmentLevel, type QueueColumns, type BoardShape, type GameColor } from './application/levelCatalog';
 
@@ -134,10 +134,11 @@ export class ColonyFlowModel {
   private lastEvents: ObservableEvent[] = [];
   private lastDispatchRound: ObservableEvent[][] = [];
   private suggestedStackId: string | null = null;
+  private planning = false;
 
   private readonly definitions: readonly LevelDefinition[];
 
-  public constructor(private readonly catalog: DevelopmentLevelCatalog) {
+  public constructor(private readonly catalog: DevelopmentLevelCatalog, private readonly slotRelease: 'pickup' | 'animation' = 'pickup') {
     this.definitions = levelDefinitions(catalog);
     this.reset();
   }
@@ -192,6 +193,58 @@ export class ColonyFlowModel {
       queueColumns: this.queueColumns,
       acquiredKeys: [...this.acquiredKeys],
     };
+  }
+
+  /** A stable checkpoint, useful for reusing or replacing a GM certificate. */
+  public get selectionWaveSettled(): boolean {
+    return this.reservations.size === 0 && !this.hasSettlingSlots && !this.findDispatch();
+  }
+
+  public planningKey(): string {
+    return `${this.board.map(cell => cell.cleared ? 1 : 0).join('')}:${this.stacks.map(group => group.selected ? '-' : group.count).join(',')}:${this.slots.map(slot => slot ? `${slot.stackId}/${slot.remaining}` : '-').join(',')}`;
+  }
+
+  public planningChoices(): string[] {
+    const free = this.slots.filter(slot => !slot).length;
+    const links = new Set<string>();
+    return this.stacks.flatMap(group => {
+      if (!group.accessible || !group.count || group.selected || this.members(group).length > free) return [];
+      if (group.linkId) { if (links.has(group.linkId)) return []; links.add(group.linkId); }
+      return [group.id];
+    });
+  }
+
+  public get planningResult(): GameResult { return this.result; }
+
+  public copyForPlanning(): ColonyFlowModel {
+    return Object.assign(Object.create(ColonyFlowModel.prototype), this, {
+      planning: true, board: this.board.map(cell => ({ ...cell })), activeCoordinates: new Set(this.activeCoordinates), exposedCache: null,
+      stacks: this.stacks.map(group => ({ ...group })), slots: this.slots.map(slot => slot ? { ...slot } : null),
+      acquiredKeys: new Set(this.acquiredKeys), inFlight: new Map(this.inFlight), reservations: new Map(this.reservations), usedTools: new Set(this.usedTools),
+    });
+  }
+
+  /** Forks the real rules: add one legal selection now, then drain the outstanding pickup wave. */
+  public projectSettledSelection(id: string, reversePickup = false): ColonyFlowModel {
+    const copy = this.copyForPlanning();
+    copy.selectStack(id);
+    const finishZeroSlots = (): void => {
+      if (copy.slotRelease !== 'animation') return;
+      copy.slots.forEach((slot, index) => { if (slot?.remaining === 0) copy.finishSlotExit(index, slot.stackId); });
+    };
+    const carried = [...copy.reservations.keys()];
+    for (const cellId of reversePickup ? carried.reverse() : carried) copy.completeTransport(cellId);
+    finishZeroSlots();
+    while (copy.result === 'PLAYING') {
+      const batch = copy.dispatchReady();
+      if (!batch.length) break;
+      for (const dispatch of reversePickup ? batch.reverse() : batch) {
+        const count = dispatch.find(event => event.phase === 'COUNT')!;
+        copy.completeTransport(count.cellId!);
+      }
+      finishZeroSlots();
+    }
+    return copy;
   }
 
   /** Read existing rules without selecting, reserving, revealing or consuming anything. */
@@ -304,11 +357,32 @@ export class ColonyFlowModel {
     events.push({ phase: 'UNLOCK', cellId: cell.id, message: `Key ${cell.keyId} unlocked its configured groups` });
     this.refreshQueue(events);
   }
-  private releaseCompleted(slotIndex: number, events: ObservableEvent[]): void {
+  public get hasSettlingSlots(): boolean {
+    return this.slotRelease === 'animation' && this.slots.some(slot => slot?.remaining === 0);
+  }
+
+  private releaseCompleted(slotIndex: number, stackId: string, events: ObservableEvent[]): void {
+    if (this.slotRelease === 'animation' || (this.inFlight.get(stackId) ?? 0) !== 0) return;
+    this.releaseZeroSlot(slotIndex, stackId, events);
+  }
+
+  /** The slot owns dispatch capacity, not the ants already carrying out its order. */
+  public finishSlotExit(slotIndex: number, stackId: string): ObservableEvent[] {
+    if (this.slotRelease !== 'animation' || this.result !== 'PLAYING') return [];
+    const events: ObservableEvent[] = [];
+    if (!this.releaseZeroSlot(slotIndex, stackId, events)) return events;
+    this.clearTransient();
+    this.finalize(events);
+    this.lastEvents = events;
+    return this.lastEventList();
+  }
+
+  private releaseZeroSlot(slotIndex: number, stackId: string, events: ObservableEvent[]): boolean {
     const slot = this.slots[slotIndex];
-    if (!slot || slot.remaining !== 0 || (this.inFlight.get(slot.stackId) ?? 0) !== 0) return;
+    if (slot?.stackId !== stackId || slot.remaining !== 0) return false;
     this.slots[slotIndex] = null;
-    events.push({ phase: 'RELEASE', color: slot.color, stackId: slot.stackId, slotIndex, remaining: 0, message: `${slot.stackId} completed every unit` });
+    events.push({ phase: 'RELEASE', color: slot.color, stackId, slotIndex, remaining: 0, message: `${stackId} freed its slot` });
+    return true;
   }
 
   /** 若存在匹配，派发一次「槽位 → 暴露格」搬运。 */
@@ -335,15 +409,17 @@ export class ColonyFlowModel {
     return this.lastDispatchRoundList().map((round) => [...round]);
   }
 
-  /** 蚂蚁到达：清除格子并结算胜负；最后一份食物实际清除后释放槽位。 */
+  /** 蚂蚁到达：按原订单清除预约格；槽位可能已经分给下一个订单。 */
   completeTransport(cellId: string): ObservableEvent[] {
     this.clearTransient();
     const reservation = this.reservations.get(cellId);
     const cell = this.board.find((candidate) => candidate.id === cellId);
     if (!reservation || !cell || cell.cleared) return [];
-    const exposedBefore = new Set(this.exposedCells().map((candidate) => candidate.id));
+    const exposedBefore = this.planning ? null : new Set(this.exposedCells().map((candidate) => candidate.id));
     this.reservations.delete(cellId);
-    this.inFlight.set(reservation.stackId, (this.inFlight.get(reservation.stackId) ?? 1) - 1);
+    const pending = (this.inFlight.get(reservation.stackId) ?? 1) - 1;
+    if (pending > 0) this.inFlight.set(reservation.stackId, pending);
+    else this.inFlight.delete(reservation.stackId);
     cell.cleared = true;
     this.activeCoordinates.delete(`${cell.row}:${cell.column}`);
     this.exposedCache = null;
@@ -357,9 +433,11 @@ export class ColonyFlowModel {
       message: `${cellId} cleared after its ant arrived`,
     }];
     this.acquireKey(cell, events);
-    this.releaseCompleted(reservation.slotIndex, events);
-    const newlyExposed = this.exposedCells().filter((candidate) => !exposedBefore.has(candidate.id));
-    if (newlyExposed.length > 0) events.push({ phase: "REVEAL", cellId: newlyExposed[0]!.id, message: `${newlyExposed.length} covered board cells became reachable` });
+    this.releaseCompleted(reservation.slotIndex, reservation.stackId, events);
+    if (exposedBefore) {
+      const newlyExposed = this.exposedCells().filter((candidate) => !exposedBefore.has(candidate.id));
+      if (newlyExposed.length > 0) events.push({ phase: "REVEAL", cellId: newlyExposed[0]!.id, message: `${newlyExposed.length} covered board cells became reachable` });
+    }
     this.finalize(events);
     this.lastEvents = events;
     return this.lastEventList();
@@ -395,7 +473,7 @@ export class ColonyFlowModel {
       const slot = this.slots[slotIndex]!;
       slot.remaining -= 1;
       events.push({ phase: "COUNT", color: slot.color, stackId: slot.stackId, slotIndex, remaining: slot.remaining, message: `${slot.stackId} has ${slot.remaining} units left` });
-      this.releaseCompleted(slotIndex, events);
+      this.releaseCompleted(slotIndex, slot.stackId, events);
     } else {
       const stack = this.stacks.find((candidate) => !candidate.selected && candidate.color === cell.color && candidate.count > 0);
       if (stack) {
@@ -486,7 +564,7 @@ export class ColonyFlowModel {
   /** 预约格子并产出一只蚂蚁的 SPAWN/MOVE/COUNT 事件。 */
   private dispatch(slotIndex: number, cell: BoardCellState): ObservableEvent[] {
     const slot = this.slots[slotIndex]!;
-    const route = this.routeTo(cell, slotIndex);
+    const route = this.planning ? [] : this.routeTo(cell, slotIndex);
     this.reservations.set(cell.id, { slotIndex, color: slot.color, stackId: slot.stackId });
     this.inFlight.set(slot.stackId, (this.inFlight.get(slot.stackId) ?? 0) + 1);
     const events: ObservableEvent[] = [
@@ -501,6 +579,7 @@ export class ColonyFlowModel {
   /** 棋盘清空或死锁时追加 SUCCESS/FAIL。 */
   private finalize(events: ObservableEvent[]) {
     const remainingCells = this.board.length - this.transported;
+    if (this.hasSettlingSlots) return;
     if (remainingCells === 0) {
       this.result = "SUCCESS";
       events.push({ phase: "SUCCESS", message: "Every board cell was transported" });
@@ -559,11 +638,17 @@ export class ColonyFlowModel {
     return this.activeCoordinates.has(`${row}:${column}`);
   }
 
-  /** 同样最短的路线优先选择更少的转弯。 */
+  /** 从刚清空的格子重新寻路，朝棋盘下缘中央的收货口走。 */
+  returnRouteFrom(from: RoutePoint): RoutePoint[] {
+    const { minColumn, maxColumn, maxRow } = this.bounds;
+    return smoothBoardRoute(from, { row: maxRow + 1, column: Math.round((minColumn + maxColumn) / 2) }, this.bounds, this.activeCoordinates);
+  }
+
+  /** 在不跨越货格的前提下，少拐弯比少走一两格更重要。 */
   private routeTo(target: BoardCellState, slotIndex: number): RoutePoint[] {
     const { minColumn, maxColumn, maxRow } = this.bounds;
     const start = { row: maxRow + 1, column: Math.round(minColumn + (maxColumn - minColumn) * slotIndex / Math.max(1, this.slots.length - 1)) };
-    const route = boardRoute(start, target, this.bounds, this.activeCoordinates);
+    const route = smoothBoardRoute(start, target, this.bounds, this.activeCoordinates);
     // 保留旧无路标记；异步难度验证会拒绝该内洞，不新增穿格路径。
     return route.length ? route : [{ row: target.row, column: target.column }];
   }

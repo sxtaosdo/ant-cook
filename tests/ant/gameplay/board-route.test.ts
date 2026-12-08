@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boardRoute } from '../../../assets/Colony/scripts/application/boardRoute';
+import { boardRoute, smoothBoardRoute, transportWaypoints, type BoardRoutePoint } from '../../../assets/Colony/scripts/application/boardRoute';
 
 test('all small obstacle boards choose minimum distance then minimum turns', () => {
   const bounds = { minRow: 0, maxRow: 2, minColumn: 0, maxColumn: 2 };
@@ -45,5 +45,41 @@ test('all small obstacle boards choose minimum distance then minimum turns', () 
 });
 
 test('sealed targets do not produce a route through occupied cells', () => {
-  assert.deepEqual(boardRoute({ row: 3, column: 1 }, { row: 1, column: 1 }, { minRow: 0, maxRow: 2, minColumn: 0, maxColumn: 2 }, new Set(['0:1', '1:0', '1:2', '2:1'])), []);
+  for (const find of [boardRoute, smoothBoardRoute]) {
+    assert.deepEqual(find({ row: 3, column: 1 }, { row: 1, column: 1 }, { minRow: 0, maxRow: 2, minColumn: 0, maxColumn: 2 }, new Set(['0:1', '1:0', '1:2', '2:1'])), []);
+  }
+});
+
+test('the ant can trade two steps to remove a corner without crossing occupied cargo', () => {
+  const bounds = { minRow: 0, maxRow: 5, minColumn: 0, maxColumn: 5 };
+  const start = { row: 6, column: 2 }, target = { row: 1, column: 4 };
+  const occupied = new Set(['0:0', '0:1', '1:1', '1:2', '1:4', '1:5', '2:1', '2:2', '2:4', '3:4', '4:1', '4:2', '5:3', '5:4']);
+  const straightened = smoothBoardRoute(start, target, bounds, occupied);
+  const shortest = boardRoute(start, target, bounds, occupied);
+  const corners = (route: BoardRoutePoint[]) => transportWaypoints(route, Infinity, false).length - 2;
+  assert.equal(corners(shortest), 4);
+  assert.equal(corners(straightened), 3);
+  assert.equal(straightened.length, shortest.length + 2);
+  assert.deepEqual(straightened[0], start);
+  assert.deepEqual(straightened.at(-1), target);
+  straightened.slice(1).forEach((point, index) => {
+    const last = straightened[index]!;
+    assert.equal(Math.abs(point.row - last.row) + Math.abs(point.column - last.column), 1);
+    if (index + 2 < straightened.length) assert.ok(!occupied.has(`${point.row}:${point.column}`));
+  });
+});
+
+test('returning after pickup uses a new opening and stops at the first outside point', () => {
+  const bounds = { minRow: 0, maxRow: 4, minColumn: 0, maxColumn: 4 };
+  const cell = { row: 2, column: 2 };
+  const occupied = new Set(['2:2', '3:2', '1:2', '2:3', '3:1']);
+  const outbound = smoothBoardRoute({ row: 5, column: 0 }, cell, bounds, occupied);
+  assert.ok(outbound.length > 1);
+  occupied.delete('2:2'); occupied.delete('3:2');
+  const inbound = smoothBoardRoute(cell, { row: 5, column: 2 }, bounds, occupied);
+  assert.deepEqual(transportWaypoints(inbound, 4, true), [cell, { row: 5, column: 2 }]);
+  assert.notDeepEqual(inbound.at(-1), outbound[0]);
+  const margin = [{ row: 5, column: 0 }, { row: 5, column: 1 }, { row: 5, column: 2 }];
+  assert.deepEqual(transportWaypoints([...margin, cell], 4, false), [margin[2], cell]);
+  assert.deepEqual(transportWaypoints([cell, ...margin.toReversed()], 4, true), [cell, margin[2]]);
 });

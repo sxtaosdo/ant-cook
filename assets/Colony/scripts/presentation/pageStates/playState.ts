@@ -1,3 +1,4 @@
+import { Sprite } from 'cc';
 import type { IState } from 'db://shidai3/index';
 import mk from 'mk';
 import type { ColonyTool, ColonyReadModel } from '../../application/contracts';
@@ -5,13 +6,13 @@ import type { ColonySceneBootstrap } from '../../bootstrap/colonySceneBootstrap'
 import { ColonyUtil } from '../../colonyUtil';
 import { ColonyFlowModel, EMPTY_GAME_SNAPSHOT, type ObservableEvent } from '../../gameModel';
 import { createChallengeCatalog, themeForLevel } from '../../application/operationalLevels';
-import type { Settlement, SupplyTool } from '../../application/playerProgress';
+import type { PlayerProgress, ProgressRound, Settlement, SupplyTool } from '../../application/playerProgress';
 import { ProgressPresentation } from '../progressPresentation';
 import { ConstructionState } from './constructionState';
-import { readCollectionFeedback } from '../constructionPresentation';
+import { readReceiptItem } from '../constructionPresentation';
 import { ResultFailControl } from '../../../popups/resultFail/script/resultFailControl';
 import { ColonyResultFailView } from '../../../popups/resultFail/script/resultFailView';
-import { swallowMkInterrupt } from '../../../popups/resultPopupNav';
+import { swallowMkInterrupt, type CollectionSoundPhase, type ResultPopupNav } from '../../../popups/resultPopupNav';
 import { ResultSuccessControl } from '../../../popups/resultSuccess/script/resultSuccessControl';
 import { ColonyResultSuccessView } from '../../../popups/resultSuccess/script/resultSuccessView';
 import { BoardPresentation } from '../boardPresentation';
@@ -19,16 +20,24 @@ import type { ColonySoundName } from '../colonyViews';
 import { CollectionFlightPresentation } from '../collectionFlightPresentation';
 import { TransportPresentation } from '../transportPresentation';
 import { SpeedBoostPresentation } from '../speedBoostPresentation';
-import { prepareThemePresentation, refreshThemeCollection } from '../themePresentation';
+import { prepareThemePresentation } from '../themePresentation';
 import { HomeState } from './homeState';
 import { layoutPlay, mountPage, unmountPlay } from '../pageNodes';
+import { keepStallVisible, type RestockBridge } from '../restockBridge';
+import { findGmWinningPlan, GM_ATTEMPT_MS, nextGmLaunch, type GmWinningStep } from '../../testing/gmWinningPlan';
 import { HardLevelNotice } from '../hardLevelNotice';
 import { GameplayFeedbackText } from '../gameplayFeedback';
+import { DispatchComboManager, type DispatchComboStatus } from '../../application/dispatchCombo';
+import { canDispatchTransport, TRANSPORT_DISPATCH_INTERVAL_MS } from '../../application/transportCadence';
+import { DispatchComboPresentation } from '../dispatchComboPresentation';
+import { TransportFeedback } from '../transportFeedback';
+import { resolveLevelPresentation } from '../../application/levelPresentationConfig';
 
 export type ColonyTransportEvidence = Readonly<import('../transportPresentation').TransportEvidence>;
 const EMPTY_TRANSPORT_EVIDENCE: ColonyTransportEvidence = { movementScale: 1, boostMultiplier: 1, movingWorkers: 0,
   outboundCrawls: 0, returnsToHole: 0, activeWorkers: 0, maxConcurrentColors: 0, spawnedByColor: {} };
 type ResultControl = ResultSuccessControl | ResultFailControl;
+type DeveloperLevelEntry = { readonly kind: 'live' } | { readonly kind: 'isolated'; startRound(level: number): ProgressRound };
 
 /** 对局页：投影 ReadModel、处理输入、驱动棋盘/搬运表现与结算导航。 */
 export class PlayState implements IState<ColonySceneBootstrap> {
@@ -37,13 +46,25 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   private transport: TransportPresentation | null = null;
   private collectionFlight: CollectionFlightPresentation | null = null;
   private speedBoost: SpeedBoostPresentation | null = null;
+  private combo: DispatchComboManager | null = null;
+  private comboView: DispatchComboPresentation | null = null;
+  private lastDispatchAt = -Infinity;
   private transportLoop: Promise<void> | null = null;
   private readonly transportTasks = new Set<Promise<void>>();
   private resultControl: ResultControl | null = null;
+  private ending: Promise<void> | null = null;
+  private releaseResultCoins: (() => void) | null = null;
   private pendingSelections = 0;
+  private gmAuto: object | null = null;
+  private gmAutoStalledAt: string | null = null;
+  /** Only current-round selection clues for the retry panel, never persisted. */
+  private lastSelectedStackIds: readonly string[] = [];
+  // Runtime-only permission: a live GM jump can continue on the same save, not unlock boards in it.
+  private static readonly restockBridges = new WeakMap<ColonySceneBootstrap, RestockBridge & { fromLevel: number | null }>();
+  private static readonly liveDeveloperRounds = new WeakMap<ProgressRound, PlayerProgress>();
   private readonly waitingStacks = new Set<string>();
   private readonly hardNotice = new HardLevelNotice();
-  public static readonly transportDispatchIntervalMs = 60;
+  public static readonly transportDispatchIntervalMs = TRANSPORT_DISPATCH_INTERVAL_MS;
   /** 导航之前先重试当前终局的持久结算，写入失败不得丢弃棋盘。 */
   public static settleCurrent(context: ColonySceneBootstrap): Settlement | null {
     if (context.ads?.hasPendingReward()) throw new Error('视频奖励待保存，请先重试领取');
@@ -67,17 +88,33 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     };
   }
   /** 重置指定关卡并进入 PlayState。 */
-  public static async enterLevel(context: ColonySceneBootstrap, level: number): Promise<void> {
-    if (context.destroyed || !context.play || context.navigating) return;
+  public static async enterLevel(context: ColonySceneBootstrap, level: number, developer?: DeveloperLevelEntry, restock = false): Promise<void> {
+    if (context.destroyed || !context.play || context.navigating || (developer && !context.gm?.available)) return;
     context.navigating = true; let entered = false;
+    let bridge: RestockBridge | undefined;
     try {
       if (!context.catalog || !context.progress) return;
       PlayState.settleCurrent(context);
       PlayState.current(context)?.prepareNavigation();
       context.ads?.cancel();
-      context.round = context.progress.startRound(level, 'main');
-      context.play = new ColonyFlowModel(context.catalog);
+      // Only switch owners after settlement, boost refund and ad cancellation on the outgoing round.
+      const fromLevel = context.round?.mode === 'main' && context.round.levelId + 1 === level ? context.round.levelId : null;
+      const owner = context.progress;
+      context.round = developer?.kind === 'isolated' ? developer.startRound(level)
+        : context.gm?.startArmedIsolatedRound?.(level, 'main')
+          ?? (developer?.kind === 'live' ? owner.startDeveloperRound(level) : owner.startRound(level, 'main'));
+      if (developer?.kind === 'live' && context.progress === owner) PlayState.liveDeveloperRounds.set(context.round, owner);
+      context.play = new ColonyFlowModel(context.catalog, 'animation');
       context.play.reset(level);
+      if (restock && context.playRoot && context.popupRoot) {
+        const board = context.boardView?.node, toolbar = context.toolBarView?.node;
+        bridge = keepStallVisible(context.node, context.popupRoot, [board?.getChildByName('BackgroundArt'),
+          board?.getChildByName('BoardFrame'), board?.getChildByName('AntHole'),
+          ...(context.slotView?.slots ?? []), toolbar?.getChildByName('ToolDock'),
+          ...(toolbar?.getComponentsInChildren(Sprite).map(sprite => sprite.node).filter(node => node.name.endsWith('Icon')) ?? [])]);
+        if (fromLevel !== null) context.hudView?.holdCompletedRail(bridge.node, fromLevel);
+        PlayState.restockBridges.set(context, { ...bridge, fromLevel });
+      }
       context.app.clearError();
       context.generation += 1;
       entered = true; await context.StateMachine.changeState(PlayState);
@@ -85,8 +122,13 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       const message = cause instanceof Error ? cause.message : String(cause);
       context.app.setError({ code: 'INVALID_OPERATION', message });
       context.hudView?.setFeedback('保存未完成，请释放存储空间后重试');
+      bridge?.release();
       await HomeState.recover(context, message, entered);
-    } finally { context.navigating = false; }
+    } finally {
+      if (bridge) { bridge.release(); PlayState.restockBridges.delete(context); }
+      context.navigating = false;
+      PlayState.current(context)?.resumeArmedGmAuto();
+    }
   }
   public static async enterDaily(context: ColonySceneBootstrap): Promise<void> {
     if (!context.progress || context.destroyed || context.navigating) return;
@@ -95,13 +137,17 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     PlayState.settleCurrent(context);
     PlayState.current(context)?.prepareNavigation();
     context.ads?.cancel();
-    context.round = context.progress.startRound(context.progress.dailyChallengeIndex() + 1, 'daily');
-    context.play = new ColonyFlowModel(createChallengeCatalog(context.round.day));
+    const level = context.progress.dailyChallengeIndex() + 1;
+    context.round = context.gm?.startArmedIsolatedRound?.(level, 'daily') ?? context.progress.startRound(level, 'daily');
+    context.play = new ColonyFlowModel(createChallengeCatalog(context.round.day), 'animation');
     context.generation += 1;
     context.app.clearError();
     entered = true; await context.StateMachine.changeState(PlayState);
     } catch (cause) { await HomeState.recover(context, String(cause), entered); throw cause;
-    } finally { context.navigating = false; }
+    } finally {
+      context.navigating = false;
+      PlayState.current(context)?.resumeArmedGmAuto();
+    }
   }
   /** 重置后返回 HomeState。 */
   public static async goHome(context: ColonySceneBootstrap): Promise<void> {
@@ -135,19 +181,26 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     return (this.board?.pooledCount ?? 0) + (this.transport?.pooledCount ?? 0);
   }
   public get speedEvidence(): { multiplier: number; source: string; remainingMs: number } | null { return this.speedBoost?.evidence ?? null; }
+  public get dispatchComboEvidence(): DispatchComboStatus | null { return this.combo?.snapshot() ?? null; }
   private checkFreeFinish(): void {
     if (!this.context.destroyed && PlayState.current(this.context) === this && this.pendingSelections === 0 && this.context.play?.selectableQueueExhausted) this.speedBoost?.startFreeFinish();
   }
   public prepareNavigation(): void { this.speedBoost?.stopForNavigation(); }
   public refreshBoostBalance(): void { this.speedBoost?.refreshBalance(); }
   public async showResultPreview(success: boolean): Promise<void> {
-    if (!this.context.gm?.active) throw new Error('GM test profile required'); await this.showResult(success, true);
+    if (!this.context.gm?.available) throw new Error('GM Preview required'); await this.showResult(success, true);
   }
 
   public async enter(): Promise<void> {
     const session = this.context;
     if (!await mountPage(session, 'playRoot', () => session.StateMachine.current === this)) return;
+    const bridge = PlayState.restockBridges.get(session);
+    // Keep serialized placeholders behind the old stall until the next art and entrance are ready.
+    if (bridge?.node.isValid) session.playRoot!.setSiblingIndex(bridge.node.getSiblingIndex());
     const read = PlayState.read(session);
+    const themeTarget = session.round?.mode === 'main' ? themeForLevel(read.currentLevel) : null;
+    const presentation = resolveLevelPresentation(session.catalog?.presentation, read.currentLevel, themeTarget?.theme.id);
+    this.lastSelectedStackIds = [];
     const boardView = session.boardView!;
     const slotView = session.slotView!;
     const hudView = session.hudView!;
@@ -167,6 +220,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       boardView.content,
       session.antCourierFrame,
       session.cellFrame,
+      session.antTransportHeadings,
+      presentation.transport,
     );
     this.collectionFlight = new CollectionFlightPresentation(hudView, session.collectionFrames!, read.snapshot.board.length, index => session.slotView!.slots[index]!);
     this.transport.configureMovement(session.round?.mode ?? 'main', read.currentLevel);
@@ -174,30 +229,111 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     session.inputLocked = true;
     session.playRoot!.active = true;
     layoutPlay(session);
+    hudView.mountLevelInfo(slotView.node, message => session.toast.show(message, 'round-feedback', message));
     hudView.setLevel(read.currentLevel);
     session.refreshProfile();
-    const themeTarget = session.round?.mode === 'main' ? themeForLevel(read.currentLevel) : null;
     slotView.setFirstLevelSkin(null);
     toolBarView.setFirstLevelSkin(false);
     this.refreshToolCounts();
-    this.speedBoost = new SpeedBoostPresentation(session, this.transport);
+    this.combo = new DispatchComboManager();
+    this.lastDispatchAt = -Infinity;
+    this.speedBoost = new SpeedBoostPresentation(session, this.transport, this.combo,
+      (status, rate, delta) => this.comboView?.render(status, rate, delta),
+      () => { void this.playSound('speed-start', 0.38).catch(cause => console.warn('Speed sound failed', cause)); });
     toolBarView.bind(tool => { void this.tapTool(tool); }, tool => {
       if (!session.destroyed && !session.inputLocked) void ProgressPresentation.open(session, `tool-${tool}`);
     });
     const board = this.board;
     const transport = this.transport;
-    await prepareThemePresentation(session, board, transport, read, themeTarget, () => this.board === board && this.transport === transport);
-    if (this.board !== board || session.destroyed) return;
+    const generation = session.generation;
+    const current = (): boolean => !session.destroyed && session.generation === generation && this.board === board && this.transport === transport;
     const hard = session.round?.mode === 'main' && session.difficultyKinds.get(read.currentLevel) === 'H';
     hudView.setDifficulty(hard);
-    hudView.setFeedback(GameplayFeedbackText.status(session.play!.feedback()));
-    if (hard) {
-      session.inputLocked = true;
-      await this.hardNotice.show(session.node, session.popupRoot!, () => this.board === board && !session.destroyed);
-      if (this.board === board && !session.destroyed) session.inputLocked = false;
-    }
-    if (this.board === board && !session.destroyed) ProgressPresentation.notifyPartnerUnlock(session);
-    if (this.board === board && !session.destroyed) session.guide?.open('play');
+    const warning = hard ? this.hardNotice.show(session.hardLevelNoticePrefab, session.popupRoot!, current) : undefined;
+    await prepareThemePresentation(session, board, transport, read, themeTarget, current, bridge && (() => {
+      if (bridge.fromLevel !== null) hudView.playRailAdvance(bridge.fromLevel);
+      bridge.release();
+    }), () => {
+      const frame = boardView.node.getChildByName('BoardFrame'), hole = boardView.node.getChildByName('AntHole');
+      if (!hole) return;
+      const kind = hole.activeInHierarchy ? presentation.delivery : 'hole';
+      const feedback = new TransportFeedback(boardView.node, hole, kind, session.deliveryStations?.get(kind));
+      if (hole.activeInHierarchy) feedback.fitAboveSlot(slotView.slots[Math.floor(read.snapshot.slots.length / 2)]!, frame);
+      transport.setFeedback(feedback);
+      return feedback.enter();
+    });
+    if (!current()) return;
+    const scenery = boardView.node.getChildByName('BackgroundArt');
+    this.comboView = new DispatchComboPresentation(hudView.node, scenery, session.playRoot!);
+    this.speedBoost.syncCombo();
+    if (session.gm?.levelInfoVisible) this.refreshLevelInfo();
+    hudView.setFeedback(themeTarget ? GameplayFeedbackText.mainEntry(read.currentLevel, read.snapshot.stacks.some(stack => stack.linkId))
+      : session.round?.mode === 'daily' ? '每日挑战 · 免费无限重试' : GameplayFeedbackText.status(session.play!.feedback()));
+    if (warning) await warning;
+    if (!current()) return;
+    session.inputLocked = false;
+    ProgressPresentation.notifyPartnerUnlock(session);
+    if (!session.gm?.autoEnabled || session.gm.autoNeedsIsolation) session.guide?.open('play');
+  }
+
+  public resumeArmedGmAuto(): void {
+    const session = this.context;
+    if (session.gm?.autoEnabled && !session.gm.autoNeedsIsolation && !session.navigating && session.round) this.startGmAutoSelection();
+  }
+
+  /** Preview automation uses the regular input path, including real animations and slot checks. */
+  public startGmAutoSelection(): void {
+    const session = this.context, play = session.play, board = this.board, generation = session.generation;
+    if (!session.gm?.available || !play || !board || this.gmAuto || play.planningResult !== 'PLAYING') return;
+    if (this.gmAutoStalledAt !== null && this.gmAutoStalledAt === play.planningKey()) return;
+    const run = this.gmAuto = {};
+    const ownsRound = (): boolean => this.gmAuto === run && !session.destroyed && !session.navigating
+      && session.generation === generation && session.play === play && !session.gm?.autoNeedsIsolation;
+    const current = (): boolean => ownsRound() && !session.progressPopup && !session.inputLocked && !session.ads?.hasPendingReward();
+    void (async () => {
+      await session.guide?.cancel();
+      let plan: GmWinningStep[] = [];
+      while (ownsRound() && play.planningResult === 'PLAYING') {
+        // A popup pauses the same run. Its dismissal does not uncheck the preference or discard the plan.
+        if (!current()) { await ColonyUtil.delay(GM_ATTEMPT_MS / 1000); continue; }
+        const started = performance.now();
+        const visible = (id: string): boolean => board.isVisibleQueueStack(id);
+        let next = nextGmLaunch(play, plan, visible);
+        // On a changed stable board, find a fresh certificate. While pickups are pending,
+        // only retry the short lookahead rather than restarting the full search each frame.
+        if (!next && !this.pendingSelections && play.selectionWaveSettled && plan[0]?.before !== play.planningKey()) {
+          const key = play.planningKey();
+          const searched = await findGmWinningPlan(play, session.round?.mode === 'main',
+            () => current() && key === play.planningKey(), () => ColonyUtil.delay(0));
+          if (!ownsRound()) return;
+          if (!current()) continue;
+          if (key !== play.planningKey() || searched.kind === 'cancelled') plan = [];
+          else if (searched.kind === 'solved') {
+            plan = searched.plan;
+            next = nextGmLaunch(play, plan, visible);
+          } else {
+            this.gmAutoStalledAt = key;
+            session.toast.show(searched.kind === 'budget' ? '求解超时，已暂停自动点选' : '当前局面没有找到可继续的通关路线', 'gm-auto-no-solution');
+            return;
+          }
+        }
+        if (next && current()) {
+          plan = next.rest;
+          // Selection itself is synchronous; the normal animation and launch pipeline can overlap.
+          void this.tapStack(next.stackId).catch(cause => {
+            if (this.gmAuto === run) { this.stopGmAutoSelection(); console.warn('GM move stopped', cause); }
+          });
+        }
+        if (current()) await ColonyUtil.delay(Math.max(0, GM_ATTEMPT_MS - (performance.now() - started)) / 1000);
+      }
+    })().catch(cause => console.warn('GM auto selection stopped', cause)).finally(() => { if (this.gmAuto === run) this.gmAuto = null; });
+  }
+  public stopGmAutoSelection(): void { this.gmAuto = null; this.gmAutoStalledAt = null; }
+
+  public refreshLevelInfo(): void {
+    const session = this.context, round = session.round;
+    const target = session.gm?.levelInfoVisible && round?.mode === 'main' ? themeForLevel(round.levelId) : null;
+    session.hudView?.setLevelInfo(target?.item.name);
   }
 
   /** 退出对局：回收表现、关闭结算弹窗。 */
@@ -208,9 +344,13 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     this.storedPresentationInFlight = null;
     session.generation++; this.hardNotice.dispose(); this.waitingStacks.clear();
     session.toast.clear();
+    this.stopGmAutoSelection();
     this.transportLoop = null;
+    this.ending = null;
+    this.releaseResultCoins?.(); this.releaseResultCoins = null;
     this.collectionFlight?.dispose(); this.collectionFlight = null;
     this.speedBoost?.dispose(); this.speedBoost = null;
+    this.comboView?.dispose(); this.comboView = null; this.combo = null;
     this.transportTasks.clear();
     this.board?.dispose();
     this.transport?.dispose();
@@ -227,11 +367,16 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const play = session.play;
     if (!board || !play || session.destroyed || session.inputLocked) return;
     const beforeSelection = play.feedback(stackId);
-    const rejection = GameplayFeedbackText.selection(beforeSelection);
+    const isMain = session.round?.mode === 'main';
+    const rejection = GameplayFeedbackText.selection(beforeSelection, isMain && [14, 16].includes(play.currentLevel));
     if (beforeSelection.selection?.reason) {
       board.shakeStack(stackId);
+      if (beforeSelection.selection.reason === 'covered') {
+        const snapshot = play.snapshot();
+        const stack = snapshot.stacks.find(group => group.id === stackId);
+        if (stack && (!stack.mystery || stack.revealed)) board.flashCargoColor(stack.color, snapshot.board);
+      }
       if (rejection) {
-        session.hudView?.setFeedback(rejection);
         session.toast.show(rejection, 'stack-locked', stackId);
       }
       return;
@@ -239,15 +384,18 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     try {
       play.selectStack(stackId);
     } catch {
-      session.hudView?.setFeedback('数字组状态已变化，请重试');
       session.toast.show('数字组状态已变化，请重试', 'stack-locked', stackId);
       return;
     }
     const generation = session.generation;
     const read = PlayState.read(session);
     const events = read.lastEvents;
-    session.hudView?.setFeedback(GameplayFeedbackText.status(play.feedback()));
+    if (read.result === 'FAIL') this.speedBoost?.finishRound(true);
     const slots = events.filter(event => event.phase === 'SLOT' && event.stackId !== undefined && event.slotIndex !== undefined);
+    if (slots.length) this.lastSelectedStackIds = slots.map(slot => slot.stackId!);
+    const feedback = play.feedback();
+    session.hudView?.setFeedback(isMain && read.currentLevel <= 4
+      ? GameplayFeedbackText.earlySelection(feedback, slots.flatMap(slot => slot.color ? [slot.color] : [])) : GameplayFeedbackText.status(feedback));
     for (const slot of slots) { board.markMoving(slot.stackId!, true); this.waitingStacks.add(slot.stackId!); }
     this.pendingSelections += 1;
     try {
@@ -380,12 +528,11 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       return;
     }
     const toolEvents = read.lastEvents;
-    this.collectionFlight?.accept(toolEvents);
     const interaction = toolEvents.find((event) => event.phase === 'INTERACT');
     if (interaction?.cellId) await board.clearCell(interaction.cellId);
     if (generation !== session.generation || session.destroyed) return;
     const afterClear = PlayState.read(session);
-    board.applyCounts(toolEvents, afterClear); this.checkFreeFinish();
+    this.projectCounts(board, toolEvents, afterClear); this.checkFreeFinish();
     session.hudView?.setFeedback(GameplayFeedbackText.status(play.feedback()));
     if (afterClear.result !== 'PLAYING') await this.showResult(afterClear.result === 'SUCCESS');
   }
@@ -398,28 +545,59 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const read = capturedRead ?? PlayState.read(session); if (session.round) session.dailyActivity?.tool(session.round.id, tool);
     if (tool === 'compass' && read.suggestedStackId) await this.tapStack(read.suggestedStackId);
     else {
-      this.collectionFlight?.accept(read.lastEvents);
       const event = read.lastEvents.find(item => item.phase === 'INTERACT');
       if (event?.cellId) await this.board.clearCell(event.cellId);
       if (generation !== session.generation || session.destroyed || PlayState.current(session) !== this) return;
-      this.board.applyCounts(read.lastEvents, PlayState.read(session));
+      this.projectCounts(this.board, read.lastEvents, PlayState.read(session));
       session.hudView?.setFeedback(GameplayFeedbackText.status(session.play.feedback()));
       this.checkFreeFinish();
       if (read.result !== 'PLAYING') await this.showResult(read.result === 'SUCCESS');
     }
   }
 
-  public async showResult(success: boolean, preview = false): Promise<void> {
+  public showResult(success: boolean, preview = false): Promise<void> {
+    if (this.ending) return this.ending;
+    if (preview) return this.openResult(success, true);
+    const task = this.openResult(success, false).finally(() => {
+      if (!this.resultControl && this.ending === task) this.ending = null;
+    });
+    this.ending = task;
+    return task;
+  }
+
+  private async openResult(success: boolean, preview: boolean): Promise<void> {
     const session = this.context;
     const generation = session.generation;
     const read = PlayState.read(session);
+    if (!preview) this.speedBoost?.finishRound(read.result === 'FAIL');
     let reward: Settlement | null = null;
-    let collection: ReturnType<typeof readCollectionFeedback>;
+    let collection: ReturnType<typeof readReceiptItem>;
+    let coinFlight: ResultPopupNav['coinFlight'];
     // Result previews never settle a live puzzle. Only the model's terminal state can award.
     if (!preview && session.progress && session.round && read.result === (success ? 'SUCCESS' : 'FAIL')) {
       try {
         reward = PlayState.settleCurrent(session);
-        if (reward?.firstClear) collection = readCollectionFeedback(session.progress.snapshot(), read.currentLevel, true, session.round.mode === 'daily');
+        if (success) {
+          collection = readReceiptItem(session.progress.snapshot(), read.currentLevel, Boolean(reward?.firstClear), session.round.mode === 'daily', session.catalog?.presentation);
+          const wallet = session.currencyView;
+          if (wallet && reward && reward.coins > 0) {
+            this.releaseResultCoins?.();
+            const held = wallet.holdCoinsUntilArrival(reward.coins);
+            const release = () => held(true);
+            this.releaseResultCoins = release;
+            coinFlight = { target: () => wallet.coinFlightTarget(), release,
+              startSound: () => {
+                const unit = session.audioUnits.get('receipt-coin-shower');
+                if (!unit || session.generation !== generation || session.destroyed || session.settings?.snapshot().soundEnabled === false) return;
+                let stopped = false;
+                void mk.audio.play(unit, { volumeNum: 0.42, isLoop: true }).then(playing => {
+                  if (playing && stopped) mk.audio.stop(playing);
+                }).catch(cause => console.warn('Receipt coin sound failed', cause));
+                return () => { stopped = true; mk.audio.stop(unit); };
+              },
+            };
+          }
+        }
       } catch (cause) {
         session.hudView!.setFeedback('保存失败，请腾出空间后从设置重新开始');
         session.app.setError({ code: 'RUNTIME', message: String(cause) });
@@ -428,51 +606,76 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     }
     session.inputLocked = true;
     const collectedTarget = reward?.firstClear && session.round?.mode === 'main' ? themeForLevel(read.currentLevel) : null;
-    refreshThemeCollection(session, read, collectedTarget);
-    if (success && !preview) await this.collectionFlight?.drain();
-    if (generation !== session.generation || session.destroyed) return;
-    session.hudView!.setFeedback(success ? '补给完成' : preview ? '失败结算预览' : GameplayFeedbackText.status(session.play!.feedback()));
-    void this.playSound(success ? 'success' : 'fail');
+    if (success && !preview) {
+      const transport = this.transport;
+      const departCart = async (): Promise<void> => {
+        if (!transport?.hasDeliveryExit) return;
+        // Tool clears can win while ants still have cargo on the way to the cart.
+        if (this.transportTasks.size) await Promise.all([...this.transportTasks]);
+        if (generation === session.generation && !session.destroyed) await transport.finishDelivery();
+      };
+      await Promise.all([this.collectionFlight?.drain(), departCart()]);
+    }
     if (generation !== session.generation || session.destroyed) return;
     if (session.progressPopup) await session.progressPopup.forceClose();
     await this.closeResultPopups();
     if (generation !== session.generation || session.destroyed) return;
     const seed = {
       level: read.currentLevel,
-      failureMessage: preview ? '失败结算预览，不结算本局。' : GameplayFeedbackText.status(session.play!.feedback()),
+      failureMessage: preview ? '失败结算预览，不结算本局。' : session.round?.mode === 'main'
+        ? GameplayFeedbackText.retryAdvice(session.play!.feedback(), read.snapshot.slots, this.lastSelectedStackIds)
+        : GameplayFeedbackText.status(session.play!.feedback()),
       transported: read.snapshot.transported,
       hasNextLevel: session.round?.mode !== 'daily' && read.currentLevel < read.maxLevel,
-      rewardText: preview ? 'GM预览 · 不结算' : reward?.firstClear ? `${collectedTarget && !collection ? `${collectedTarget.item.name}${read.currentLevel === 1 ? '已收集，开摊后摆上' : '已放入摊位'} · ` : ''}金币 +${reward.coins}` : '免费重玩 · 首次奖励不重复发放',
+      coins: reward?.coins ?? 0,
+      preview,
       daily: session.round?.mode === 'daily',
       adAvailable: Boolean(session.round && session.clearAdUnitId && session.progress?.isAdEligible(session.round.id, 'clear')),
       firstBuild: Boolean(collectedTarget?.item.kind === 'stall'),
       collection,
     };
+    const visitStall = seed.firstBuild || Boolean(seed.collection?.milestone);
+    const focusedCollectionId = seed.level >= 2 && seed.level <= 12 ? seed.collection?.itemId : undefined;
     const parent = session.popupRoot!;
     let control: ResultControl | null = null;
     const release = (): void => { if (control !== null && this.resultControl === control) this.resultControl = null; };
+    const playResultSound = (name: ColonySoundName, volume?: number): void => {
+      if (generation === session.generation && !session.destroyed) {
+        void this.playSound(name, volume).catch(cause => console.warn('Result sound failed', cause));
+      }
+    };
     const nav = {
+      coinFlight,
+      onVictoryStamp: (): void => playResultSound('success'),
+      onFailureShown: (): void => playResultSound('fail'),
+      onCollectionSound: (phase: CollectionSoundPhase): void => {
+        const volume = phase === 'lift' ? 0.30 : phase === 'flight' ? 0.27 : 0.42;
+        playResultSound(`collection-${phase}`, volume);
+      },
       onContinue: async () => {
         release();
-        if (success && !seed.daily && (seed.firstBuild || !seed.hasNextLevel)) {
+        if (success && !seed.daily && (visitStall || !seed.hasNextLevel)) {
           await PlayState.goHome(session);
-          await ConstructionState.open(session, themeForLevel(seed.level)!.themeIndex, seed.collection?.itemId);
+          if (!session.destroyed && session.round === null) {
+            await ConstructionState.open(session, themeForLevel(seed.level)!.themeIndex, focusedCollectionId);
+          }
           return;
         }
         if (session.round?.mode === 'daily') {
           await PlayState.enterDaily(session);
           return;
         }
-        if (success) {
-          await PlayState.enterLevel(session, Math.min(seed.level + 1, read.maxLevel));
-          return;
-        }
-        await PlayState.enterLevel(session, seed.level);
+        const round = session.round;
+        const continueGm = round && session.progress && session.gm?.available && PlayState.liveDeveloperRounds.get(round) === session.progress;
+        const target = success ? Math.min(seed.level + 1, read.maxLevel) : seed.level;
+        await PlayState.enterLevel(session, target, continueGm ? { kind: 'live' } : undefined, success && !preview);
       },
       onHome: async () => {
         release();
         await PlayState.goHome(session);
-        if (success && !seed.daily && !seed.firstBuild) await ConstructionState.open(session, themeForLevel(seed.level)!.themeIndex, seed.collection?.itemId);
+        if (success && !seed.daily && !visitStall && !session.destroyed && session.round === null) {
+          await ConstructionState.open(session, themeForLevel(seed.level)!.themeIndex, focusedCollectionId);
+        }
       },
       onAd: async (): Promise<string> => {
         const round = session.round;
@@ -481,9 +684,10 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         const status = await session.ads.request('clear', () => {
           session.progress!.grantAdReward(`${round.id}:clear`, round.id, 'clear');
         });
-        return status === 'completed' ? '额外获得40金币，已保存' : status === 'pending' ? '奖励待保存，请重试领取，无需再看视频' : status === 'failed' ? '视频加载或奖励保存失败，请稍后重试' : '视频未完成，奖励与资源不变';
+        return status === 'completed' ? '额外 +40 金币' : status === 'pending' ? '奖励待保存，请重试领取，无需再看视频' : status === 'failed' ? '视频加载或奖励保存失败，请稍后重试' : '视频未完成，奖励与资源不变';
       },
       canAd: (): boolean => Boolean(session.ads?.hasPendingReward() || (session.round && session.progress?.isAdEligible(session.round.id, 'clear'))),
+      isAdPending: (): boolean => Boolean(session.ads?.hasPendingReward()),
       canNavigate: (): boolean => !session.destroyed && generation === session.generation && !session.ads?.hasPendingReward() && !session.ads?.isShowing(),
     };
     control = success
@@ -494,6 +698,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       return;
     }
     this.resultControl = control;
+    if (coinFlight) void control.whenOpened().catch(() => coinFlight.release());
     ProgressPresentation.notifyPartnerUnlock(session);
   }
 
@@ -529,7 +734,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const generation = session.generation;
     this.transportLoop = (async () => {
       while (generation === session.generation && PlayState.current(session) === this) {
-        if (this.transportTasks.size >= 20) {
+        if (!canDispatchTransport(transport.pendingPickups, this.transportTasks.size)) {
           await ColonyUtil.delay(PlayState.transportDispatchIntervalMs / 1000);
           continue;
         }
@@ -538,7 +743,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         session.hudView?.setFeedback(GameplayFeedbackText.status(play.feedback()));
         const round = read.lastDispatchRound;
         if (round.length === 0) {
-          if (this.transportTasks.size === 0) break;
+          if (this.transportTasks.size === 0 && !play.hasSettlingSlots) break;
           await ColonyUtil.delay(PlayState.transportDispatchIntervalMs / 1000);
           continue;
         }
@@ -546,8 +751,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
           .filter((event) => event.phase === 'SPAWN' && event.color)
           .map((event) => event.color!)));
         transport.recordSpawn(colors);
-        this.collectionFlight?.accept(round.flat());
-        board.applyCounts(round.flat(), read);
+        this.projectCounts(board, round.flat(), read);
         for (const events of round) this.launchWorker(session, board, transport, events, generation);
         await ColonyUtil.delay(PlayState.transportDispatchIntervalMs / 1000);
       }
@@ -556,7 +760,12 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       const settled = PlayState.read(session);
       if (settled.result === 'SUCCESS') await this.showResult(true);
       else if (settled.result === 'FAIL') await this.showResult(false);
-      else session.hudView!.setFeedback(GameplayFeedbackText.status(play.feedback()));
+      else {
+        const lastColors = settled.snapshot.slots.flatMap(slot => slot && this.lastSelectedStackIds.includes(slot.stackId) ? [slot.color] : []);
+        const feedback = play.feedback();
+        session.hudView!.setFeedback(session.round?.mode === 'main' && settled.currentLevel <= 4
+          ? GameplayFeedbackText.earlySelection(feedback, lastColors) : GameplayFeedbackText.status(feedback));
+      }
     })().finally(() => {
       if (generation === session.generation) {
         session.inputLocked = Boolean(session.progressPopup) || PlayState.read(session).result !== 'PLAYING';
@@ -575,7 +784,10 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     generation: number,
   ): void {
     const move = events.find((event) => event.phase === 'MOVE');
-    if (!move?.color || !move.cellId || move.slotIndex === undefined || !move.route) return;
+    if (!move?.color || !move.cellId || move.slotIndex === undefined || !move.route?.length) return;
+    const { stackId, slotIndex } = move;
+    const target = move.route.at(-1)!;
+    const isSpawn = events.some(event => event.phase === 'SPAWN' && event.cellId === move.cellId && event.slotIndex === slotIndex);
     const play = session.play;
     if (!play) return;
     const task = transport.animate(
@@ -583,21 +795,45 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       move.cellId,
       board.getSlotWorldPosition(move.slotIndex),
       move.route,
-      () => generation === session.generation,
-      (cellId) => board.clearCell(cellId),
+      () => generation === session.generation && !session.destroyed,
+      (cellId) => board.clearCell(cellId, true),
       (cellId) => {
         play.completeTransport(cellId);
         const read = PlayState.read(session);
-        this.collectionFlight?.accept(read.lastEvents);
-        board.applyCounts(read.lastEvents, read);
+        this.projectCounts(board, read.lastEvents, read);
+        return play.returnRouteFrom(target);
       },
+      isSpawn && stackId ? cellId => {
+        board.playDispatchPulse(slotIndex, stackId);
+        const now = Date.now();
+        const beginsStream = now - this.lastDispatchAt >= 155;
+        this.lastDispatchAt = now;
+        if (beginsStream) void this.playSound('pickup', 0.09);
+        this.speedBoost?.recordDispatch(cellId);
+      } : undefined,
     ).finally(() => this.transportTasks.delete(task));
     this.transportTasks.add(task);
   }
+  private projectCounts(board: BoardPresentation, events: readonly ObservableEvent[], read: ColonyReadModel): void {
+    if (read.result === 'FAIL') this.speedBoost?.finishRound(true);
+    const handoffs = board.applyCounts(events, read, this.collectionFlight?.releaseOrb);
+    if (handoffs.size) void this.playSound('slot-clear', 0.23);
+    const session = this.context, play = session.play, generation = session.generation;
+    this.collectionFlight?.accept(events, handoffs, (index, stackId) => {
+      if (!play || play !== session.play || generation !== session.generation || this.board !== board || session.destroyed) return;
+      const released = play.finishSlotExit(index, stackId);
+      if (!released.length) return;
+      this.projectCounts(board, released, PlayState.read(session));
+      session.hudView?.setFeedback(GameplayFeedbackText.status(play.feedback()));
+      // A shovel can finish a zero block while no transport loop owns the round.
+      if (!this.transportLoop) void this.runTransportLoop();
+    });
+  }
+
   /** 播放预加载音效。 */
-  private async playSound(name: ColonySoundName): Promise<void> {
+  private async playSound(name: ColonySoundName, volumeNum = 0.72): Promise<void> {
     if (this.context.settings?.snapshot().soundEnabled === false) return;
     const unit = this.context.audioUnits.get(name);
-    if (unit) await mk.audio.play(unit, { volumeNum: 0.72 });
+    if (unit) await mk.audio.play(unit, { volumeNum });
   }
 }

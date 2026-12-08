@@ -13,7 +13,7 @@ import { ToolControl } from '../../popups/tool/script/toolControl';
 import { ColonyToolView } from '../../popups/tool/script/toolView';
 import type { ProgressPage, ProgressRow, SpeedProgressPage } from '../../popups/progress/script/progressModel';
 import { swallowMkInterrupt } from '../../popups/resultPopupNav';
-import { ACHIEVEMENTS, COLLECTIONS, SEASON_XP_PER_TIER, WEEKEND_THRESHOLDS, TOOL_PRODUCTS } from '../application/playerProgress';
+import { ACHIEVEMENTS, COLLECTIONS, MAIN_LEVEL_COUNT, SEASON_XP_PER_TIER, WEEKEND_THRESHOLDS, TOOL_PRODUCTS } from '../application/playerProgress';
 import type { SupplyTool } from '../application/playerProgress';
 import { COLONY_BUILD_VERSION } from '../application/buildInfo';
 import { AD_BOOST_MS, FREE_BOOST_MS } from '../application/speedBoost';
@@ -26,7 +26,7 @@ import { PlayState } from './pageStates/playState';
 import { ConstructionState } from './pageStates/constructionState';
 import { SocialPresentation } from './social/socialPresentation';
 
-export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'theme-levels' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'newcomer' | 'stages' | 'collection' | 'achievements' | 'events' | 'weekend' | 'season' | 'return' | 'decorations' | 'levels' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'confirm-gm' | 'confirm-home' | 'confirm-restart' | `tool-${SupplyTool | 'slot'}` | `confirm-tool-${SupplyTool | 'slot'}`;
+export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'theme-levels' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'newcomer' | 'stages' | 'collection' | 'achievements' | 'events' | 'weekend' | 'season' | 'return' | 'decorations' | 'levels' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-home' | 'confirm-restart' | `tool-${SupplyTool | 'slot'}` | `confirm-tool-${SupplyTool | 'slot'}`;
 const row = <Action extends string>(title: string, detail: string, action: Action, button: string, enabled = true): ProgressRow & { readonly action: Action } => ({ title, detail, action, button, enabled });
 const date = (time: number): string => new Date(time + 8 * 3600000).toISOString().slice(0, 10);
 
@@ -162,6 +162,7 @@ export class ProgressPresentation {
           this.context.homeView?.refresh(this.context.progress!);
           this.context.constructionView?.refreshSocialNotice(this.context.progress!.readSocial().unread);
           this.onClosed?.();
+          PlayState.current(this.context)?.resumeArmedGmAuto();
           if (this.context.homeView?.node?.activeInHierarchy && !this.context.progressPopup) this.context.guide?.open('home');
         } catch (cause) {
           this.context.app.setError({ code: 'INVALID_OPERATION', message: String(cause) });
@@ -393,7 +394,7 @@ export class ProgressPresentation {
           summary: `每天0点赠送${FREE_BOOST_MS / 60000}分钟\n2倍、3倍共用时间，仅搬运时消耗`,
           rows: [row(`增加${durationText}加速时间`, detail, 'ad-speed', button,
             !showing && !otherPending && !clockRolledBack && (pending || available))],
-          layout: 'speed', showBack: false, speed: { durationText, remainingText } } satisfies SpeedProgressPage;
+          layout: 'speed', showBack: false, speed: { durationText, remainingText, remainingSeconds: seconds } } satisfies SpeedProgressPage;
       }
       case 'settings': {
         const inRound = Boolean(PlayState.current(this.context) && this.context.round);
@@ -406,20 +407,29 @@ export class ProgressPresentation {
       }
       case 'gm': {
         if (!this.context.gm?.available) throw new Error('GM仅在开发与Preview可用');
-        const active = this.context.gm.active;
+        const { active, isolated, levelInfoVisible, autoEnabled } = this.context.gm;
         const level = this.context.round?.levelId ?? this.context.play?.snapshot().level ?? 1;
-        rows = [row('下一关', '直接跳转，不领取通关奖励', 'gm:next', '下一关', level < 60 && this.context.round?.mode !== 'daily'),
-          row('指定关卡', '在上方输入1–60的主线关号', 'gm:level', '进入'), row('重新开始', '重开当前测试棋盘', 'gm:restart', '重开'),
-          row('返回首页', '保持当前测试档', 'gm:home', '首页'), row('金币 +1000', '仅增加测试余额', 'gm:coins', '+1000'),
-          row('钻石 +100', '仅增加测试余额', 'gm:diamonds', '+100'), row('倍速补足3分钟', '余额超过3分钟时保留', 'gm:speed', '补足'),
+        const balance = isolated ? '写入隔离档' : '写入当前用户存档';
+        rows = [row('下一关', '直接跳转，不领取通关奖励', 'gm:next', '下一关', level < MAIN_LEVEL_COUNT && this.context.round?.mode !== 'daily'),
+          row('指定关卡', '从主线关卡列表选择', 'gm:level', '选关'),
+          row('金币 +1000', balance, 'gm:coins', '+1000'),
+          row('钻石 +100', balance, 'gm:diamonds', '+100'), row('倍速补足3分钟', '余额超过3分钟时保留', 'gm:speed', '补足'),
           row('胜利弹窗', '仅预览，不结算', 'gm:success', '预览', Boolean(this.context.round)), row('失败弹窗', '仅预览，不结算', 'gm:fail', '预览', Boolean(this.context.round)),
-          row('退出测试档', '丢弃测试变化，恢复正式档并返回首页', 'gm:exit', '退出', active)];
-        return { title: 'GM', summary: active ? '内存测试档 · 正式进度不变' : '开发工具 · 执行前进入隔离测试档', rows, layout: 'gm', showBack: false };
+          row('退出测试档', '恢复正式档，测试变化不保留', 'gm:exit', '退出', active)];
+        return { title: 'GM', summary: isolated ? '' : '隔离已关闭 · GM 修改将写入正式档', rows, layout: 'gm', gm: { isolated, levelInfoVisible, autoEnabled }, showBack: false };
       }
-      case 'confirm-gm':
+      case 'gm-levels': {
+        const gm = this.context.gm;
+        if (!gm?.available) throw new Error('GM仅在开发与Preview可用');
+        const current = this.context.round?.mode === 'main' ? this.context.round.levelId : p.nextLevel();
+        return { title: '指定关卡', summary: `${gm.isolated ? '隔离档' : '正式档'} · 第 ${current} 关 · 点关号跳转`, rows: [],
+          layout: 'gm-levels', gmLevelPicker: { current, count: MAIN_LEVEL_COUNT }, showBack: true };
+      }
+      case 'confirm-gm': {
         title = '进入GM测试档？'; summary = '';
         rows = [row('将结束当前棋盘', '正式进度不变，测试变化退出后丢弃', 'gm-confirm', '进入测试'), row('继续本局', '不切换档案', 'section:gm', '取消')];
         break;
+      }
       case 'confirm-home':
         title = '确认返回首页？';
         summary = '';
@@ -543,21 +553,78 @@ export class ProgressPresentation {
       this.context.refreshProfile();
       return '资料已保存';
     }
-    if (kind === 'gm' || kind === 'gm-confirm') {
+    if (kind === 'gm-auto' && this.section === 'gm') {
+      const context = this.context, gm = context.gm, round = context.round;
+      if (!gm?.available || context.destroyed || context.navigating || this.cancelled || context.generation !== this.accountGeneration) return '';
+      gm.toggleAuto();
+      context.homeView?.setGmAutoState(gm.autoEnabled);
+      const page = PlayState.current(context);
+      if (!gm.autoEnabled) { page?.stopGmAutoSelection(); return ''; }
+      if (!page || !round || context.play?.snapshot().result !== 'PLAYING') return '';
+      await this.close();
+      if (context.destroyed || context.navigating || context.generation !== this.accountGeneration || context.round !== round
+        || context.progress !== p || context.progressPopup || !gm.autoEnabled) return '';
+      // Use normal entry to tear down the live board before switching owners. Never run automation on the wrong save.
+      if (gm.autoNeedsIsolation) {
+        if (round.mode === 'daily') await PlayState.enterDaily(context);
+        else await PlayState.enterLevel(context, round.levelId);
+      } else page.resumeArmedGmAuto();
+      return '';
+    }
+    if (kind === 'gm-level-info' && this.section === 'gm') {
+      const gm = this.context.gm;
+      if (!gm?.available || this.cancelled || this.context.generation !== this.accountGeneration) return '';
+      gm.toggleLevelInfo();
+      PlayState.current(this.context)?.refreshLevelInfo();
+      return '';
+    }
+    if (kind === 'back' && this.section === 'gm-levels') { this.section = 'gm'; return ''; }
+    if (kind === 'gm' || kind === 'gm-level' || kind === 'gm-confirm' || kind === 'gm-save') {
       const gm = this.context.gm;
       if (!gm?.available) throw new Error('GM仅在开发与Preview可用');
-      if (kind === 'gm' && !gm.active) {
-        const level = value === 'level' ? Number(action.split(':')[2]) : this.context.round?.levelId ?? this.context.play?.snapshot().level ?? 1;
-        if (!Number.isInteger(level) || level < 1 || level > 60) return '请输入1–60的关号';
-        this.pendingGm = { action: value, level }; this.section = 'confirm-gm'; return '';
+      if (this.cancelled || this.context.generation !== this.accountGeneration) return '';
+      if (this.context.ads?.hasPendingReward()) return '视频奖励待保存，请先重试领取';
+      if (kind === 'gm-save') {
+        if (this.section !== 'gm') return '';
+        if (!gm.isolated) { gm.selectSave(true); return ''; }
+        if (!gm.active) { gm.selectSave(false); return ''; }
+        // Discard only the isolated session; it must never transition into the live save in place.
+        await this.close();
+        if (this.context.destroyed || this.context.generation !== this.accountGeneration || this.context.progressPopup) return '';
+        try { await gm.exit(); gm.selectSave(false); }
+        catch (cause) { if (!this.context.destroyed) this.context.toast.show(String(cause instanceof Error ? cause.message : cause), 'gm-error'); return ''; }
+        await ProgressPresentation.open(this.context, 'gm');
+        return '';
       }
-      const request = kind === 'gm-confirm' ? this.pendingGm : { action: value, level: value === 'level' ? Number(action.split(':')[2]) : this.context.round?.levelId ?? this.context.play?.snapshot().level ?? 1 };
-      if (!request) throw new Error('没有待执行GM操作');
-      if (['coins', 'diamonds', 'speed'].includes(request.action) && gm.active) { await gm.run(request.action); return '仅测试档已更新'; }
+      let request: { action: string; level: number };
+      if (kind === 'gm-confirm') {
+        if (this.section !== 'confirm-gm' || !this.pendingGm) return '';
+        request = this.pendingGm;
+        this.pendingGm = null;
+      } else if (kind === 'gm-level') {
+        if (this.section !== 'gm-levels') return '请先打开选关列表';
+        const level = Number(value);
+        if (action !== `gm-level:${level}` || !Number.isInteger(level) || level < 1 || level > MAIN_LEVEL_COUNT) return '关卡不存在';
+        request = { action: 'level', level };
+      } else {
+        if (this.section !== 'gm' || !this.read().rows.some(row => row.enabled && row.action === action)) return '当前GM命令不可用';
+        if (value === 'level') { this.section = 'gm-levels'; return ''; }
+        const level = this.context.round?.levelId ?? this.context.play?.snapshot().level ?? 1;
+        request = { action: value, level };
+        if (gm.isolated && !gm.active) {
+          this.pendingGm = request; this.section = 'confirm-gm'; return '';
+        }
+      }
+      const isGrant = ['coins', 'diamonds', 'speed'].includes(request.action);
+      if (isGrant && (gm.active || !gm.isolated)) {
+        await gm.run(request.action);
+        return gm.active ? '隔离档已更新' : '当前用户存档已更新';
+      }
       await this.close();
-      if (!gm.active) await gm.enter();
-      await gm.run(request.action, request.level);
-      if (['coins', 'diamonds', 'speed'].includes(request.action)) await ProgressPresentation.open(this.context, 'gm');
+      if (this.context.destroyed || this.context.generation !== this.accountGeneration || this.context.progressPopup) return '';
+      try { await gm.run(request.action, request.level); }
+      catch (cause) { if (!this.context.destroyed) this.context.toast.show(String(cause instanceof Error ? cause.message : cause), 'gm-error'); return ''; }
+      if (isGrant) await ProgressPresentation.open(this.context, 'gm');
       return '';
     }
     if (kind === 'settings-link' && (value === 'feedback' || value === 'agreement' || value === 'privacy')) return this.context.openSettingsLink(value);

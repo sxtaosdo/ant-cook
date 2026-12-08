@@ -963,7 +963,11 @@
     "contentRoot": {
       "__id__": 8
     },
-    "_id": ""
+    "_id": "",
+    "lanternAmbient": {
+      "__uuid__": "f405d4d9-3235-4bc9-bda5-36c07f997813",
+      "__expectedType__": "cc.Prefab"
+    }
   },
   {
     "__type__": "cc.CompPrefabInfo",

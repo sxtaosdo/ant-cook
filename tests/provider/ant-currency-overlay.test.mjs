@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { RollingNumber } from '../ant/support/rollingNumberStub.mjs';
 
 function fixture() {
   class Vec3 { constructor(x=0,y=0,z=0) { Object.assign(this,{x,y,z}); } clone() { return new Vec3(this.x,this.y,this.z); } }
@@ -24,6 +25,7 @@ function fixture() {
       call(done) { animation.done = done; return this; }, start() { animations.push(animation); },
     }; } }
     : name === 'mk' ? { default: { StaticViewBase: class {}, uiManage: { get: () => stack } } }
+    : name.endsWith('/rollingNumber') ? { RollingNumber }
     : name.includes('progressView') ? { ColonyProgressView: Progress }
     : name.includes('speedView') ? { ColonySpeedView: Speed }
     : Object.fromEntries(['ColonyCommunityView','ColonySettingsView','ColonyConfirmView','ColonyShopView','ColonyToolView','ColonyResultSuccessView','ColonyResultFailView'].map(key => [key, Business])) });
@@ -37,16 +39,17 @@ function fixture() {
   overlay.bars = { isValid: true, active: true, scale: new Vec3(0.65, 0.65, 1), getComponent: type => type === Widget ? barsWidget : { height: 100 },
     position: new Vec3(0,548), setPosition(x,y,z) { this.position = typeof x === 'object' ? x.clone() : new Vec3(x,y,z); } };
   overlay.profileStrip = { active: true, getComponent: () => profileWidget };
-  overlay.coins = { string: '' }; overlay.diamonds = { string: '' };
+  overlay.coins = { string: '', isValid: true }; overlay.diamonds = { string: '' };
+  overlay.nicknameLabel = { node: { isValid: true, active: true } };
   overlay.diamondButton = button; overlay.plusButton = button;
-  let wallet = { coins: 40, diamonds: 30 }, clicks = 0;
+  let wallet = { coins: 40, diamonds: 30 }, clicks = 0, playing = false, cues = 0;
   const profileCoverage = [];
-  overlay.bind(owner, () => wallet, () => clicks++, covered => profileCoverage.push(covered));
+  overlay.bind(owner, () => wallet, () => clicks++, covered => profileCoverage.push(covered), () => !playing, () => cues++);
   const popup = (Type = Business, parent = owner) => Object.assign(new Type(), { node: { parent, activeInHierarchy: false } });
   return { stack, overlay, popup, Progress, Speed, Toast, owner, listeners, barsWidget, profileWidget, callbacks, animations, profileCoverage,
     finish(animation = animations.at(-1)) { if (!animation.stopped) { animation.target.setPosition(animation.end.position); animation.done(); } },
     resize(nextHeight, nextSafeTop = nextHeight) { height = nextHeight; safeTop = nextSafeTop; callbacks.get('canvas-resize').call(overlay); },
-    setWallet: value => { wallet = value; }, clicks: () => clicks };
+    setWallet: value => { wallet = value; }, setPlaying: value => { playing = value; }, clicks: () => clicks, cues: () => cues };
 }
 
 test('actual manager stack excludes Toast, GM and foreign owners, including a hidden underlying business popup', () => {
@@ -105,6 +108,47 @@ test('popup replacement holds only an existing real business stack, releases aft
   f.overlay.onDestroy(); f.stack.push(f.popup()); f.overlay.lateUpdate(); assert.equal(f.overlay.bars.active, false);
 });
 
+test('receipt wallet only withholds the in-flight coins, and a stale release cannot clear a new hold', () => {
+  const f = fixture(); f.stack.push(f.popup()); f.overlay.lateUpdate();
+  f.setWallet({ coins: 80, diamonds: 30 });
+  const old = f.overlay.holdCoinsUntilArrival(40); f.overlay.lateUpdate();
+  assert.equal(f.overlay.coins.string, '40');
+  f.setWallet({ coins: 115, diamonds: 31 }); f.overlay.lateUpdate();
+  assert.equal(f.overlay.coins.string, '75'); assert.equal(f.overlay.diamonds.string, '31');
+  const landed = f.overlay.holdCoinsUntilArrival(30);
+  old(); assert.equal(f.overlay.coins.string, '85');
+  landed(); landed(); assert.equal(f.overlay.coins.string, '115');
+});
+
+test('wallet changes cue only once even with a hidden bar, no cue on first display or profile swap', () => {
+  const f = fixture(); f.overlay.lateUpdate(); assert.equal(f.cues(),0);
+  f.setWallet({coins:41,diamonds:30}); f.overlay.lateUpdate(); assert.equal(f.overlay.bars.active,false); assert.equal(f.cues(),1);
+  f.stack.push(f.popup()); f.overlay.lateUpdate(); assert.equal(f.cues(),1);
+  f.setWallet({coins:41,diamonds:31}); f.overlay.lateUpdate(); assert.equal(f.cues(),2);
+  f.setWallet({coins:30,diamonds:29}); f.overlay.lateUpdate(); f.overlay.lateUpdate(); assert.equal(f.cues(),3);
+  const owner = {}; f.setWallet({owner,coins:999,diamonds:0}); f.overlay.lateUpdate(); assert.equal(f.cues(),3);
+  f.setWallet({owner,coins:998,diamonds:0}); f.overlay.lateUpdate(); assert.equal(f.cues(),4);
+});
+
+test('receipt release cues at landing and unrelated balance changes still cue during the hold', () => {
+  const f = fixture(); f.overlay.lateUpdate();
+  f.setWallet({coins:80,diamonds:30}); const release = f.overlay.holdCoinsUntilArrival(40);
+  f.overlay.lateUpdate(); assert.equal(f.cues(),0);
+  f.setWallet({coins:85,diamonds:30}); f.overlay.lateUpdate(); assert.equal(f.cues(),1);
+  release(); release(); f.overlay.lateUpdate(); f.overlay.lateUpdate(); assert.equal(f.cues(),2);
+});
+
+test('a sounded coin shower releases silently but does not suppress an unrelated same-frame wallet change', () => {
+  const f = fixture(); f.stack.push(f.popup()); f.overlay.lateUpdate();
+  f.setWallet({coins:80,diamonds:30}); let release = f.overlay.holdCoinsUntilArrival(40);
+  f.overlay.lateUpdate(); assert.equal(f.cues(),0); assert.equal(f.overlay.coins.string,'40');
+  release(true); f.overlay.lateUpdate(); assert.equal(f.cues(),0); assert.equal(f.overlay.coins.string,'80');
+  f.setWallet({coins:120,diamonds:30}); release = f.overlay.holdCoinsUntilArrival(40);
+  f.overlay.lateUpdate(); f.setWallet({coins:119,diamonds:31});
+  release(true); f.overlay.lateUpdate(); assert.equal(f.cues(),1);
+  assert.equal(f.overlay.coins.string,'119'); assert.equal(f.overlay.diamonds.string,'31');
+});
+
 test('quick close/reopen cancels retraction and ignores a stale hide callback', () => {
   const f = fixture(); f.stack.push(f.popup()); f.overlay.lateUpdate(); f.finish();
   const resting = f.overlay.bars.position.y;
@@ -135,30 +179,39 @@ test('page profile stays covered through retraction and stale reopen completions
   f.overlay.onDestroy(); assert.equal(f.profileCoverage.at(-1), false);
 });
 
-test('actual Home and HUD profile visibility does not lose updates or touch destroyed label nodes', () => {
+test('open play popups hide the overlay nickname but leave currency and version strip intact', () => {
+  const f = fixture();
+  f.setPlaying(true); f.stack.push(f.popup()); f.overlay.lateUpdate();
+  assert.equal(f.overlay.profileStrip.active, true); assert.equal(f.overlay.nicknameLabel.node.active, false);
+  assert.equal(f.overlay.coins.string, '40');
+  f.setPlaying(false); f.overlay.lateUpdate();
+  assert.equal(f.overlay.profileStrip.active, true); assert.equal(f.overlay.nicknameLabel.node.active, true);
+});
+
+test('the departure screen omits the profile strip while the play HUD keeps its profile updates', () => {
+  const prefab = JSON.parse(readFileSync(new URL('../../assets/Colony/ui/home.prefab', import.meta.url), 'utf8'));
+  assert.ok(!prefab.some(node => ['ProfileNickname', 'ProfileBuildVersion'].includes(node._name)));
   const decorator = () => () => {};
-  for (const [file, name] of [['homeView.ts', 'ColonyHomeView'], ['hudView.ts', 'ColonyHudView']]) {
-    const source = readFileSync(new URL(`../../assets/Colony/scripts/views/${file}`, import.meta.url), 'utf8');
-    const exports = {};
-    runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022, experimentalDecorators: true, useDefineForClassFields: false } }).outputText,
-    { exports, require: path => path === 'cc' ? { _decorator: { ccclass: decorator, property: decorator },
-      Label: class {}, Node: class {}, Button: class {}, Sprite: class {} }
-      : path === 'mk' ? { default: { StaticViewBase: class {} } } : { ColonyGmButtonView: class {} } });
-    const view = new exports[name]();
-    view.nicknameLabel = { string: '', node: { active: true, isValid: true } };
-    view.buildVersionLabel = { string: '', node: { active: true, isValid: true } };
-    view.setProfileVisible(false); view.setProfile('新昵称', '0.3.0.84');
-    assert.equal(view.nicknameLabel.node.active, false);
-    assert.equal(view.buildVersionLabel.node.active, false);
-    assert.equal(view.nicknameLabel.string, '新昵称');
-    view.setProfileVisible(true);
-    assert.equal(view.nicknameLabel.node.active, true);
-    assert.equal(view.buildVersionLabel.string, 'v0.3.0.84');
-    view.nicknameLabel.node = null; view.buildVersionLabel.node.isValid = false;
-    assert.doesNotThrow(() => view.setProfileVisible(false));
-    assert.equal(view.buildVersionLabel.node.active, true);
-  }
+  const source = readFileSync(new URL('../../assets/Colony/scripts/views/hudView.ts', import.meta.url), 'utf8');
+  const exports = {};
+  runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2022, experimentalDecorators: true, useDefineForClassFields: false } }).outputText,
+  { exports, require: path => path === 'cc' ? { _decorator: { ccclass: decorator, property: decorator },
+    Label: class {}, Node: class {}, Button: class {}, Sprite: class {} }
+    : path === 'mk' ? { default: { StaticViewBase: class {} } } : { ColonyGmButtonView: class {} } });
+  const view = new exports.ColonyHudView();
+  view.nicknameLabel = { string: '', node: { active: true, isValid: true } };
+  view.buildVersionLabel = { string: '', node: { active: true, isValid: true } };
+  view.setProfileVisible(false); view.setProfile('新昵称', '0.3.0.84');
+  assert.equal(view.nicknameLabel.node.active, false);
+  assert.equal(view.buildVersionLabel.node.active, false);
+  assert.equal(view.nicknameLabel.string, '新昵称');
+  view.setProfileVisible(true);
+  assert.equal(view.nicknameLabel.node.active, false);
+  assert.equal(view.buildVersionLabel.string, 'v0.3.0.84');
+  view.nicknameLabel.node = null; view.buildVersionLabel.node.isValid = false;
+  assert.doesNotThrow(() => view.setProfileVisible(false));
+  assert.equal(view.buildVersionLabel.node.active, true);
 });
 
 test('resize settles a closing animation and destruction cancels outstanding completions', () => {
@@ -191,11 +244,10 @@ test('actual mount attaches to the Canvas and clears instance offset before layo
   assert.equal(session.currencyView, overlay); assert.equal(bound, 1);
   assert.equal(typeof coverProfiles, 'function');
   const visible = [];
-  session.homeView = { setProfileVisible: value => visible.push(['home', value]) };
   session.hudView = { setProfileVisible: value => visible.push(['hud', value]) };
-  coverProfiles(true); assert.deepEqual(visible, [['home', false], ['hud', false]]);
-  session.homeView = { setProfileVisible: value => visible.push(['new-home', value]) };
-  coverProfiles(false); assert.deepEqual(visible.at(-2), ['new-home', true]);
+  coverProfiles(true); assert.deepEqual(visible, [['hud', false]]);
+  session.hudView = { setProfileVisible: value => visible.push(['new-hud', value]) };
+  coverProfiles(false); assert.deepEqual(visible.at(-1), ['new-hud', true]);
   session.destroyed = true; const calls = visible.length; coverProfiles(true); assert.equal(visible.length, calls);
   session.destroyed = false;
   await exports.mountCurrencyOverlay(session); assert.equal(bound, 1);

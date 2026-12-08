@@ -49,7 +49,6 @@ export function deriveBoardGeometry(board: readonly Readonly<BoardCellState>[], 
 const STACK_COLUMN_GAP = 102;
 const STACK_ROW_GAP = 104;
 
-/** 未选择的数字组按列纵向排开；列首选走后，后续数字组依次向槽位方向补位。 */
 /** Compute each queue head once per projection, including locked and offscreen items. */
 export function stackPileHeads(stacks: readonly Readonly<StackState>[]): ReadonlyMap<number, number> {
   const heads = new Map<number, number>();
@@ -57,11 +56,13 @@ export function stackPileHeads(stacks: readonly Readonly<StackState>[]): Readonl
   return heads;
 }
 
-export function stackPilePosition(stack: Readonly<StackState>, stacks: readonly Readonly<StackState>[], heads?: ReadonlyMap<number, number>, queueColumns: 3 | 4 | 5 = 5): BoardPosition {
-  const head = heads ? heads.get(stack.pile) ?? Infinity : Math.min(...stacks.filter((item) => item.pile === stack.pile && !item.selected).map((item) => item.depth));
-  const row = Math.max(0, stack.depth - head);
+export function stackPilePosition(stack: Readonly<StackState>, stacks: readonly Readonly<StackState>[], heads = stackPileHeads(stacks), queueColumns: 3 | 4 | 5 = 5): BoardPosition {
+  const columns = [...heads.keys()].sort((a, b) => a - b);
+  const index = columns.indexOf(stack.pile);
+  const row = Math.max(0, stack.depth - (heads.get(stack.pile) ?? Infinity));
   return {
-    x: -(queueColumns - 1) * STACK_COLUMN_GAP / 2 + (queueColumns === 5 ? -1 : 0) + stack.pile * STACK_COLUMN_GAP,
+    // Rank in the remaining columns is visual only; pile IDs still define the rules.
+    x: index === -1 ? 0 : (index - (columns.length - 1) / 2) * STACK_COLUMN_GAP - (columns.length === 5 && queueColumns === 5 ? 1 : 0),
     y: row === 0 ? 0 : -row * STACK_ROW_GAP,
   };
 }

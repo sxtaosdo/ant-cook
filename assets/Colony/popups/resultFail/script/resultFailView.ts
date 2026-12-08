@@ -1,6 +1,7 @@
-import { _decorator, Button, Label, Node } from 'cc';
+import { _decorator, Button, Color, Label, Node } from 'cc';
 import mk from 'mk';
 import { ResultFailModel } from './resultFailModel';
+import { MARKET_CREAM, MARKET_INK, skinMarketNode } from '../../../scripts/presentation/marketSkin';
 
 const { ccclass, property } = _decorator;
 
@@ -38,10 +39,19 @@ export class ColonyResultFailView extends mk.MVCViewBase<ResultFailModel> {
     if (!this.titleLabel || !this.detailLabel || !this.primaryButton || !this.primaryLabel || !this.homeButton) {
       throw new Error('Result Prefab is missing required editor bindings');
     }
+    const panel = this.node.getChildByName('ResultPanel');
+    skinMarketNode(panel, 'paper', 38);
+    const badge = panel?.getChildByName('ResultBadge');
+    if (badge) badge.active = false;
+    skinMarketNode(this.primaryButton.node, 'primary', 22);
+    skinMarketNode(this.homeButton.node, 'secondary', 20);
+    this.titleLabel.color = this.detailLabel.color = new Color(MARKET_INK);
+    this.primaryLabel.color = new Color(MARKET_CREAM);
     this.titleLabel.string = '补给路线受阻';
     this.detailLabel.string = this._model.failureMessage;
     this.primaryLabel.string = '免费重试';
-    this.homeButton.node.getChildByName('HomeButtonText')!.getComponent(Label)!.string = '回夜市';
+    const home = this.homeButton.node.getChildByName('HomeButtonText')!.getComponent(Label)!;
+    home.color = new Color(MARKET_INK); home.string = '回夜市';
     this.bind(this.primaryButton.node, 'primary');
     this.bind(this.homeButton.node, 'home');
   }

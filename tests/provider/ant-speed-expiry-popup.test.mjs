@@ -4,18 +4,18 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 
-function loadSource(path, require) {
+function loadSource(path, require, globals = {}) {
   const exports = {};
   const source = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
   runInNewContext(ts.transpileModule(source, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, useDefineForClassFields: false,
-  } }).outputText, { exports, require, console });
+  } }).outputText, { exports, require, console, ...globals });
   return exports;
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function fixture(remainingMs = 300) {
-  const state = { remainingMs, day: '2026-10-11', result: 'PLAYING', activeWorkers: 1, delta: 0, feedback: [], draws: [], consumed: [], controls: [], attempts: 0, guideCalls: 0 };
+function fixture(remainingMs = 300, withCombo = false) {
+  const state = { remainingMs, day: '2026-10-11', result: 'PLAYING', activeWorkers: 1, delta: 0, now: 0, feedback: [], draws: [], consumed: [], controls: [], attempts: 0, guideCalls: 0 };
   const directorEvents = new Map(), gameEvents = new Map();
   const director = { on: (key, action) => directorEvents.set(key, action), off: key => directorEvents.delete(key), getDeltaTime: () => state.delta };
   const game = { on: (key, action) => gameEvents.set(key, action), off: key => gameEvents.delete(key) };
@@ -50,22 +50,111 @@ function fixture(remainingMs = 300) {
   const actualOpen = ProgressPresentation.open.bind(ProgressPresentation);
   ProgressPresentation.open = (...args) => { state.attempts++; return actualOpen(...args); };
   const speed = loadSource('assets/Colony/scripts/application/speedBoost.ts', () => ({}));
+  const dispatch = loadSource('assets/Colony/scripts/application/dispatchCombo.ts', () => ({}));
+  const combo = withCombo ? new dispatch.DispatchComboManager() : undefined;
   const { SpeedBoostPresentation } = loadSource('assets/Colony/scripts/presentation/speedBoostPresentation.ts', module => {
     if (module === 'cc') return { director, Director: { EVENT_BEFORE_UPDATE: 'update' }, game, Game: { EVENT_HIDE: 'hide', EVENT_SHOW: 'show' } };
     if (module.endsWith('/speedBoost')) return speed;
+    if (module.endsWith('/dispatchCombo')) return dispatch;
     return { ProgressPresentation };
-  });
+  }, { performance: { now: () => state.now } });
+  const cues = [];
   const presentation = new SpeedBoostPresentation(context, {
     get evidence() { return { activeWorkers: state.activeWorkers }; },
     setSpeedMultiplier: multiplier => { state.multiplier = multiplier; },
-  });
-  return { state, context, presentation, ProgressPresentation,
-    frame(ms = 0) { state.delta = ms / 1000; directorEvents.get('update')?.(); },
+  }, combo, (status, rate, delta) => { state.order = status; state.shownRate = rate; state.visualDelta = delta; }, () => cues.push(state.multiplier));
+  return { state, context, presentation, ProgressPresentation, combo, cues,
+    dispatch(from, to) { for (let i = from; i <= to; ++i) presentation.recordDispatch(`cell-${i}`); },
+    frame(ms = 0, dt = ms) { state.now += ms; state.delta = dt / 1000; directorEvents.get('update')?.(); },
     hide() { gameEvents.get('hide')(); }, show() { gameEvents.get('show')(); },
     holdGuide() { state.guideWait = new Promise(resolve => { state.finishGuide = () => { state.guideWait = null; resolve(); }; }); },
     holdOpen() { state.openWait = new Promise(resolve => { state.finishOpen = () => { state.openWait = null; resolve(); }; }); },
   };
 }
+
+test('idle breaks the streak at 2.5s and expires rush at 8s without changing the legacy button or budget', () => {
+  const f = fixture(180000, true);
+  f.dispatch(1, 100);
+  assert.equal(f.state.multiplier, 1.5); assert.equal(f.state.order.remainingMs, 8000);
+  assert.deepEqual(f.state.draws.at(-1), [1, 180000, 'manual']);
+  f.state.activeWorkers = 0; f.frame(2499); assert.equal(f.state.order.count, 100);
+  f.frame(1); assert.equal(f.state.order.count, 0); assert.equal(f.state.order.remainingMs, 5500);
+  f.frame(5499, 16.67); assert.equal(f.state.multiplier, 1.5, 'combo uses actual time even when engine delta is capped');
+  f.frame(1); assert.equal(f.state.multiplier, 1); assert.equal(f.state.order.remainingMs, 0);
+  assert.equal(f.state.remainingMs, 180000); assert.deepEqual(f.state.consumed, []); assert.equal(f.state.attempts, 0);
+});
+
+test('a dispatch after a long frame gap starts again at one and cannot keep an expired acceleration', () => {
+  const f = fixture(180000, true);
+  f.dispatch(1, 100);
+  f.state.now += 9000;
+  f.dispatch(101, 101); f.frame();
+  assert.equal(f.state.order.count, 1);
+  assert.equal(f.state.multiplier, 1);
+});
+
+test('leaving the foreground clears combo state and dispatches while hidden do not start a new streak', () => {
+  const f = fixture(180000, true);
+  f.dispatch(1, 100); f.hide(); f.dispatch(101, 200);
+  assert.equal(f.state.order.count, 0); assert.equal(f.state.multiplier, 1);
+  f.show(); f.frame(5000); f.dispatch(201, 201); f.frame();
+  assert.equal(f.state.order.count, 1); assert.equal(f.state.remainingMs, 180000);
+});
+
+test('the next hundred refreshes the visible rush at once and real failure clears count and rate', () => {
+  const f = fixture(180000, true);
+  f.dispatch(1, 100);
+  for (let i = 101; i < 200; i++) { f.frame(70); f.dispatch(i, i); }
+  assert.equal(f.state.order.remainingMs, 1070);
+  assert.deepEqual(f.state.draws.at(-1), [1, 180000, 'manual']);
+  f.dispatch(200, 200);
+  assert.equal(f.state.order.count, 200);
+  assert.equal(f.state.order.remainingMs, 8000);
+  assert.deepEqual(f.state.draws.at(-1), [1, 180000, 'manual']);
+  f.state.result = 'FAIL'; f.presentation.finishRound(true);
+  assert.equal(f.state.order.count, 0); assert.equal(f.state.multiplier, 1);
+  assert.deepEqual(f.state.draws.at(-1), [1, 180000, 'manual']);
+});
+
+test('manual and free-finish speeds take over without combining, and used rush never resumes', () => {
+  const manual = fixture(180000, true);
+  manual.dispatch(1, 100); manual.frame(); manual.state.cycle();
+  assert.equal(manual.state.multiplier, 2); assert.equal(manual.state.order.remainingMs, 0);
+  manual.state.cycle(); assert.equal(manual.state.multiplier, 3);
+  manual.state.cycle(); assert.equal(manual.state.multiplier, 1);
+  assert.equal(manual.state.remainingMs, 180000);
+  const finish = fixture(180000, true);
+  finish.dispatch(1, 99); finish.presentation.startFreeFinish(); finish.dispatch(100, 101); finish.frame(100);
+  assert.equal(finish.state.multiplier, 3); assert.equal(finish.state.order.count, 101); assert.equal(finish.state.order.remainingMs, 0);
+  assert.equal(finish.state.remainingMs, 180000);
+});
+
+test('one shared cue plays for actual accelerations, not failed taps, masked milestones or resumed frames', () => {
+  const f = fixture(180000, true);
+  f.dispatch(1, 100); f.frame(100); f.dispatch(101, 200);
+  assert.deepEqual(f.cues, [1.5, 1.5], 'refreshing earned rush also cues once');
+  f.state.cycle(); f.dispatch(201, 300); f.state.cycle();
+  assert.deepEqual(f.cues, [1.5, 1.5, 2, 3]);
+  f.hide(); f.show(); f.frame(); f.presentation.startFreeFinish(); f.presentation.startFreeFinish(); f.state.cycle();
+  assert.deepEqual(f.cues, [1.5, 1.5, 2, 3], 'already at 3×, including after foreground resume');
+  const empty = fixture(0, true); empty.state.cycle(); empty.frame(); assert.deepEqual(empty.cues, []);
+  empty.presentation.startFreeFinish(); assert.deepEqual(empty.cues, [3]);
+});
+
+test('screen follows the effective rate only while the round is visible and unfinished', () => {
+  const f = fixture(180000, true);
+  f.dispatch(1, 100); assert.equal(f.state.shownRate, 1.5);
+  f.state.cycle(); assert.equal(f.state.shownRate, 2); assert.equal(f.state.order.remainingMs, 0);
+  f.state.cycle(); assert.equal(f.state.shownRate, 3);
+  f.state.activeWorkers = 0; f.frame(25); assert.equal(f.state.visualDelta, 25); assert.deepEqual(f.state.consumed, []);
+  f.hide(); assert.equal(f.state.shownRate, 1); assert.equal(f.state.multiplier, 3);
+  f.show(); f.frame(); assert.equal(f.state.shownRate, 3);
+  f.presentation.stopForNavigation(); assert.equal(f.state.shownRate, 1);
+  f.presentation.startFreeFinish(); assert.equal(f.state.shownRate, 3);
+  f.state.result = 'SUCCESS'; f.presentation.finishRound();
+  assert.equal(f.state.shownRate, 1); assert.equal(f.state.multiplier, 3);
+  f.frame(); assert.equal(f.state.shownRate, 1, 'updates behind the result must not relight scenery');
+});
 
 test('natural manual depletion returns to 1x and opens once without a second speed-button tap', async () => {
   const f = fixture(); f.state.cycle(); f.frame(300); await flush();

@@ -26,8 +26,10 @@ export interface ProgressPage {
   readonly title: string;
   readonly summary: string;
   readonly rows: readonly ProgressRow[];
-  readonly layout?: 'confirm' | 'collection' | 'leaderboard' | 'social' | 'settings' | 'shop' | 'speed' | 'gm';
-  readonly speed?: { readonly durationText: string; readonly remainingText: string };
+  readonly layout?: 'confirm' | 'collection' | 'leaderboard' | 'social' | 'settings' | 'shop' | 'speed' | 'gm' | 'gm-levels';
+  readonly speed?: { readonly durationText: string; readonly remainingText: string; readonly remainingSeconds: number };
+  readonly gm?: { readonly isolated: boolean; readonly levelInfoVisible: boolean; readonly autoEnabled: boolean };
+  readonly gmLevelPicker?: { readonly current: number; readonly count: number };
   readonly settings?: { readonly soundEnabled: boolean; readonly musicEnabled: boolean; readonly inRound: boolean; readonly version: string; readonly userId: string; readonly gmAvailable: boolean;
     readonly account?: ProductAccountProjection;
     readonly profile?: PlayerProfileSnapshot & { readonly avatarColor: string; readonly avatarColors: readonly string[] } };

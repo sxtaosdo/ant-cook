@@ -1,11 +1,82 @@
-import { Color, Graphics, Label, Node, ScrollView, Sprite, tween, Tween, UIOpacity, UITransform, Vec2, Vec3 } from 'cc';
+import { Color, Graphics, isValid, Label, Mask, Node, ScrollView, Sprite, tween, Tween, UIOpacity, UITransform, Vec2, Vec3 } from 'cc';
 import mk from 'mk';
+import { RollingNumber } from '../presentation/rollingNumber';
+import { DEFAULT_RAIL_LOOK, type RailLook, type ThemeId } from '../application/levelPresentationConfig';
 
 const THEMES = ['tropical-fruit', 'tropical-vegetable', 'orchard-fruit', 'root-vegetable', 'leafy-vegetable'] as const;
 const VIEWPORT_WIDTH = 340;
 const ITEM_HEIGHT = 45;
 const ITEM_GAP = 20;
 const VISIBLE_BUFFER = 64 + ITEM_GAP;
+const CURRENT_WIDTH = 218, SMALL_WIDTH = 64;
+const STAMP_SECS = 0.12, SHIFT_SECS = 0.24;
+
+/** Fixed HUD notation, independent of the application's language. */
+export function levelRailCaption(level: number | null, percent?: number): string {
+  if (level === null) return percent === undefined ? '' : `${percent}%`;
+  return percent === undefined ? `LV ${level}` : `LV ${level} · ${percent}%`;
+}
+
+function gapAfter(level: number, themeGap: number): number { return level > 0 && level < 60 && level % 12 === 0 ? themeGap : ITEM_GAP; }
+
+export function railHandoffPose(progress: number, gap = ITEM_GAP) {
+  const t = Math.max(0, Math.min(1, progress));
+  const width = CURRENT_WIDTH + (SMALL_WIDTH - CURRENT_WIDTH) * t;
+  const nextWidth = SMALL_WIDTH + (CURRENT_WIDTH - SMALL_WIDTH) * t;
+  const start = -VIEWPORT_WIDTH / 2;
+  const oldLeft = start - (SMALL_WIDTH + gap) * t;
+  return { oldLeft, width, nextLeft: oldLeft + width + gap, nextWidth };
+}
+
+/** Inert rail art only: no reward, hitbox, progress animation or ScrollView is copied. */
+function createHandoff(parent: Node, from: number, clipped: boolean, themeGap: number) {
+  const node = new Node('LevelRailHandoff'); node.layer = parent.layer; node.parent = parent;
+  node.addComponent(UITransform).setContentSize(VIEWPORT_WIDTH, 80);
+  if (clipped) node.addComponent(Mask).type = Mask.Type.GRAPHICS_RECT;
+  const surface = new Node('HandoffCards'); surface.layer = node.layer; surface.parent = node;
+  surface.setPosition(0, 5, 0);
+  const art = surface.addComponent(Graphics);
+  const labels = Array.from({ length: Math.min(3, 61 - from) }, (_, i) => {
+    const child = new Node(`HandoffLevel${from + i}`); child.layer = node.layer; child.parent = surface;
+    child.addComponent(UITransform);
+    const label = child.addComponent(Label);
+    label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;
+    label.lineHeight = 21;
+    label.overflow = Label.Overflow.SHRINK;
+    return label;
+  });
+  const draw = (progress: number, stamp: number): void => {
+    const { oldLeft, width, nextLeft, nextWidth } = railHandoffPose(progress, gapAfter(from, themeGap));
+    art.clear();
+    const card = (i: number, x: number, w: number, status: string, bar: 'full' | 'empty' | null): void => {
+      const large = w > 112;
+      art.fillColor = new Color(large ? '#FFF9E9DB' : '#FFFDF3B8');
+      art.roundRect(x, -ITEM_HEIGHT / 2, w, ITEM_HEIGHT, 16); art.fill();
+      if (bar) {
+        art.fillColor = new Color(bar === 'full' ? '#FF9A4D' : '#EADFCC');
+        art.roundRect(x + 9, -7, w - 18, 14, 7); art.fill();
+      }
+      const label = labels[i]!;
+      label.node.setPosition(x + w / 2, 0, 0);
+      label.node.getComponent(UITransform)!.setContentSize(w, ITEM_HEIGHT);
+      label.color = new Color(large ? '#543B2F' : '#633E31'); label.fontSize = large ? 15 : 19;
+      label.string = status;
+    };
+    card(0, oldLeft, width, width > 132 ? levelRailCaption(from, 100) : `✓ ${levelRailCaption(from)}`, width > 132 ? 'full' : null);
+    card(1, nextLeft, nextWidth, levelRailCaption(from + 1, nextWidth > 132 ? 0 : undefined), nextWidth > 132 ? 'empty' : null);
+    if (labels[2]) card(2, nextLeft + nextWidth + gapAfter(from + 1, themeGap), SMALL_WIDTH, levelRailCaption(from + 2), null);
+    if (stamp > 0 && progress < 0.30) {
+      const r = 6 + 5 * Math.min(1, stamp * 3);
+      const x = oldLeft + width - 24;
+      const alpha = Math.round(250 * (1 - progress / 0.30));
+      art.fillColor = new Color(44, 106, 79, alpha); art.circle(x, 0, r); art.fill();
+      art.strokeColor = new Color(255, 245, 217, alpha); art.lineWidth = 2;
+      art.lineCap = Graphics.LineCap.ROUND; art.lineJoin = Graphics.LineJoin.ROUND;
+      art.moveTo(x - r * .48, 0); art.lineTo(x - r * .13, -r * .33); art.lineTo(x + r * .47, r * .39); art.stroke();
+    }
+  };
+  return { node, draw };
+}
 
 /** Theme strips are visible only while touching the track. */
 export class LevelRailView {
@@ -13,8 +84,10 @@ export class LevelRailView {
   private readonly content: Node;
   private readonly levels: Node;
   private readonly scroll: ScrollView;
-  private readonly backgrounds = new Map<string, { node: Node; opacity: UIOpacity }>();
+  private readonly backgrounds = new Map<string, { node: Node; opacity: UIOpacity; source: Sprite['spriteFrame']; used: boolean }>();
+  private look: Readonly<RailLook> = DEFAULT_RAIL_LOOK;
   private railInitial = 1;
+  private displayLevel: number | null = null;
   private readonly fillState = { ratio: 0 };
   private targetRatio = 0;
   private finishProgress: (() => void) | null = null;
@@ -27,6 +100,7 @@ export class LevelRailView {
   private touching = false;
   private returning = false;
   private disposed = false;
+  private stopAdvance?: () => void;
   // Keep the logical track complete while sharing a bounded set of visible cards.
   private readonly items: Array<{ index: number; left: number; width: number; current: boolean; node: Node | null }> = [];
   private readonly cardPool = new mk.ObjectPool.Sync<Node>({
@@ -59,7 +133,7 @@ export class LevelRailView {
     this.viewport.on('scrolling', this.onRailScrolling, this);
     this.viewport.on('scroll-ended', this.onRailScrollEnded, this);
     this.viewport.getComponent(UITransform)!.setContentSize(VIEWPORT_WIDTH, 80);
-    this.viewport.on(Node.EventType.TOUCH_START, () => this.setBackground(true), this);
+    this.viewport.on(Node.EventType.TOUCH_START, () => { if (!this.stopAdvance) this.setBackground(true); }, this);
     this.viewport.on(Node.EventType.TOUCH_END, () => this.setBackground(false), this);
     this.viewport.on(Node.EventType.TOUCH_CANCEL, () => this.setBackground(false), this);
     for (const theme of THEMES) {
@@ -68,19 +142,28 @@ export class LevelRailView {
       if (!background?.getComponent(Sprite) || !opacity) throw new Error(`LevelRail Prefab is missing ${theme}`);
       opacity.opacity = 0;
       background.active = false;
-      this.backgrounds.set(theme, { node: background, opacity });
+      this.backgrounds.set(theme, { node: background, opacity, source: background.getComponent(Sprite)!.spriteFrame, used: false });
     }
   }
 
-  public render(level: number, _itemName: string, themeId: string, initial: number, remaining: number, single = false): void {
+  public render(level: number, _itemName: string, themeId: string, initial: number, remaining: number, single = false, look?: Partial<RailLook>, artwork?: Partial<Record<ThemeId, ThemeId>>): void {
+    this.stopAdvance?.();
     this.cancelReturn();
     this.scroll.stopAutoScroll();
     this.touching = this.returning = false;
+    this.look = { ...DEFAULT_RAIL_LOOK, ...look };
+    this.scroll.inertia = !single;
+    for (const [id, entry] of this.backgrounds) {
+      entry.used = !single || id === themeId;
+      const source = artwork?.[id as ThemeId] ?? id;
+      entry.node.getComponent(Sprite)!.spriteFrame = this.backgrounds.get(source)?.source ?? entry.source;
+    }
     const background = this.backgrounds.get(themeId);
     if (!background) throw new Error(`Unknown rail theme ${themeId}`);
     this.stopProgress();
     this.clearCards();
     this.railInitial = Math.max(1, initial);
+    this.displayLevel = single ? null : level;
     this.railFill = null;
     this.railProgress = null;
     let cursor = 0;
@@ -88,7 +171,7 @@ export class LevelRailView {
     this.setBackground(false);
     for (let index = 1; index <= (single ? 1 : 60); index += 1) {
       const active = single || index === level;
-      const width = active ? (single ? 328 : 218) : 64;
+      const width = active ? (single ? 328 : CURRENT_WIDTH) : SMALL_WIDTH;
       if (active) this.currentOffset = cursor;
       const record = { index, left: cursor, width, current: active, node: null as Node | null };
       this.items.push(record);
@@ -112,13 +195,14 @@ export class LevelRailView {
         const anchor = new Node('ProgressEndpoint'); anchor.layer = item!.layer; anchor.parent = progress;
         anchor.addComponent(UITransform).setContentSize(1, 1); this.progressAnchor = anchor;
       }
-      cursor += width + ITEM_GAP;
+      cursor += width;
       if (single || index % 12 === 0) {
         const strip = this.backgrounds.get(single ? themeId : THEMES[index / 12 - 1]!)!.node;
         strip.getComponent(UITransform)!.setContentSize(cursor - segmentStart, 80);
         strip.setPosition((segmentStart + cursor) / 2, 0, 0);
+        cursor += single ? ITEM_GAP : gapAfter(index, this.look.themeGap);
         segmentStart = cursor;
-      }
+      } else cursor += ITEM_GAP;
     }
     const contentWidth = Math.max(cursor, this.currentOffset + VIEWPORT_WIDTH);
     this.content.getComponent(UITransform)!.setContentSize(contentWidth, 80);
@@ -127,6 +211,7 @@ export class LevelRailView {
     this.stopProgress();
     this.targetRatio = this.fillState.ratio = Math.max(0, Math.min(1, (this.railInitial - remaining) / this.railInitial));
     this.drawProgress();
+    this.drawPercent(true);
     this.refreshVisibleCards();
     const offset = this.currentOffset;
     if (this.centerTimer) clearTimeout(this.centerTimer);
@@ -145,6 +230,7 @@ export class LevelRailView {
     if (ratio === this.targetRatio) return;
     this.stopProgress();
     this.targetRatio = ratio;
+    this.drawPercent();
     this.progressWait = new Promise(resolve => { this.finishProgress = resolve; });
     tween(this.fillState).to(0.3, { ratio }, { easing: 'quadOut', onUpdate: () => this.drawProgress() })
       .call(() => { this.finishProgress?.(); this.finishProgress = null; }).start();
@@ -154,9 +240,42 @@ export class LevelRailView {
     return this.progressAnchor?.worldPosition ?? null;
   }
   public get target(): Node | null { return this.progressAnchor; }
-  public setBackground(visible: boolean): void { for (const { node, opacity } of this.backgrounds.values()) { opacity.opacity = visible ? 255 : 0; node.active = visible; } }
+  public setBackground(visible: boolean): void { for (const { node, opacity, used } of this.backgrounds.values()) { opacity.opacity = visible && used ? 255 : 0; node.active = visible && used; } }
 
   public waitForProgress(): Promise<void> { return this.progressWait; }
+
+  public holdCompletedCard(parent: Node, level: number): void {
+    if (this.disposed || this.displayLevel !== level || this.targetRatio < 1 || level >= 60) return;
+    const cue = createHandoff(parent, level, true, this.look.themeGap);
+    cue.node.setWorldPosition(this.viewport.worldPosition);
+    cue.node.setWorldScale(this.viewport.worldScale);
+    cue.node.setWorldRotation(this.viewport.worldRotation);
+    cue.draw(0, 0);
+  }
+
+  public playAdvance(from: number): void {
+    if (this.disposed || this.displayLevel !== from + 1 || this.targetRatio !== 0) return;
+    this.stopAdvance?.();
+    const cue = createHandoff(this.viewport, from, false, this.look.themeGap);
+    const time = { stamp: 0, slide: 0 };
+    const scrollEnabled = this.scroll.enabled;
+    this.cancelReturn();
+    this.scroll.stopAutoScroll();
+    this.scroll.enabled = false;
+    this.levels.active = false;
+    this.stopAdvance = () => {
+      this.stopAdvance = undefined;
+      Tween.stopAllByTarget(time);
+      if (cue.node.isValid) { cue.node.active = false; cue.node.destroy(); }
+      if (this.levels.isValid) this.levels.active = true;
+      if (this.scroll.isValid) this.scroll.enabled = scrollEnabled;
+    };
+    const draw = (): void => { if (cue.node.isValid) cue.draw(time.slide, time.stamp); };
+    draw();
+    tween(time).to(STAMP_SECS, { stamp: 1 }, { onUpdate: draw })
+      .to(SHIFT_SECS, { slide: 1 }, { easing: 'quadInOut', onUpdate: draw })
+      .call(() => this.stopAdvance?.()).start();
+  }
 
   private stopProgress(): void {
     Tween.stopAllByTarget(this.fillState);
@@ -177,7 +296,12 @@ export class LevelRailView {
       this.railFill.roundRect(-100, -7, 200 * ratio, 14, 7);
       this.railFill.fill();
     }
-    this.railProgress.string = `${Math.round(ratio * 100)}%`;
+  }
+
+  private drawPercent(snap = false): void {
+    if (this.railProgress) RollingNumber.write(this.railProgress, Math.round(this.targetRatio * 100), {
+      format: n => levelRailCaption(this.displayLevel, n), duration: 0.14, snap,
+    });
   }
 
   public get totalCount(): number { return this.railInitial; }
@@ -189,6 +313,7 @@ export class LevelRailView {
   }
 
   private onRailTouchStart(): void {
+    if (this.stopAdvance) return;
     this.touching = true;
     this.cancelReturn();
     this.scroll.stopAutoScroll();
@@ -196,6 +321,7 @@ export class LevelRailView {
   }
 
   private onRailTouchEnd(): void {
+    if (this.stopAdvance) return;
     this.touching = false;
     this.scheduleReturn();
   }
@@ -213,13 +339,15 @@ export class LevelRailView {
 
   private scheduleReturn(): void {
     this.cancelReturn();
-    if (this.disposed || this.touching || Math.abs(this.scroll.getScrollOffset().x - this.currentOffset) < 0.5) return;
+    // Creator reports content displacement (negative x), but scrollToOffset takes a positive x.
+    if (this.disposed || this.touching || this.scroll.isAutoScrolling()
+      || Math.abs(this.scroll.getScrollOffset().x + this.currentOffset) < 0.5) return;
     this.centerTimer = setTimeout(() => {
       this.centerTimer = null;
-      if (this.disposed || !this.scroll.isValid) return;
+      if (this.disposed || this.touching || !this.scroll.isValid || this.scroll.isAutoScrolling()) return;
       this.returning = true;
-      this.scroll.scrollToOffset(new Vec2(this.currentOffset, 0), 0.3);
-    }, 1000);
+      this.scroll.scrollToOffset(new Vec2(this.currentOffset, 0), this.look.returnDurationMs / 1000, true);
+    }, this.look.returnDelayMs);
   }
 
   private createCard(item: { index: number; left: number; width: number; current: boolean; node: Node | null }): Node {
@@ -241,7 +369,7 @@ export class LevelRailView {
       const label = title.addComponent(Label);
       label.fontSize = item.current ? 21 : 19; label.lineHeight = 27; label.color = new Color('#633E31');
     }
-    node.getComponentInChildren(Label)!.string = item.current ? '' : `Lv ${item.index}`;
+    node.getComponentInChildren(Label)!.string = item.current ? '' : levelRailCaption(item.index);
     item.node = node;
     return node;
   }
@@ -270,14 +398,17 @@ export class LevelRailView {
   }
 
   public dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
+    this.stopAdvance?.();
     this.stopProgress();
     this.cancelReturn();
     if (this.scroll.isValid) this.scroll.stopAutoScroll();
     this.returning = false;
     if (this.viewport.isValid) this.viewport.targetOff(this);
     this.cardPool?.destroy();
-    this.node.destroy();
+    // HUD teardown may already have scheduled this child for destruction.
+    if (isValid(this.node, true)) this.node.destroy();
   }
 
 }

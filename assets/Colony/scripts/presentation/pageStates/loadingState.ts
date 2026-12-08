@@ -1,7 +1,7 @@
 import type { IState } from 'db://shidai3/index';
 import mk from 'mk';
 import { ColonyToastView } from '../../../popups/toast/script/toastView';
-import { assetManager, JsonAsset, SpriteFrame } from 'cc';
+import { type Asset, assetManager, JsonAsset, Prefab, SpriteFrame } from 'cc';
 import { PREVIEW } from 'cc/env';
 import { readLevelDifficulty } from '../../application/levelDifficulty';
 import GlobalConfig from 'GlobalConfig';
@@ -23,6 +23,7 @@ import type { ColonySoundName } from '../colonyViews';
 import { HomeState } from './homeState';
 import { mountPage } from '../pageNodes';
 import { mountCurrencyOverlay } from '../currencyOverlay';
+import { DELIVERY_KINDS } from '../../application/levelPresentationConfig';
 
 /** 启动页：加载音频、关卡目录与结算弹窗注册，完成后进入 Home。 */
 export class LoadingState implements IState<ColonySceneBootstrap> {
@@ -95,6 +96,8 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
       this.preloadAudio(session),
       this.loadLevelCatalog(session),
       this.loadCollectionFrames(session),
+      this.preloadHardLevelNotice(session),
+      this.preloadDelivery(session),
       mk.uiManage.regis(ColonyResultSuccessView, 'popups/resultSuccess/prefab/resultSuccess', session.popupRoot!, colonyLoad),
       mk.uiManage.regis(ColonyResultFailView, 'popups/resultFail/prefab/resultFail', session.popupRoot!, colonyLoad),
       mk.uiManage.regis(ColonyProgressView, 'popups/progress/progress', session.popupRoot!, colonyLoad),
@@ -108,9 +111,9 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
     ]);
   }
 
-  /** 预加载 click/success/fail 音效。 */
+  /** 预加载对局音效。 */
   private async preloadAudio(session: ColonySceneBootstrap): Promise<void> {
-    const names: ColonySoundName[] = ['click', 'success', 'fail'];
+    const names: ColonySoundName[] = ['click', 'success', 'fail', 'pickup', 'speed-start', 'slot-clear', 'collection-catch', 'collection-lift', 'collection-flight', 'wallet-change', 'receipt-coin-shower'];
     await Promise.all(names.map(async (name) => {
       const unit = await mk.audio.add(
         `audio/${name}`,
@@ -119,6 +122,25 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
       );
       if (unit) session.audioUnits.set(name, unit);
     }));
+  }
+  private async preloadHardLevelNotice(session: ColonySceneBootstrap): Promise<void> {
+    try {
+      const prefab = await mk.asset.get('db://assets/Colony/ui/hardLevelNotice.prefab', Prefab, session.node);
+      if (!session.destroyed) session.hardLevelNoticePrefab = prefab ?? null;
+    } catch (cause) { console.warn('Hard-level intro unavailable; keeping the HUD badge', cause); }
+  }
+  private async preloadDelivery(session: ColonySceneBootstrap): Promise<void> {
+    async function optional<T extends Asset>(path: string, type: new () => T): Promise<T | null> {
+      try { return await mk.asset.get(`db://assets/Colony/${path}`, type, session.node) ?? null; }
+      catch (cause) { console.warn(`Optional transport art unavailable: ${path}`, cause); return null; }
+    }
+    const [stations, headings] = await Promise.all([
+      Promise.all(DELIVERY_KINDS.map(async kind => [kind, await optional(`ui/delivery/delivery-${kind}.prefab`, Prefab)] as const)),
+      Promise.all(Array.from({ length: 8 }, (_, i) => optional(`art/toy-market/transport/ants/heading-${i}.png`, SpriteFrame))),
+    ]);
+    if (session.destroyed) return;
+    for (const [kind, prefab] of stations) if (prefab) session.deliveryStations.set(kind, prefab);
+    if (headings.every(frame => frame !== null)) session.antTransportHeadings = headings;
   }
   private async loadCollectionFrames(session: ColonySceneBootstrap): Promise<void> {
     const orb = await mk.asset.get('db://assets/Colony/art/toy-market/ui/r07/energy-orb.png', SpriteFrame, session.node);

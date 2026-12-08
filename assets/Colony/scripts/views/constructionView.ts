@@ -1,99 +1,321 @@
-import { _decorator, Button, Color, Label, Node, Sprite, SpriteFrame, UITransform, view } from 'cc';
+import { _decorator, Button, Color, Graphics, Label, Node, Sprite, SpriteFrame, sys, UITransform, view, Widget } from 'cc';
 import mk from 'mk';
+import { THEME_BASKETS, themeForLevel } from '../application/operationalLevels';
 import type { ConstructionItem, ConstructionModel } from '../presentation/constructionPresentation';
+import { MARKET_CREAM, MARKET_INK, skinMarketNode } from '../presentation/marketSkin';
+import { RollingNumber } from '../presentation/rollingNumber';
 
 const { ccclass } = _decorator;
+const SCENERY = 'assets/Colony/art/toy-market/themes';
+const HARBOR = `${SCENERY}/tropical-fruit/collection/harbor-street.jpg`;
+const MUTED = '#765648';
+const INACTIVE = '#9C8570';
+const HEADER_ACTION_X = 303;
+const NAV_BUTTON_SIZE = 84;
+const NAV_BUTTON_RADIUS = 27;
+type NavigationGlyph = 'left' | 'right' | 'visit' | 'home';
+type Glyph = NavigationGlyph | 'play' | 'check';
 
 @ccclass('ColonyConstructionView')
-/** 展示主题收集成果；关卡和长期进度由页面状态持有。 */
+/** Theme scenery and the collection rack are page art; progress and actions stay with ConstructionState. */
 export class ColonyConstructionView extends mk.StaticViewBase {
   private onAction: ((action: string) => void) | null = null;
   private revision = 0;
+  private model: ConstructionModel | null = null;
+  private themeIndex: number | undefined;
+  private backgroundPath?: string;
+  private readonly assets = new Map<string, Promise<SpriteFrame | null>>();
   private readonly boundNodes = new Set<Node>();
 
   public bind(onAction: (action: string) => void): void { this.onAction = onAction; }
   public setVisible(visible: boolean): void { this.node.active = visible; if (!visible) this.revision += 1; }
   public refreshSocialNotice(unread: number): void { this.child('Header').getChildByName('Social')!.getChildByName('Notice')!.active = unread > 0; }
+  protected onLoad(): void { view.on('canvas-resize', this.resize, this); }
+  private readonly resize = (): void => { if (this.model && this.node.activeInHierarchy) this.render(this.model); };
 
   public render(model: ConstructionModel): void {
+    this.model = model;
     const revision = ++this.revision;
-    const height = view.getVisibleSize().height;
-    this.node.getComponent(UITransform)!.setContentSize(750, height);
-    const top = height / 2;
-    this.child('Header').setPosition(0, top - 100, 0);
-    this.child('Street').setPosition(0, top - (model.themeIndex === 0 ? 600 : 440), 0);
-    this.child('Selection').setPosition(0, -top + 330, 0);
-    this.child('Navigation').setPosition(0, -top + 70, 0);
+    const newTheme = this.themeIndex !== model.themeIndex;
+    this.themeIndex = model.themeIndex;
+    const theme = THEME_BASKETS[model.themeIndex]!;
+    const { width, height } = view.getVisibleSize();
+    const safe = sys.getSafeAreaRect(false), origin = view.getVisibleOrigin();
+    const top = height / 2 - Math.max(0, origin.y + height - safe.y - safe.height);
+    const bottom = -height / 2 + Math.max(0, safe.y - origin.y);
+    const compact = Math.min(1, (top - bottom) / 1334);
+    this.node.getComponent(UITransform)!.setContentSize(width, height);
+    this.paintBackground(model.themeIndex === 0 ? HARBOR : `${SCENERY}/${theme.id}/far.png`, revision);
+
     const header = this.child('Header');
-    this.text(header, 'Title', model.title);
-    this.text(header, 'Stars', `已收集 ${model.items.reduce((sum, item) => sum + item.count, 0)}/12 件`);
-    this.button(header.getChildByName('Home')!, 'home', true);
-    const social = header.getChildByName('Social')!; social.active = model.socialAvailable;
-    this.button(social, 'social', model.socialAvailable); this.refreshSocialNotice(model.socialUnread);
-    const display = this.child('Street');
-    const tropical = display.getChildByName('TropicalFruit')!;
-    tropical.active = model.themeIndex === 0;
-    if (tropical.active) display.children.forEach(node => { if (node !== tropical && node.name !== 'Empty') node.active = false; });
-    display.getChildByName('Empty')!.active = !model.stallCollected;
-    this.text(display, 'Empty', model.themeIndex === 0 ? '开摊位置\n第2关收集摊位，摆上已取得的芒果' : model.unlocked ? '收集摊位，开始你的夜市\n第1件：空摊位' : '集齐前一主题后，来这里开摊');
+    // The wallet slides out after closing a receipt or visitor popup; keep its lane clear.
+    this.place(header, 0, top - 184, 380, 74);
+    skinMarketNode(header, 'paper', 28);
+    this.label(header, 'Title', -39, 0, 247, 54, 31, theme.name);
+    const total = model.items.reduce((sum, item) => sum + item.target, 0);
+    const stars = this.label(header, 'Stars', 130, 0, 93, 46, 25, undefined, MUTED);
+    RollingNumber.write(stars, model.items.reduce((sum, item) => sum + item.count, 0), { format: n => `${n}/${total}`, snap: newTheme });
+    const social = header.getChildByName('Social')!;
+    social.active = model.socialAvailable;
+    social.getChildByName('Text')!.active = false;
+    this.navigationButton(social, -HEADER_ACTION_X, 'visit', 'social', model.socialAvailable);
+    this.place(social.getChildByName('Notice')!, 27, 24, 17, 17);
+    this.refreshSocialNotice(model.socialUnread);
+    this.navigationButton(header.getChildByName('Home')!, HEADER_ACTION_X, 'home', 'home', true);
+
+    const nav = this.child('Navigation');
+    this.place(nav, 0, bottom + 107 * compact, 690, 84);
+    this.pageDots(nav, model.themeIndex, theme.id);
+    for (const [name, action, side] of [['Previous', model.previous, -1], ['Next', model.next, 1]] as const) {
+      const control = nav.getChildByName(name)!;
+      control.getChildByName('Text')!.active = false;
+      this.navigationButton(control, side * 255, side < 0 ? 'left' : 'right', action.action, action.enabled);
+    }
+
     const selection = this.child('Selection');
-    this.text(selection, 'Detail', model.detail);
-    this.text(selection, 'Feedback', model.feedback);
-    this.text(selection.getChildByName('Primary')!, 'Text', model.primary.label);
-    this.button(selection.getChildByName('Primary')!, model.primary.action, model.primary.enabled);
+    this.place(selection, 0, bottom + 303 * compact, 690, 286 * compact);
+    skinMarketNode(selection, 'paper', 29);
+    const primary = selection.getChildByName('Primary')!;
+    // Keep the prefab's button owner; only the visual arrangement is projected.
+    this.place(primary, 0, nav.position.y - selection.position.y, 355, 83);
+    const nextLevel = /^level:(\d+)$/.exec(model.primary.action)?.[1];
+    const target = nextLevel ? themeForLevel(Number(nextLevel))?.item : null;
+    const playable = Boolean(target && model.primary.enabled && !model.completed);
+    skinMarketNode(primary, playable ? 'primary' : 'secondary', 30);
+    const targetNode = this.getOrCreate(primary, 'TargetIcon');
+    const targetIcon = targetNode.getComponent(Sprite) ?? targetNode.addComponent(Sprite);
+    if (newTheme) targetIcon.spriteFrame = null;
+    targetIcon.node.active = playable;
+    targetIcon.node.setPosition(-101, 0);
+    const actionLabel = playable ? `第${nextLevel}关` : model.completed ? '已摆满' : '待开放';
+    this.label(primary, 'Text', playable ? -4 : 24, model.unlocked ? 0 : 10, 164, 48, 30, actionLabel, playable ? MARKET_CREAM : MUTED);
+    const redirect = this.label(primary, 'CurrentThemeHint', -4, -22, 164, 24, 19, '继续当前主题', MARKET_CREAM);
+    redirect.node.active = playable && !model.unlocked;
+    this.glyph(primary, playable ? 'play' : 'check', playable ? 106 : -58, 0, playable ? MARKET_CREAM : MUTED);
+    this.button(primary, model.primary.action, playable);
+    if (target && playable) void this.projectFrame(model.targetIconPath ?? target.iconPath, revision, frame => this.fit(targetIcon, frame, 66, 57));
+
+    const selected = model.items[model.selected]!;
+    const detail = model.feedback || (!model.unlocked ? '集齐上一主题后开放' : selected.name);
+    this.label(selection, 'Detail', 0, -118 * compact, 632, 34, 23, detail, MUTED);
+    selection.getChildByName('Feedback')!.active = false;
     for (const item of model.items) {
       const card = selection.getChildByName(`Item${item.index}`)!;
-      this.text(card, 'Name', item.name);
-      this.text(card, 'Count', `${item.count}/${item.target}`);
-      card.getComponent(Sprite)!.color = item.selected ? new Color(255, 224, 153) : new Color(255, 255, 255);
+      const position = item.kind === 'produce' ? item.index - 1 : item.kind === 'stall' ? 4 : item.index;
+      this.place(card, (position % 4 - 1.5) * 158, (position < 4 ? 75 : -35) * compact, 146, 101 * compact);
+      skinMarketNode(card, item.selected ? 'active' : 'secondary', 16);
+      card.getChildByName('Name')!.active = false;
+      const count = this.label(card, 'Count', 0, -32 * compact, 110, 30, 23, undefined, item.count ? MARKET_INK : MUTED);
+      RollingNumber.write(count, item.count, { format: n => `${n}/${item.target}`, snap: newTheme });
       this.button(card, `select:${item.index}`, true);
-      void this.projectItem(item, model.stallCollected, revision, card, tropical.active ? tropical : display);
+      const icon = card.getChildByName('Icon')!.getComponent(Sprite)!;
+      if (newTheme) icon.spriteFrame = null;
+      icon.grayscale = !item.count;
+      icon.color = new Color(255, 255, 255, item.count ? 255 : 171);
+      icon.node.setPosition(0, 13 * compact, 0);
+      void this.projectFrame(item.iconPath, revision, frame => this.fit(icon, frame, 81, 64 * compact));
     }
-    const navigation = this.child('Navigation');
-    for (const [name, action] of [['Previous', model.previous], ['Next', model.next]] as const) {
-      const node = navigation.getChildByName(name)!;
-      this.text(node, 'Text', action.label);
-      this.button(node, action.action, action.enabled);
+    this.setStage(model, revision, Math.max(bottom + 471 * compact, -height * 0.157), top - 205, newTheme);
+  }
+
+  private paintBackground(path: string, revision: number): void {
+    const backdrop = this.child('Background').getComponent(Sprite)!;
+    const widget = backdrop.node.getComponent(Widget);
+    if (widget) widget.enabled = false;
+    if (this.backgroundPath !== path) {
+      if (this.backgroundPath !== undefined || path !== HARBOR) backdrop.spriteFrame = null;
+      this.backgroundPath = path;
+    }
+    const apply = (frame: SpriteFrame): void => {
+      const size = view.getVisibleSize(), rect = frame.rect;
+      const scale = Math.max(size.width / rect.width, size.height / rect.height);
+      backdrop.sizeMode = Sprite.SizeMode.CUSTOM;
+      backdrop.trim = true; backdrop.spriteFrame = frame;
+      this.place(backdrop.node, 0, 0, rect.width * scale, rect.height * scale);
+    };
+    if (backdrop.spriteFrame) apply(backdrop.spriteFrame);
+    else void this.projectFrame(path, revision, apply).then(found => {
+      if (!found && this.owns(revision) && path === HARBOR) void this.projectFrame(`${SCENERY}/tropical-fruit/far.png`, revision, apply);
+    });
+  }
+
+  private setStage(model: ConstructionModel, revision: number, floor: number, ceiling: number, newTheme: boolean): void {
+    const stage = this.child('Street');
+    stage.setPosition(0, floor, 0);
+    stage.getChildByName('TropicalFruit')!.active = false;
+    const frame = stage.getChildByName('Stall')!.getComponent(Sprite)!;
+    if (newTheme) frame.spriteFrame = null;
+    frame.node.active = model.stallCollected;
+    const shadow = this.graphics(stage, 'GroundShadow');
+    shadow.node.setSiblingIndex(0);
+    shadow.clear();
+    shadow.fillColor = new Color(82, 51, 37, model.stallCollected ? 45 : 30);
+    shadow.ellipse(0, -5, model.stallCollected ? 285 : 242, model.stallCollected ? 24 : 30); shadow.fill();
+    const empty = stage.getChildByName('Empty')!;
+    empty.active = !model.stallCollected;
+    if (empty.active) {
+      this.place(empty, 0, 110, 413, 52);
+      empty.getComponent(Label)!.enabled = false;
+      skinMarketNode(empty, 'paper', 21);
+      this.label(empty, 'EmptyTitle', 0, 0, 393, 44, 27, model.unlocked ? '摊位待开张' : '集齐上一主题后开放');
+    }
+    const booth = model.items.find(item => item.kind === 'stall')!;
+    const fitStage = (art: SpriteFrame): void => {
+      const tropical = model.themeIndex === 0;
+      const size = this.fit(frame, art, tropical ? 690 : 734, Math.max(130, ceiling - floor));
+      // Both booth sheets carry transparent padding. Align the opaque feet to the painted ground.
+      const lift = 4 - size.height * (tropical ? 0.076 : 0.072);
+      frame.node.setPosition(0, size.height / 2 + lift, 0);
+      const produce = model.items.filter(i => i.kind === 'produce');
+      produce.forEach((item, column) => {
+        for (const [j, letter] of ['a', 'b'].entries()) {
+          this.stageItem(stage, `Produce${column}${letter}`, item, j, size.width * (-0.286 + 0.168 * column + 0.058 * j),
+            lift + size.height * (0.420 + 0.013 * j), size.width * 0.114, size.height * 0.138, revision, newTheme);
+        }
+      });
+      const decor: Array<[string, string, number, number, number]> = [
+        ['Lantern', '-lantern', 0.311, 0.645, 0.16], ['Sign', '-sign', 0, 0.806, 0.22], ['Planter', '-planter', 0.407, 0.083, 0.17],
+      ];
+      for (const [name, suffix, x, y, span] of decor) {
+        const item = model.items.find(i => i.id.endsWith(suffix));
+        if (item) this.stageItem(stage, name, item, 0, size.width * x, lift + size.height * y, size.width * span, size.height * span, revision, newTheme);
+      }
+    };
+    if (!model.stallCollected || !frame.spriteFrame) for (const n of stage.children) {
+      if (/^(Produce|Lantern|Sign|Planter)/.test(n.name)) n.active = false;
+    }
+    if (!model.stallCollected) return;
+    if (frame.spriteFrame) fitStage(frame.spriteFrame);
+    else void this.projectFrame(model.stallPath ?? booth.boardPath, revision, fitStage).then(found => {
+      if (!found && model.stallPath && this.owns(revision)) void this.projectFrame(booth.boardPath, revision, fitStage);
+    });
+  }
+
+  private stageItem(stage: Node, name: string, item: ConstructionItem, copy: number, x: number, y: number,
+    width: number, height: number, revision: number, reset: boolean): void {
+    const node = stage.getChildByName(name)!;
+    const sprite = node.getComponent(Sprite)!;
+    if (reset) sprite.spriteFrame = null;
+    node.active = item.count > copy;
+    if (!node.active) return;
+    node.setPosition(x, y, 0);
+    void this.projectFrame(item.iconPath, revision, frame => this.fit(sprite, frame, width, height));
+  }
+
+  private fit(sprite: Sprite, frame: SpriteFrame, maxWidth: number, maxHeight: number): { width: number; height: number } {
+    const rect = frame.rect, scale = Math.min(maxWidth / rect.width, maxHeight / rect.height);
+    const width = rect.width * scale, height = rect.height * scale;
+    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    sprite.trim = true;
+    sprite.node.getComponent(UITransform)!.setContentSize(width, height);
+    sprite.spriteFrame = frame;
+    return { width, height };
+  }
+
+  private owns(revision: number): boolean { return revision === this.revision && this.isValid && this.node.activeInHierarchy; }
+  private async projectFrame(path: string, revision: number, apply: (frame: SpriteFrame) => void): Promise<boolean> {
+    try {
+      let pending = this.assets.get(path);
+      if (!pending) {
+        pending = mk.asset.get(`db://${path}`, SpriteFrame, this.node);
+        this.assets.set(path, pending);
+      }
+      const frame = await pending;
+      if (!frame) { this.assets.delete(path); return false; }
+      if (!this.owns(revision)) return false;
+      apply(frame); return true;
+    } catch (cause) {
+      this.assets.delete(path);
+      if (this.owns(revision)) console.warn('Stall art unavailable', path, cause);
+      return false;
     }
   }
 
-  private async projectItem(item: ConstructionItem, stallCollected: boolean, revision: number, card: Node, display: Node): Promise<void> {
-    const owner = this.node;
-    const names = item.kind === 'produce' ? [`Produce${item.index - 1}a`, `Produce${item.index - 1}b`]
-      : [item.kind === 'stall' ? 'Stall' : item.id.endsWith('-lantern') ? 'Lantern' : item.id.endsWith('-sign') ? 'Sign' : 'Planter'];
-    const nodes = names.map(name => display.getChildByName(name)!);
-    nodes.forEach((node, index) => { node.active = (item.kind === 'stall' || stallCollected) && item.count > index; });
-    const icon = card.getChildByName('Icon')!.getComponent(Sprite)!;
-    icon.grayscale = item.count === 0;
-    try {
-      const frame = await mk.asset.get(`db://${item.iconPath}`, SpriteFrame, owner);
-      if (revision !== this.revision || !this.isValid || !owner.isValid || !owner.activeInHierarchy || !icon.isValid || !frame) return;
-      icon.spriteFrame = frame;
-      const displayFrame = item.kind === 'stall' ? await mk.asset.get(`db://${item.boardPath}`, SpriteFrame, owner) : frame;
-      if (revision !== this.revision || !this.isValid || !owner.isValid || !owner.activeInHierarchy || !displayFrame) return;
-      nodes.filter(node => node.isValid).forEach(node => { node.getComponent(Sprite)!.spriteFrame = displayFrame; });
-    } catch (cause) {
-      if (revision === this.revision && this.isValid && owner.isValid && owner.activeInHierarchy) {
-        this.text(owner.getChildByName('Selection')!, 'Feedback', `图片加载未完成：${item.name}`);
-        console.error('Failed to load collected stall item', cause);
-      }
-    }
+  private navigationButton(node: Node, x: number, icon: NavigationGlyph, action: string, enabled: boolean): void {
+    this.place(node, x, 0, NAV_BUTTON_SIZE, NAV_BUTTON_SIZE);
+    skinMarketNode(node, 'secondary', NAV_BUTTON_RADIUS);
+    this.glyph(node, icon, 0, 0, enabled ? MARKET_INK : INACTIVE);
+    this.button(node, action, enabled);
   }
 
   private button(node: Node, action: string, enabled: boolean): void {
     this.boundNodes.add(node);
     node.targetOff(this);
-    node.getComponent(Button)!.interactable = enabled;
-    node.on(Button.EventType.CLICK, () => this.onAction?.(action), this);
+    const button = node.getComponent(Button)!;
+    button.transition = Button.Transition.SCALE;
+    button.zoomScale = 0.95;
+    button.interactable = enabled;
+    if (enabled) node.on(Button.EventType.CLICK, () => this.onAction?.(action), this);
   }
-  private text(node: Node, name: string, value: string): void { node.getChildByName(name)!.getComponent(Label)!.string = value; }
+  private pageDots(node: Node, theme: number, id: string): void {
+    const art = this.graphics(node, 'ThemeIndex');
+    art.node.setPosition(0, -69, 0);
+    art.clear();
+    art.fillColor = new Color('#FFF2D6'); art.roundRect(-101, -18, 202, 36, 18); art.fill();
+    for (let i = 0; i < THEME_BASKETS.length; i++) {
+      art.fillColor = new Color(i === theme ? id === 'tropical-fruit' ? '#275A43' : '#416850' : '#C5A582');
+      art.circle((i - 2) * 30, 0, i === theme ? 8 : 5); art.fill();
+    }
+  }
+  private glyph(parent: Node, kind: Glyph, x: number, y: number, tint: string): void {
+    const art = this.graphics(parent, 'MarketGlyph');
+    art.node.setPosition(x, y, 0); art.clear();
+    art.fillColor = art.strokeColor = new Color(tint);
+    art.lineWidth = 5;
+    art.lineCap = Graphics.LineCap.ROUND;
+    art.lineJoin = Graphics.LineJoin.ROUND;
+    if (kind === 'visit') {
+      art.circle(-6, 6, 8); art.circle(10, 8, 6); art.fill();
+      art.roundRect(-19, -13, 27, 12, 6); art.roundRect(10, -12, 12, 10, 5); art.fill();
+    } else if (kind === 'home') {
+      art.moveTo(-19, 1); art.lineTo(0, 17); art.lineTo(19, 1);
+      art.lineTo(14, 1); art.lineTo(14, -15); art.lineTo(5, -15);
+      art.lineTo(5, -4); art.lineTo(-5, -4); art.lineTo(-5, -15);
+      art.lineTo(-14, -15); art.lineTo(-14, 1); art.close(); art.fill();
+    } else if (kind === 'play') {
+      art.moveTo(-8, -13); art.lineTo(14, 0); art.lineTo(-8, 13); art.close(); art.fill();
+    } else if (kind === 'check') {
+      art.moveTo(-12, 0); art.lineTo(-3, -9); art.lineTo(15, 10); art.stroke();
+    } else {
+      const d = kind === 'left' ? -1 : 1;
+      art.moveTo(-d * 6, 14); art.lineTo(d * 7, 0); art.lineTo(-d * 6, -14); art.stroke();
+    }
+  }
+  private label(parent: Node, name: string, x: number, y: number, w: number, h: number, font: number, value?: string, color = MARKET_INK): Label {
+    const node = this.getOrCreate(parent, name), label = node.getComponent(Label) ?? node.addComponent(Label);
+    node.active = true;
+    this.place(node, x, y, w, h);
+    label.horizontalAlign = Label.HorizontalAlign.CENTER;
+    label.verticalAlign = Label.VerticalAlign.CENTER;
+    label.overflow = Label.Overflow.SHRINK;
+    label.enableWrapText = false; label.isBold = true;
+    label.fontSize = font; label.lineHeight = font + 4;
+    label.color = new Color(color);
+    if (value !== undefined) label.string = value;
+    return label;
+  }
+  private place(node: Node, x: number, y: number, width: number, height: number): void {
+    node.setPosition(x, y, 0);
+    node.getComponent(UITransform)!.setContentSize(width, height);
+  }
+  private graphics(parent: Node, name: string): Graphics {
+    const node = this.getOrCreate(parent, name);
+    return node.getComponent(Graphics) ?? node.addComponent(Graphics);
+  }
+  private getOrCreate(parent: Node, name: string): Node {
+    const found = parent.getChildByName(name);
+    if (found) return found;
+    const node = new Node(name);
+    node.layer = parent.layer; node.parent = parent; node.addComponent(UITransform);
+    return node;
+  }
   private child(name: string): Node { return this.node.getChildByName(name)!; }
-  private clearBindings(): void {
+  protected onDisable(): void { this.revision++; }
+  protected onDestroy(): void {
     this.revision++;
+    view.off('canvas-resize', this.resize, this);
     this.onAction = null;
     for (const node of this.boundNodes) if (node.isValid) node.targetOff(this);
-    this.boundNodes.clear();
+    this.boundNodes.clear(); this.assets.clear(); this.model = null;
   }
-  protected onDisable(): void { this.revision++; }
-  protected onDestroy(): void { this.clearBindings(); }
 }

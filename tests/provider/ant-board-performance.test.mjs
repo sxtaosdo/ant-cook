@@ -3,11 +3,12 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { RollingNumber } from '../ant/support/rollingNumberStub.mjs';
 function load(file, modules) {
   const source = readFileSync(new URL(`../../assets/Colony/scripts/presentation/${file}.ts`, import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
-  runInNewContext(compiled, { exports, require: name => modules[name] ?? {} });
+  runInNewContext(compiled, { exports, require: name => name === './rollingNumber' ? { RollingNumber } : modules[name] ?? {} });
   return exports;
 }
 
@@ -24,8 +25,9 @@ test('slot counters retain tokens through COUNT, replace ownership on RELEASE an
     './nodeFactory': { NodeFactory: class {
       pool() { return pool; }
       acquire(_pool, name, _x, _y, _w, _h, parent) {
-        gets++; const node = free.pop() ?? { isValid: true, label: null, getComponentInChildren() { return this.label; } };
-        if (!node.label?.isValid) node.label = { isValid: true, string: '' };
+        gets++; const node = free.pop() ?? { isValid: true, label: null, getComponentInChildren() { return this.label; },
+          getChildByName(name) { return name === 'SlotCountLabel' ? { getComponent: () => this.label } : null; } };
+        if (!node.label?.isValid) node.label = { isValid: true, string: '', node: {} };
         Object.assign(node, { name, parent, active: true }); parent.children.push(node); return node;
       }
       token(node, _color, frame) { node.frame = frame; }
@@ -37,8 +39,8 @@ test('slot counters retain tokens through COUNT, replace ownership on RELEASE an
   board.displaySlots = [{ stackId: 'a', color: 'leaf', remaining: 3 }, { stackId: 'b', color: 'leaf', remaining: 3 }, null, null, null];
   board.renderSlots(); const a = slots[0].children[0], b = slots[1].children[0];
   board.renderSlots(); assert.equal(gets, 2); assert.equal(puts, 0);
-  board.displaySlots[0].remaining = 0; board.renderSlots();
-  assert.equal(slots[0].children[0], a); assert.equal(a.getComponentInChildren(Label).string, '0');
+  board.displaySlots[0].remaining = 2; board.renderSlots();
+  assert.equal(slots[0].children[0], a); assert.equal(a.getComponentInChildren(Label).string, '2');
   assert.equal(slots[1].children[0], b); assert.equal(slots[0].scale.x, 1.2);
   board.slotNodes = slots; board.displaySlots.push({ stackId: 'c', color: 'gold', remaining: 4 }); board.renderSlots();
   assert.equal(slots[0].children[0], a); assert.equal(slots[1].children[0], b); assert.equal(gets, 3);
@@ -67,9 +69,11 @@ test('queue visibility never reactivates offscreen stacks and preserves moving/r
   const animations = [], stops = [];
   const geometry = load('boardGeometry', {});
   const { BoardPresentation } = load('boardPresentation', {
-    cc: { Label, Color, Sprite, Button, Vec3, Tween: { stopAllByTarget: n => stops.push(n) }, tween: node => ({
-      to(duration, properties, options) { animations.push({ node, duration, properties, options }); return this; },
+    cc: { Label, Color, Sprite, Button, Vec3, Tween: { stopAllByTarget: n => stops.push(n) }, tween: clock => ({
+      to(duration, properties, options) { animations.push(this); Object.assign(this, { clock, duration, properties, options }); return this; },
+      call(done) { this.done = done; return this; },
       start() { return this; },
+      step(time) { clock.time = time; this.options.onUpdate(); },
     }) },
     './boardGeometry': geometry,
     './colonyColors': { colonyColor: color => color },
@@ -85,7 +89,7 @@ test('queue visibility never reactivates offscreen stacks and preserves moving/r
     getComponent(kind) { return kind === Button ? button : kind === Sprite ? sprite : null; },
     getComponentInChildren(kind) { return kind === Label ? label : null; },
     getChildByName(name) { return name === 'UnlockHint' ? hint : name === 'StackCountLabel' ? { getComponent: kind => kind === Label ? label : null } : null; },
-    setPosition(value) { this.position = value; },
+    setPosition(value, y, z) { this.position = typeof value === 'number' ? new Vec3(value, y, z) : value; },
     setScale(value) { this.scale = value; },
   };
   const head = { id: 'head', pile: 0, depth: 0, selected: false, count: 3, color: 'leaf', accessible: true };
@@ -116,7 +120,15 @@ test('queue visibility never reactivates offscreen stacks and preserves moving/r
   board.renderStacks(read, true);
   assert.equal(active, true); assert.deepEqual(transitions, [[false, true]]);
   assert.equal(animations.length, 1); assert.equal(animations[0].duration, 0.26);
-  assert.equal(animations[0].properties.position.y, 0); assert.equal(animations[0].options.easing, 'quadOut');
-  assert.equal(stops.length, 1); assert.equal(node.angle, 0); assert.equal(node.scale, Vec3.ONE);
-  board.renderStacks(read); assert.equal(node.position.y, 0); assert.equal(animations.length, 1);
+  const first = animations[0], halfwayY = node.position.y / 2;
+  assert.equal(first.options.easing, 'quadOut');
+  assert.equal(stops.length, 0); assert.equal(node.angle, 12, 'horizontal reflow does not cancel click feedback');
+  first.step(.5); assert.equal(node.position.y, halfwayY);
+  board.renderStacks(read); assert.equal(node.position.y, halfwayY, 'transport refresh cannot snap the queue tween');
+  // An immediate additional selection interrupts from the rendered position.
+  board.renderStacks(read, true);
+  assert.equal(stops[0], first.clock); assert.equal(node.position.y, halfwayY);
+  first.step(1); first.done(); assert.equal(node.position.y, halfwayY, 'stale tween cannot change new reflow');
+  animations[1].step(1); animations[1].done(); assert.equal(node.position.y, 0);
+  assert.equal(board.queueReflow, null);
 });

@@ -22,11 +22,16 @@ export async function mountCurrencyOverlay(session: ColonySceneBootstrap): Promi
     if (!canvas?.isValid) throw new Error('货币栏 Canvas 未就绪');
     node.parent = canvas;
     node.setPosition(0, 0, 0);
-    overlay.bind(session.popupRoot!, () => session.destroyed ? null : session.progress?.wallet() ?? null,
-      () => { void ProgressPresentation.open(session, 'shop'); }, covered => {
+    overlay.bind(session.popupRoot!, () => {
+      const progress = session.progress;
+      return !session.destroyed && progress ? { owner: progress, ...progress.wallet() } : null;
+    }, () => { void ProgressPresentation.open(session, 'shop'); }, covered => {
         if (session.destroyed) return;
-        session.homeView?.setProfileVisible(!covered);
         session.hudView?.setProfileVisible(!covered);
+      }, () => !session.playRoot?.activeInHierarchy && !(session.navigating && session.round), () => {
+        if (session.destroyed || session.settings?.snapshot().soundEnabled === false) return;
+        const cue = session.audioUnits.get('wallet-change');
+        if (cue) void mk.audio.play(cue, { volumeNum: 0.4 }).catch(cause => console.warn('Wallet feedback unavailable', cause));
       });
     const profile = session.profile?.snapshot();
     if (profile) overlay.setProfile(profile.nickname, COLONY_BUILD_VERSION);

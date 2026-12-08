@@ -1,4 +1,4 @@
-import { _decorator, Button, Label, Node, sys, tween, Tween, UITransform, Vec3, view, Widget } from 'cc';
+import { _decorator, Button, Label, Node, Sprite, sys, tween, Tween, UITransform, Vec3, view, Widget } from 'cc';
 import mk from 'mk';
 import { ColonyProgressView } from '../../popups/progress/script/progressView';
 import { ColonyCommunityView } from '../../popups/progress/script/communityView';
@@ -9,8 +9,10 @@ import { ColonySpeedView } from '../../popups/speed/script/speedView';
 import { ColonyToolView } from '../../popups/tool/script/toolView';
 import { ColonyResultSuccessView } from '../../popups/resultSuccess/script/resultSuccessView';
 import { ColonyResultFailView } from '../../popups/resultFail/script/resultFailView';
+import { RollingNumber } from '../presentation/rollingNumber';
 
 const { ccclass, property } = _decorator;
+interface WalletReadout { readonly coins: number; readonly diamonds: number; readonly owner?: object }
 const businessViews = [ColonyCommunityView, ColonySettingsView, ColonyConfirmView, ColonyShopView, ColonySpeedView,
   ColonyToolView, ColonyResultSuccessView, ColonyResultFailView];
 
@@ -26,18 +28,25 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
   @property(Label) public nicknameLabel: Label | null = null;
   @property(Label) public versionLabel: Label | null = null;
   private popupOwner: Node | null = null;
-  private readWallet: (() => { coins: number; diamonds: number } | null) | null = null;
+  private readWallet: (() => WalletReadout | null) | null = null;
+  private lastWallet: WalletReadout | null = null;
+  private onWalletChanged: (() => void) | null = null;
   private coverPageProfiles: ((covered: boolean) => void) | null = null;
+  private showNickname: (() => boolean) | null = null;
   private readonly switchHolds = new Set<object>();
+  private heldCoins: { amount: number } | null = null;
   private restingPosition: Vec3 | null = null;
   private displayWanted = false;
   private animationEpoch = 0;
 
-  public bind(owner: Node, readWallet: () => { coins: number; diamonds: number } | null, onShop: () => void,
-    coverPageProfiles?: (covered: boolean) => void): void {
+  public bind(owner: Node, readWallet: () => WalletReadout | null, onShop: () => void,
+    coverPageProfiles?: (covered: boolean) => void, showNickname?: () => boolean, onWalletChanged?: () => void): void {
     if (!this.bars || !this.coins || !this.diamonds || !this.diamondButton || !this.plusButton) throw new Error('Currency overlay bindings are missing');
     this.popupOwner = owner; this.readWallet = readWallet;
+    this.lastWallet = readWallet();
+    this.onWalletChanged = onWalletChanged ?? null;
     this.coverPageProfiles = coverPageProfiles ?? null;
+    this.showNickname = showNickname ?? null;
     for (const button of [this.diamondButton, this.plusButton]) {
       button.node.targetOff(this); button.node.on(Button.EventType.CLICK, onShop, this);
     }
@@ -99,9 +108,43 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     return () => { this.switchHolds.delete(token); };
   }
 
+  public coinFlightTarget(): Sprite | null {
+    return this.coins?.node.parent?.getChildByName('WalletCoinIcon')?.getComponent(Sprite) ?? null;
+  }
+
+  /** The save commits immediately. Only the receipt's contribution to the label waits for the animation. */
+  public holdCoinsUntilArrival(amount: number): (silent?: boolean) => void {
+    const hold = { amount };
+    this.heldCoins = hold;
+    this.refreshCoinAmount();
+    return (silent = false) => {
+      if (this.heldCoins !== hold) return;
+      this.heldCoins = null;
+      const wallet = this.readWallet?.(), baseline = this.lastWallet;
+      // The receipt already played its coin shower. Ignore only this hold's visible delta;
+      // a simultaneous purchase or diamond update still gets its ordinary wallet cue.
+      if (silent && wallet && baseline && wallet.owner === baseline.owner) {
+        this.lastWallet = { ...baseline, coins: baseline.coins + Math.min(hold.amount, Math.max(0, wallet.coins)) };
+      }
+      this.refreshCoinAmount(wallet?.coins);
+    };
+  }
+
+  private refreshCoinAmount(coins = this.readWallet?.()?.coins): void {
+    if (coins === undefined || !this.coins?.isValid) return;
+    RollingNumber.write(this.coins, Math.max(0, coins - (this.heldCoins?.amount ?? 0)));
+  }
+
   protected lateUpdate(): void {
     if (!this.bars || !this.readWallet) return;
     const wallet = this.readWallet();
+    const before = this.lastWallet;
+    // One cue for a wallet update, regardless of which page owns the visible readout.
+    // Saving receipt coins does not sound early: the comparison uses the same hold as the label.
+    const after = this.lastWallet = wallet && { ...wallet, coins: Math.max(0, wallet.coins - (this.heldCoins?.amount ?? 0)) };
+    if (after && before && before.owner === after.owner && (before.coins !== after.coins || before.diamonds !== after.diamonds)) {
+      this.onWalletChanged?.();
+    }
     const visible = Boolean(wallet && (this.hasBusinessPopup() || this.switchHolds.size));
     if (visible !== this.displayWanted) {
       this.displayWanted = visible;
@@ -128,18 +171,23 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
       for (const button of [this.diamondButton, this.plusButton]) if (button) button.interactable = visible;
     }
     if (this.profileStrip) this.profileStrip.active = this.bars.active;
+    const nickname = this.nicknameLabel?.node;
+    const showNickname = this.showNickname?.() !== false;
+    if (nickname?.isValid && nickname.active !== showNickname) nickname.active = showNickname;
     // The page's pair stays hidden until the foreground strip finishes retracting.
     this.coverPageProfiles?.(Boolean(this.profileStrip?.active));
     if (!this.bars.active || !wallet) return;
-    if (this.coins!.string !== String(wallet.coins)) this.coins!.string = String(wallet.coins);
-    if (this.diamonds!.string !== String(wallet.diamonds)) this.diamonds!.string = String(wallet.diamonds);
+    this.refreshCoinAmount(wallet.coins);
+    RollingNumber.write(this.diamonds!, wallet.diamonds);
   }
 
   protected onDestroy(): void {
     this.animationEpoch++;
     view.off('canvas-resize', this.fitSafeArea, this);
     if (this.bars?.isValid) Tween.stopAllByTarget(this.bars);
-    this.readWallet = null; this.popupOwner = null; this.switchHolds.clear();
+    this.heldCoins = null;
+    this.readWallet = null; this.lastWallet = null; this.onWalletChanged = null;
+    this.popupOwner = null; this.showNickname = null; this.switchHolds.clear();
     this.coverPageProfiles?.(false); this.coverPageProfiles = null;
     for (const button of [this.diamondButton, this.plusButton]) if (button?.node?.isValid) button.node.targetOff(this);
   }

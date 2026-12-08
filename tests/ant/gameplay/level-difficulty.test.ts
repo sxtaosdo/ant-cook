@@ -66,7 +66,12 @@ for (const entry of evidence) {
       assert.deepEqual(certifyBlockingPrefixes(level, certificate.blockingColors), certificate);
       assert.equal(certificate.lowerBound, entry.minimumSlots);
       assert.ok(level.cells.some(cell => !certificate.blockingColors.includes(cell.color)));
-    } else assert.equal(entry.minimumSlots, 1);
+    } else {
+      // Even without a blocking-color certificate, an atomic linked group needs one slot per member.
+      const linkedSizes = new Map<string, number>();
+      for (const group of level.groups) if (group.linkId) linkedSizes.set(group.linkId, (linkedSizes.get(group.linkId) ?? 0) + 1);
+      assert.equal(entry.minimumSlots, Math.max(1, ...linkedSizes.values()));
+    }
     const groupRange = entry.spec.kind === 'H' ? [18, 30] : entry.spec.kind === 'S' ? [12, 24] : [7, 18];
     assert.ok(level.groups.length >= groupRange[0]! && level.groups.length <= groupRange[1]!);
     for (let pile = 0; pile < 5; pile += 1) {

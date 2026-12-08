@@ -19,6 +19,9 @@ function load(file) {
   return module.exports;
 }
 const { ColonyFlowModel } = load('assets/Colony/scripts/gameModel.ts');
+const { canDispatchTransport, TRANSPORT_DISPATCH_INTERVAL_MS, SLOT_ANT_MOUTH_Y,
+  SLOT_ZERO_HOLD_FRAMES, SLOT_ZERO_GROW_S, SLOT_ZERO_FOLD_S } = load('assets/Colony/scripts/application/transportCadence.ts');
+const { transportWaypoints } = load('assets/Colony/scripts/application/boardRoute.ts');
 const { deriveBoardGeometry } = load('assets/Colony/scripts/presentation/boardGeometry.ts');
 
 export const ASYNC_PROFILES = [
@@ -35,7 +38,7 @@ export const ASYNC_PROFILES = [
 let cacheCells, routeCache = new Map(), exposureCache = new Map();
 function createModel(level, saved) {
   if (cacheCells !== level.cells) { cacheCells = level.cells; routeCache.clear(); exposureCache.clear(); }
-  const model = new ColonyFlowModel({ levels: [{ ...level, level: 1 }] });
+  const model = new ColonyFlowModel({ levels: [{ ...level, level: 1 }] }, 'animation');
   if (saved) {
     model.board.forEach((cell, index) => { cell.cleared = saved.cleared[index]; });
     model.slots = saved.slots.map(slot => slot && { ...slot });
@@ -55,7 +58,8 @@ function createModel(level, saved) {
   const indices = new Map(model.board.map((cell, index) => [cell.id, index]));
   const bits = model.board.map((_, index) => 1n << BigInt(index));
   let active = model.board.reduce((mask, cell, index) => cell.cleared ? mask : mask | bits[index], 0n);
-  const complete = model.completeTransport.bind(model), external = model.externalCells.bind(model), route = model.routeTo.bind(model);
+  const complete = model.completeTransport.bind(model), external = model.externalCells.bind(model);
+  const outbound = model.routeTo.bind(model), inbound = model.returnRouteFrom.bind(model);
   model.completeTransport = id => {
     const result = complete(id), index = indices.get(id);
     if (index !== undefined && model.board[index].cleared) active &= ~bits[index];
@@ -73,14 +77,16 @@ function createModel(level, saved) {
     }
     return exposed.map(index => model.board[index]);
   };
-  model.routeTo = (cell, slot) => {
-    const key = `${active.toString(36)}:${slot}:${cell.id}`;
+  function cachedRoute(suffix, route) {
+    const key = `${active.toString(36)}:${suffix}`;
     if (!routeCache.has(key)) {
       if (routeCache.size >= 10000) routeCache.clear();
-      routeCache.set(key, route(cell, slot));
+      routeCache.set(key, route());
     }
     return routeCache.get(key);
-  };
+  }
+  model.routeTo = (cell, slot) => cachedRoute(`${slot}:${cell.id}`, () => outbound(cell, slot));
+  model.returnRouteFrom = cell => cachedRoute(`return:${cell.row}:${cell.column}`, () => inbound(cell));
   return model;
 }
 function save(model) {
@@ -105,56 +111,73 @@ function movementTiming(level, mode, profile) {
     const local = geometry.toPosition(point.row, point.column);
     return { x: local.x * boardScale, y: local.y * boardScale + boardY };
   };
-  return move => {
-    if (profile.fifo) return { arrival: .8, end: 1.5 };
-    const route = move.route.filter((point, index, points) => index === 0 || index === points.length - 1
-      || point.row - points[index - 1].row !== points[index + 1].row - point.row
-      || point.column - points[index - 1].column !== points[index + 1].column - point.column);
-    const points = route.map(position);
-    const entry = position({ row: geometry.maxRow + 1, column: route[0].column });
-    let current = { x: slotXs[move.slotIndex], y: slotY + 18 };
-    let arrival = duration(current, entry, 280);
-    current = entry;
-    for (const point of points.slice(1)) { arrival += duration(current, point, 360); current = point; }
-    arrival += quantize(.07) + quantize(.09);
-    let end = arrival;
-    for (const point of [...points].reverse().slice(1)) { end += duration(current, point, 330); current = point; }
-    end += duration(current, { x: 0, y: -218 }, 330) + quantize(.12);
-    return { arrival, end };
+  return {
+    zeroExit: [SLOT_ZERO_GROW_S, SLOT_ZERO_FOLD_S]
+      .reduce((time, span) => time + quantize(span), SLOT_ZERO_HOLD_FRAMES / (profile.fps || 60)),
+    outbound(move) {
+      if (profile.fifo) return .8;
+      const points = transportWaypoints(move.route, geometry.maxRow, false).map(position);
+      let current = { x: slotXs[move.slotIndex], y: slotY + SLOT_ANT_MOUTH_Y };
+      let arrival = 0;
+      points.forEach((point, index) => { arrival += duration(current, point, index ? 360 : 280); current = point; });
+      return arrival + quantize(.07) + quantize(.09);
+    },
+    inbound(move, model) {
+      if (profile.fifo) return .7;
+      let current = position(move.route.at(-1));
+      const route = model.returnRouteFrom(move.route.at(-1));
+      const points = transportWaypoints(route.length ? route : [...move.route].reverse(), geometry.maxRow, true).slice(1).map(position);
+      let elapsed = 0;
+      for (const point of points) { elapsed += duration(current, point, 330); current = point; }
+      return elapsed + duration(current, { x: 0, y: -218 }, 330) + quantize(.12);
+    },
   };
 }
 
-// Reservations remain blocking until arrival; a worker occupies the window through its return/fade.
+// Reservations remain blocking until arrival; return/fade only uses the visible-worker budget.
 function drain(model, timing) {
-  let clock = 0, nextDispatch = 0, jobs = [], ordinal = 0, external = true;
+  let clock = 0, nextDispatch = 0, jobs = [], exits = [], ordinal = 0, external = true;
   for (let budget = 0; budget < 20000; budget += 1) {
-    clock = Math.min(nextDispatch, ...jobs.flatMap(job => job.arrived ? [job.end] : [job.arrival, job.end]));
+    clock = Math.min(nextDispatch, ...exits.map(exit => exit.at), ...jobs.flatMap(job => job.arrived ? [job.end] : [job.arrival, job.end]));
     for (const job of jobs.filter(job => !job.arrived && job.arrival <= clock + 1e-9)
       .sort((a, b) => a.arrival - b.arrival || a.ordinal - b.ordinal)) {
-      model.completeTransport(job.cellId);
+      model.completeTransport(job.move.cellId);
       job.arrived = true;
+      job.end = job.arrival + timing.inbound(job.move, model);
     }
     jobs = jobs.filter(job => job.end > clock + 1e-9);
+    for (const exit of exits.filter(exit => exit.at <= clock + 1e-9)) model.finishSlotExit(exit.slot, exit.stack);
+    exits = exits.filter(exit => exit.at > clock + 1e-9);
     if (nextDispatch > clock + 1e-9) continue;
-    const moves = jobs.length < 20 ? model.dispatchReady().flat().filter(event => event.phase === 'MOVE') : [];
+    const outbound = jobs.filter(job => !job.arrived).length;
+    const events = canDispatchTransport(outbound, jobs.length) ? model.dispatchReady().flat() : [];
+    for (const count of events.filter(event => event.phase === 'COUNT' && event.remaining === 0)) {
+      exits.push({ at: clock + timing.zeroExit, slot: count.slotIndex, stack: count.stackId });
+    }
+    const moves = events.filter(event => event.phase === 'MOVE');
     for (const move of moves) {
       external &&= move.route.length > 1;
-      const duration = timing(move);
-      jobs.push({ cellId: move.cellId, arrival: clock + duration.arrival, end: clock + duration.end, ordinal: ordinal++, arrived: false });
+      jobs.push({ move, arrival: clock + timing.outbound(move), end: Infinity, ordinal: ordinal++, arrived: false });
     }
-    nextDispatch = clock + .06;
-    if (jobs.length === 0 && moves.length === 0) return external;
+    nextDispatch = clock + TRANSPORT_DISPATCH_INTERVAL_MS / 1000;
+    if (jobs.length === 0 && moves.length === 0 && exits.length === 0) return external;
   }
   throw new Error('UNKNOWN: asynchronous replay exceeded its finite event budget');
 }
+function slotsFor(group, groups) {
+  return group?.linkId ? groups.filter(member => member.linkId === group.linkId).length : 1;
+}
+
 export function replayAsync(level, trace, mode = 'daily', profile = ASYNC_PROFILES[1]) {
   const model = createModel(level), timing = movementTiming(level, mode, profile);
   let external = true, peak = 0;
   for (const index of trace) {
     assert.equal(model.result, 'PLAYING', `${profile.name}: trace continued after ${model.result}`);
     assert.ok(model.stacks[index]?.accessible && !model.stacks[index].selected, `${profile.name}: inaccessible group ${index}`);
-    assert.ok(model.slots.some(slot => !slot), `${profile.name}: no free slot before ${index}`);
-    peak = Math.max(peak, model.slots.filter(Boolean).length + 1);
+    const occupied = model.slots.filter(Boolean).length;
+    const needed = slotsFor(model.stacks[index], model.stacks);
+    assert.ok(model.slots.length - occupied >= needed, `${profile.name}: not enough free slots before ${index}`);
+    peak = Math.max(peak, occupied + needed);
     model.selectStack(level.groups[index].id);
     external = drain(model, timing) && external;
   }
@@ -199,7 +222,11 @@ function findAsyncTrace(level, capacity, mode, limit, failure, profiles = ASYNC_
     if (saved.some(state => state.slots.filter(Boolean).length >= capacity)) return null;
     const options = [];
     for (let index = 0; index < level.groups.length; index += 1) {
-      if (!saved.every(state => state.stacks[index].accessible && !state.stacks[index].selected)) continue;
+      const group = level.groups[index];
+      if (group.linkId && level.groups.findIndex(member => member.linkId === group.linkId) !== index) continue;
+      const needed = slotsFor(group, level.groups);
+      if (!saved.every(state => state.stacks[index].accessible && !state.stacks[index].selected
+        && state.slots.filter(Boolean).length + needed <= Math.min(capacity, state.slots.length))) continue;
       const models = saved.map(state => createModel(level, state));
       let external = true;
       models.forEach((model, profile) => {

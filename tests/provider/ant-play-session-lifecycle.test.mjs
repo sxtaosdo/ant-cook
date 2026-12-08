@@ -23,7 +23,7 @@ function exitClass(globals) {
   const path = 'assets/Colony/scripts/presentation/pageStates/playState.ts';
   const source = ts.createSourceFile(path, readFileSync(new URL('../../' + path, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
   const declaration = source.statements.find(node => ts.isClassDeclaration(node) && node.name.text === 'PlayState');
-  const names = ['exit', 'closeResultPopups', 'launchWorker', 'read'];
+  const names = ['exit', 'closeResultPopups', 'launchWorker', 'projectCounts', 'read', 'stopGmAutoSelection'];
   const members = declaration.members.filter(node => node.name && names.includes(node.name.getText(source)));
   assert.equal(members.length, names.length);
   const printer = ts.createPrinter();
@@ -61,8 +61,8 @@ function fixture() {
     Tween: { stopAllByTarget: target => animations.filter(a => a.target === target).forEach(a => { a.stopped = true; }) },
     tween: target => {
       const animation = { target, to(_duration, values) { this.values = values; return this; },
-        call(callback) { this.callback = callback; return this; }, timeScale() { return this; },
-        start() { animations.push(this); return this; }, finish() { this.done = true; Object.assign(target, this.values); this.callback(); } };
+        call(callback) { this.callback = callback; return this; }, timeScale() { return this; }, delay() { return this; },
+        start() { animations.push(this); return this; }, finish() { this.done = true; Object.assign(target, this.values); this.callback?.(); } };
       return animation;
     }, view: { getVisibleSize: () => ({ width: 750, height: 1334 }) },
     _decorator: { ccclass: () => Type => Type, property: () => () => {} } };
@@ -70,10 +70,17 @@ function fixture() {
     { './MKLogger': { mkLog: { warn() {} } }, './Task/MKStatusTask': { default: class {} } }).default;
   const { NodeFactory } = real('assets/Colony/scripts/presentation/nodeFactory.ts', { cc, mk: { default: { ObjectPool } } });
   const { TransportPresentation } = real('assets/Colony/scripts/presentation/transportPresentation.ts',
-    { cc, './nodeFactory': { NodeFactory }, './colonyColors': { colonyColor: () => cc.Color.WHITE } });
+    { cc, './nodeFactory': { NodeFactory }, './colonyColors': { colonyColor: () => cc.Color.WHITE },
+      './delivery/transportOrigins': real('assets/Colony/scripts/presentation/delivery/transportOrigins.ts', {
+        './gridOrigin': real('assets/Colony/scripts/presentation/delivery/gridOrigin.ts', { cc }),
+        './slotOrigin': real('assets/Colony/scripts/presentation/delivery/slotOrigin.ts', {}),
+      }),
+      '../application/boardRoute': real('assets/Colony/scripts/application/boardRoute.ts', {}),
+      '../application/transportCadence': real('assets/Colony/scripts/application/transportCadence.ts', {}) });
   const root = new Node('TransportRoot'), boardRoot = new Node('BoardContent');
   const transport = new TransportPresentation(root, boardRoot, {}, {});
-  transport.setBoardGeometry({ entryPosition: () => ({ x: 0, y: 300 }), toPosition: (row, column) => ({ x: column * 10, y: 200 - row * 10 }), cellSize: 28 });
+  transport.setBoardGeometry({ maxRow: 2, entryPosition: column => ({ x: column * 10, y: 170 }),
+    toPosition: (row, column) => ({ x: column * 10, y: 200 - row * 10 }), cellSize: 28 });
   const pending = () => animations.find(a => !a.done && !a.stopped);
   return { cc, nodes, animations, root, boardRoot, transport, pending, async advanceUntil(predicate) {
     for (let step = 0; step < 20 && !predicate(); step++) { assert.ok(pending(), 'Expected an active animation'); pending().finish(); await tick(); }
@@ -98,7 +105,7 @@ for (const phase of ['movement', 'clear', 'fade']) test(`real PlayState exit can
       ...Object.fromEntries(['boardView', 'slotView', 'hudView', 'toolBarView', 'loadingView', 'constructionView'].map(name => [`../views/${name}`, {}])) });
     const Subject = exitClass({ unmountPlay, mk: { uiManage: { close: async () => {} } }, ColonyResultSuccessView: class {}, ColonyResultFailView: class {}, swallowMkInterrupt: value => value });
     const subject = new Subject();
-    const board = { getSlotWorldPosition: () => f.cc.Vec3.ZERO, clearCell: () => { clearStarted = true; return clearGate; }, applyCounts: () => { projections++; }, dispose() {} };
+    const board = { getSlotWorldPosition: () => f.cc.Vec3.ZERO, clearCell: () => { clearStarted = true; return clearGate; }, applyCounts: () => { projections++; return new Map(); }, playDispatchPulse() {}, dispose() {} };
     Object.assign(subject, { context: session, board, transport: f.transport, transportTasks: new Set(), waitingStacks: new Set(), hardNotice: { dispose() {} }, resultControl: null });
     subject.launchWorker(session, board, f.transport, firstMove(oldModel), session.generation);
     const task = [...subject.transportTasks][0]; assert.ok(task);
@@ -113,7 +120,7 @@ for (const phase of ['movement', 'clear', 'fade']) test(`real PlayState exit can
     const next = fixture(), nextModel = session.play = new ColonyFlowModel(catalog); nextModel.reset(level === 7 ? 7 : level + 1);
     session.playRoot = new next.cc.Node('NextPlayRoot'); next.root.parent = session.playRoot; next.boardRoot.parent = session.playRoot;
     let freshWrites = 0;
-    const nextBoard = { getSlotWorldPosition: () => next.cc.Vec3.ZERO, clearCell: async () => { freshWrites++; }, applyCounts: () => { freshWrites++; }, dispose() {} };
+    const nextBoard = { getSlotWorldPosition: () => next.cc.Vec3.ZERO, clearCell: async () => { freshWrites++; }, applyCounts: () => { freshWrites++; return new Map(); }, playDispatchPulse() {}, dispose() {} };
     subject.board = nextBoard; subject.transport = next.transport; subject.collectionFlight = { accept() { freshWrites++; }, dispose() {} };
     subject.launchWorker(session, nextBoard, next.transport, firstMove(nextModel), session.generation);
     const nextTask = [...subject.transportTasks][0], before = nextModel.snapshot(), abandoned = oldModel.snapshot(), writes = projections;
@@ -124,12 +131,55 @@ for (const phase of ['movement', 'clear', 'fade']) test(`real PlayState exit can
     assert.equal(subject.board, nextBoard); assert.equal(subject.transport, next.transport); assert.equal(subject.transportTasks.size, 1); assert.ok(subject.transportTasks.has(nextTask));
     assert.equal(next.transport.waits.size, 1); assert.equal(next.transport.evidence.activeWorkers, 1); assert.ok(next.pending());
     assert.equal(f.transport.waits.size, 0); assert.equal(f.transport.movementTweens.size, 0);
-    assert.equal(f.transport.evidence.activeWorkers, 0); assert.equal(f.root.children.length, 0); assert.equal(f.pending(), undefined);
+    assert.equal(f.transport.evidence.activeWorkers, 0); assert.equal(f.transport.pendingPickups, 0); assert.equal(f.root.children.length, 0); assert.equal(f.pending(), undefined);
     for (const pool of [f.transport.workerPool, f.transport.cargoPool]) { assert.equal(pool.isValid, false); assert.equal(pool._objectList.length, 0); }
     assert.ok(f.nodes.filter(node => node.name.startsWith('ant-') || node.name === 'carried-food').every(node => !node.isValid));
     await subject.exit(); await nextTask;
     assert.equal(subject.transportTasks.size, 0); assert.equal(next.transport.waits.size, 0); assert.equal(next.pending(), undefined); assert.equal(freshWrites, 0);
   }
+});
+
+test('a real worker dispatches before pickup, and receives cargo at the authored dock after clear and release', async () => {
+  const f = fixture(), events = [], mouth = new f.cc.Vec3(45, -150, 0);
+  f.root.addComponent(f.cc.UITransform);
+  f.transport.setFeedback({ mouth, admit: async () => true, pickup() { events.push('pickup'); }, received() { events.push('receive'); }, dispose() { events.push('dispose'); } });
+  const task = f.transport.animate('leaf', 'cell-1', f.cc.Vec3.ZERO, [
+    { row: 3, column: 0 }, { row: 3, column: 1 }, { row: 3, column: 2 }, { row: 2, column: 2 }, { row: 1, column: 2 },
+  ], () => true, async () => { events.push('clear'); }, () => {
+    events.push('complete');
+    return [{ row: 1, column: 2 }, { row: 1, column: 3 }, { row: 2, column: 3 }, { row: 3, column: 3 }, { row: 3, column: 2 }];
+  }, id => { events.push(`launch:${id}`); });
+  assert.deepEqual(events, ['launch:cell-1']);
+  assert.equal(f.transport.evidence.activeWorkers, 1);
+  assert.equal(f.transport.pendingPickups, 1);
+  const ant = f.root.children[0];
+  assert.equal(ant.scale.y, 1, 'the ant stays at normal size; the block owns the squash');
+  assert.equal(f.transport.movementTweens.size, 1, 'the original movement begins at the same time');
+  assert.equal(f.animations.find(a => a.values.position).values.position.x, 20, 'skip the departure detour along the empty row');
+  await f.advanceUntil(() => events.includes('complete'));
+  assert.equal(f.transport.evidence.activeWorkers, 1);
+  assert.equal(f.transport.pendingPickups, 0);
+  assert.deepEqual(events, ['launch:cell-1', 'pickup', 'clear', 'complete']);
+  const inboundStart = f.animations.indexOf(f.pending());
+  assert.deepEqual([f.pending().values.position.x, f.pending().values.position.y], [30, 190]);
+  await f.advanceUntil(() => events.includes('receive'));
+  await task;
+  assert.deepEqual(f.animations.slice(inboundStart).filter(animation => animation.target === ant && animation.values.position)
+    .map(animation => [animation.values.position.x, animation.values.position.y]), [[30, 190], [30, 170], [45, -130]]);
+  assert.deepEqual(events, ['launch:cell-1', 'pickup', 'clear', 'complete', 'receive']);
+  assert.equal(f.transport.evidence.activeWorkers, 0);
+  assert.equal(f.transport.evidence.returnsToHole, 1);
+  f.transport.dispose(); assert.equal(events.at(-1), 'dispose');
+});
+
+test('a canceled or empty route never launches a worker or counts a dispatch', async () => {
+  const f = fixture();
+  const fail = () => assert.fail('stale transport side effect');
+  await f.transport.animate('leaf', 'void', f.cc.Vec3.ZERO, [], () => true, fail, fail, fail);
+  await f.transport.animate('leaf', 'stale', f.cc.Vec3.ZERO, [{ row: 1, column: 2 }], () => false, fail, fail, fail);
+  assert.equal(f.transport.evidence.activeWorkers, 0);
+  assert.equal(f.root.children.length, 0);
+  f.transport.dispose();
 });
 
 test('actual catalog model clears levels 1–7 consecutively with fresh round state and no pending transport', { timeout: 10000 }, () => {

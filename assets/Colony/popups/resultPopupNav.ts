@@ -1,15 +1,18 @@
+import type { Sprite } from 'cc';
 import type { CollectionFeedback } from '../scripts/presentation/constructionPresentation';
 
 export type ResultPopupKind = 'success' | 'fail';
 export type ResultPopupEvent = 'primary' | 'home';
 export type ResultPopupAction = 'continue' | 'home';
+export type CollectionSoundPhase = 'lift' | 'flight' | 'catch';
 
 /** 打开结算弹窗时的种子数据。 */
 export interface ResultPopupSeed {
   readonly level: number;
   readonly transported: number;
   readonly hasNextLevel: boolean;
-  readonly rewardText?: string;
+  readonly coins?: number;
+  readonly preview?: boolean;
   readonly daily?: boolean;
   readonly adAvailable?: boolean;
   readonly firstBuild?: boolean;
@@ -22,7 +25,12 @@ export interface ResultPopupNav {
   readonly onHome: () => void | Promise<void>;
   readonly onAd?: () => Promise<string>;
   readonly canAd?: () => boolean;
+  readonly isAdPending?: () => boolean;
   readonly canNavigate?: () => boolean;
+  readonly coinFlight?: { target(): Sprite | null; release(): void; startSound?(): (() => void) | undefined };
+  readonly onCollectionSound?: (phase: CollectionSoundPhase) => void;
+  readonly onVictoryStamp?: () => void;
+  readonly onFailureShown?: () => void;
 }
 
 /** 将结算弹窗按钮事件映射为页面导航动作。 */

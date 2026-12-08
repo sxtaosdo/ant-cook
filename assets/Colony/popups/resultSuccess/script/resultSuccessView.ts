@@ -1,93 +1,321 @@
-import { _decorator, Button, Label, Node, Sprite, SpriteFrame, UITransform, Widget } from 'cc';
+import { _decorator, Button, Color, Graphics, Label, Node, Sprite, SpriteFrame, tween, UIOpacity, UITransform, Vec3, Widget } from 'cc';
 import mk from 'mk';
+import { drawCollectionPill, drawResultButton, drawResultSeal, drawResultTicket, playReceiptStars, receiptArt } from './resultSuccessArt';
 import { ResultSuccessModel } from './resultSuccessModel';
+import { RECEIPT_TIME_SCALE, ResultSuccessEntrance } from './resultSuccessEntrance';
+import { IconFlight } from '../../../scripts/presentation/iconFlight';
+import { ResultCoinFlight } from './resultCoinFlight';
+import { ColonyUtil } from '../../../scripts/colonyUtil';
+import type { ResultPopupNav } from '../../resultPopupNav';
 
 const { ccclass, property } = _decorator;
+const INK = new Color('#4B3026');
+const MUTED = new Color('#7D5940');
+const CREAM = new Color('#FFF2D6');
 
 @ccclass('ColonyResultSuccessView')
-/** 胜利结算 View：展示关卡与运送数，发出 primary/home。 */
+/** Victory receipt: show the delivery, then the one primary action. */
 export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> {
   private readonly boundNodes = new Set<Node>();
   private viewRoot: Node | null = null;
   private revision = 0;
+  private top = 0;
+  private itemReady: Promise<void> | null = null;
+  private cancelItemLoad: (() => void) | null = null;
+  private readonly entrance = new ResultSuccessEntrance();
+  private pendingStampSound?: () => void;
+  private departure: IconFlight | null = null;
+  private readonly rewardCoins = new ResultCoinFlight();
+  private cancelStallCatch: (() => void) | null = null;
+  private stopStars: (() => void) | null = null;
+  private stopTicketExit: (() => void) | null = null;
+  private coinFlight: ResultPopupNav['coinFlight'];
   public isAvailable(): boolean { return this.valid && !!this.viewRoot?.isValid && this.viewRoot.activeInHierarchy; }
-  @property(Label)
-  private titleLabel: Label | null = null;
+  @property(Label) private titleLabel: Label | null = null;
+  @property(Label) private detailLabel: Label | null = null;
+  @property(Button) private primaryButton: Button | null = null;
+  @property(Label) private primaryLabel: Label | null = null;
+  @property(Button) private homeButton: Button | null = null;
 
-  @property(Label)
-  private detailLabel: Label | null = null;
-
-  @property(Button)
-  private primaryButton: Button | null = null;
-
-  @property(Label)
-  private primaryLabel: Label | null = null;
-
-  @property(Button)
-  private homeButton: Button | null = null;
-
-  /** MK 打开时注入 Model。 */
   public init(data?: ResultSuccessModel): void {
     if (!data) throw new Error('Result success view requires a model');
     this._model = data;
+    this.pendingStampSound = data.onVictoryStamp;
   }
 
-  /** 填充文案并绑定按钮事件。 */
   public open(): void {
     this.clearBindings();
     this.viewRoot = this.node;
-    this.event.off('primary');
-    this.event.off('home');
-    this.event.off('ad');
+    this.event.off('primary'); this.event.off('home'); this.event.off('ad');
     if (!this.titleLabel || !this.detailLabel || !this.primaryButton || !this.primaryLabel || !this.homeButton) {
       throw new Error('Result Prefab is missing required editor bindings');
     }
-    this.titleLabel.string = this._model.daily ? '每日挑战完成' : `第 ${this._model.level} 关收集完成`;
+    const model = this._model, item = model.collection, milestone = item?.milestone;
+    const stampSound = this.pendingStampSound;
+    this.pendingStampSound = undefined;
+    const panel = this.node.getChildByName('ResultPanel')!;
+    const height = model.adAvailable ? 680 : model.preview ? 636 : 580;
+    this.top = height / 2;
+    panel.getComponent(UITransform)!.setContentSize(574, height);
+    this.hideSprite(panel);
+    drawResultTicket(receiptArt(panel), height, model.coins > 0);
+    this.stopStars = playReceiptStars(panel, this.top - 151);
+
+    const stage = this.label(panel, 'StageCaption');
+    this.placeLabel(stage, 0, this.top - 38, 390, 38, 24, MUTED, model.daily ? '每日挑战' : `第 ${model.level} 关`);
+    this.placeLabel(this.titleLabel, 0, this.top - 275, 500, 64, 46, INK,
+      milestone === 'open' ? '热带水果摊开张' : milestone === 'light' ? '摊位点亮' : milestone === 'complete' ? '首摊摆满'
+        : !model.daily && !model.hasNextLevel ? '收集完成' : '通关！');
+    this.placeLabel(this.label(panel, 'DeliveredNumber'), model.coins > 0 ? -88 : 25, this.top - 390, 141, 54, 39, INK, `${model.transported}`);
+    const coins = this.label(panel, 'CoinNumber');
+    coins.node.active = model.coins > 0;
+    this.placeLabel(coins, 158, this.top - 390, 146, 54, 39, INK, `+${model.coins}`);
+
+    const badge = panel.getChildByName('ResultBadge')!;
+    this.hideSprite(badge);
+    this.place(badge, 0, this.top - 151, 200, 200);
+    badge.setSiblingIndex(panel.children.length - 1);
+    badge.active = false;
+    const check = this.artAnchor(badge, 'CheckMark');
+    check.setSiblingIndex(badge.children.length - 1);
+    const collection = panel.getChildByName('Collection')!;
+    collection.active = Boolean(item);
+    this.place(collection, 0, this.top - 151, 200, 200);
+    const replayItem = item?.earned === false;
+    const name = collection.getChildByName('Name')!.getComponent(Label)!;
+    name.node.active = replayItem;
+    if (replayItem) this.placeLabel(name, 83, -171, 130, 38, 22, MUTED, item.count > 0 ? '已收集' : '本关目标');
+    const progress = collection.getChildByName('Progress')!.getComponent(Label)!;
+    this.placeLabel(progress, replayItem ? -45 : 15, -171, 105, 40, 25, MUTED, item ? `${item.collected}/${item.total}` : '');
+    const pill = this.artAnchor(collection, 'ProgressPill');
+    this.place(pill, replayItem ? -60 : 0, -171, 145, 41);
+    drawCollectionPill(receiptArt(pill));
+    const icon = collection.getChildByName('Icon')!.getComponent(Sprite)!;
+    const dimensions = milestone === 'open' ? 177 : 158;
+    icon.node.active = Boolean(item);
+    icon.sizeMode = Sprite.SizeMode.CUSTOM;
+    icon.trim = true;
+    this.place(icon.node, 0, 0, dimensions, dimensions);
+    const revision = this.revision;
+    const reveal = (): Promise<void> | undefined => {
+      const current = (): boolean => this.revision === revision && this.isAvailable();
+      if (!current()) return;
+      const hero = item && icon.spriteFrame ? icon.node : null;
+      icon.node.active = Boolean(hero);
+      const mark = check.getComponent(Graphics) ?? check.addComponent(Graphics);
+      mark.clear();
+      drawResultSeal(receiptArt(badge), mark, Boolean(hero));
+      return this.entrance.play(this.node, hero, badge, check, current, () => stampSound?.());
+    };
+    this.itemReady = item ? new Promise<void>(resolve => {
+      let waiting = true;
+      const finish = (show: boolean): void => {
+        if (!waiting) return;
+        waiting = false; clearTimeout(timeout);
+        this.cancelItemLoad = null;
+        if (show) void Promise.resolve(reveal()).then(resolve);
+        else resolve();
+      };
+      const timeout = setTimeout(() => finish(true), 420);
+      this.cancelItemLoad = () => finish(false);
+      void this.showCollectionIcon(item.iconPath, icon, dimensions, () => waiting).then(() => finish(true));
+    }) : reveal() ?? null;
+
+    const visitStall = model.firstBuild || Boolean(milestone);
+    const primaryKind = model.daily ? 'replay' : visitStall || !model.hasNextLevel ? 'stall' : 'next';
+    const showSide = model.daily || visitStall || model.hasNextLevel;
+    const primaryWidth = showSide ? 369 : 478;
+    const primary = this.primaryButton.node, side = this.homeButton.node;
+    this.primaryButton.interactable = this.homeButton.interactable = true;
+    this.place(primary, showSide ? 55 : 0, this.top - 509, primaryWidth, 90);
+    this.hideSprite(primary);
+    drawResultButton(receiptArt(primary), primaryWidth, 90, primaryKind, true);
+    this.placeLabel(this.primaryLabel, 25, 0, 180, 58, 32, CREAM,
+      primaryKind === 'replay' ? '再挑战' : primaryKind === 'stall' ? '看摊位' : '下一关');
+    side.active = showSide;
+    this.place(side, -190, this.top - 509, 98, 90);
+    this.hideSprite(side);
+    const oldSideText = side.getChildByName('HomeButtonText');
+    if (oldSideText) oldSideText.active = false;
+    drawResultButton(receiptArt(side), 98, 90, model.daily || visitStall ? 'home' : 'stall', false);
+    this.bind(primary, 'primary'); this.bind(side, 'home');
+
+    const ad = panel.getChildByName('RewardAd')!;
+    this.place(ad, 0, this.top - 593, 270, 60);
+    this.hideSprite(ad);
+    this.bind(ad, 'ad');
     this.refreshReward();
-    const collection = this.node.getChildByName('ResultPanel')!.getChildByName('Collection')!;
-    collection.active = Boolean(this._model.collection);
-    this.node.getChildByName('ResultPanel')!.getComponent(UITransform)!.setContentSize(560, collection.active ? 660 : 512);
-    const titleWidget = this.titleLabel.node.getComponent(Widget)!;
-    titleWidget.verticalCenter = collection.active ? 220 : 150;
-    titleWidget.updateAlignment();
-    this.node.getChildByName('ResultPanel')!.getChildByName('ResultBadge')!.setPosition(0, collection.active ? 310 : 240, 0);
-    const detailWidget = this.detailLabel.node.getComponent(Widget)!;
-    detailWidget.verticalCenter = collection.active ? 15 : 55;
-    detailWidget.updateAlignment();
-    this.detailLabel.node.getComponent(UITransform)!.setContentSize(520, collection.active ? 70 : 100);
-    if (this._model.collection) {
-      const item = this._model.collection;
-      collection.getChildByName('Name')!.getComponent(Label)!.string = `${item.name} ${item.count}/${item.target}`;
-      collection.getChildByName('Progress')!.getComponent(Label)!.string = `热带水果摊 ${item.collected}/12`;
-      void this.showCollectionIcon(item.iconPath, collection.getChildByName('Icon')!.getComponent(Sprite)!);
+  }
+
+  public setCoinFlight(flight: ResultPopupNav['coinFlight']): void { this.coinFlight = flight; }
+  public async waitForReveal(): Promise<void> { await this.itemReady; }
+
+  /** Keep the receipt on screen until both real rewards reach their visual destinations. */
+  public async playDeparture(collectToStall: boolean, coinFlight: ResultPopupNav['coinFlight'], playSound?: ResultPopupNav['onCollectionSound']): Promise<void> {
+    const revision = this.revision;
+    const panel = this.node.getChildByName('ResultPanel')!;
+    const item = this._model.collection;
+    for (const button of [this.primaryButton, this.homeButton, panel.getChildByName('RewardAd')?.getComponent(Button)]) {
+      if (button) button.interactable = false;
     }
-    this.primaryLabel.string = this._model.daily ? '再挑战' : this._model.firstBuild ? '查看摊位' : this._model.hasNextLevel ? '下一关' : '查看摊位';
-    this.homeButton.node.active = this._model.daily || this._model.firstBuild || this._model.hasNextLevel;
-    const homeLabel = this.homeButton.node.getComponentInChildren(Label);
-    if (homeLabel) homeLabel.string = this._model.daily || this._model.firstBuild ? '回首页' : '查看摊位';
-    this.bind(this.primaryButton.node, 'primary');
-    this.bind(this.homeButton.node, 'home');
-    const ad = this.node.getChildByName('ResultPanel')?.getChildByName('RewardAd');
-    if (ad) this.bind(ad, 'ad');
+    const flyItem = Boolean(collectToStall && item);
+    const current = (): boolean => this.revision === revision && this.isAvailable();
+    await this.itemReady;
+    if (!current()) return;
+    const flights = new IconFlight(this.node);
+    this.departure = flights;
+    try {
+      const icon = panel.getChildByName('Collection')?.getChildByName('Icon')?.getComponent(Sprite);
+      const stall = this.homeButton?.node;
+      if (flyItem && icon?.spriteFrame && stall?.activeInHierarchy) {
+        const { width, height } = icon.node.getComponent(UITransform)!;
+        const itemFlight = flights.fly(icon.node, stall, icon.spriteFrame, 1, 450 * RECEIPT_TIME_SCALE, Color.WHITE, {
+          size: { width, height }, endScale: 0.18, windup: { durationMs: 145 * RECEIPT_TIME_SCALE, scale: 1.22 },
+          onWindupStart: () => { if (current()) playSound?.('lift'); },
+          onTravelStart: () => { if (current()) playSound?.('flight'); },
+        });
+        icon.node.active = false;
+        if (await itemFlight.finished === 'completed' && current() && stall.activeInHierarchy) {
+          playSound?.('catch');
+          await this.playStallCatch(stall);
+        }
+      }
+      if (!current() || !coinFlight || this._model.coins <= 0) return;
+      // Ambient stars may keep breathing, but the receipt's celebration and catch must finish first.
+      await this.entrance.waitForCelebration();
+      if (!current()) return;
+      const target = coinFlight.target();
+      if (target?.node.activeInHierarchy) {
+        const start = panel.getComponent(UITransform)!.convertToWorldSpaceAR(new Vec3(75, this.top - 390, 0));
+        const landed = await this.rewardCoins.play(this.node, start, target.node, this._model.coins, current, coinFlight.startSound);
+        coinFlight.release();
+        if (landed && current()) await ColonyUtil.delay(0.28);
+      }
+    } finally {
+      coinFlight?.release();
+      flights.dispose();
+      if (this.departure === flights) this.departure = null;
+    }
+  }
+
+  public async slideAwayForRestock(): Promise<void> {
+    const revision = this.revision;
+    await this.itemReady;
+    await this.entrance.waitForCelebration();
+    if (revision !== this.revision || !this.isAvailable()) return;
+    const panel = this.node.getChildByName('ResultPanel')!;
+    const root = this.node, at = panel.position.clone();
+    const opacity = root.getComponent(UIOpacity) ?? root.addComponent(UIOpacity);
+    const alpha = opacity.opacity;
+    const clock = { t: 0 };
+    await new Promise<void>(resolve => {
+      const finish = (restore: boolean): void => {
+        if (this.stopTicketExit !== cancel) return;
+        if (restore) {
+          motion.stop();
+          if (panel.isValid) panel.setPosition(at);
+          if (opacity.isValid) opacity.opacity = alpha;
+        }
+        // On a normal departure the following close owns restoring the pooled view.
+        if (restore) this.stopTicketExit = null;
+        resolve();
+      };
+      const motion = tween(clock).to(0.18, { t: 1 }, { easing: 'quadIn', onUpdate: () => {
+        if (panel.isValid) panel.setPosition(at.x, at.y + 76 * clock.t, at.z);
+        if (opacity.isValid) opacity.opacity = Math.round(alpha * (1 - clock.t));
+      } }).call(() => finish(false));
+      const cancel = (): void => finish(true);
+      this.stopTicketExit = cancel;
+      motion.start();
+    });
+  }
+
+  /** Move the visible art, not the Cocos Button's hitbox or its own press transition. */
+  private playStallCatch(stall: Node): Promise<void> {
+    const art = stall.getChildByName('TicketInk');
+    if (!art?.isValid) return Promise.resolve();
+    const rest = art.scale.clone();
+    return new Promise(resolve => {
+      const finish = (): void => {
+        if (this.cancelStallCatch !== cancel) return;
+        this.cancelStallCatch = null;
+        if (art.isValid) art.setScale(rest);
+        resolve();
+      };
+      const motion = tween(art)
+        .to(0.06 * RECEIPT_TIME_SCALE, { scale: new Vec3(rest.x * 1.14, rest.y * 0.84, rest.z) }, { easing: 'quadOut' })
+        .to(0.075 * RECEIPT_TIME_SCALE, { scale: new Vec3(rest.x * 0.98, rest.y * 1.13, rest.z) }, { easing: 'quadOut' })
+        .to(0.095 * RECEIPT_TIME_SCALE, { scale: rest }, { easing: 'sineOut' }).call(finish);
+      const cancel = (): void => { motion.stop(); finish(); };
+      this.cancelStallCatch = cancel;
+      motion.start();
+    });
   }
 
   public refreshReward(): void {
-    if (this.detailLabel) this.detailLabel.string = `已搬运 ${this._model.transported} 块物品\n${this._model.rewardText}${!this._model.daily && !this._model.hasNextLevel ? '\n本期收集完成' : ''}`;
     const ad = this.node.getChildByName('ResultPanel')?.getChildByName('RewardAd');
     if (ad) {
       ad.active = this._model.adAvailable;
-      ad.getComponent(Button)!.interactable = this._model.adAvailable;
-      const text = ad.getChildByName('Text')?.getComponent(Label);
-      if (text) text.string = this._model.adAvailable ? '自愿看视频 · 再得40金币' : '视频加金币 · 暂不可用';
+      const button = ad.getComponent(Button)!;
+      button.interactable = this._model.adAvailable;
+      button.transition = Button.Transition.SCALE;
+      if (ad.active) drawResultButton(receiptArt(ad), 270, 60, this._model.adPending ? 'replay' : 'video', false, -76);
+      const label = ad.getChildByName('Text')?.getComponent(Label);
+      if (label) this.placeLabel(label, 22, 0, 165, 42, 25, INK, this._model.adPending ? '重试领取' : '视频  +40');
+    }
+    if (this.detailLabel) {
+      const status = this._model.preview ? '预览 · 不结算' : this._model.rewardText;
+      this.detailLabel.node.active = Boolean(status);
+      this.placeLabel(this.detailLabel, 0, this.top - (this._model.adAvailable ? 652 : 596), 501, 40, 21, MUTED, status);
     }
   }
 
-  private async showCollectionIcon(path: string, icon: Sprite): Promise<void> {
+  private hideSprite(node: Node): void { const sprite = node.getComponent(Sprite); if (sprite) sprite.enabled = false; }
+  private place(node: Node, x: number, y: number, width: number, height: number): void {
+    const widget = node.getComponent(Widget);
+    if (widget) widget.enabled = false;
+    node.setPosition(x, y, 0);
+    node.getComponent(UITransform)!.setContentSize(width, height);
+  }
+  private artAnchor(parent: Node, name: string): Node {
+    const existing = parent.getChildByName(name);
+    if (existing) return existing;
+    const node = new Node(name); node.layer = parent.layer; node.parent = parent;
+    node.addComponent(UITransform);
+    node.setSiblingIndex(0);
+    return node;
+  }
+  private label(parent: Node, name: string): Label {
+    const node = parent.getChildByName(name) ?? this.artAnchor(parent, name);
+    const label = node.getComponent(Label) ?? node.addComponent(Label);
+    node.setSiblingIndex(parent.children.length - 1);
+    return label;
+  }
+  private placeLabel(label: Label, x: number, y: number, w: number, h: number, font: number, color: Color, text: string): void {
+    this.place(label.node, x, y, w, h);
+    label.horizontalAlign = Label.HorizontalAlign.CENTER;
+    label.verticalAlign = Label.VerticalAlign.CENTER;
+    label.overflow = Label.Overflow.SHRINK;
+    label.enableWrapText = false;
+    label.fontSize = font;
+    label.lineHeight = font + 4;
+    label.isBold = true;
+    label.color = color;
+    label.string = text;
+  }
+  private async showCollectionIcon(path: string, icon: Sprite, span: number, waiting: () => boolean): Promise<void> {
     const revision = this.revision, owner = this.viewRoot!;
     icon.spriteFrame = null;
     try {
       const frame = await mk.asset.get(`db://${path}`, SpriteFrame, owner);
-      if (revision === this.revision && this.isAvailable() && icon.isValid && this._model.collection?.iconPath === path && frame) icon.spriteFrame = frame;
+      if (waiting() && revision === this.revision && this.isAvailable() && icon.isValid && this._model.collection?.iconPath === path && frame) {
+        // The sprite renders the trimmed rect, so fit those actual pixels, not a square or the padded PNG size.
+        const { width, height } = frame.rect;
+        if (width <= 0 || height <= 0) return;
+        const fit = span / Math.max(width, height);
+        icon.node.getComponent(UITransform)!.setContentSize(width * fit, height * fit);
+        icon.spriteFrame = frame;
+      }
     } catch (cause) { if (revision === this.revision && this.isAvailable()) console.error('Failed to load collected result icon', cause); }
   }
 
@@ -98,8 +326,16 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
   }
   private clearBindings(): void {
     this.revision++;
+    this.entrance?.dispose();
+    this.stopTicketExit?.();
+    this.stopStars?.(); this.stopStars = null;
+    this.departure?.dispose(); this.departure = null;
+    this.rewardCoins.dispose();
+    this.cancelStallCatch?.(); this.cancelStallCatch = null;
+    this.coinFlight?.release(); this.coinFlight = undefined;
+    this.cancelItemLoad?.();
+    this.itemReady = null;
     this.viewRoot = null;
-    // Children may already be destroyed; their event processors are then engine-owned cleanup.
     for (const node of this.boundNodes) if (node.isValid) node.targetOff(this);
     this.boundNodes.clear();
   }

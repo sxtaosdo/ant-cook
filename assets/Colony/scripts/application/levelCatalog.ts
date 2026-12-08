@@ -54,6 +54,77 @@ export interface DevelopmentLevelGroup {
 /** 开发关卡目录。 */
 export interface DevelopmentLevelCatalog {
   readonly levels: readonly DevelopmentLevelConfig[];
+  readonly presentation?: LevelPresentationConfig;
+}
+
+export const PRESENTATION_SCHEMA = 'ant-level-presentation-v1';
+export const PRESENTATION_THEMES = ['tropical-fruit', 'tropical-vegetable', 'orchard-fruit', 'root-vegetable', 'leafy-vegetable'] as const;
+const ENTRANCE_MODES = ['ripple', 'rows-top-down', 'restock'] as const;
+const TRANSPORT_MODES = ['slot-origin', 'grid-origin'] as const;
+export const DELIVERY_KINDS = ['hole', 'cart', 'belt'] as const;
+const GAME_BACKGROUNDS = ['night-market', ...PRESENTATION_THEMES] as const;
+const STALL_ART = ['fruit-booth', 'market-booth'] as const;
+const COLLECTIBLE_ART = ['icon', 'board'] as const;
+export type ThemeId = typeof PRESENTATION_THEMES[number];
+export type EntranceMode = typeof ENTRANCE_MODES[number];
+export type TransportMode = typeof TRANSPORT_MODES[number];
+export type DeliveryKind = typeof DELIVERY_KINDS[number];
+export interface LevelPresentationOptions {
+  entrance?: EntranceMode; nextEntrance?: EntranceMode; transport?: TransportMode; delivery?: DeliveryKind;
+  gameBackground?: typeof GAME_BACKGROUNDS[number]; railBackground?: ThemeId;
+  stallArt?: typeof STALL_ART[number]; collectibleArt?: typeof COLLECTIBLE_ART[number];
+}
+export interface RailLook { themeGap: number; returnDelayMs: number; returnDurationMs: number }
+export interface LevelPresentationConfig {
+  schema: typeof PRESENTATION_SCHEMA;
+  themes: Partial<Record<ThemeId, LevelPresentationOptions>>;
+  levels: Record<string, LevelPresentationOptions>;
+  rail: Partial<RailLook>;
+}
+export const DEFAULT_RAIL_LOOK: Readonly<RailLook> = { themeGap: 82, returnDelayMs: 2000, returnDurationMs: 450 };
+export const RAIL_LOOK_RANGES = { themeGap: [40, 120], returnDelayMs: [500, 5000], returnDurationMs: [200, 1000] } as const;
+export const DEFAULT_PRESENTATION: LevelPresentationConfig = { schema: PRESENTATION_SCHEMA, themes: {}, levels: {}, rail: {} };
+export const PRESENTATION_OPTIONS = {
+  entrance: ENTRANCE_MODES, nextEntrance: ENTRANCE_MODES, transport: TRANSPORT_MODES, delivery: DELIVERY_KINDS,
+  gameBackground: GAME_BACKGROUNDS, railBackground: PRESENTATION_THEMES, stallArt: STALL_ART, collectibleArt: COLLECTIBLE_ART,
+} satisfies { [K in keyof LevelPresentationOptions]-?: ReadonlyArray<NonNullable<LevelPresentationOptions[K]>> };
+
+function presentationFields(value: unknown, label: string): LevelPresentationOptions {
+  const checked: Record<string, string> = {};
+  for (const [key, selected] of Object.entries(record(value, label))) {
+    const choices = Object.hasOwn(PRESENTATION_OPTIONS, key) ? PRESENTATION_OPTIONS[key as keyof LevelPresentationOptions] as readonly string[] : [];
+    if (typeof selected !== 'string' || !choices.includes(selected)) throw new Error(`${label}.${key}：未知表现选项`);
+    checked[key] = selected;
+  }
+  return checked;
+}
+export function parseLevelPresentation(raw: unknown): LevelPresentationConfig {
+  const doc = record(raw, '表现配置');
+  if (doc.schema !== PRESENTATION_SCHEMA || Object.keys(doc).some(key => !['schema', 'themes', 'levels', 'rail'].includes(key))) throw new Error('不支持的表现配置版本或字段');
+  const themes: LevelPresentationConfig['themes'] = {}, levels: LevelPresentationConfig['levels'] = {};
+  for (const [id, entry] of Object.entries(record(doc.themes === undefined ? {} : doc.themes, 'themes'))) {
+    if (!(PRESENTATION_THEMES as readonly string[]).includes(id)) throw new Error(`未知主题 ${id}`);
+    themes[id as ThemeId] = presentationFields(entry, id);
+  }
+  for (const [id, entry] of Object.entries(record(doc.levels === undefined ? {} : doc.levels, 'levels'))) {
+    if (!/^(?:[1-9]|[1-5]\d|60)$/.test(id)) throw new Error(`关卡 ${id} 不在主线 1–60 内`);
+    levels[id] = presentationFields(entry, `第 ${id} 关`);
+  }
+  const rail: Partial<RailLook> = {};
+  for (const [key, rawValue] of Object.entries(record(doc.rail === undefined ? {} : doc.rail, 'rail'))) {
+    const range = Object.hasOwn(RAIL_LOOK_RANGES, key) ? RAIL_LOOK_RANGES[key as keyof RailLook] : undefined;
+    if (typeof rawValue !== 'number' || !Number.isInteger(rawValue) || !range || rawValue < range[0] || rawValue > range[1]) throw new Error(`进度条字段 ${key} 超出范围`);
+    rail[key as keyof RailLook] = rawValue;
+  }
+  return { schema: PRESENTATION_SCHEMA, themes, levels, rail };
+}
+export function resolveLevelPresentation(config: LevelPresentationConfig | undefined, level: number, theme?: ThemeId, themeOnly = false) {
+  return {
+    entrance: 'ripple' as EntranceMode, nextEntrance: 'restock' as EntranceMode, transport: 'slot-origin' as TransportMode,
+    delivery: (theme === 'orchard-fruit' ? 'cart' : 'hole') as DeliveryKind,
+    gameBackground: 'night-market' as NonNullable<LevelPresentationOptions['gameBackground']>,
+    ...theme && config?.themes[theme], ...theme && !themeOnly && config?.levels[String(level)],
+  };
 }
 
 const COLORS = new Set<string>(GAME_COLORS);
@@ -69,7 +140,18 @@ export function parseDevelopmentLevelCatalog(raw: unknown): DevelopmentLevelCata
     throw new Error('Development level catalog must contain levels');
   }
   const levels = document.levels.map((value, index) => validateDevelopmentLevel(value, index + 1));
-  return Object.freeze({ levels: Object.freeze(levels) });
+  const presentation = document.presentation === undefined ? undefined : parseLevelPresentation(document.presentation);
+  return Object.freeze({ levels: Object.freeze(levels), ...(presentation ? { presentation } : {}) });
+}
+
+export function parseRuntimeLevels(raw: unknown): DevelopmentLevelCatalog {
+  const catalog = parseDevelopmentLevelCatalog(raw);
+  if (catalog.levels.length !== 60) throw new Error('必须包含完整的60关');
+  for (const level of catalog.levels) {
+    const slots = (MAIN_SUPPLY_LEVELS as readonly number[]).includes(level.level) ? 6 : 5;
+    if ((level.initialSlots ?? 5) !== slots) throw new Error(`第${level.level}关工作槽数量应为${slots}`);
+  }
+  return catalog;
 }
 
 /** 解析单关并校验颜色计数一致性。 */

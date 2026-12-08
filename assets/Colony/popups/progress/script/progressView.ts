@@ -1,10 +1,13 @@
-import { _decorator, Color, EditBox, Label, Node, Sprite, SpriteFrame, UITransform, tween, Tween, Vec3 } from 'cc';
+import { _decorator, Button, Color, Graphics, Label, Node, Sprite, SpriteFrame, UITransform, tween, Tween, Vec3 } from 'cc';
 import { ColonyPopupView } from './popupView';
+import { GmLevelGrid } from './gmLevelGrid';
 import mk from 'mk';
 import { type ProgressRow } from './progressModel';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 
 const { ccclass, property } = _decorator;
+const ROW_HEIGHT = 224;
+const ROW_SPACING = 16;
 
 @ccclass('ColonyProgressView')
 export class ColonyProgressView extends ColonyPopupView {
@@ -12,6 +15,10 @@ export class ColonyProgressView extends ColonyPopupView {
   private selectedTabFrame: SpriteFrame | null = null;
   private normalTabFrame: SpriteFrame | null = null;
   private listTitle = '';
+  private compactRows = false;
+  private gmGrid: GmLevelGrid | null = null;
+  private pickerVisible = false;
+  private readonly gmToggles = new Map<string, Node>();
   private readonly renderedRows = new WeakMap<Node, ProgressRow>();
 
   @property(Node)
@@ -22,9 +29,12 @@ export class ColonyProgressView extends ColonyPopupView {
 
   protected prepareOpen(): void {
     this.listTitle = '';
+    this.pickerVisible = false;
   }
 
-  public countsAsBusinessPopup(): boolean { return this._model?.page.layout !== 'gm'; }
+  public countsAsBusinessPopup(): boolean {
+    return this._model?.page.layout !== 'gm' && this._model?.page.layout !== 'gm-levels';
+  }
 
   public render(): void {
     const panel = this.panel;
@@ -34,19 +44,20 @@ export class ColonyProgressView extends ColonyPopupView {
     const { page, feedback } = this._model;
     const list = this.list;
     if (!list) throw new Error('Progress list binding is missing');
-    const selector = panel.getChildByName('GmLevelSelector');
-    if (selector) selector.active = page.layout === 'gm';
+    const compact = page.layout === 'gm';
+    const picker = page.gmLevelPicker;
+    list.node.active = !picker;
     for (const name of ['Title', 'Summary', 'Close', 'Back']) panel.getChildByName(name)!.active = true;
     secondaryAction.spriteFrame = this.primaryActionFrame;
     const hasSummary = Boolean(page.summary);
     const hasTabs = Boolean(page.activeTab);
-    const height = (hasSummary ? 410 : 350) + 640 + (hasTabs ? 110 : 0);
+    const height = compact || picker ? 1050 : (hasSummary ? 410 : 350) + 640 + (hasTabs ? 110 : 0);
     panel.getComponent(UITransform)!.setContentSize(698, height);
     const place = (name: string, x: number, y: number): void => {
       panel.getChildByName(name)!.setPosition(x, y, 0);
     };
     place('Title', 0, height / 2 - 145);
-    place('Summary', 0, height / 2 - (hasTabs ? 295 : 215));
+    place('Summary', 0, height / 2 - (compact ? 278 : hasTabs ? 295 : 215));
     place('Close', 230, height / 2 - 130);
     place('Back', -230, height / 2 - 130);
     panel.getChildByName('Back')!.active = page.showBack !== false;
@@ -81,41 +92,93 @@ export class ColonyProgressView extends ColonyPopupView {
     panel.getChildByName('Feedback')!.getComponent(Label)!.string = feedback;
     for (const name of ['Row0', 'Row1']) panel.getChildByName(name)!.active = false;
     const template = panel.getChildByName('Row0')!;
-    list.node.getComponent(UITransform)!.setContentSize(560, page.layout === 'gm' ? 540 : 640);
-    if (page.rows[0]) {
-      this.renderRow(template, page.rows[0]);
+    if (picker) {
+      this.gmGrid ??= new GmLevelGrid(panel, picker.count);
+      this.gmGrid.show(picker.current, !this.pickerVisible, (button, level) => {
+        this.bind(button, true, () => this.event.emit('action', `gm-level:${level}`));
+      });
+    } else {
+      this.gmGrid?.hide();
+      list.node.getComponent(UITransform)!.setContentSize(560, compact ? hasSummary ? 552 : 600 : 640);
+      if (compact || this.compactRows) list.configureFixedItems(compact ? ROW_HEIGHT / 2 : ROW_HEIGHT, compact ? ROW_SPACING / 2 : ROW_SPACING);
+      this.compactRows = compact;
+      if (page.rows[0]) this.renderRow(template, page.rows[0], compact);
+      list.node.setPosition(0, height / 2 - (compact ? hasSummary ? 318 : 270 : hasSummary ? hasTabs ? 350 : 270 : hasTabs ? 290 : 210), 0);
+      list.renderItemFn = (card, index) => this.renderRow(card, this._model.page.rows[index]!, compact);
+      list.refreshList(page.rows.length);
+      if (this.listTitle !== page.title) list.scrollToTop(false);
+      this.listTitle = page.title;
     }
-    list.node.setPosition(0, height / 2 - (hasSummary ? hasTabs ? 350 : 270 : hasTabs ? 290 : 210), 0);
-    if (selector?.active) {
-      selector.setPosition(0, height / 2 - 295, 0);
-      list.node.setPosition(0, height / 2 - 355, 0);
-    }
-    list.renderItemFn = (card, index) => this.renderRow(card, this._model.page.rows[index]!);
-    list.refreshList(page.rows.length);
-    if (this.listTitle !== page.title) list.scrollToTop(false);
-    this.listTitle = page.title;
+    this.pickerVisible = Boolean(picker);
+    const toggleY = height / 2 - 222;
+    this.renderGmToggle(panel, 'GmSaveToggle', '隔离存档', 'gm-save', -194, toggleY, 154, page.gm?.isolated);
+    this.renderGmToggle(panel, 'GmAutoToggle', '自动消除', 'gm-auto', -29, toggleY, 154, page.gm?.autoEnabled);
+    this.renderGmToggle(panel, 'GmLevelInfoToggle', '显示关卡信息', 'gm-level-info', 162, toggleY, 206, page.gm?.levelInfoVisible);
     this.bind(panel.getChildByName('Close')!, true, () => this.event.emit('close'));
     this.bind(panel.getChildByName('Back')!, true, () => this.event.emit('action', 'back'));
   }
 
-  private renderRow(card: Node, row: ProgressRow): void {
+  private renderGmToggle(panel: Node, name: string, caption: string, action: string, x: number, y: number, width: number, checked: boolean | undefined): void {
+    let node = this.gmToggles.get(name);
+    if (checked === undefined) { if (node) node.active = false; return; }
+    if (!node) {
+      node = new Node(name);
+      node.parent = panel;
+      node.layer = panel.layer;
+      node.addComponent(UITransform).setContentSize(width, 60);
+      node.addComponent(Graphics);
+      node.addComponent(Button).transition = Button.Transition.NONE;
+      const text = new Node('Text');
+      text.parent = node;
+      text.layer = panel.layer;
+      text.setPosition(25, 0, 0);
+      text.addComponent(UITransform).setContentSize(width - 62, 44);
+      const label = text.addComponent(Label);
+      label.string = caption;
+      label.fontSize = 22;
+      label.lineHeight = 30;
+      label.color = new Color('#573925');
+      label.horizontalAlign = Label.HorizontalAlign.LEFT;
+      label.verticalAlign = Label.VerticalAlign.CENTER;
+      this.gmToggles.set(name, node);
+    }
+    node.active = true;
+    node.setPosition(x, y, 0);
+    const gfx = node.getComponent(Graphics)!;
+    const left = -width / 2, box = left + 14;
+    gfx.clear();
+    gfx.fillColor = new Color('#EBDABC');
+    gfx.roundRect(left, -30, width, 60, 13); gfx.fill();
+    gfx.fillColor = checked ? new Color('#327B62') : new Color('#FCF4E3');
+    gfx.roundRect(box, -17, 34, 34, 7); gfx.fill();
+    gfx.strokeColor = new Color(checked ? '#FFFFFF' : '#96764F');
+    gfx.lineWidth = checked ? 4 : 2;
+    if (checked) { gfx.moveTo(box + 7, 0); gfx.lineTo(box + 15, -7); gfx.lineTo(box + 27, 7); }
+    else gfx.roundRect(box, -17, 34, 34, 7);
+    gfx.stroke();
+    this.bind(node, true, () => this.event.emit('action', action));
+  }
+
+  private renderRow(card: Node, row: ProgressRow, compact: boolean): void {
     const revision = this.revision;
     this.renderedRows.set(card, row);
-    card.getComponent(UITransform)!.setContentSize(500, 224);
+    card.getComponent(UITransform)!.setContentSize(500, compact ? ROW_HEIGHT / 2 : ROW_HEIGHT);
     card.getComponent(Sprite)!.enabled = true;
     const title = card.getChildByName('Title')!;
     const detail = card.getChildByName('Detail')!;
     title.active = true;
     detail.active = true;
     const hasIcon = Boolean(row.itemId) || row.stage !== undefined;
-    title.setPosition(hasIcon ? -35 : -85, 70, 0);
-    detail.setPosition(hasIcon ? -35 : -85, -8, 0);
-    title.getComponent(UITransform)!.setContentSize(hasIcon ? 230 : 280, 34);
-    detail.getComponent(UITransform)!.setContentSize(hasIcon ? 230 : 280, 112);
+    const textX = hasIcon ? -35 : compact ? -75 : -85;
+    const textWidth = hasIcon ? 230 : compact ? 300 : 280;
+    title.setPosition(textX, compact ? 21 : 70, 0);
+    detail.setPosition(textX, compact ? -17 : -8, 0);
+    title.getComponent(UITransform)!.setContentSize(textWidth, 34);
+    detail.getComponent(UITransform)!.setContentSize(textWidth, compact ? 42 : 112);
     title.getComponent(Label)!.fontSize = 26;
     title.getComponent(Label)!.horizontalAlign = Label.HorizontalAlign.LEFT;
-    detail.getComponent(Label)!.fontSize = 20;
-    detail.getComponent(Label)!.lineHeight = 26;
+    detail.getComponent(Label)!.fontSize = compact ? 18 : 20;
+    detail.getComponent(Label)!.lineHeight = compact ? 21 : 26;
     detail.getComponent(Label)!.horizontalAlign = Label.HorizontalAlign.LEFT;
     title.getComponent(Label)!.string = row.title;
     detail.getComponent(Label)!.string = row.detail;
@@ -192,10 +255,7 @@ export class ColonyProgressView extends ColonyPopupView {
     button.setPosition(170, row.basketItems ? 76 : 0, 0);
     button.getComponent(UITransform)!.setContentSize(128, 56);
     button.getChildByName('Text')!.getComponent(UITransform)!.setContentSize(112, 46);
-    this.bind(button, row.enabled, () => {
-      const action = row.action === 'gm:level' ? `${row.action}:${this.panel!.getChildByName('GmLevelSelector')!.getComponent(EditBox)!.string}` : row.action;
-      this.event.emit('action', action);
-    });
+    this.bind(button, row.enabled, () => this.event.emit('action', row.action));
     button.getChildByName('Text')!.getComponent(Label)!.string = row.button;
   }
 }

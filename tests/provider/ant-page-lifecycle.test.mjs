@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { checkHardNotice } from '../ant/support/hardNoticeFixture.mjs';
 
 // Exercise the current production classes; resource IO and node destruction are
 // fixtures. Lease assertions verify calls/ownership, not Cocos deferred destruction.
@@ -98,25 +99,7 @@ test('failed new-page enter recovers home even after mount, while failed save pr
   await HomeState.recover(session, 'scene gone', true); assert.equal(calls.length, 2);
 });
 
-test('hard-level notice cancels pending loads and resolves its visible lifetime on timeout or exit', async () => {
-  let release, timeout, cleared = 0, created = 0, node;
-  const modules = { mk: { default: { asset: { get: () => new Promise(resolve => { release = resolve; }) } } },
-    '../colonyUtil': { ColonyUtil: { applyUiLayer() {} } },
-    cc: { instantiate: () => { created++; node = { setPosition() {}, destroy() { this.destroyed = true; } }; return node; } },
-  };
-  const { HardLevelNotice } = load('hardLevelNotice', modules, { setTimeout: fn => { timeout = fn; return 1; }, clearTimeout: () => { cleared++; } });
-  const parent = { isValid: true };
-  const stale = new HardLevelNotice(); const staleShow = stale.show({}, parent, () => true);
-  stale.dispose(); release({}); await staleShow; assert.equal(created, 0);
-  for (const reason of ['timeout', 'exit']) {
-    const notice = new HardLevelNotice(); const show = notice.show({}, parent, () => true);
-    release({}); await new Promise(resolve => setImmediate(resolve));
-    assert.equal(node.parent, parent); assert.equal(node.active, true);
-    if (reason === 'timeout') timeout(); else notice.dispose();
-    await show; assert.equal(node.destroyed, true);
-  }
-  assert.equal(created, 2); assert.equal(cleared, 2);
-});
+test('hard-level notice starts synchronously, animates and cleans up on finish or exit', () => checkHardNotice(load));
 
 test('slot arrival keeps a 500ms gate and pool cancellation cannot strand animation promises', async () => {
   const animations = [], pooled = [];
@@ -145,19 +128,21 @@ test('slot arrival keeps a 500ms gate and pool cancellation cannot strand animat
 });
 
 test('dynamic HUD and toolbar teardown tolerates child components already destroyed', () => {
-  const cc = { Button: class {}, Label: class {}, Tween: { stopAllByTarget() {} }, view: { off() {} },
+  const cc = { Button: class {}, Label: class {}, isValid: (node, strict) => !strict || !node.destroying, Tween: { stopAllByTarget() {} }, view: { off() {} },
     _decorator: { ccclass: () => type => type, property: () => () => {} } };
   const mk = { default: { StaticViewBase: class {} } };
   const { LevelRailView } = load('../views/levelRailView', { cc });
   const rail = Object.create(LevelRailView.prototype);
   let destroyed = 0;
   Object.assign(rail, { scroll: { node: null }, viewport: { isValid: false, targetOff() { throw Error('Destroyed viewport'); } },
-    node: { destroy() { destroyed++; } }, fillState: {}, centerTimer: null, finishProgress: null });
+    node: { destroying: true, destroy() { destroyed++; } }, fillState: {}, centerTimer: null, finishProgress: null });
   const { ColonyHudView } = load('../views/hudView', { cc, mk, './levelRailView': { LevelRailView } });
   const hud = Object.create(ColonyHudView.prototype);
   Object.assign(hud, { railRequest: 0, railView: rail, speedButton: { node: null }, boundNodes: new Set() });
   assert.doesNotThrow(() => hud.onDestroy());
-  assert.equal(hud.railView, null); assert.equal(destroyed, 1);
+  assert.equal(hud.railView, null); assert.equal(destroyed, 0, 'HUD parent already owns the child destroy');
+  rail.disposed = false; rail.node.destroying = false;
+  rail.dispose(); assert.equal(destroyed, 1, 'a separately disposed rail still destroys its own root');
   const { ColonyToolBarView } = load('../views/toolBarView', { cc, mk });
   const toolbar = Object.create(ColonyToolBarView.prototype);
   for (const key of ['trowelButton', 'slotButton', 'compassButton']) toolbar[key] = { node: null };

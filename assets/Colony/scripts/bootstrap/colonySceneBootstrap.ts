@@ -9,12 +9,14 @@ import {
   Game,
   Layers,
   Node,
+  type Prefab,
   ResolutionPolicy,
   SpriteFrame,
   sys,
   UITransform,
   view,
 } from 'cc';
+import { DEBUG, PREVIEW } from 'cc/env';
 import { StateMachine } from 'db://shidai3/index';
 import { ModuleEntryGate, type GameplayModule, type LeaveStatus, type ModuleEntry, type SaveOutcome } from '../../../shell/contracts';
 import mk from 'mk';
@@ -125,6 +127,9 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
   public dailyActivity: DailyActivityPresentation | null = null;
   public readonly difficultyKinds = new Map<number, 'E' | 'S' | 'H'>();
   public collectionFrames: { orb: SpriteFrame } | null = null;
+  public hardLevelNoticePrefab: Prefab | null = null;
+  public readonly deliveryStations = new Map<import('../application/levelPresentationConfig').DeliveryKind, Prefab>();
+  public antTransportHeadings: readonly SpriteFrame[] = [];
   public stackChainFrame: SpriteFrame | null = null;
   public round: ProgressRound | null = null;
   public ads: RewardedAds | null = null;
@@ -172,6 +177,7 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
     const storage = this.requireEntry().storage;
     const legacyPlayer = Boolean(storage.getItem(PROGRESS_SAVE_KEY) || storage.getItem(PROGRESS_BACKUP_KEY));
     this.progress = new PlayerProgress({
+      allowDeveloperWrites: DEBUG || PREVIEW,
       read: (key) => storage.getItem(key),
       write: (key, value) => storage.setItem(key, value),
     }, { now: () => Date.now() }, this.leaderboardConfig!, this.socialConfig!);
@@ -200,7 +206,6 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
     const profile = this.profile?.snapshot();
     if (!profile) return;
     this.hudView?.setProfile(profile.nickname, COLONY_BUILD_VERSION);
-    this.homeView?.setProfile(profile.nickname, COLONY_BUILD_VERSION);
     this.currencyView?.setProfile(profile.nickname, COLONY_BUILD_VERSION);
   }
 

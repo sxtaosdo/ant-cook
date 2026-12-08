@@ -1,6 +1,7 @@
 import { _decorator, Button, Label } from 'cc';
 import mk from 'mk';
 import type { ColonyTool } from '../application/contracts';
+import { RollingNumber } from '../presentation/rollingNumber';
 
 const { ccclass, property } = _decorator;
 
@@ -52,8 +53,11 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       button.node.active = true;
       button.interactable = true;
       const status = button.node.getChildByName('Status')?.getComponent(Label);
-      if (status) status.string = tool === 'slot' && slotCount >= 6 && !used.includes(tool) ? '满'
-        : available?.[tool] !== undefined ? available[tool]! > 0 ? String(available[tool]) : '＋' : used.includes(tool) ? '＋' : '1';
+      if (status) {
+        const full = tool === 'slot' && slotCount >= 6 && !used.includes(tool);
+        const amount = full ? 0 : available?.[tool] ?? (used.includes(tool) ? 0 : 1);
+        RollingNumber.write(status, amount, { format: n => full ? '满' : n > 0 ? String(n) : '＋', duration: 0.16 });
+      }
     }
   }
 

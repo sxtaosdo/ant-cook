@@ -65,3 +65,39 @@ test('duplicate selected-group input is rejected without altering a pending disp
   model.completeTransport(target);
   assert.deepEqual(model.snapshot(), after, 'Duplicate delivery cannot transport another cell or decrement again');
 });
+
+test('animation completion frees the matching zero slot even with old ants in flight', () => {
+  const level = catalog().levels[0]!;
+  const model = new ColonyFlowModel({ levels: [{ ...level, groups: [
+    { id: 'old', color: 'white', count: 1, pile: 0, depth: 0 },
+    { id: 'new', color: 'white', count: 2, pile: 1, depth: 0 },
+  ] }] }, 'animation');
+  model.selectStack('old');
+  const old = model.dispatchReady().flat().find(e => e.phase === 'MOVE')!.cellId!;
+  assert.equal(model.snapshot().slots[0]?.remaining, 0);
+  assert.equal(model.hasSettlingSlots, true);
+  assert.deepEqual(model.finishSlotExit(0, 'wrong'), []);
+  assert.deepEqual(model.finishSlotExit(0, 'old').map(e => e.phase), ['RELEASE']);
+  assert.equal(model.snapshot().slots[0], null);
+  assert.equal(model.feedback().pendingDeliveries, 1);
+  model.selectStack('new');
+  const next = [0, 1].map(() => model.dispatchReady().flat().find(e => e.phase === 'MOVE')!.cellId!);
+  assert.deepEqual(model.finishSlotExit(0, 'old'), []);
+  assert.ok(!model.completeTransport(old).some(e => e.phase === 'RELEASE'));
+  for (const id of next) assert.ok(!model.completeTransport(id).some(e => e.phase === 'RELEASE'));
+  assert.equal(model.snapshot().slots[0]?.stackId, 'new');
+  assert.equal(model.snapshot().result, 'PLAYING', 'a final animation cannot be interrupted by settlement');
+  assert.deepEqual(model.finishSlotExit(0, 'new').map(e => e.phase), ['RELEASE', 'SUCCESS']);
+  assert.equal(model.snapshot().transported, 3);
+});
+
+test('a shovel zero also waits for its slot exit, even without any dispatched ant', () => {
+  const level = catalog().levels[0]!;
+  const model = new ColonyFlowModel({ levels: [{ ...level, cells: level.cells.slice(0, 1),
+    groups: [{ id: 'white', color: 'white', count: 1, pile: 0, depth: 0 }],
+  }] }, 'animation');
+  model.selectStack('white');
+  assert.deepEqual(model.useTrowel().map(e => e.phase), ['INTERACT', 'COUNT']);
+  assert.equal(model.snapshot().result, 'PLAYING');
+  assert.deepEqual(model.finishSlotExit(0, 'white').map(e => e.phase), ['RELEASE', 'SUCCESS']);
+});

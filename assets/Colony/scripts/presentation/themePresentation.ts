@@ -5,23 +5,16 @@ import type { themeForLevel } from '../application/operationalLevels';
 import type { ColonySceneBootstrap } from '../bootstrap/colonySceneBootstrap';
 import type { BoardPresentation } from './boardPresentation';
 import type { TransportPresentation } from './transportPresentation';
-
-export function refreshThemeCollection(session: ColonySceneBootstrap, read: ColonyReadModel, target: ReturnType<typeof themeForLevel>): void {
-  if (!target || !session.progress) return;
-  const items = session.progress.themeBasketProgress()[target.themeIndex]!.items;
-  session.hudView!.setTheme(read.currentLevel, target.item.name, target.item.id, items);
-}
+import { PRESENTATION_THEMES, presentationBackgroundPath, resolveLevelPresentation, type LevelPresentationOptions } from '../application/levelPresentationConfig';
 
 async function showThemeHud(session: ColonySceneBootstrap, read: ColonyReadModel, target: ReturnType<typeof themeForLevel>, isCurrent: () => boolean): Promise<void> {
   const hud = session.hudView!;
-  if (target && session.progress) {
-    refreshThemeCollection(session, read, target);
-    await hud.showLevelRail(read.currentLevel, target.item.name, target.theme.id, read.snapshot.board.length, read.snapshot.remainingCells, isCurrent);
-    if (!isCurrent()) return;
-  } else {
-    hud.clearTheme();
-    await hud.showLevelRail(read.currentLevel, '', 'tropical-fruit', read.snapshot.board.length, read.snapshot.remainingCells, isCurrent, true);
-  }
+  const config = session.catalog?.presentation;
+  const art = Object.fromEntries(PRESENTATION_THEMES.map(theme => [theme, config?.themes[theme]?.railBackground ?? theme]));
+  if (target) art[target.theme.id] = resolveLevelPresentation(config, read.currentLevel, target.theme.id).railBackground ?? art[target.theme.id];
+  await hud.showLevelRail(read.currentLevel, target?.item.name ?? '', target?.theme.id ?? 'tropical-fruit',
+    read.snapshot.board.length, read.snapshot.remainingCells, isCurrent, !target, target ? config?.rail : undefined, target ? art : undefined);
+  if (!isCurrent()) return;
   hud.setFirstLevelSkin(true, read.currentLevel);
   if (session.round?.mode === 'daily') hud.setDailyChallenge(read.snapshot.board.length, read.snapshot.remainingCells);
   hud.setResources(session.progress?.snapshot().coins ?? 0, session.progress?.snapshot().diamonds ?? 0);
@@ -36,9 +29,9 @@ async function showThemeLevel(
   transport: TransportPresentation,
   isCurrent: () => boolean,
   level: number,
+  background: NonNullable<LevelPresentationOptions['gameBackground']>,
 ): Promise<void> {
   const boardView = session.boardView!;
-  const hudView = session.hudView!;
   const span = session.round?.mode === 'main' && [2, 6, 7].includes(level) ? 520 : 560;
   const loadFrame = async (path: string): Promise<SpriteFrame> => {
     const frame = await mk.asset.get(`db://${path}`, SpriteFrame, boardView.node);
@@ -49,26 +42,27 @@ async function showThemeLevel(
   try {
     const [cellFrame, backgroundFrame, slotFrame, cardFrame] = await Promise.all([
       loadFrame('assets/Colony/art/toy-market/ui/r04/gameplay/cargo-cell.png'),
-      loadFrame('assets/Colony/art/toy-market/ui/r04/gameplay/scene-bg-750x1667.png'),
+      loadFrame(presentationBackgroundPath(background)).then(frame => ({ frame, cover: background !== 'night-market' })).catch(async error => {
+        if (background === 'night-market' || !isCurrent()) throw error;
+        return { frame: await loadFrame(presentationBackgroundPath('night-market')), cover: false };
+      }),
       loadFrame('assets/Colony/art/toy-market/ui/r04/gameplay/empty-slot.png'),
       loadFrame('assets/Colony/art/toy-market/ui/r07/number-card-neutral.png'),
     ]);
     if (!isCurrent()) return;
     board.setSquareTile(cellFrame, span);
     transport.setSquareTile(cellFrame);
-    boardView.setFirstLevelSkin(backgroundFrame);
+    boardView.setFirstLevelSkin(backgroundFrame.frame, backgroundFrame.cover);
     session.slotView!.setFirstLevelSkin(slotFrame);
     session.toolBarView!.setFirstLevelSkin(true);
     board.setStackTile(cardFrame);
     board.setStackChain(session.stackChainFrame);
-    hudView.setThemeCollected(null);
   } catch (error) {
     if (!isCurrent()) return;
     console.error('Failed to load gameplay art; using serialized cell visuals', error);
     board.setSquareTile(session.cellFrame!, span);
     transport.setSquareTile(session.cellFrame!);
     boardView.setThemeLayers(null);
-    hudView.setThemeCollected(null);
   }
 }
 
@@ -80,6 +74,8 @@ export async function prepareThemePresentation(
   read: ColonyReadModel,
   target: ReturnType<typeof themeForLevel>,
   ownsPresentations: () => boolean,
+  revealRestock?: () => void,
+  startDelivery?: () => Promise<void> | undefined,
 ): Promise<void> {
   const generation = session.generation;
   const boardView = session.boardView!;
@@ -101,12 +97,18 @@ export async function prepareThemePresentation(
   board.setQueueInputAllowed(() => isCurrent() && !session.inputLocked);
   await showThemeHud(session, read, target, isCurrent);
   if (!isCurrent()) return;
-  await showThemeLevel(session, board, transport, isCurrent, read.currentLevel);
+  const presentation = resolveLevelPresentation(session.catalog?.presentation, read.currentLevel, target?.theme.id);
+  await showThemeLevel(session, board, transport, isCurrent, read.currentLevel, presentation.gameBackground);
   if (!isCurrent()) return;
   board.reset(read);
   const geometry = board.geometry;
   if (geometry) transport.setBoardGeometry(geometry);
-  await Promise.all([board.animateEntrance(), board.playBottomBlockEntrance(read.currentLevel, session.antCourierFrame)]);
-  if (!isCurrent()) return;
-  session.inputLocked = false;
+  const restock = Boolean(revealRestock);
+  const cargo = board.animateEntrance(restock ? presentation.nextEntrance : presentation.entrance);
+  const queue = board.playBottomBlockEntrance(read.currentLevel, session.antCourierFrame, restock ? 0.13 : 0);
+  // Set the receiver before the first reveal frame, so cart/belt boards never expose the fallback hole.
+  const receiver = startDelivery?.();
+  revealRestock?.();
+  await Promise.all([cargo, queue, receiver]);
+  // PlayState unlocks input after both the board and any hard-level notice finish.
 }

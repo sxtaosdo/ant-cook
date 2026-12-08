@@ -1,23 +1,28 @@
-import { _decorator, Button, Color, instantiate, Label, Node, Prefab, Sprite, SpriteFrame, sys, UITransform, Vec3, view, Widget } from 'cc';
+import { _decorator, Button, Color, Graphics, instantiate, Label, Node, Prefab, sys, UITransform, Vec3, view, Widget } from 'cc';
 import mk from 'mk';
-import { LevelRailView } from './levelRailView';
-import type { ThemeBasketProgress } from '../application/playerProgress';
+import { LevelRailView, levelRailCaption } from './levelRailView';
 import { ColonyGmButtonView } from './gmButtonView';
+import { drawSpeedBolt } from '../presentation/speedBolt';
+import { RollingNumber } from '../presentation/rollingNumber';
+import { MARKET_INK, skinMarketNode } from '../presentation/marketSkin';
 
 const { ccclass, property } = _decorator;
 
 @ccclass('ColonyHudView')
 /** 对局 HUD：关卡文案、反馈与搬运倍速。 */
 export class ColonyHudView extends mk.StaticViewBase {
-  private readonly iconItems = new Map<Node, string>();
   private railRemaining = 0;
   private boardTotal = 0;
   private railView: LevelRailView | null = null;
   private railRequest = 0;
   private readonly railOriginalPositions = new Map<string, number>();
   private readonly railOriginalHorizontal = new Map<string, number>();
-  private feedbackColor: Color | null = null;
   private readonly boundNodes = new Set<Node>();
+  private levelInfoSlot: Node | null = null;
+  private levelInfoLabel: Label | null = null;
+  private notice?: (message: string) => void;
+  private lastNotice = '';
+  private shownRate = 0;
   @property(Node) private topBarRoot: Node | null = null;
   @property(Node) private levelRailMount: Node | null = null;
   @property(Button) private settingsButton: Button | null = null;
@@ -36,16 +41,19 @@ export class ColonyHudView extends mk.StaticViewBase {
   @property(Label)
   private levelLabel: Label | null = null;
 
-  @property(Label)
-  private feedbackLabel: Label | null = null;
-
   protected onLoad(): void {
-    if (!this.speedButton || !this.levelLabel || !this.feedbackLabel || !this.topBarRoot || !this.levelRailMount
+    if (!this.speedButton || !this.levelLabel || !this.topBarRoot || !this.levelRailMount
       || !this.settingsButton || !this.leaderboardButton || !this.coinLabel || !this.diamondLabel
       || !this.speedText || !this.speedTime || !this.speedTimePlate || !this.gmButton) {
       throw new Error('HUD Prefab is missing required editor bindings');
     }
-    this.feedbackColor = this.feedbackLabel.color.clone();
+    for (const button of [this.settingsButton, this.leaderboardButton]) {
+      skinMarketNode(button.node, 'secondary', 22, 76, 68);
+      const icon = button.node.getChildByName(`Glyph-${button.node.name}`);
+      icon?.getComponent(UITransform)?.setContentSize(58, 58);
+    }
+    skinMarketNode(this.speedTimePlate, 'paper', 13);
+    if (this.nicknameLabel) this.nicknameLabel.node.active = false;
     view.on('canvas-resize', this.fitSafeArea, this);
   }
 
@@ -70,31 +78,70 @@ export class ColonyHudView extends mk.StaticViewBase {
     const time = this.speedTime!;
     const timed = multiplier > 1 && source === 'manual';
     const seconds = Math.ceil(Math.max(0, remainingMs) / 1000);
-    const caption = timed ? `${Math.floor(seconds / 60)}m:${(seconds % 60).toString().padStart(2, '0')}s` : '';
-    if (text.string !== `${multiplier}×`) text.string = `${multiplier}×`;
-    if (time.string !== caption) time.string = caption;
+    if (this.shownRate !== multiplier) {
+      this.shownRate = multiplier;
+      skinMarketNode(this.speedButton?.node, multiplier === 1 ? 'secondary' : 'active', 23, 164, 53);
+      if (text.node) {
+        text.color = new Color(multiplier === 1 ? MARKET_INK : '#235640');
+        text.enableOutline = false;
+      }
+      const bolt = this.speedButton?.node.getChildByName('SpeedBolt')?.getComponent(Graphics);
+      if (bolt) { bolt.clear(); drawSpeedBolt(bolt, 0, 0, 1.85, new Color(multiplier === 1 ? '#745137' : '#2F7654')); }
+      if (time.node) time.color = new Color(MARKET_INK);
+    }
+    RollingNumber.write(text, multiplier, { format: n => `${n}×`, duration: 0.16 });
     this.speedTimePlate!.active = timed;
+    RollingNumber.write(time, seconds, { format: n => timed ? `${Math.floor(n / 60)}m:${(n % 60).toString().padStart(2, '0')}s` : '', duration: 0.13 });
   }
 
   /** 更新关卡标题。 */
   public setLevel(level: number): void {
     if (!this.levelLabel) throw new Error('HUD Prefab is missing the LevelLabel binding');
-    this.levelLabel.string = `第 ${level} 关`;
+    this.levelLabel.string = levelRailCaption(level);
   }
   public setDifficulty(hard: boolean): void {
     const badge = this.node.getChildByName('DifficultyBadge')!;
     badge.active = hard;
   }
 
-  /** 更新操作反馈文案。 */
+  /** No permanent slot status panel. Teaching and actionable notices use transient Toast. */
   public setFeedback(message: string): void {
-    if (!this.feedbackLabel) throw new Error('HUD Prefab is missing the FeedbackLabel binding');
-    this.feedbackLabel.string = message;
+    if (!message || message === this.lastNotice || message === '补给完成' || /^槽位 \d/.test(message)) return;
+    this.lastNotice = message;
+    this.notice?.(message);
+  }
+
+  public mountLevelInfo(slot: Node, notice: (message: string) => void): void {
+    this.levelInfoSlot = slot;
+    this.notice = notice;
+  }
+
+  /** Toggle only this left-side text; there is no mirrored status label or plate. */
+  public setLevelInfo(item: string | undefined): void {
+    if (item && this.levelInfoSlot && !this.levelInfoLabel) {
+      const slot = this.levelInfoSlot;
+      const node = new Node('LevelInfoLabel');
+      node.layer = slot.layer;
+      node.parent = slot;
+      node.setPosition(-205, 81, 0);
+      node.addComponent(UITransform).setContentSize(245, 38);
+      const label = this.levelInfoLabel = node.addComponent(Label);
+      label.horizontalAlign = Label.HorizontalAlign.LEFT;
+      label.verticalAlign = Label.VerticalAlign.CENTER;
+      label.fontSize = 21; label.lineHeight = 25; label.isBold = true;
+      label.color = new Color('#FFF3D6'); label.enableOutline = true;
+      label.outlineColor = new Color('#583C2A'); label.outlineWidth = 2;
+      label.enableWrapText = false; label.overflow = Label.Overflow.SHRINK;
+    }
+    if (this.levelInfoLabel) {
+      this.levelInfoLabel.string = item ? `本关收集：${item}` : '';
+      this.levelInfoLabel.node.active = Boolean(item);
+    }
   }
 
   public setResources(coins: number, diamonds: number): void {
-    this.diamondLabel!.string = String(diamonds);
-    this.coinLabel!.string = String(coins);
+    RollingNumber.write(this.diamondLabel!, diamonds);
+    RollingNumber.write(this.coinLabel!, coins);
   }
 
   public setProfile(nickname: string, version: string): void {
@@ -103,17 +150,18 @@ export class ColonyHudView extends mk.StaticViewBase {
     this.buildVersionLabel.string = `v${version}`;
   }
   public setProfileVisible(visible: boolean): void {
-    if (this.nicknameLabel?.node?.isValid) this.nicknameLabel.node.active = visible;
+    if (this.nicknameLabel?.node?.isValid) this.nicknameLabel.node.active = false;
     if (this.buildVersionLabel?.node?.isValid) this.buildVersionLabel.node.active = visible;
   }
 
   /** Main levels are a read-only horizontal track; progress changes only after cargo clears. */
-  public async showLevelRail(level: number, itemName: string, themeId: string, initial: number, remaining: number, isCurrent: () => boolean = () => true, single = false): Promise<void> {
+  public async showLevelRail(level: number, itemName: string, themeId: string, initial: number, remaining: number, isCurrent: () => boolean = () => true, single = false, look?: Partial<import('../application/levelPresentationConfig').RailLook>,
+    art?: Partial<Record<import('../application/levelPresentationConfig').ThemeId, import('../application/levelPresentationConfig').ThemeId>>): Promise<void> {
     const request = ++this.railRequest;
     this.boardTotal = initial;
     this.railRemaining = remaining;
     const count = this.node.getChildByName('BoardCount')?.getComponent(Label);
-    if (count) count.string = `${initial - remaining} / ${initial}`;
+    if (count) RollingNumber.write(count, initial - remaining, { format: n => `${n} / ${initial}`, snap: true });
     try {
       if (!this.railView) {
         const prefab = await mk.asset.get('db://assets/Colony/ui/levelRail.prefab', Prefab, this.node);
@@ -126,7 +174,7 @@ export class ColonyHudView extends mk.StaticViewBase {
         this.railView = new LevelRailView(node);
       }
       if (request !== this.railRequest || !this.node.isValid || !isCurrent()) return;
-      this.railView.render(level, itemName, themeId, initial, this.railRemaining, single);
+      this.railView.render(level, itemName, themeId, initial, this.railRemaining, single, look, art);
       this.setRailLayout(true);
       this.levelLabel!.node.active = false;
     } catch (error) {
@@ -135,6 +183,9 @@ export class ColonyHudView extends mk.StaticViewBase {
       this.hideLevelRail();
     }
   }
+
+  public holdCompletedRail(parent: Node, level: number): void { this.railView?.holdCompletedCard(parent, level); }
+  public playRailAdvance(from: number): void { this.railView?.playAdvance(from); }
 
   public progressEndpoint(): Vec3 | null { return this.railView?.endpoint() ?? null; }
   public progressTarget(): Node | null { return this.railView?.target ?? null; }
@@ -145,15 +196,13 @@ export class ColonyHudView extends mk.StaticViewBase {
     this.railRemaining = remaining;
     this.railView?.update(remaining);
     const count = this.node.getChildByName('BoardCount')?.getComponent(Label);
-    if (count && this.boardTotal > 0) count.string = `${this.boardTotal - remaining} / ${this.boardTotal}`;
+    if (count && this.boardTotal > 0) RollingNumber.write(count, this.boardTotal - remaining, { format: n => `${n} / ${this.boardTotal}`, duration: 0.14 });
   }
 
   public setDailyChallenge(initial: number, remaining: number): void {
     this.boardTotal = initial;
     this.node.getChildByName('BoardCount')!.active = false;
     this.levelLabel!.node.active = false;
-    // Keep the daily status in the existing HUD feedback row above the board.
-    this.feedbackLabel!.node.setPosition(0, -42, 0);
     this.updateLevelRail(remaining);
   }
 
@@ -165,7 +214,7 @@ export class ColonyHudView extends mk.StaticViewBase {
     this.setRailLayout(false);
   }
 
-  /** 首关 HUD 让出棋盘上缘，目标信息留在棋盘框内。 */
+  /** 首关 HUD 让出棋盘上缘，让关卡轨道保持独立。 */
   public setFirstLevelSkin(enabled: boolean, level = 1): void {
     const move = (name: string, x: number, y: number): void => {
       this.node.getChildByName(name)?.setPosition(x, y, 0);
@@ -173,40 +222,30 @@ export class ColonyHudView extends mk.StaticViewBase {
     if (enabled) {
       move('HeaderPlaque', -65, 32);
       this.levelLabel!.node.active = false;
-      this.levelLabel!.string = `第 ${level} 关`;
+      this.setLevel(level);
       move('LevelLabel', -100, 47);
       this.levelLabel!.node.getComponent(UITransform)!.setContentSize(130, 36);
       move('HeaderSubtitle', -65, 15);
       move('ThemeTargetIcon', -10, 47);
       this.node.getChildByName('ThemeTargetIcon')!.getComponent(UITransform)!.setContentSize(48, 48);
-      move('FeedbackLabel', -150, -170);
       for (const name of ['HeaderPlaque', 'HeaderSubtitle', 'ThemeTargetIcon']) this.node.getChildByName(name)!.active = false;
       for (const name of ['BoardTitle', 'BoardCount']) this.node.getChildByName(name)!.active = false;
-      this.feedbackLabel!.color = new Color(95, 58, 31);
-      this.node.getChildByName('FeedbackPill')!.active = false;
-      for (const name of ['BasketIcon0', 'BasketIcon1', 'BasketIcon2', 'BasketIcon3', 'BasketProgressLabel']) {
-        this.node.getChildByName(name)!.active = false;
-      }
     } else {
       move('HeaderPlaque', -5, 32);
       this.node.getChildByName('ThemeTargetIcon')!.getComponent(UITransform)!.setContentSize(90, 90);
       for (const name of ['HeaderSubtitle', 'BoardTitle', 'BoardCount']) this.node.getChildByName(name)!.active = false;
-      this.feedbackLabel!.color = this.feedbackColor ?? Color.WHITE;
-      this.node.getChildByName('FeedbackPill')!.active = true;
     }
   }
 
   private setRailLayout(visible: boolean): void {
-    for (const name of ['LevelLabel', 'ThemeTargetIcon', 'FeedbackLabel', 'FeedbackPill', 'BasketIcon0', 'BasketIcon1', 'BasketIcon2', 'BasketIcon3', 'BasketProgressLabel']) {
+    for (const name of ['LevelLabel', 'ThemeTargetIcon']) {
       const node = this.node.getChildByName(name);
       if (!node) continue;
       const widget = node.getComponent(Widget);
       if (widget) widget.enabled = false;
       if (!this.railOriginalPositions.has(name)) this.railOriginalPositions.set(name, node.position.y);
       if (!this.railOriginalHorizontal.has(name)) this.railOriginalHorizontal.set(name, node.position.x);
-      const feedback = name === 'FeedbackLabel' || name === 'FeedbackPill';
-      const shift = name.startsWith('Basket') ? 65 : feedback ? 235 : 100;
-      node.setPosition(this.railOriginalHorizontal.get(name)! - (visible && feedback ? 60 : 0), this.railOriginalPositions.get(name)! - (visible ? shift : 0), 0);
+      node.setPosition(this.railOriginalHorizontal.get(name)!, this.railOriginalPositions.get(name)! - (visible ? 100 : 0), 0);
     }
   }
 
@@ -223,66 +262,6 @@ export class ColonyHudView extends mk.StaticViewBase {
     const safe = parent.convertToNodeSpaceAR(new Vec3(0, top + worldOffset, 0));
     this.topBarRoot.setPosition(safe.x - origin.x, safe.y - origin.y, 0);
     this.gmButton?.clampToSafeArea();
-  }
-
-  /** Show the collection target, produce counts and total stall progress. */
-  public setTheme(level: number, itemName: string, itemId: string, items: ThemeBasketProgress['items']): void {
-    this.levelLabel!.string = `第 ${level} 关 · ${itemName}`;
-    const boardTitle = this.node.getChildByName('BoardTitle')?.getComponent(Label);
-    if (boardTitle) boardTitle.string = level === 1 ? '水果摊补给' : `收集${itemName}`;
-    const subtitle = this.node.getChildByName('HeaderSubtitle')?.getComponent(Label);
-    if (subtitle) subtitle.string = level === 1 ? '芒果补给' : itemName;
-    const produce = items.filter(item => item.kind === 'produce');
-    const visible = [items.find(item => item.id === itemId)!, ...produce];
-    const nodes = [this.node.getChildByName('ThemeTargetIcon'), ...produce.map((_, index) => this.node.getChildByName(`BasketIcon${index}`))];
-    nodes.forEach((node, index) => {
-      if (!node) return;
-      node.active = index > 0;
-      const item = visible[index]!;
-      const id = item.id;
-      this.iconItems.set(node, id);
-      const sprite = node.getComponent(Sprite)!;
-      sprite.color = new Color(255, 255, 255, index === 0 || item.count > 0 ? 255 : 100);
-      void mk.asset.get(`db://${item.iconPath}`, SpriteFrame, this.node)
-        .then(frame => {
-          if (frame && node.isValid && this.iconItems.get(node) === id) sprite.spriteFrame = frame;
-        });
-    });
-    const counts = this.node.getChildByName('BasketProgressLabel');
-    if (counts) {
-      counts.active = true;
-      counts.getComponent(UITransform)!.setContentSize(560, 64);
-      counts.getComponent(Label)!.string = `${produce.map(item => `${item.count}/${item.target}`).join('       ')}\n摊位收集 ${items.reduce((sum, item) => sum + item.count, 0)}/${items.reduce((sum, item) => sum + item.target, 0)} 件`;
-    }
-  }
-
-  /** Show the latest collected items; the stall page displays the complete collection. */
-  public setThemeCollected(items: readonly { frame: SpriteFrame; count: number }[] | null): void {
-    const positions = [-180, -60, 60, 180];
-    const collected = items?.filter(item => item.count > 0).slice(-4);
-    for (let index = 0; index < 4; index += 1) {
-      const node = this.node.getChildByName(`ThemeCollectible${index + 1}`);
-      if (!node) throw new Error(`HUD Prefab is missing ThemeCollectible${index + 1}`);
-      const item = collected?.[index];
-      node.getComponent(UITransform)!.setContentSize(90, 90);
-      node.setPosition(positions[index]!, -610, 0);
-      const sprite = node.getComponent(Sprite)!;
-      sprite.sizeMode = Sprite.SizeMode.CUSTOM;
-      sprite.spriteFrame = item?.frame ?? null;
-      node.setSiblingIndex(this.node.children.length - 1);
-      node.active = Boolean(item && item.count > 0);
-    }
-  }
-
-  public clearTheme(): void {
-    for (const name of ['ThemeTargetIcon', 'BasketIcon0', 'BasketIcon1', 'BasketIcon2', 'BasketIcon3']) {
-      const node = this.node.getChildByName(name);
-      if (node) node.active = false;
-    }
-    const counts = this.node.getChildByName('BasketProgressLabel');
-    if (counts) counts.active = false;
-    this.setThemeCollected(null);
-    this.iconItems.clear();
   }
 
   protected onDestroy(): void {

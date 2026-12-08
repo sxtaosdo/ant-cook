@@ -1,10 +1,19 @@
-import { Button, Color, EventTouch, Graphics, Label, Node, Sprite, SpriteFrame, tween, Tween, UIOpacity, UITransform, Vec3 } from 'cc';
+import { Button, Color, director, Director, EventTouch, Graphics, Label, Node, Sprite, SpriteFrame, tween, Tween, UIOpacity, UITransform, Vec3 } from 'cc';
 import type { ColonyReadModel } from '../application/contracts';
-import type { ObservableEvent, SlotStackState } from '../gameModel';
+import { SLOT_ORB_TAKEOFF_SCALE, SLOT_TOKEN_DIAMETER, SLOT_ZERO_BLEND, SLOT_ZERO_FOLD_S, SLOT_ZERO_GROW_S,
+  SLOT_ZERO_ORB_S, SLOT_ZERO_PEAK, SLOT_ZERO_SWAP, slotContraction } from '../application/transportCadence';
+import type { BoardCellState, GameColor, ObservableEvent, SlotStackState } from '../gameModel';
 import { colonyColor } from './colonyColors';
 import { deriveBoardGeometry, stackPileHeads, stackPilePosition, type BoardGeometry } from './boardGeometry';
 import { NodeFactory } from './nodeFactory';
 import { PuzzleFrames } from './puzzleFrames';
+import { RollingNumber } from './rollingNumber';
+import { RowCargoEntrance } from './entrances/rowCargoEntrance';
+import { RippleCargoEntrance } from './entrances/rippleCargoEntrance';
+import { RestockCargoEntrance } from './entrances/restockCargoEntrance';
+import type { EntranceMode } from '../application/levelPresentationConfig';
+
+const CARGO_ENTRANCES = { ripple: () => new RippleCargoEntrance(), 'rows-top-down': () => new RowCargoEntrance(), restock: () => new RestockCargoEntrance() };
 
 /** 棋盘/暂存槽/数字组表现：节点池、入槽动画与暴露高亮。 */
 export class BoardPresentation {
@@ -22,16 +31,20 @@ export class BoardPresentation {
   private readonly stackPool = this.factory.pool('number-group');
   private readonly slotTokenPool = this.factory.pool('slot-token');
   private readonly cellNodes = new Map<string, Node>();
+  private readonly clearingCells = new Set<string>();
+  private colorFlash: { art: Graphics; fade: { alpha: number }; drawnAlpha: number; cells: Set<string> } | null = null;
   private readonly stackNodes = new Map<string, Node>();
+  private readonly linkedStacks = new Map<string, string[]>();
+  private linkArt: Graphics | null = null;
   private readonly moving = new Set<string>();
   private stackRootOriginalSiblingIndex: number | null = null;
   private movingStackAnimations = 0;
   private slotNodes: Node[] = [];
   private displaySlots: Array<SlotStackState | null> = [];
   private slotTokens: Array<{ node: Node; label: Label; stackId: string; color: SlotStackState['color']; remaining: number; frame: SpriteFrame } | null> = [];
-  private readonly zeroExits = new Map<Node, { stackId: string; generation: number; sequence: number }>();
+  private readonly zeroExits = new Map<Node, number>();
+  private readonly dispatchPulses = new Set<Node>();
   private visualGeneration = 0;
-  private zeroExitSequence = 0;
   private geometryValue: BoardGeometry | null = null;
   private queueOffset = 0;
   private queueMaxOffset = 0;
@@ -50,6 +63,7 @@ export class BoardPresentation {
   private readonly puzzleCells = new Map<string, Readonly<{ row: number; column: number }>>();
   private queueInputAllowed: () => boolean = () => true;
   private cancelBottomEntrance: (() => void) | null = null;
+  private queueReflow: { time: number } | null = null;
   public setQueueInputAllowed(allowed: () => boolean): void { this.queueInputAllowed = allowed; }
 
   private cancelEntrance: (() => void) | null = null;
@@ -113,18 +127,21 @@ export class BoardPresentation {
   }
 
   /** Opening-only visual projection; never dispatches gameplay or transport commands. */
-  public playBottomBlockEntrance(levelNumber: number, antFrame: SpriteFrame | null = null): Promise<void> {
+  public playBottomBlockEntrance(levelNumber: number, antFrame: SpriteFrame | null = null, startDelay = 0): Promise<void> {
     this.cancelBottomEntrance?.();
     if (this.disposed) return Promise.resolve();
     const nodes = [...this.stackNodes.values()].filter(node => node.isValid && node.active);
     if (!nodes.length) return Promise.resolve();
     const carry = levelNumber % 2 === 0 && antFrame !== null;
     const columns = [...new Set(nodes.map(node => node.position.x))].sort((a, b) => a - b);
+    // Restocking starts the same motions late, then plays them a little quicker than a fresh arrival.
+    const pace = startDelay > 0 ? 0.72 : 1;
+    const lead = startDelay / pace;
     const step = Math.min(carry ? 0.05 : 0.04, (carry ? 0.24 : 0.25) / Math.max(1, columns.length - 1));
     const entries = nodes.map(node => {
       const opacity = node.getComponent(UIOpacity) ?? node.addComponent(UIOpacity);
       return { node, position: node.position.clone(), scale: node.scale.clone(), opacity,
-        alpha: opacity.opacity, delay: columns.indexOf(node.position.x) * step };
+        alpha: opacity.opacity, delay: lead + columns.indexOf(node.position.x) * step };
     });
     const ants: Array<{ node: Node; opacity: UIOpacity; entry: typeof entries[number] }> = [];
     if (carry) for (const entry of entries) {
@@ -136,7 +153,7 @@ export class BoardPresentation {
       ants.push({ node: ant, opacity: ant.addComponent(UIOpacity), entry });
     }
     const clock = { time: 0 }, generation = this.visualGeneration;
-    const duration = (columns.length - 1) * step + (carry ? 0.46 : 0.20);
+    const duration = lead + (columns.length - 1) * step + (carry ? 0.46 : 0.20);
     return new Promise(resolve => {
       let finished = false;
       const finish = (): void => {
@@ -148,6 +165,7 @@ export class BoardPresentation {
         }
         for (const ant of ants) if (ant.node.isValid) ant.node.destroy();
         if (this.cancelBottomEntrance === finish) this.cancelBottomEntrance = null;
+        this.drawLinks();
         resolve();
       };
       this.cancelBottomEntrance = finish;
@@ -164,7 +182,7 @@ export class BoardPresentation {
           entry.node.setPosition(entry.position.x, entry.position.y - (carry ? 70 : 30) * (1 - ease) + bounce + lift, entry.position.z);
           const scale = carry ? 1 : 0.94 + 0.06 * ease;
           entry.node.setScale(entry.scale.x * scale, entry.scale.y * scale, entry.scale.z);
-          entry.opacity.opacity = Math.round(entry.alpha * ((carry ? 0 : 180 / 255) + (carry ? 1 : 75 / 255) * ease));
+          entry.opacity.opacity = Math.round(entry.alpha * (startDelay && clock.time < entry.delay ? 0 : (carry ? 0 : 180 / 255) + (carry ? 1 : 75 / 255) * ease));
         }
         for (const ant of ants) if (ant.node.isValid) {
           const age = clock.time - ant.entry.delay;
@@ -172,104 +190,41 @@ export class BoardPresentation {
           ant.node.setPosition(ant.entry.node.position.x + 32, ant.entry.node.position.y - 40 - exit * 20, 0);
           ant.opacity.opacity = age < 0 ? 0 : Math.round(255 * Math.min(1, age / 0.05) * (1 - exit));
         }
+        this.drawLinks();
       };
       update();
-      tween(clock).to(duration, { time: duration }, { onUpdate: update }).call(finish).start();
+      tween(clock).to(duration * pace, { time: duration }, { onUpdate: update }).call(finish).start();
     });
   }
 
-  /** A single visual clock lifts the new board in a wave, then lands every cell exactly in place. */
-  public animateEntrance(): Promise<void> {
+  /** Each entrance owns one visual clock; page cancellation restores its projection before reuse. */
+  public animateEntrance(mode: EntranceMode = 'ripple'): Promise<void> {
     this.cancelEntrance?.();
     if (this.disposed || !this.boardRoot.isValid || !this.cellNodes.size || !this.geometryValue) return Promise.resolve();
-    const geometry = this.geometryValue;
-    const center = geometry.toPosition((geometry.minRow + geometry.maxRow) / 2, (geometry.minColumn + geometry.maxColumn) / 2);
-    const radius = Math.max(geometry.cellSize, Math.hypot(geometry.maxColumn - geometry.minColumn, geometry.maxRow - geometry.minRow) * geometry.cellSize / 2);
-    const cells = [...this.cellNodes.values()].map(node => ({
-      node, position: node.position.clone(), scale: node.scale.clone(), angle: node.angle,
-      opacity: node.getComponent(UIOpacity) ?? node.addComponent(UIOpacity),
-      delay: Math.min(1, Math.hypot(node.position.x - center.x, node.position.y - center.y) / radius) * 0.34,
-      lift: Math.min(76, Math.max(38, geometry.cellSize * 2.4)),
-    }));
-    const panels = [this.slotRoot].map(node => ({
-      node, opacity: node.getComponent(UIOpacity) ?? node.addComponent(UIOpacity),
-    }));
-    const originals = [...cells, ...panels].map(entry => ({ opacity: entry.opacity, value: entry.opacity.opacity }));
-    const effects: Node[] = [];
-    const effect = (name: string): { node: Node; graphics: Graphics; opacity: UIOpacity } => {
-      const node = new Node(name); effects.push(node);
-      node.layer = this.boardRoot.layer; node.parent = this.boardRoot;
-      node.addComponent(UITransform).setContentSize(radius * 2 + 100, radius * 2 + 100);
-      return { node, graphics: node.addComponent(Graphics), opacity: node.addComponent(UIOpacity) };
-    };
-    const shadows = effect('BoardArrivalShadows');
-    shadows.node.setSiblingIndex(0);
-    shadows.graphics.fillColor = new Color(64, 42, 24, 24);
-    for (const cell of cells) shadows.graphics.ellipse(cell.position.x, cell.position.y - geometry.cellSize * 0.24, geometry.cellSize * 0.38, geometry.cellSize * 0.12);
-    shadows.graphics.fill(); // Draw once; only the layer's opacity changes during flight.
-    const halo = effect('BoardArrivalRipple');
-    halo.node.setPosition(center.x, center.y); halo.node.setSiblingIndex(1);
-    halo.graphics.lineWidth = 2;
-    halo.graphics.strokeColor = new Color(255, 225, 154, 255);
-    halo.graphics.circle(0, 0, radius * 0.82); halo.graphics.stroke();
-    const clock = { time: 0 };
     const generation = this.visualGeneration;
-    return new Promise(resolve => {
-      let finished = false;
-      const finish = (): void => {
-        if (finished) return;
-        finished = true;
-        Tween.stopAllByTarget(clock);
-        for (const cell of cells) if (cell.node.isValid) {
-          cell.node.setPosition(cell.position); cell.node.setScale(cell.scale); cell.node.angle = cell.angle;
-        }
-        for (const original of originals) if (original.opacity.isValid) original.opacity.opacity = original.value;
-        for (const node of effects) if (node.isValid) node.destroy();
-        if (this.cancelEntrance === finish) this.cancelEntrance = null;
-        resolve();
-      };
-      this.cancelEntrance = finish;
-      const smooth = (value: number): number => { const t = Math.max(0, Math.min(1, value)); return t * t * (3 - 2 * t); };
-      const update = (): void => {
-        if (this.disposed || generation !== this.visualGeneration || !this.boardRoot.isValid) { finish(); return; }
-        const time = clock.time;
-        for (const cell of cells) {
-          if (!cell.node.isValid) continue;
-          const age = Math.max(0, Math.min(0.84, time - cell.delay));
-          let height = 0, squash = 0;
-          if (age < 0.30) height = cell.lift * (1 - Math.pow(1 - age / 0.30, 3));
-          else if (age < 0.38) height = cell.lift;
-          else if (age < 0.62) height = cell.lift * (1 - Math.pow((age - 0.38) / 0.24, 2));
-          else if (age < 0.70) squash = Math.sin((age - 0.62) / 0.08 * Math.PI) * 0.10;
-          else height = Math.sin((age - 0.70) / 0.14 * Math.PI) * 4 * (1 - (age - 0.70) / 0.14);
-          const appear = smooth(age / 0.16), lift = height / cell.lift;
-          const scale = (0.48 + 0.52 * appear) * (1 + lift * 0.055);
-          cell.node.setPosition(cell.position.x, cell.position.y + height, cell.position.z);
-          cell.node.setScale(cell.scale.x * scale * (1 + squash), cell.scale.y * scale * (1 - squash), cell.scale.z);
-          cell.node.angle = cell.angle + Math.sin(cell.position.x * 0.035 + cell.position.y * 0.017) * lift * 3;
-          cell.opacity.opacity = Math.round(255 * appear);
-        }
-        for (const panel of panels) if (panel.node.isValid) panel.opacity.opacity = Math.round(255 * smooth((time - 0.32) / 0.32));
-        shadows.opacity.opacity = Math.round(46 * smooth(time / 0.16) * (1 - smooth((time - 0.62) / 0.50)));
-        const wave = smooth(time / 1.18);
-        halo.node.setScale(0.08 + wave * 1.20, 0.08 + wave * 1.20, 1);
-        halo.opacity.opacity = Math.round(100 * Math.sin(Math.PI * wave) * (1 - wave));
-      };
-      update();
-      tween(clock).to(1.18, { time: 1.18 }, { onUpdate: update }).call(finish).start();
+    const { done, cancel } = CARGO_ENTRANCES[mode]().start({
+      cells: this.cellNodes.values(), geometry: this.geometryValue, boardRoot: this.boardRoot, slotRoot: this.slotRoot,
+      current: () => !this.disposed && generation === this.visualGeneration && this.boardRoot.isValid,
     });
+    this.cancelEntrance = cancel;
+    return done.finally(() => { if (this.cancelEntrance === cancel) this.cancelEntrance = null; });
   }
 
   /** 回收全部表现节点并重置瞬态。 */
   public recycle(): void {
     this.cancelBottomEntrance?.();
     this.cancelEntrance?.();
+    this.stopQueueReflow();
     ++this.visualGeneration;
-    for (const token of this.zeroExits.keys()) {
-      Tween.stopAllByTarget(token);
-      this.slotTokenPool.put(token);
-    }
+    for (const token of this.zeroExits.keys()) this.slotTokenPool.put(token);
     this.zeroExits.clear();
+    this.dispatchPulses.clear();
+    this.clearingCells.clear();
+    if (this.colorFlash) {
+      Tween.stopAllByTarget(this.colorFlash.fade);
+      this.colorFlash.art.node.destroy();
+      this.colorFlash = null;
+    }
     for (const node of this.cellNodes.values()) this.cellPool.put(node);
     for (const node of this.stackNodes.values()) this.stackPool.put(node);
     for (const [index, node] of this.fixedSlots.entries()) {
@@ -283,6 +238,9 @@ export class BoardPresentation {
     }
     this.cellNodes.clear();
     this.stackNodes.clear();
+    this.linkedStacks.clear();
+    if (this.linkArt?.isValid) this.linkArt.node.destroy();
+    this.linkArt = null;
     this.slotNodes = [];
     this.displaySlots = [];
     this.slotTokens = [];
@@ -298,12 +256,32 @@ export class BoardPresentation {
     for (const finish of [...this.animationWaits]) finish();
   }
 
-  private wait(animation: Tween<Node>, complete?: () => void): Promise<void> {
+  private wait(animation: Tween<Node>, complete?: () => void, flash?: Node): Promise<void> {
     return new Promise(resolve => {
-      const finish = (): void => { this.animationWaits.delete(finish); resolve(); };
-      this.animationWaits.add(finish); animation.call(() => { try { complete?.(); } finally { finish(); } }).start();
+      const afterDraw = (): void => {
+        if (!this.animationWaits.has(finish)) return;
+        if (flash?.isValid) flash.active = false;
+        director.off(Director.EVENT_AFTER_DRAW, afterDraw);
+        animation.start();
+      };
+      const finish = (): void => {
+        if (flash) {
+          director.off(Director.EVENT_AFTER_DRAW, afterDraw);
+          if (flash.isValid) flash.active = false;
+        }
+        this.animationWaits.delete(finish);
+        resolve();
+      };
+      this.animationWaits.add(finish);
+      animation.call(() => { try { complete?.(); } finally { finish(); } });
+      // One rendered white frame. Cocos samples a new tween at t=0 on its first tick,
+      // giving one normal frame at the original size before the scale moves.
+      if (flash) director.on(Director.EVENT_AFTER_DRAW, afterDraw);
+      else animation.start();
     });
   }
+
+  public isVisibleQueueStack(id: string): boolean { return Boolean(this.stackNodes.get(id)?.activeInHierarchy && !this.moving.has(id)); }
 
   /** 应用入槽选择事件，刷新槽位与数字组。 */
   public applySelection(events: readonly ObservableEvent[], readModel: ColonyReadModel): void {
@@ -320,45 +298,89 @@ export class BoardPresentation {
     this.renderStacks(readModel, true);
   }
 
-  /** 应用 COUNT/RELEASE，刷新计数、数字组与暴露态。 */
-  public applyCounts(events: readonly ObservableEvent[], readModel: ColonyReadModel): void {
+  /** Start the cosmetic morph on COUNT=0. RELEASE opens the slot as the orb departs. */
+  public applyCounts(events: readonly ObservableEvent[], readModel: ColonyReadModel, orb: SpriteFrame | null = null): ReadonlyMap<string, Promise<Vec3 | null>> {
+    const handoffs = new Map<string, Promise<Vec3 | null>>();
     for (const event of events) {
       if (event.phase === 'COUNT' && event.slotIndex !== undefined && event.remaining !== undefined) {
         const occupant = this.displaySlots[event.slotIndex];
-        if (occupant && occupant.stackId === event.stackId) occupant.remaining = Math.min(occupant.remaining, event.remaining);
+        if (occupant && occupant.stackId === event.stackId) {
+          const old = occupant.remaining;
+          occupant.remaining = Math.min(old, event.remaining);
+          if (old > 0 && occupant.remaining === 0) {
+            const handoff = this.exitZeroToken(event.slotIndex, occupant.stackId, orb);
+            handoffs.set(occupant.stackId, handoff ?? Promise.resolve(null));
+          }
+        }
       }
       if (event.phase === 'RELEASE' && event.slotIndex !== undefined) {
         const occupant = this.displaySlots[event.slotIndex];
         if (!occupant || occupant.stackId !== event.stackId) continue;
-        this.exitZeroToken(event.slotIndex, occupant.stackId);
         this.displaySlots[event.slotIndex] = null;
       }
     }
     this.renderSlots();
     this.renderStacks(readModel);
     this.renderExposure(readModel);
+    return handoffs;
   }
 
-  /** Business release already happened; this detached view can only return itself to the pool. */
-  private exitZeroToken(index: number, stackId: string): void {
-    const cached = this.slotTokens[index];
-    if (!cached?.node.isValid || !cached.label.isValid || cached.stackId !== stackId) return;
+  /** The slot block squeezes the ant out; the ant remains at natural size. */
+  public playDispatchPulse(index: number, stackId: string): void {
+    const occupant = this.displaySlots[index], cached = this.slotTokens[index];
+    if (!occupant || occupant.remaining <= 0 || occupant.stackId !== stackId || cached?.stackId !== stackId || !cached.node.isValid) return;
     const token = cached.node;
+    if (this.dispatchPulses.has(token)) return;
+    this.dispatchPulses.add(token);
+    tween(token).to(0.035, { scale: new Vec3(1.13, 0.84, 1) }, { easing: 'quadOut' })
+      .to(0.055, { scale: new Vec3(0.96, 1.12, 1) }, { easing: 'quadOut' })
+      .to(0.075, { scale: Vec3.ONE }, { easing: 'quadOut' })
+      .call(() => this.dispatchPulses.delete(token)).start();
+  }
+
+  /** Hide the exhausted count, then hand the formed orb to the original flight. */
+  private exitZeroToken(index: number, stackId: string, orb: SpriteFrame | null): Promise<Vec3 | null> | null {
+    const cached = this.slotTokens[index];
+    if (!cached?.node.isValid || !cached.label.isValid || cached.stackId !== stackId) return null;
+    const { node: token, label } = cached;
     this.slotTokens[index] = null;
     Tween.stopAllByTarget(token);
-    cached.label.string = '0';
+    this.dispatchPulses.delete(token);
+    token.setScale(Vec3.ONE);
+    const opacity = token.getComponent(UIOpacity) ?? token.addComponent(UIOpacity);
+    Tween.stopAllByTarget(opacity);
+    label.node.active = false;
     token.setParent(this.slotRoot, true);
-    const scale = token.scale.clone();
-    const identity = { stackId, generation: this.visualGeneration, sequence: ++this.zeroExitSequence };
-    this.zeroExits.set(token, identity);
-    tween(token).to(0.10, { scale: new Vec3(scale.x * 1.12, scale.y * 1.12, scale.z) })
-      .to(0.16, { scale: new Vec3(0, 0, scale.z) })
-      .call(() => {
-        if (this.disposed || !token.isValid || identity.generation !== this.visualGeneration
-          || this.zeroExits.get(token) !== identity) return;
-        this.zeroExits.delete(token);
-        this.slotTokenPool.put(token);
-      }).start();
+    token.setSiblingIndex(this.slotRoot.children.length - 1);
+    const scale = token.scale.clone(), generation = this.visualGeneration;
+    this.zeroExits.set(token, index);
+    const current = (): boolean => !this.disposed && token.isValid && generation === this.visualGeneration && this.zeroExits.has(token);
+    let origin: Vec3 | null = null;
+    opacity.opacity = 255;
+    let flash = token.getChildByName('ZeroWhiteFrame');
+    if (!flash) {
+      flash = new Node('ZeroWhiteFrame'); flash.parent = token; flash.layer = token.layer;
+      flash.addComponent(UITransform).setContentSize(80, 80);
+      const art = flash.addComponent(Graphics);
+      art.fillColor = Color.WHITE;
+      art.roundRect(-39, -39, 78, 78, 13); art.fill();
+    }
+    flash.active = true;
+    const peak = new Vec3(scale.x * SLOT_ZERO_PEAK, scale.y * SLOT_ZERO_PEAK, scale.z);
+    const animation = tween(token).to(SLOT_ZERO_GROW_S, { scale: peak }, { easing: 'cubicOut' });
+    if (orb) {
+      // The flying orb takes over the rest of this contraction without sitting in the slot.
+      const fold = new Vec3(scale.x * SLOT_ORB_TAKEOFF_SCALE, scale.y * SLOT_ORB_TAKEOFF_SCALE, scale.z);
+      animation.to(SLOT_ZERO_FOLD_S, { scale: fold }, { easing: t => slotContraction(t * SLOT_ZERO_SWAP) / SLOT_ZERO_BLEND });
+    } else animation.to(SLOT_ZERO_FOLD_S + SLOT_ZERO_ORB_S, { scale: new Vec3(0, 0, scale.z) }, { easing: 'sineInOut' });
+    return this.wait(animation, undefined, flash).then(() => {
+      // Replace the rendered square, show the orb and release capacity between the same two draws.
+      if (!current()) return null;
+      this.zeroExits.delete(token);
+      if (orb) origin = token.worldPosition.clone();
+      this.slotTokenPool.put(token);
+      return origin;
+    });
   }
 
   /** 扩槽后重建槽位锚点。 */
@@ -366,6 +388,7 @@ export class BoardPresentation {
     this.slotNodes = [];
     while (this.displaySlots.length < readModel.snapshot.slots.length) this.displaySlots.push(null);
     this.createSlots(readModel.snapshot.slots.length);
+    for (const [token, index] of this.zeroExits) if (this.slotNodes[index]?.isValid) token.setWorldPosition(this.slotNodes[index]!.worldPosition);
     this.renderStacks(readModel);
   }
 
@@ -414,14 +437,63 @@ export class BoardPresentation {
     );
   }
 
+  /** One white layer for the requested cargo color, independent of the original sprite and its tweens. */
+  public flashCargoColor(color: GameColor, board: readonly Readonly<BoardCellState>[]): void {
+    if (this.disposed || !this.boardRoot.isValid) return;
+    const cells = new Set(board.filter(cell => !cell.cleared && cell.color === color
+      && this.cellNodes.get(cell.id)?.activeInHierarchy && !this.clearingCells.has(cell.id)).map(cell => cell.id));
+    if (cells.size && !this.colorFlash) {
+      const node = new Node('CoveredCargoFlash');
+      node.layer = this.boardRoot.layer;
+      node.setParent(this.boardRoot);
+      node.addComponent(UITransform);
+      this.colorFlash = { art: node.addComponent(Graphics), fade: { alpha: 0 }, drawnAlpha: 0, cells };
+    }
+    const flash = this.colorFlash;
+    if (!flash) return;
+    Tween.stopAllByTarget(flash.fade);
+    flash.cells = cells;
+    flash.fade.alpha = cells.size ? 247 : 0;
+    this.drawCargoFlash();
+    if (cells.size) tween(flash.fade).to(0.50, { alpha: 0 }, {
+      easing: 'quadOut', onUpdate: () => {
+        if (this.colorFlash === flash && flash.cells.size && Math.round(flash.fade.alpha) !== flash.drawnAlpha) this.drawCargoFlash();
+      },
+    }).start();
+  }
+
+  private drawCargoFlash(): void {
+    const flash = this.colorFlash;
+    if (!flash) return;
+    flash.art.clear();
+    flash.drawnAlpha = Math.round(flash.fade.alpha);
+    if (!flash.cells.size || flash.drawnAlpha <= 0) return;
+    // Graphics preview batches keep their vertex color until rebuilt; node opacity alone snaps at zero.
+    flash.art.fillColor = new Color(255, 255, 255, flash.drawnAlpha);
+    for (const id of flash.cells) {
+      const cell = this.cellNodes.get(id);
+      const box = cell?.getComponent(UITransform);
+      if (!cell?.activeInHierarchy || !box) continue;
+      const width = box.width * cell.scale.x, height = box.height * cell.scale.y;
+      flash.art.roundRect(cell.position.x - width / 2, cell.position.y - height / 2, width, height, Math.min(4, width / 6, height / 6));
+    }
+    flash.art.fill();
+  }
+
   /** 棋盘格清除缩放动画后回收节点。 */
-  public async clearCell(cellId: string): Promise<void> {
+  public async clearCell(cellId: string, pickup = false): Promise<void> {
     const cell = this.cellNodes.get(cellId);
-    if (!cell?.parent) return;
+    if (!cell?.parent || this.clearingCells.has(cellId)) return;
+    this.clearingCells.add(cellId);
+    const generation = this.visualGeneration;
+    if (this.colorFlash?.cells.delete(cellId) && this.colorFlash.drawnAlpha > 0) this.drawCargoFlash();
     await this.wait(tween(cell)
-        .to(0.07, { scale: new Vec3(1.22, 1.22, 1) })
+        .to(0.07, { scale: pickup ? new Vec3(1.16, 0.76, 1) : new Vec3(1.22, 1.22, 1) })
         .to(0.09, { scale: new Vec3(0.35, 0.35, 1) })
-      , () => { this.cellNodes.delete(cellId); this.cellPool.put(cell); }
+      , () => {
+        if (generation !== this.visualGeneration || this.cellNodes.get(cellId) !== cell) return;
+        this.clearingCells.delete(cellId); this.cellNodes.delete(cellId); this.cellPool.put(cell);
+      }
     );
   }
 
@@ -527,16 +599,32 @@ export class BoardPresentation {
       label.color = ['white', 'cream', 'yellow', 'gold', 'orange', 'citrus'].includes(stack.color) ? new Color('#493F53') : Color.WHITE;
       if (this.stackChain && !node.getChildByName('UnlockHint')) {
         const hint = new Node('UnlockHint'); hint.layer = node.layer; hint.parent = node;
-        hint.addComponent(UITransform).setContentSize(80, 80);
+        // Keep the covered-state chain out of the count's central text band.
+        hint.setPosition(0, -34, 0);
+        hint.addComponent(UITransform).setContentSize(27, 27);
         this.factory.token(hint, Color.WHITE, this.stackChain);
       }
-      for (const [name, text, show] of [['LinkBadge', '连', Boolean(stack.linkId)], ['LockBadge', '锁', Boolean(stack.locked)]] as const) {
-        let badge = node.getChildByName(name);
-        if (!badge && show) { badge = this.factory.label(text, node, 26, 26, 17, Color.WHITE).node; badge.name = name; badge.setPosition(name === 'LinkBadge' ? -30 : 30, 30); }
-        if (badge) badge.active = show;
+      let lockBadge = node.getChildByName('LockBadge');
+      if (!lockBadge && stack.locked) {
+        const marker = this.factory.label('锁', node, 24, 24, 17, Color.WHITE);
+        marker.enableOutline = true;
+        marker.outlineColor = new Color('#3B2A22');
+        marker.outlineWidth = 2;
+        lockBadge = marker.node; lockBadge.name = 'LockBadge'; lockBadge.setPosition(32, 32, 0);
       }
+      if (lockBadge) lockBadge.active = Boolean(stack.locked);
       label.node.setSiblingIndex(node.children.length - 1);
       this.stackNodes.set(stack.id, node);
+    }
+    for (const stack of [...stacks].sort((a, b) => a.pile - b.pile || a.depth - b.depth)) if (stack.linkId) {
+      const group = this.linkedStacks.get(stack.linkId) ?? [];
+      group.push(stack.id);
+      this.linkedStacks.set(stack.linkId, group);
+    }
+    if (this.linkedStacks.size) {
+      const links = new Node('QueueMetalLinks'); links.parent = this.stackRoot; links.layer = this.stackRoot.layer;
+      links.addComponent(UITransform);
+      this.linkArt = links.addComponent(Graphics);
     }
     this.bindQueueScroll(stacks);
     this.renderStacks(readModel);
@@ -559,6 +647,7 @@ export class BoardPresentation {
       if (Math.abs(delta) > 1) this.queueDragged = true;
       this.queueOffset = Math.max(0, Math.min(this.queueMaxOffset, this.queueOffset + delta));
       const current = this.latestReadModel;
+      this.stopQueueReflow();
       if (current) this.renderStacks(current);
     }, this);
     const end = (): void => {
@@ -575,26 +664,39 @@ export class BoardPresentation {
       const occupant = this.displaySlots[index];
       const cached = this.slotTokens[index];
       const frame = this.stackTile ?? this.stackFrame;
-      if (occupant && cached?.node.isValid && cached.label.isValid && cached.node.parent === node && cached.node.active
+      const hasUnits = occupant && occupant.remaining > 0;
+      if (hasUnits && cached?.node.isValid && cached.label.isValid && cached.node.parent === node && cached.node.active
         && cached.stackId === occupant.stackId && cached.color === occupant.color && cached.frame === frame) {
-        if (cached.remaining !== occupant.remaining) { cached.label.string = String(occupant.remaining); cached.remaining = occupant.remaining; }
+        if (cached.remaining !== occupant.remaining) {
+          RollingNumber.write(cached.label, occupant.remaining, { duration: 0.095 });
+          cached.remaining = occupant.remaining;
+        }
         return;
       }
-      for (const child of [...node.children]) this.slotTokenPool.put(child);
+      for (const child of [...node.children]) { this.dispatchPulses.delete(child); this.slotTokenPool.put(child); }
       this.slotTokens[index] = null;
-      if (!occupant) return;
-      const token = this.factory.acquire(this.slotTokenPool, `slot-token-${index}`, 0, 0, 80, 80, node);
+      if (!hasUnits) return;
+      const token = this.factory.acquire(this.slotTokenPool, `slot-token-${index}`, 0, 0, SLOT_TOKEN_DIAMETER, SLOT_TOKEN_DIAMETER, node);
       this.factory.token(token, colonyColor(occupant.color), frame);
-      const label = token.getComponentInChildren(Label)
+      const label = token.getChildByName('SlotCountLabel')?.getComponent(Label)
         ?? this.factory.label(String(occupant.remaining), token, 76, 34, 28, Color.WHITE);
-      label.string = String(occupant.remaining);
+      label.node.name = 'SlotCountLabel';
+      label.node.active = true;
+      RollingNumber.write(label, occupant.remaining, { snap: true });
       label.color = ['white', 'cream', 'yellow', 'gold', 'orange', 'citrus'].includes(occupant.color) ? new Color('#493F53') : Color.WHITE;
       this.slotTokens[index] = { node: token, label, stackId: occupant.stackId, color: occupant.color, remaining: occupant.remaining, frame };
     });
   }
 
+  private stopQueueReflow(): void {
+    if (this.queueReflow) Tween.stopAllByTarget(this.queueReflow);
+    this.queueReflow = null;
+  }
+
   /** 按可取状态刷新数字组可交互与外观。 */
   private renderStacks(readModel: ColonyReadModel, animateReflow = false): void {
+    if (animateReflow) this.stopQueueReflow();
+    const moves: { node: Node; from: Vec3; to: Vec3 }[] = [];
     this.latestReadModel = readModel;
     const stacks = new Map(readModel.snapshot.stacks.map((stack) => [stack.id, stack]));
     const heads = stackPileHeads(readModel.snapshot.stacks);
@@ -615,11 +717,9 @@ export class BoardPresentation {
       const visible = this.stackTile ? y >= -260 && y <= 64 : y >= -112 && y <= 112;
       if (node.active !== visible) node.active = visible;
       const target = new Vec3(position.x, y, 0);
-      if (animateReflow && Vec3.distance(node.position, target) > 1) {
-        Tween.stopAllByTarget(node);
-        node.angle = 0;
-        tween(node).to(0.26, { position: target }, { easing: 'quadOut' }).start();
-      } else {
+      if (animateReflow && visible && Vec3.distance(node.position, target) > 1) {
+        moves.push({ node, from: new Vec3(node.position.x, node.position.y, node.position.z), to: target });
+      } else if (!this.queueReflow) {
         node.setPosition(target);
       }
       const label = node.getChildByName('StackCountLabel')?.getComponent(Label);
@@ -636,6 +736,58 @@ export class BoardPresentation {
       if (lockBadge) lockBadge.active = Boolean(stack.locked);
       const hint = node.getChildByName('UnlockHint');
       if (hint) hint.active = Boolean(this.stackTile && !enabled);
+    }
+    this.drawLinks();
+    if (!moves.length) return;
+    const clock = this.queueReflow = { time: 0 };
+    const update = (): void => {
+      if (this.queueReflow !== clock) return;
+      for (const { node, from, to } of moves) {
+        node.setPosition(from.x + (to.x - from.x) * clock.time, from.y + (to.y - from.y) * clock.time, 0);
+      }
+      this.drawLinks();
+    };
+    tween(clock).to(0.26, { time: 1 }, { easing: 'quadOut', onUpdate: update }).call(() => {
+      if (this.queueReflow !== clock) return;
+      update();
+      this.queueReflow = null;
+    }).start();
+  }
+
+  /** Join the facing sides on their centerline; keep the numbers and corner lock marks clear. */
+  private drawLinks(): void {
+    const art = this.linkArt;
+    const read = this.latestReadModel;
+    if (!art?.isValid || !read) return;
+    art.clear();
+    for (const group of this.linkedStacks.values()) for (let i = 1; i < group.length; i++) {
+      const a = this.stackNodes.get(group[i - 1]!), b = this.stackNodes.get(group[i]!);
+      if (!a?.active || !b?.active || this.moving.has(group[i - 1]!) || this.moving.has(group[i]!)) continue;
+      if (read.snapshot.stacks.some(stack => (stack.id === group[i - 1] || stack.id === group[i]) && stack.selected)) continue;
+      const dx = b.position.x - a.position.x, dy = b.position.y - a.position.y, span = Math.hypot(dx, dy);
+      if (span < 45) continue;
+      const ux = dx / span, uy = dy / span;
+      const inset = Math.min(29, span * 0.37);
+      const ax = a.position.x + ux * inset, ay = a.position.y + uy * inset;
+      const reach = span - 2 * inset;
+      const links = Math.max(2, Math.round(reach / 15));
+      for (const distance of [0, reach]) {
+        art.fillColor = new Color('#513A32'); art.circle(ax + ux * distance, ay + uy * distance, 7); art.fill();
+        art.fillColor = new Color('#E5C48D'); art.circle(ax + ux * distance, ay + uy * distance + 1, 4); art.fill();
+      }
+      for (const [color, width] of [[new Color('#38291F'), 7.7], [new Color('#FFE2A9'), 4.2]] as const) {
+        art.strokeColor = color; art.lineWidth = width;
+        for (let j = 0; j < links; j++) {
+          const x = ax + ux * reach * (j + 0.5) / links, y = ay + uy * reach * (j + 0.5) / links;
+          for (let k = 0; k <= 16; k++) {
+            const angle = k * Math.PI / 8, along = (reach / links / 2 + 3) * Math.cos(angle), across = (j % 2 ? 2.5 : 4.7) * Math.sin(angle);
+            const px = x + ux * along - uy * across, py = y + uy * along + ux * across;
+            if (k === 0) art.moveTo(px, py); else art.lineTo(px, py);
+          }
+          art.close();
+        }
+        art.stroke();
+      }
     }
   }
 

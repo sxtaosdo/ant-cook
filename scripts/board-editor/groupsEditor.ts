@@ -1,9 +1,126 @@
-import { GAME_COLORS, type DevelopmentLevelGroup } from '../../assets/Colony/scripts/application/levelCatalog.js';
+import { DEFAULT_PRESENTATION, DEFAULT_RAIL_LOOK, GAME_COLORS, parseLevelPresentation, parseRuntimeLevels, PRESENTATION_OPTIONS,
+  PRESENTATION_THEMES, RAIL_LOOK_RANGES, resolveLevelPresentation, type DevelopmentLevelGroup, type LevelPresentationOptions, type RailLook } from '../../assets/Colony/scripts/application/levelCatalog.js';
 import { draftDocument, importDraft, rowMajorOrder, rulesFor, type LevelDraft } from './groupsCore.js';
 import { documentFor, type PaletteColor } from './core.js';
 import { addBlock, basicExample, boardChangedSinceBlocks, changeBlock, clearBlocks, colorHex, colorLabel, createLinkGroup, dissolveLinkGroup, draftProblems, enterQueueConfiguration, friendlyError, generateBlocks, keyForBlock, linkGroupLabel, linkGroupsFor, linkMarker, moveBlock, prepareDraft, removeBlock, renderColorStatistics, toggleLinkMember, unlockBlock } from './groupsView.js';
 import { openDraftPlaytest } from './playtest.js';
 import { connectionStyle, mountGroupConnections } from './groupConnections.js';
+
+const LOOK_LABELS: Record<string, string> = {
+  entrance: '首次入场', nextEntrance: '普通下一关入场', transport: '搬运方式', delivery: '收货点', gameBackground: '棋盘背景',
+  railBackground: '进度条主题底图', stallArt: '摊位外观', collectibleArt: '收集物外观',
+  ripple: '中心波纹', 'rows-top-down': '从上到下逐排出现', restock: '从下到上补货', 'slot-origin': '从工作槽出发',
+  'grid-origin': '从已占用的合法货物处出发', hole: '原洞口', cart: '满 8 箱换车（左进右出）', belt: '传送带（左进右出）',
+  'night-market': '夜市补给站', 'tropical-fruit': '热带水果', 'tropical-vegetable': '热带蔬菜', 'orchard-fruit': '果园水果',
+  'root-vegetable': '根茎蔬菜', 'leafy-vegetable': '叶菜', 'fruit-booth': '水果摊', 'market-booth': '通用夜市摊',
+  icon: '图标素材', board: '展示素材', themeGap: '主题留白（设计像素）', returnDelayMs: '停止滑动到回位（毫秒）', returnDurationMs: '回位时间（毫秒）',
+};
+
+/** Uses the existing authorized iframe, but deliberately has no write-to-project request. */
+function mountPresentationEditor(panel: HTMLElement): void {
+  const section = document.createElement('details'); section.className = 'panel'; section.id = 'level-presentation-editor';
+  section.innerHTML = `<summary>表现配置 · 主题默认 / 单关覆盖</summary>
+    <p class="hint">先选择一份本地 <code>runtime-levels.json</code> 副本。只编辑表现，导出后用隔离构建或 Preview 复核，正式工程、服务和玩家存档不受影响。</p>
+    <label>关卡目录副本 <input type="file" accept=".json,application/json" data-look="file"></label>
+    <p data-look="status" role="status" aria-live="polite"></p>
+    <fieldset disabled><legend>配置范围</legend><div class="toolbar"><label>范围 <select data-look="scope"><option value="level">单关覆盖</option><option value="theme">主题默认</option><option value="rail">进度条全局</option></select></label>
+    <label data-look="level-wrap">主线关 <select data-look="level"></select></label><label data-look="theme-wrap" hidden>主题 <select data-look="theme"></select></label></div>
+    <div class="toolbar" data-look="fields"></div><p class="hint">空值表示继承。进度条底图随当前关的主题段生效。摊位外观用摊位目标关的设置。货物处出发会改变取货时间，请实际复核难度。</p>
+    <details><summary>查看和源文件的表现差异</summary><pre data-look="diff"></pre></details>
+    <button class="primary" data-look="export">导出候选 JSON（不发布）</button></fieldset>`;
+  panel.before(section);
+  const get = <T extends HTMLElement>(name: string): T => section.querySelector(`[data-look="${name}"]`)! as T;
+  const form = section.querySelector('fieldset')!, file = get<HTMLInputElement>('file'), status = get('status');
+  const scope = get<HTMLSelectElement>('scope'), level = get<HTMLSelectElement>('level'), theme = get<HTMLSelectElement>('theme');
+  const exportButton = get<HTMLButtonElement>('export');
+  const label = (id: string): string => Object.hasOwn(LOOK_LABELS, id) ? LOOK_LABELS[id]! : id;
+  for (let id = 1; id <= 60; id++) level.add(new Option(`LV ${id}`, String(id)));
+  for (const id of PRESENTATION_THEMES) theme.add(new Option(label(id), id));
+  let base: Record<string, unknown> | null = null, original = structuredClone(DEFAULT_PRESENTATION), current = structuredClone(original);
+  let loadRevision = 0;
+  const difference = (): string[] => {
+    const values = (config: typeof current): Map<string, string | number> => {
+      const leaves = new Map<string, string | number>();
+      for (const [key, value] of Object.entries(config.rail)) leaves.set(`进度条 / ${label(key)}`, value);
+      for (const [id, options] of Object.entries(config.themes)) for (const [key, value] of Object.entries(options)) leaves.set(`${label(id)} / ${label(key)}`, value);
+      for (const [id, options] of Object.entries(config.levels)) for (const [key, value] of Object.entries(options)) leaves.set(`LV ${id} / ${label(key)}`, value);
+      return leaves;
+    };
+    const before = values(original), after = values(current);
+    return [...new Set([...before.keys(), ...after.keys()])].sort().flatMap(key => {
+      const a = before.get(key), b = after.get(key);
+      const value = (x: string | number | undefined): string => x === undefined ? '继承' : label(String(x));
+      return a === b ? [] : [`${key}：${value(a)} → ${value(b)}`];
+    });
+  };
+  const render = (): void => {
+    const fields = get('fields'); fields.replaceChildren();
+    const byLevel = scope.value === 'level', rail = scope.value === 'rail';
+    get('level-wrap').style.display = byLevel ? '' : 'none';
+    get('theme-wrap').style.display = byLevel || rail ? 'none' : '';
+    const changes = difference(); get('diff').textContent = changes.join('\n') || '无表现变化';
+    exportButton.disabled = !base || !changes.length;
+    form.disabled = !base;
+    if (!base) return;
+    const run = (fn: () => void): void => {
+      const previous = structuredClone(current);
+      try { fn(); current = parseLevelPresentation(current); status.textContent = '候选有独立差异，不会覆盖正式关卡。'; }
+      catch (cause) { current = previous; status.textContent = cause instanceof Error ? cause.message : String(cause); }
+      render();
+    };
+    if (rail) for (const key of Object.keys(DEFAULT_RAIL_LOOK) as Array<keyof RailLook>) {
+      const control = document.createElement('input'); control.type = 'number'; control.step = '1';
+      const [min, max] = RAIL_LOOK_RANGES[key]; control.min = String(min); control.max = String(max);
+      control.placeholder = `继承 ${DEFAULT_RAIL_LOOK[key]}`; control.value = current.rail[key] === undefined ? '' : String(current.rail[key]);
+      control.onchange = () => run(() => { if (!control.value) delete current.rail[key]; else current.rail[key] = Number(control.value); });
+      const row = document.createElement('label'); row.append(`${label(key)} `, control); fields.append(row);
+    } else {
+      const id = Number(level.value), themeId = byLevel ? PRESENTATION_THEMES[Math.floor((id - 1) / 12)]! : theme.value as typeof PRESENTATION_THEMES[number];
+      const explicit = (byLevel ? current.levels[id] : current.themes[themeId]) ?? {};
+      const inheritedConfig = byLevel ? current : undefined;
+      const inherited = resolveLevelPresentation(inheritedConfig, id, themeId, true);
+      for (const key of Object.keys(PRESENTATION_OPTIONS) as Array<keyof LevelPresentationOptions>) {
+        const control = document.createElement('select'), fallback = inherited[key as keyof typeof inherited];
+        control.dataset.presentationField = key;
+        control.add(new Option(`继承 · ${fallback ? label(fallback) : key === 'railBackground' ? label(themeId) : '原素材'}`, ''));
+        for (const value of PRESENTATION_OPTIONS[key]) control.add(new Option(label(value), value));
+        control.value = explicit[key] ?? '';
+        control.onchange = () => run(() => {
+          const next = { ...explicit } as Record<string, string>;
+          if (control.value) next[key] = control.value; else delete next[key];
+          if (byLevel) {
+            if (Object.keys(next).length) current.levels[id] = next; else delete current.levels[id];
+          } else if (Object.keys(next).length) current.themes[themeId] = next; else delete current.themes[themeId];
+        });
+        const row = document.createElement('label'); row.append(`${label(key)} `, control); fields.append(row);
+      }
+    }
+  };
+  scope.onchange = level.onchange = theme.onchange = render;
+  file.onchange = async () => {
+    const selected = file.files?.[0]; file.value = ''; if (!selected) return;
+    if (difference().length && !window.confirm('切换源文件会丢弃未导出的表现设置。继续吗？')) return;
+    const revision = ++loadRevision;
+    try {
+      if (selected.size > 8 * 1024 * 1024) throw new Error('关卡目录不能超过 8 MB');
+      const raw: unknown = JSON.parse(await selected.text());
+      if (revision !== loadRevision) return;
+      const valid = parseRuntimeLevels(raw);
+      base = raw as Record<string, unknown>; original = structuredClone(valid.presentation ?? DEFAULT_PRESENTATION); current = structuredClone(original);
+      status.textContent = '已加载副本。方块、货物、目标物和奖励数据会保持不变。'; render();
+    } catch (cause) { if (revision === loadRevision) status.textContent = `无法导入：${cause instanceof Error ? cause.message : String(cause)}`; }
+  };
+  exportButton.onclick = () => {
+    if (!base || !difference().length) return;
+    const next = { ...base, presentation: parseLevelPresentation(current) };
+    parseRuntimeLevels(next);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(next, null, 2) + '\n'], { type: 'application/json' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'runtime-levels.presentation-candidate.json'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = '已请求下载。请保留原副本，并在隔离环境实测候选；未写回工程。';
+  };
+  render();
+}
 
 interface Options {
   read(): LevelDraft; commit(draft: LevelDraft): void; markSaved(): void; locked(): boolean;
@@ -32,6 +149,7 @@ export function mountGroupsEditor(options: Options): { render(): void; enterConf
       <p class="hint">请先审阅差异。确认后只写入本轮新建的隔离副本，不写生产配置或真实存档。</p><button data-action="apply" disabled>确认差异并导入隔离副本</button>
     </details>`;
   document.querySelector('main')!.after(panel);
+  mountPresentationEditor(panel);
   const get = <T extends HTMLElement>(name: string): T => panel.querySelector(`[data-control="${name}"]`)! as T;
   const action = (name: string): HTMLButtonElement => panel.querySelector(`[data-action="${name}"]`)!;
   const queues = get<HTMLSelectElement>('queues'), level = get<HTMLInputElement>('level'), list = get<HTMLDivElement>('groups'), properties = get<HTMLElement>('properties');

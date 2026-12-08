@@ -1,4 +1,4 @@
-import { _decorator, Node, Sprite, SpriteFrame, UITransform, view } from 'cc';
+import { _decorator, Node, Sprite, SpriteFrame, UITransform } from 'cc';
 import mk from 'mk';
 
 const { ccclass, property } = _decorator;
@@ -30,12 +30,6 @@ export class ColonySlotView extends mk.StaticViewBase {
 
   /** 首关改用独立空槽，其他关卡恢复序列化外观。 */
   public setFirstLevelSkin(frame: SpriteFrame | null): void {
-    for (const name of ['SlotHeading', 'QueueHeading']) {
-      const heading = this.node.getChildByName(name);
-      if (heading) heading.active = Boolean(frame) && view.getVisibleSize().height >= 1600;
-    }
-    this.node.getChildByName('SlotHeading')?.setPosition(-270, 118);
-    this.node.getChildByName('QueueHeading')?.setPosition(-100, -65);
     const tray = this.node.getComponent(Sprite);
     if (tray) tray.enabled = frame ? false : this.defaultTrayEnabled;
     this.fixedSlots.forEach((slot, index) => {

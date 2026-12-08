@@ -425,17 +425,17 @@
       4,
       5,
       6,
-      7,
-      8,
-      9,
       10,
       11,
       12,
+      17,
       13,
       14,
       15,
       16,
-      17
+      7,
+      8,
+      9
     ],
     "badTrace": [
       0,
@@ -1323,7 +1323,8 @@
       16,
       18,
       19
-    ]
+    ],
+    "asyncBadProfile": "FIFO"
   },
   {
     "level": 8,
@@ -2353,18 +2354,18 @@
       2,
       3,
       4,
+      16,
       5,
       6,
       7,
       8,
       9,
       10,
-      11,
       12,
       13,
       14,
       15,
-      16,
+      11,
       17,
       18,
       19,
@@ -2457,7 +2458,8 @@
       13,
       14,
       15
-    ]
+    ],
+    "asyncBadProfile": "FIFO"
   },
   {
     "level": 13,
@@ -2640,36 +2642,38 @@
       "capacity": 2
     },
     "asyncBadTrace": [
+      11,
+      12,
+      9,
+      10,
       6,
       7,
       0,
       1,
-      2,
-      3,
-      8,
-      9,
-      10
+      8
     ],
     "asyncBadProfile": "FIFO"
   },
   {
     "level": 14,
     "sourceId": "night-market-1/main/14",
-    "minimumSlots": 1,
+    "minimumSlots": 2,
     "groups": [
       {
         "id": "delivery-0",
         "color": "leaf",
         "count": 39,
         "pile": 0,
-        "depth": 0
+        "depth": 0,
+        "linkId": "paired-cargo"
       },
       {
         "id": "delivery-1",
         "color": "leaf",
         "count": 39,
         "pile": 1,
-        "depth": 0
+        "depth": 0,
+        "linkId": "paired-cargo"
       },
       {
         "id": "delivery-2",
@@ -2729,38 +2733,42 @@
       }
     ],
     "proof": {
-      "normalizedMinimum": 1,
+      "normalizedMinimum": 2,
       "winningTrace": [
         0,
-        1,
+        5,
         2,
         3,
         4,
-        5,
         6,
         7,
         8,
         9
       ],
-      "winningStates": 10,
-      "lower": []
+      "winningStates": 9,
+      "lower": [
+        {
+          "capacity": 1,
+          "states": 23,
+          "solvable": false
+        }
+      ]
     },
     "upperTrace": [
       0,
-      1,
-      2,
-      3,
       4,
-      5,
+      8,
+      2,
       6,
       7,
-      8,
+      5,
+      3,
       9
     ],
     "certificate": null,
     "spec": {
       "kind": "E",
-      "capacity": 1
+      "capacity": 2
     }
   },
   {
@@ -2955,135 +2963,137 @@
     "minimumSlots": 3,
     "groups": [
       {
+        "id": "delivery-0",
         "color": "cream",
         "count": 2,
-        "id": "delivery-0",
         "pile": 0,
         "depth": 0
       },
       {
+        "id": "delivery-1",
         "color": "cream",
         "count": 2,
-        "id": "delivery-1",
         "pile": 0,
         "depth": 1
       },
       {
+        "id": "delivery-2",
         "color": "berry",
         "count": 49,
-        "id": "delivery-2",
         "pile": 0,
         "depth": 2
       },
       {
+        "id": "delivery-3",
         "color": "berry",
         "count": 49,
-        "id": "delivery-3",
         "pile": 0,
         "depth": 3
       },
       {
+        "id": "delivery-4",
         "color": "berry",
         "count": 48,
-        "id": "delivery-4",
         "pile": 0,
         "depth": 4
       },
       {
+        "id": "delivery-5",
         "color": "berry",
         "count": 48,
-        "id": "delivery-5",
         "pile": 0,
         "depth": 5
       },
       {
+        "id": "delivery-6",
         "color": "orange",
         "count": 5,
-        "id": "delivery-6",
         "pile": 1,
         "depth": 0
       },
       {
+        "id": "delivery-7",
         "color": "cream",
         "count": 2,
-        "id": "delivery-7",
         "pile": 1,
         "depth": 1
       },
       {
+        "id": "delivery-8",
         "color": "berry",
         "count": 49,
-        "id": "delivery-8",
         "pile": 1,
         "depth": 2
       },
       {
+        "id": "delivery-9",
         "color": "berry",
         "count": 49,
-        "id": "delivery-9",
         "pile": 1,
         "depth": 3
       },
       {
+        "id": "delivery-10",
         "color": "berry",
         "count": 49,
-        "id": "delivery-10",
         "pile": 1,
         "depth": 4
       },
       {
+        "id": "delivery-11",
         "color": "charcoal",
         "count": 2,
-        "id": "delivery-11",
         "pile": 1,
         "depth": 5
       },
       {
-        "color": "cocoa",
-        "count": 50,
         "id": "delivery-12",
+        "color": "cocoa",
+        "count": 50,
         "pile": 2,
-        "depth": 0
+        "depth": 0,
+        "linkId": "paired-cargo"
       },
       {
-        "color": "cocoa",
-        "count": 50,
         "id": "delivery-13",
-        "pile": 3,
-        "depth": 0
-      },
-      {
         "color": "cocoa",
         "count": 50,
+        "pile": 3,
+        "depth": 0,
+        "linkId": "paired-cargo"
+      },
+      {
         "id": "delivery-14",
+        "color": "cocoa",
+        "count": 50,
         "pile": 4,
         "depth": 0
       },
       {
+        "id": "delivery-15",
         "color": "cocoa",
         "count": 40,
-        "id": "delivery-15",
         "pile": 4,
         "depth": 1
       },
       {
+        "id": "delivery-16",
         "color": "leaf",
         "count": 26,
-        "id": "delivery-16",
         "pile": 4,
         "depth": 2
       },
       {
+        "id": "delivery-17",
         "color": "gold",
         "count": 2,
-        "id": "delivery-17",
         "pile": 4,
         "depth": 3
       },
       {
+        "id": "delivery-18",
         "color": "orange",
         "count": 4,
-        "id": "delivery-18",
         "pile": 4,
         "depth": 4
       }
@@ -3104,28 +3114,33 @@
         10,
         11,
         12,
-        13,
         14,
         15,
         16,
         17,
         18
       ],
-      "winningStates": 19,
+      "winningStates": 18,
       "lower": [
         {
           "capacity": 1,
-          "states": 23,
+          "states": 6,
           "solvable": false
         },
         {
           "capacity": 2,
-          "states": 72,
+          "states": 34,
           "solvable": false
         }
       ]
     },
     "upperTrace": [
+      12,
+      14,
+      15,
+      16,
+      17,
+      18,
       0,
       1,
       2,
@@ -3137,14 +3152,7 @@
       8,
       9,
       10,
-      11,
-      12,
-      13,
-      14,
-      15,
-      16,
-      17,
-      18
+      11
     ],
     "certificate": {
       "blockingColors": [
@@ -3189,10 +3197,11 @@
       4,
       6,
       7,
-      12,
-      13,
       14,
-      15
+      15,
+      16,
+      17,
+      18
     ],
     "spec": {
       "kind": "H",
@@ -3206,12 +3215,13 @@
       4,
       6,
       7,
-      12,
-      13,
       14,
-      15
+      15,
+      16,
+      17,
+      18
     ],
-    "asyncBadProfile": "route-compact"
+    "asyncBadProfile": "60fps-compact"
   },
   {
     "level": 17,
@@ -4137,7 +4147,6 @@
       6,
       15,
       16,
-      2,
       12,
       13
     ],
@@ -5328,7 +5337,8 @@
       4,
       11,
       12
-    ]
+    ],
+    "asyncBadProfile": "FIFO"
   },
   {
     "level": 28,
@@ -5594,7 +5604,8 @@
       13,
       14,
       17
-    ]
+    ],
+    "asyncBadProfile": "FIFO"
   },
   {
     "level": 29,
@@ -5871,18 +5882,18 @@
       ]
     },
     "upperTrace": [
+      2,
+      7,
+      8,
+      11,
+      9,
+      10,
       0,
       1,
-      2,
       3,
       4,
       5,
-      6,
-      7,
-      8,
-      9,
-      10,
-      11
+      6
     ],
     "badTrace": [
       0,
@@ -6117,29 +6128,29 @@
       ]
     },
     "upperTrace": [
-      0,
-      1,
-      2,
-      3,
       4,
-      5,
-      6,
       7,
       8,
+      0,
+      5,
+      6,
       9,
-      10,
       11,
+      10,
+      1,
+      22,
+      2,
+      3,
       12,
       13,
       14,
+      19,
       15,
       16,
       17,
       18,
-      19,
       20,
-      21,
-      22
+      21
     ],
     "certificate": {
       "blockingColors": [
@@ -6351,22 +6362,22 @@
       "lower": []
     },
     "upperTrace": [
-      0,
-      1,
       2,
-      3,
-      4,
       5,
-      6,
+      0,
       7,
+      3,
+      1,
       8,
+      6,
+      13,
+      11,
+      4,
+      15,
       9,
       10,
-      11,
       12,
-      13,
-      14,
-      15
+      14
     ],
     "certificate": null,
     "spec": {
@@ -10472,15 +10483,10 @@
       0,
       1,
       2,
-      3,
-      6,
-      7,
-      8,
-      9,
       11,
-      15,
-      16
-    ]
+      6
+    ],
+    "asyncBadProfile": "route-compact"
   },
   {
     "level": 53,
@@ -11091,16 +11097,16 @@
       2,
       3,
       4,
+      12,
+      13,
       5,
+      14,
       6,
       7,
       8,
       9,
       10,
       11,
-      12,
-      13,
-      14,
       15,
       16,
       17,
@@ -11109,8 +11115,8 @@
       20,
       21,
       22,
-      23,
       24,
+      23,
       25,
       26,
       27,
@@ -11226,7 +11232,8 @@
       20,
       21,
       24
-    ]
+    ],
+    "asyncBadProfile": "FIFO"
   },
   {
     "level": 56,

@@ -46,3 +46,69 @@ export function boardRoute(start: BoardRoutePoint, target: BoardRoutePoint, boun
   route.push({ ...start });
   return route.reverse();
 }
+
+const STEPS = [[-1, 0], [0, -1], [0, 1], [1, 0]] as const;
+const TURN_COST = 3;
+
+/** Ants may walk a little farther to avoid a zigzag. Search with direction as part of the state. */
+export function smoothBoardRoute(start: BoardRoutePoint, target: BoardRoutePoint, bounds: BoardBounds, occupied: ReadonlySet<string>): BoardRoutePoint[] {
+  const top = bounds.minRow - 1, left = bounds.minColumn - 1;
+  const width = bounds.maxColumn - left + 2, height = bounds.maxRow - top + 2;
+  const index = ({ row, column }: BoardRoutePoint) => (row - top) * width + column - left;
+  const point = (id: number): BoardRoutePoint => ({ row: top + Math.floor(id / width), column: left + id % width });
+  const origin = index(start), destination = index(target), sentinel = width * height * 4;
+  const heuristic = ({ row, column }: BoardRoutePoint) => Math.abs(row - target.row) + Math.abs(column - target.column);
+  const best = new Int32Array(sentinel + 1).fill(0x7fffffff);
+  const parent = new Int32Array(sentinel).fill(sentinel);
+  // Manhattan distance is consistent, so integer priorities can be scanned in order.
+  const queue: { state: number; score: number }[][] = [];
+  let lowest = heuristic(start);
+  queue[lowest] = [{ state: sentinel, score: 0 }];
+  best[sentinel] = 0;
+  for (; lowest < queue.length; lowest++) {
+    const bucket = queue[lowest];
+    if (!bucket) continue;
+    for (const entry of bucket) {
+      const { state, score } = entry;
+      if (score !== best[state]) continue;
+      const id = state === sentinel ? origin : Math.floor(state / 4);
+      if (id === destination) {
+        const route: BoardRoutePoint[] = [];
+        for (let s = state; s !== sentinel; s = parent[s]!) route.push(point(Math.floor(s / 4)));
+        route.push({ ...start });
+        return route.reverse();
+      }
+      const at = point(id);
+      for (const [direction, [dr, dc]] of STEPS.entries()) {
+        const next = { row: at.row + dr, column: at.column + dc };
+        if (next.row < top || next.row >= top + height || next.column < left || next.column >= left + width) continue;
+        const nextId = index(next);
+        if (nextId !== destination && occupied.has(`${next.row}:${next.column}`)) continue;
+        const nextState = nextId * 4 + direction;
+        const nextScore = score + 1 + (state === sentinel || state % 4 === direction ? 0 : TURN_COST);
+        if (nextScore >= best[nextState]!) continue;
+        best[nextState] = nextScore;
+        parent[nextState] = state;
+        (queue[nextScore + heuristic(next)] ??= []).push({ state: nextState, score: nextScore });
+      }
+    }
+  }
+  return [];
+}
+
+/** Grid waypoints between the board and slot/dock. The empty bottom margin needs only one portal per leg. */
+export function transportWaypoints(route: readonly BoardRoutePoint[], maxRow: number, returning: boolean): readonly BoardRoutePoint[] {
+  let from = 0, to = route.length;
+  if (returning) {
+    const exit = route.findIndex(point => point.row > maxRow);
+    if (exit >= 0) to = exit + 1;
+  } else {
+    while (from + 1 < to && route[from]!.row > maxRow && route[from + 1]!.row > maxRow) from++;
+  }
+  const leg = route.slice(from, to);
+  return leg.filter((point, i) => {
+    if (i === 0 || i === leg.length - 1) return true;
+    const a = leg[i - 1]!, b = leg[i + 1]!;
+    return point.row - a.row !== b.row - point.row || point.column - a.column !== b.column - point.column;
+  });
+}

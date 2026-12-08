@@ -17,7 +17,7 @@ function fixture(){
  guide:{async cancel(){if(state.guideWait)await state.guideWait;}},
  progress:{snapshot:()=>({coins:state.coins,diamonds:11,clearedLevels:[],streak:0,toolInventory:{...state.inventory},supplyTokens:0,rounds:{'round-1':{extraSupply:false}}}),availability:()=>({}),readToolSupply:()=>({inventory:{...state.inventory},extraAvailable:true})}};
  const progressHolder={};const {PlayState}=load('assets/Colony/scripts/presentation/pageStates/playState.ts',id=>id.endsWith('/hardLevelNotice')?{HardLevelNotice:class{}}:id.endsWith('/progressPresentation')?progressHolder:id.endsWith('/gameplayFeedback')?{GameplayFeedbackText:{status:()=>''}}:{});
- const page=new PlayState();page.context=context;context.StateMachine={current:page};page.board={addExtraSlot(){},applyCounts(){}};page.playSound=async()=>{};
+ const page=new PlayState();page.context=context;context.StateMachine={current:page};page.board={addExtraSlot(){},applyCounts(){return new Map();}};page.playSound=async()=>{};
  class ConfirmView{}class ToolView{}
  class Control{constructor(_root,nav,viewType){this.nav=nav;this.viewType=viewType;this.isClosing=false;this.busy=false;state.controls.push(this);}async whenOpened(){this.projection=this.nav.read();if(state.openWait)await state.openWait;}async close(){this.isClosing=true;if(state.closeWait)await state.closeWait;if(state.failClose)throw Error('isolated close failed');}async forceClose(){this.nav.closing?.();await this.close();this.nav.closed();}async click(action){if(this.isClosing||this.busy)return;this.busy=true;try{return await this.nav.act(action);}finally{this.busy=false;}}}
  class ToolControl extends Control{}

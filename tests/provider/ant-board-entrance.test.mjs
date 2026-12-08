@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import * as config from '../../assets/Colony/scripts/application/levelCatalog.ts';
+import { presentationBackgroundPath } from '../../assets/Colony/scripts/application/levelPresentationConfig.ts';
 
 // Production presentation code runs here. Nodes, rendering and the Cocos clock are doubles.
 function load(file, modules) {
@@ -42,13 +44,16 @@ function fixture(count = 9) {
     tween: target => {
       const animation = { target, to(duration, properties, options) { Object.assign(this, { duration, properties, options }); return this; },
         call(callback) { this.callback = callback; return this; }, start() { animations.push(this); return this; },
-        advance(time) { if (this.stopped) return; target.time = time; this.options.onUpdate(); },
+        advance(time) { if (this.stopped) return; if ('t' in this.properties) target.t = time * this.properties.t / this.duration; else target.time = time * this.properties.time / this.duration; this.options.onUpdate(); },
         complete() { if (this.stopped) return; this.advance(this.duration); this.callback(); } };
       return animation;
     },
   };
   const pool = { put(node) { recycled.push(node); }, destroy() {} };
-  const { BoardPresentation } = load('boardPresentation', { cc, './nodeFactory': { NodeFactory: class { pool() { return pool; } dispose() {} } } });
+  const { BoardPresentation } = load('boardPresentation', { cc, './nodeFactory': { NodeFactory: class { pool() { return pool; } dispose() {} } },
+    './entrances/rippleCargoEntrance': load('entrances/rippleCargoEntrance', { cc }),
+    './entrances/restockCargoEntrance': load('entrances/restockCargoEntrance', { cc }),
+    './entrances/rowCargoEntrance': load('entrances/rowCargoEntrance', { cc }) });
   const root = new Node('board'), slots = new Node('slots'), stacks = new Node('stacks');
   const board = new BoardPresentation(root, slots, [], {}, {}, stacks, () => {});
   const span = Math.ceil(Math.sqrt(count));
@@ -118,6 +123,37 @@ test('large boards still use one clock and only two temporary draw layers', asyn
   f.animations[0].complete(); await finished; assertRestored(f);
 });
 
+test('restock presents lower cargo first and cancellation restores the exact page geometry', async () => {
+  const f = fixture();
+  f.board.geometryValue.toPosition = (row, column) => ({ x: column * 18, y: (2 - row) * 18 });
+  const work = f.board.animateEntrance('restock'), motion = f.animations[0];
+  assert.equal(motion.duration, 0.4);
+  motion.advance(0.09);
+  assert.ok(f.cells[0].getComponent(f.UIOpacity).opacity > 100);
+  assert.equal(f.cells[8].getComponent(f.UIOpacity).opacity, 0);
+  f.board.recycle(); await work;
+  assert.ok(motion.stopped);
+  for (const [i, cell] of f.cells.entries()) {
+    assert.deepEqual(cell.position, f.originals[i][0]);
+    assert.equal(cell.getComponent(f.UIOpacity).opacity, 255);
+  }
+});
+
+test('row entrance reveals upper cargo first and restores poses when interrupted', async () => {
+  const f = fixture();
+  f.board.geometryValue.toPosition = (row, column) => ({ x: column * 18, y: (2 - row) * 18 });
+  const work = f.board.animateEntrance('rows-top-down'), motion = f.animations[0];
+  motion.advance(0.11);
+  assert.ok(f.cells[8].getComponent(f.UIOpacity).opacity > 150);
+  assert.equal(f.cells[0].getComponent(f.UIOpacity).opacity, 0);
+  f.board.recycle(); await work;
+  assert.ok(motion.stopped);
+  for (const [i, cell] of f.cells.entries()) {
+    assert.deepEqual(cell.position, f.originals[i][0]);
+    assert.equal(cell.getComponent(f.UIOpacity).opacity, 255);
+  }
+});
+
 test('empty boards complete immediately without allocating animation nodes', async () => {
   const f = fixture(0); await f.board.animateEntrance();
   assert.equal(f.animations.length, 0); assert.equal(f.nodes.length, 3);
@@ -134,7 +170,8 @@ function themeFixture() {
     boardView: { ...component(), setFirstLevelSkin() {} }, hudView: hud,
     slotView: { ...component(), setFirstLevelSkin() {} }, toolBarView: { ...component(), setFirstLevelSkin() {} },
     playRoot: node, stackRoot: node, transportRoot: node };
-  const { prepareThemePresentation } = load('themePresentation', { mk: { default: { asset: { get: async () => ({}) } } } });
+  const { prepareThemePresentation } = load('themePresentation', { mk: { default: { asset: { get: async () => ({}) } } },
+    '../application/levelPresentationConfig': { ...config, presentationBackgroundPath } });
   return { session, board, prepareThemePresentation,
     read: { currentLevel: 2, snapshot: { board: [{}], remainingCells: 1 } },
     transport: { setSquareTile() {}, setBoardGeometry() {} }, owns: () => owns,
@@ -146,13 +183,19 @@ test('theme projection keeps input locked through the entire entrance before all
   const f = themeFixture();
   const pending = f.prepareThemePresentation(f.session, f.board, f.transport, f.read, null, f.owns);
   await f.waitUntilAnimating(); assert.equal(f.session.inputLocked, true);
-  f.release(); await pending; assert.equal(f.session.inputLocked, false);
+  f.release(); await pending; assert.equal(f.session.inputLocked, true, 'the PlayState coordinates the entrance and warning before unlocking');
 });
 
 test('a cancelled old level never unlocks the replacement page after its entrance finishes', async () => {
   const f = themeFixture();
-  const pending = f.prepareThemePresentation(f.session, f.board, f.transport, f.read, null, f.owns);
-  await f.waitUntilAnimating(); f.replace(); f.release(); await pending;
+  const steps = [];
+  const animate = f.board.animateEntrance;
+  f.board.animateEntrance = restock => { steps.push(['cargo', restock]); return animate(); };
+  f.board.playBottomBlockEntrance = async (level, _frame, delay) => { steps.push(['queue', level, delay]); };
+  const pending = f.prepareThemePresentation(f.session, f.board, f.transport, f.read, null, f.owns, () => steps.push(['release']));
+  await f.waitUntilAnimating();
+  assert.deepEqual(steps, [['cargo','restock'], ['queue',2,0.13], ['release']]);
+  f.replace(); f.release(); await pending;
   assert.equal(f.session.inputLocked, true);
 });
 
@@ -178,6 +221,17 @@ for (const [level, frame, expected] of [[1, {}, 0.24], [2, {}, 0.51], [2, null, 
     assert.equal(f.nodes.filter(node => node.name === 'BottomArrivalAnt' && node.isValid).length, 0);
   });
 }
+test('restocking delays the first queue card without adding a full entrance after the board', async () => {
+  const f = fixture();
+  for (const node of f.cells.slice(0, 5)) { node.active = true; node.setPosition(f.board.stackNodes.size * 100, 0, 0); f.board.stackNodes.set(node.name, node); }
+  const work = f.board.playBottomBlockEntrance(2, {}, 0.13), clock = f.animations[0];
+  assert.ok(clock.duration > 0.59 && clock.duration < 0.62);
+  clock.advance(0.12);
+  assert.equal(f.cells[0].getComponent(f.UIOpacity).opacity, 0);
+  clock.advance(0.18);
+  assert.ok(f.cells[0].getComponent(f.UIOpacity).opacity > 0);
+  clock.complete(); await work;
+});
 test('bottom cancellation restores before reuse and stale clock cannot move nodes', async () => {
   const f = fixture(); const node = f.cells[0]; node.active = true;
   f.board.stackNodes.set('first', node);

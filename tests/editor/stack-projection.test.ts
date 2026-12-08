@@ -13,6 +13,7 @@ test('repeated projection and pool reuse keep the count label separate from link
   const compiled=ts.transpileModule(`class Projection {${methods}}`,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
   class Label {static Overflow={SHRINK:1};node!:NativeNode;string='';color:unknown;overflow=0;}
   class Button {static Transition={SCALE:1,NONE:0};interactable=true;transition=0;}
+  class Graphics {}
   class Sprite {color:unknown;}
   class UITransform {setContentSize(..._:unknown[]):void {}}
   class Color {static WHITE=new Color('white');constructor(public value:unknown){}}
@@ -30,17 +31,19 @@ test('repeated projection and pool reuse keep the count label separate from link
     setScale(_:unknown):void{}
     setSiblingIndex(index:number){if(!this.parentNode)return;const siblings=this.parentNode.children;siblings.splice(siblings.indexOf(this),1);siblings.splice(index,0,this);}
   }
-  const Projection=new Function('Node','Label','Color','Vec3','Sprite','Button','UITransform','stackPileHeads','stackPilePosition','colonyColor',`${compiled};return Projection;`)(NativeNode,Label,Color,Vec3,Sprite,Button,UITransform,stackPileHeads,stackPilePosition,(value:string)=>new Color(value));
+  const Projection=new Function('Node','Label','Color','Vec3','Sprite','Button','UITransform','Graphics','stackPileHeads','stackPilePosition','colonyColor',`${compiled};return Projection;`)(NativeNode,Label,Color,Vec3,Sprite,Button,UITransform,Graphics,stackPileHeads,stackPilePosition,(value:string)=>new Color(value));
   const projected=new Projection(), node=new NativeNode(); node.addComponent(Sprite);node.addComponent(Button);
-  Object.assign(projected,{stackNodes:new Map(),moving:new Set(),queueOffset:0,stackTile:{},stackChain:{},stackPool:{},stackRoot:new NativeNode(),bindQueueScroll:()=>{},suppressQueueClickUntil:0,
+  Object.assign(projected,{stackNodes:new Map(),moving:new Set(),linkedStacks:new Map(),drawLinks:()=>{},queueOffset:0,stackTile:{},stackChain:{},stackPool:{},stackRoot:new NativeNode(),bindQueueScroll:()=>{},suppressQueueClickUntil:0,
     factory:{acquire:()=>node,token:()=>{},bindButton:()=>{},label:(text:string,parent:NativeNode)=>{const child=new NativeNode('unnamed-label');child.parent=parent;const label=child.addComponent(Label);label.string=text;return label;}}});
   const stack={id:'special',color:'berry',count:78,pile:0,depth:0,selected:false,accessible:false,mystery:true,linkId:'pair',lockId:'door',locked:true, revealed:false};
   const read={snapshot:{stacks:[stack],queueColumns:3}};projected.createStacks(read);
   const count=node.getChildByName('StackCountLabel')!.getComponent(Label)!;
   assert.equal(count.string,'?');assert.equal(count.overflow,Label.Overflow.SHRINK);
   stack.revealed=true;stack.locked=false;stack.accessible=true;projected.renderStacks(read);projected.renderStacks(read);
-  assert.equal(count.string,'78');assert.equal(node.getChildByName('LinkBadge')!.getComponent(Label)!.string,'连');assert.equal(node.getChildByName('LockBadge')!.getComponent(Label)!.string,'锁');assert.equal(node.getChildByName('LockBadge')!.active,false);
-  projected.stackNodes.clear();const ordinary={...stack,id:'ordinary',count:4096,mystery:undefined,linkId:undefined,lockId:undefined};
+  assert.equal(count.string,'78');assert.equal(node.getChildByName('LinkBadge'),undefined);assert.equal(node.getChildByName('LockBadge')!.getComponent(Label)!.string,'锁');assert.equal(node.getChildByName('LockBadge')!.active,false);
+  assert.deepEqual(projected.linkedStacks.get('pair'),['special']);
+  assert.ok(projected.stackRoot.getChildByName('QueueMetalLinks')?.getComponent(Graphics));
+  projected.stackNodes.clear();projected.linkedStacks.clear();const ordinary={...stack,id:'ordinary',count:4096,mystery:undefined,linkId:undefined,lockId:undefined};
   projected.createStacks({snapshot:{stacks:[ordinary],queueColumns:5}});
-  assert.equal(node.children.filter(child=>child.name==='StackCountLabel').length,1);assert.equal(count.string,'4096');assert.equal(node.getChildByName('LinkBadge')!.active,false);
+  assert.equal(node.children.filter(child=>child.name==='StackCountLabel').length,1);assert.equal(count.string,'4096');assert.equal(node.getChildByName('LockBadge')!.active,false);
 });

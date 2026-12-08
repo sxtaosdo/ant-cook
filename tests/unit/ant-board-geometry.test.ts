@@ -17,3 +17,18 @@ test('cached queue heads preserve locked, selected and sparse-depth layouts', ()
   assert.equal(stackPileHeads(original).get(0), 2);
   assert.equal(stackPilePosition(original[1]!, original, stackPileHeads(original)).y, 0);
 });
+
+test('empty interior and outer piles collapse; hidden and locked stacks still occupy their pile', () => {
+  const stacks: StackState[] = [0, 1, 2, 3, 4].map(pile => ({
+    id: `pile-${pile}`, pile, depth: 0, count: 2, color: 'leaf', accessible: false, selected: false,
+  }));
+  stacks.push({ ...stacks[2]!, id: 'hidden-tail', depth: 5, mystery: true, locked: true });
+  const positions = () => stacks.filter(group => !group.selected).map(group => stackPilePosition(group, stacks).x);
+  assert.deepEqual(positions(), [-205, -103, -1, 101, 203, -1]);
+  stacks[2]!.selected = true;
+  assert.deepEqual(positions(), [-205, -103, 101, 203, -1], 'the hidden tail preserves the column');
+  stacks[5]!.selected = true;
+  assert.deepEqual(positions(), [-153, -51, 51, 153]);
+  stacks[0]!.selected = stacks[1]!.selected = stacks[4]!.selected = true;
+  assert.deepEqual(positions(), [0]);
+});

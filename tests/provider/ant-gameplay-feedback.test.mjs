@@ -19,7 +19,7 @@ function load(relative) {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
     experimentalDecorators: true, useDefineForClassFields: false } }).outputText;
   runInNewContext(compiled, { exports, require: specifier => {
-    if (specifier === 'cc') return { Button: { EventType: { CLICK: 'click' } }, Label: class {}, Layers: { Enum: { UI_2D: 1 } }, _decorator: { ccclass: () => type => type, property: () => () => {} } };
+    if (specifier === 'cc') return { Button: { EventType: { CLICK: 'click' } }, Label: class {}, Color: class {}, Layers: { Enum: { UI_2D: 1 } }, _decorator: { ccclass: () => type => type, property: () => () => {} } };
     if (specifier === 'mk') return { default: mk };
     if (specifier.endsWith('/themePresentation')) return { refreshThemeCollection() {} };
     if (specifier.endsWith('/resultFailControl')) return { ResultFailControl: class {} };
@@ -75,6 +75,25 @@ test('hidden mystery and locked groups expose neither content nor hidden linked 
   assert.equal(m.feedback('front').selection.requiredSlots, 1);
 });
 
+test('actual stalled board gives a retry tip about a still-blocked slot and never blames a released group', () => {
+  const { GameplayFeedbackText } = load('assets/Colony/scripts/presentation/gameplayFeedback.ts');
+  const board = failedBoard(true);
+  const feedback = board.feedback();
+  const slots = board.snapshot().slots;
+  assert.match(GameplayFeedbackText.retryAdvice(feedback, slots, ['w-3']), /槽位 4\/5 · 白还在占槽\n.*空槽.*连组/);
+  assert.doesNotMatch(GameplayFeedbackText.retryAdvice(feedback, slots, ['pair-a']), /蓝还在占槽/);
+});
+
+test('early coaching distinguishes a reachable color from one that must wait', () => {
+  const { GameplayFeedbackText } = load('assets/Colony/scripts/presentation/gameplayFeedback.ts');
+  const cells = white(9).map(cell => cell.id === 'cell-4' ? { ...cell, color: 'blue' } : cell);
+  const m = model([group('inner', 0, { color: 'blue' }), group('outer', 1, { count: 8 })], cells);
+  m.selectStack('inner');
+  assert.match(GameplayFeedbackText.earlySelection(m.feedback(), ['blue']), /蓝暂时搬不到.*外侧/);
+  m.selectStack('outer');
+  assert.match(GameplayFeedbackText.earlySelection(m.feedback(), ['white']), /外侧有同色.*腾槽/);
+});
+
 test('terminal failure reports no transport and no legal queue selection', () => {
   const cells = white(9).map(cell => cell.id === 'cell-4' ? { ...cell, keyId: 'key' } : cell);
   const blocked = model([group('locked', 0, { count: 9, lockId: 'key' })], cells);
@@ -83,18 +102,18 @@ test('terminal failure reports no transport and no legal queue selection', () =>
   assert.equal(blocked.feedback('locked').selection.reason, 'finished');
 });
 
-test('actual PlayState rejection reaches actual HUD label and toast without gameplay mutation', async () => {
+test('actual PlayState rejection reaches Toast without a permanent status or gameplay mutation', async () => {
   const { PlayState } = load('assets/Colony/scripts/presentation/pageStates/playState.ts');
   const { ColonyHudView } = load('assets/Colony/scripts/views/hudView.ts');
   const hud = Object.create(ColonyHudView.prototype); hud.feedbackLabel = { string: '' };
   const m = model([group('head', 0), group('covered', 0, { depth: 1 })], white(2));
-  const page = new PlayState(); const messages = []; let shakes = 0;
+  const page = new PlayState(); const messages = [], flashes = []; let shakes = 0;
   page.context = { app: { error: null }, play: m, destroyed: false, inputLocked: false, hudView: hud, toast: { show: message => messages.push(message) } };
-  page.board = { shakeStack: () => shakes++ };
+  page.board = { shakeStack: () => shakes++, flashCargoColor: color => flashes.push(color) };
   const before = JSON.stringify(m.snapshot());
   await page.tapStack('covered');
-  assert.match(hud.feedbackLabel.string, /前方/); assert.match(messages[0], /前方/);
-  assert.equal(shakes, 1); assert.equal(JSON.stringify(m.snapshot()), before);
+  assert.equal(hud.feedbackLabel.string, ''); assert.deepEqual(messages.length, 1); assert.match(messages[0], /前方/);
+  assert.equal(shakes, 1); assert.deepEqual(flashes, ['white']); assert.equal(JSON.stringify(m.snapshot()), before);
 });
 
 test('hidden linked member stays private even when its whole group is selectable', () => {
@@ -143,7 +162,7 @@ test('actual successful linked tap keeps transport feedback without a success to
   page.playSound = async () => {}; page.runTransportLoop = async () => {}; page.checkFreeFinish = () => {};
   await page.tapStack('first');
   assert.deepEqual(messages, [], 'Successful selection must not enqueue a success toast');
-  assert.match(hud.feedbackLabel.string, /槽位 2\/5.*可运 白/);
+  assert.equal(hud.feedbackLabel.string, '', 'slot occupancy is visible without a permanent status row');
   assert.equal(JSON.stringify(m.snapshot()), JSON.stringify(control.snapshot()));
   assert.equal(m.suggestedStack(), null); assert.deepEqual(plain(m.usedToolList()), []);
 });
@@ -159,7 +178,7 @@ test('failure text distinguishes insufficient linked slots and blocked queue', (
   assert.match(GameplayFeedbackText.status({ totalSlots: 5, emptySlots: 1, transportColors: [], pendingDeliveries: 0, failureReason: 'slots' }), /空槽不足/);
 });
 
-test('real full-slot failure and result HUD explain the actual stalled board', async () => {
+test('real full-slot failure does not write a permanent HUD label', async () => {
   const cells = Array.from({ length: 25 }, (_, i) => ({ id: `cell-${i}`, row: Math.floor(i / 5), column: i % 5,
     color: i % 5 > 0 && i % 5 < 4 && Math.floor(i / 5) > 0 && Math.floor(i / 5) < 4 ? 'white' : 'blue' }));
   const groups = [1, 2, 2, 2, 2].map((count, i) => group(`white-${i}`, i, { count }));
@@ -176,7 +195,7 @@ test('real full-slot failure and result HUD explain the actual stalled board', a
     destroyed: false, round: null, popupRoot: {} };
   page.playSound = async () => {}; page.closeResultPopups = async () => {};
   const before = JSON.stringify(m.snapshot()); await page.showResult(false);
-  assert.match(hud.feedbackLabel.string, /槽位 5\/5.*空槽不足.*无可运输颜色/);
+  assert.equal(hud.feedbackLabel.string, '');
   assert.equal(JSON.stringify(m.snapshot()), before);
 });
 
@@ -194,7 +213,7 @@ function failedBoard(linked) {
   return m;
 }
 function popupView(View, data) {
-  const view = new View(); view.event = { on() {}, emit() {} }; view.node = { children: [], isValid: true, activeInHierarchy: true };
+  const view = new View(); view.event = { on() {}, emit() {} }; view.node = { children: [], isValid: true, activeInHierarchy: true, getChildByName: () => null };
   const button = () => ({ node: { isValid: true, activeInHierarchy: true, targetOff() {}, on() {},
     getChildByName: () => ({ getComponent: () => ({ string: '' }) }) } });
   view.titleLabel = { string: '' }; view.detailLabel = { string: '' }; view.primaryLabel = { string: '' };

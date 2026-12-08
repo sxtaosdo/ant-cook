@@ -23,6 +23,7 @@ const firstTheme = {
 
 export function difficultyTarget(level) {
   if (level <= 12) return firstTheme[level] ?? { kind: 'E', capacity: 1 };
+  if (level === 14) return { kind: 'E', capacity: 2 }; // Two members enter together even on the relief board.
   const local = (level - 1) % 12 + 1, theme = Math.floor((level - 1) / 12);
   const kind = [2, 5, 8, 11].includes(local) ? 'E' : [4, 7, 10].includes(local) ? 'H' : 'S';
   return { kind, capacity: kind === 'E' ? 1 : kind === 'H' ? (theme < 2 ? 3 : 4) : (theme < 2 ? 2 : 3),
@@ -308,6 +309,9 @@ function writeAllMain(selected) {
   for (const original of compileThemeCsv().levels.slice(1)) {
     const level = prepareContent(original);
     if (selected && !selected.includes(level.level)) continue;
+    if (original.groups.some(group => group.linkId || group.lockId || group.mystery) || original.cells.some(cell => cell.keyId)) {
+      throw new Error(`Level ${level.level}: explicit queue rules require the board editor; regeneration would lose group bindings`);
+    }
     const target = difficultyTarget(level.level);
     let retained = existing.find(entry => entry.level === level.level && entry.sourceId === level.sourceId
       && entry.minimumSlots === target.capacity && entry.spec.kind === target.kind
@@ -380,7 +384,11 @@ export function checkDifficultyEvidence() {
     if (entry.certificate) {
       assert.deepEqual(certifyBlockingPrefixes(level, entry.certificate.blockingColors), entry.certificate);
       assert.equal(entry.certificate.lowerBound, entry.minimumSlots);
-    } else assert.equal(entry.minimumSlots, 1);
+    } else {
+      const linkedCounts = new Map();
+      for (const group of level.groups) if (group.linkId) linkedCounts.set(group.linkId, (linkedCounts.get(group.linkId) ?? 0) + 1);
+      assert.equal(entry.minimumSlots, Math.max(1, ...linkedCounts.values()));
+    }
   }
   return evidence;
 }

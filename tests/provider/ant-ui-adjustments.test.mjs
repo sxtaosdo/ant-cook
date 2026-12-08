@@ -3,6 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { RollingNumber } from '../ant/support/rollingNumberStub.mjs';
 
 function subject(path, globals) {
   const ast = ts.createSourceFile(path, readFileSync(new URL('../../' + path, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
@@ -51,7 +52,7 @@ test('actual currency animations start only on visibility edges and switch holds
   class Widget {} class UITransform {}
   const Subject = subject('assets/Colony/scripts/views/currencyOverlayView.ts', { Node: class {}, Label: class {}, Button, Vec3,
     Widget, UITransform, sys: { getSafeAreaRect: () => ({ y: 0, height: 1334 }) }, view: { on() {}, off() {} },
-    mk: { StaticViewBase: class {} }, Tween: { stopAllByTarget() { stopped++; } },
+    mk: { StaticViewBase: class {} }, RollingNumber, Tween: { stopAllByTarget() { stopped++; } },
     tween: target => ({ to(duration, props) { animation = { target, duration, props }; return this; },
       call(complete) { animation.complete = complete; return this; }, start() { started++; } }) });
   const view = new Subject();

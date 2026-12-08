@@ -15,8 +15,10 @@ export function createSolver(level, capacity) {
     if (count < 4) exposed |= bits[index];
     colorMasks.set(cell.color, (colorMasks.get(cell.color) ?? 0n) | bits[index]);
   });
-  const queues = Array.from({ length: 5 }, (_, pile) => level.groups.map((group, index) => ({ ...group, index }))
-    .filter(group => group.pile === pile).sort((left, right) => left.depth - right.depth));
+  const indexed = level.groups.map((group, index) => ({ ...group, index }));
+  const queues = Array.from({ length: 5 }, (_, pile) => indexed.filter(group => group.pile === pile).sort((left, right) => left.depth - right.depth));
+  const links = new Map();
+  for (const group of indexed) if (group.linkId) links.set(group.linkId, [...(links.get(group.linkId) ?? []), group]);
   const minRow = Math.min(...level.cells.map(cell => cell.row)), maxRow = Math.max(...level.cells.map(cell => cell.row));
   const minColumn = Math.min(...level.cells.map(cell => cell.column)), maxColumn = Math.max(...level.cells.map(cell => cell.column));
   const width = maxColumn - minColumn + 3, height = maxRow - minRow + 3, shift = BigInt(width);
@@ -45,11 +47,18 @@ export function createSolver(level, capacity) {
   }
   const key = state => `${state.active.toString(36)};${state.positions.join(',')};${state.slots.map(slot => slot ? `${slot.group}.${slot.remaining}` : '-').join(',')}`;
   function choose(state, pile) {
-    const empty = state.slots.indexOf(null), group = queues[pile][state.positions[pile]];
-    if (empty < 0 || !group) return null;
-    const next = { ...state, positions: [...state.positions], slots: state.slots.map(slot => slot && { ...slot }) };
-    next.positions[pile] += 1;
-    next.slots[empty] = { group: group.index, color: group.color, remaining: group.count };
+    const empty = state.slots.flatMap((slot, index) => slot === null ? [index] : []);
+    const group = queues[pile][state.positions[pile]];
+    if (empty.length === 0 || !group) return null;
+    const members = group.linkId ? links.get(group.linkId) : [group];
+    if (empty.length < members.length) return null;
+    const positions = [...state.positions];
+    for (const member of [...members].sort((left, right) => left.depth - right.depth)) {
+      if (queues[member.pile][positions[member.pile]] !== member) return null;
+      positions[member.pile] += 1;
+    }
+    const next = { ...state, positions, slots: state.slots.map(slot => slot && { ...slot }) };
+    for (const [index, member] of members.entries()) next.slots[empty[index]] = { group: member.index, color: member.color, remaining: member.count };
     while (true) {
       let reserved = 0n;
       for (let slotIndex = 0; slotIndex < capacity; slotIndex += 1) {
@@ -87,13 +96,16 @@ export function createSolver(level, capacity) {
       if (visited.has(fingerprint)) return null;
       if (visited.size >= limit) { exhausted = false; return null; }
       visited.add(fingerprint);
+      let legal = false;
       for (let pile = 0; pile < 5; pile += 1) {
         const move = choose(state, pile);
         if (!move) continue;
+        legal = true;
         const found = visit(move.state, [...trace, move.group]);
         if (found) return found;
       }
-      return null;
+      // An atomic group can be blocked even with one slot visibly empty.
+      return failure && !legal && links.size ? trace : null;
     }
     const trace = visit(initial, []);
     return { trace, states: visited.size, exhausted };

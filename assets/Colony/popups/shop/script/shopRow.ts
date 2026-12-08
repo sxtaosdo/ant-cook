@@ -1,5 +1,6 @@
 import { _decorator, Color, Component, Label, Node, Sprite, SpriteFrame } from 'cc';
 import type { ProgressRow } from '../../progress/script/progressModel';
+import { RollingNumber } from '../../../scripts/presentation/rollingNumber';
 const { ccclass, property } = _decorator;
 
 @ccclass('ColonyShopRow')
@@ -20,16 +21,20 @@ export class ColonyShopRow extends Component {
   @property(SpriteFrame) public freeCardFrame: SpriteFrame | null = null;
   @property(SpriteFrame) public paidCardFrame: SpriteFrame | null = null;
 
+  private displayedAction: string | undefined;
+
   public render(row: ProgressRow): void {
     const product = row.shopProduct;
     if (!product || !this.quantityLabel || !this.nameLabel || !this.statusLabel || !this.productImage
       || !this.actionButton || !this.actionImage || !this.actionLabel || !this.smallFrame || !this.bagFrame || !this.chestFrame) {
       throw new Error('Shop row binding is missing');
     }
+    const newProduct = this.displayedAction !== row.action;
+    this.displayedAction = row.action;
     if (product.kind === 'tool') {
       const frame = product.tool === 'trowel' ? this.trowelFrame : this.compassFrame;
       if (!frame) throw new Error('Stored tool image binding is missing');
-      this.quantityLabel.string = `库存 ${product.stock}`;
+      RollingNumber.write(this.quantityLabel, product.stock, { format: n => `库存 ${n}`, snap: newProduct });
       this.nameLabel.string = row.title;
       this.statusLabel.string = product.claimed ? '已购买，重新打开可再购' : '永久库存 · 免费次数优先';
       this.productImage.spriteFrame = frame;
@@ -38,7 +43,7 @@ export class ColonyShopRow extends Component {
       this.actionImage.color = new Color(row.enabled ? '#FFFFFF' : '#CBD2DE');
       return;
     }
-    this.quantityLabel.string = `${product.diamonds} 钻石`;
+    RollingNumber.write(this.quantityLabel, product.diamonds, { format: n => `${n} 钻石`, snap: newProduct });
     this.nameLabel.string = product.priceYuan === undefined ? '新老玩家体验礼包' : '钻石补给';
     this.statusLabel.string = product.priceYuan === undefined ? product.claimed ? '已领取' : '一次性免费领取' : '充值暂未开放';
     this.productImage.spriteFrame = product.image === 'diamonds-small' ? this.smallFrame : product.image === 'diamonds-bag' ? this.bagFrame : this.chestFrame;
