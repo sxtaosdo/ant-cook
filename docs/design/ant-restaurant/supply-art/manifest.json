@@ -1,0 +1,2320 @@
+{
+  "schema": "ant-supply-art-v1",
+  "status": "isolated-art-candidate",
+  "stations": [
+    {
+      "theme": "tropical-fruit",
+      "name": "热带果港",
+      "items": [
+        {
+          "level": 1,
+          "id": "mango",
+          "name": "芒果",
+          "kind": "produce",
+          "icon": "assets/Colony/art/toy-market/items/mango-256.png",
+          "mask": "harbor/mango-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 73,
+              "connected": 73
+            },
+            "citrus": {
+              "cells": 99,
+              "connected": 87
+            },
+            "leaf": {
+              "cells": 41,
+              "connected": 18
+            },
+            "cocoa": {
+              "cells": 40,
+              "connected": 18
+            },
+            "gold": {
+              "cells": 99,
+              "connected": 85
+            },
+            "orange": {
+              "cells": 99,
+              "connected": 97
+            },
+            "yellow": {
+              "cells": 99,
+              "connected": 99
+            }
+          }
+        },
+        {
+          "level": 2,
+          "id": "tropical-fruit-stall",
+          "name": "海港水果摊",
+          "kind": "stall",
+          "icon": "assets/Colony/art/toy-market/themes/tropical-fruit/collection/stall-256.png",
+          "mask": "harbor/tropical-fruit-stall-grid.png",
+          "colors": {
+            "leaf": {
+              "cells": 125,
+              "connected": 12
+            },
+            "cocoa": {
+              "cells": 62,
+              "connected": 41
+            },
+            "gold": {
+              "cells": 74,
+              "connected": 41
+            },
+            "orange": {
+              "cells": 73,
+              "connected": 33
+            },
+            "white": {
+              "cells": 64,
+              "connected": 14
+            },
+            "cream": {
+              "cells": 64,
+              "connected": 21
+            },
+            "charcoal": {
+              "cells": 63,
+              "connected": 12
+            }
+          }
+        },
+        {
+          "level": 3,
+          "id": "pineapple",
+          "name": "菠萝",
+          "kind": "produce",
+          "icon": "assets/Colony/art/toy-market/items/pineapple-256.png",
+          "mask": "harbor/pineapple-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 58,
+              "connected": 9
+            },
+            "leaf": {
+              "cells": 54,
+              "connected": 49
+            },
+            "cocoa": {
+              "cells": 60,
+              "connected": 30
+            },
+            "gold": {
+              "cells": 60,
+              "connected": 23
+            },
+            "orange": {
+              "cells": 62,
+              "connected": 11
+            },
+            "yellow": {
+              "cells": 37,
+              "connected": 8
+            },
+            "cream": {
+              "cells": 26,
+              "connected": 8
+            }
+          }
+        },
+        {
+          "level": 4,
+          "id": "banana",
+          "name": "香蕉",
+          "kind": "produce",
+          "icon": "assets/Colony/art/toy-market/items/banana-256.png",
+          "mask": "harbor/banana-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 99,
+              "connected": 21
+            },
+            "leaf": {
+              "cells": 43,
+              "connected": 21
+            },
+            "cocoa": {
+              "cells": 49,
+              "connected": 19
+            },
+            "gold": {
+              "cells": 99,
+              "connected": 39
+            },
+            "orange": {
+              "cells": 49,
+              "connected": 15
+            },
+            "yellow": {
+              "cells": 99,
+              "connected": 24
+            },
+            "cream": {
+              "cells": 43,
+              "connected": 10
+            }
+          }
+        },
+        {
+          "level": 5,
+          "id": "coconut",
+          "name": "椰子",
+          "kind": "produce",
+          "icon": "assets/Colony/art/toy-market/items/coconut-256.png",
+          "mask": "harbor/coconut-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 84,
+              "connected": 37
+            },
+            "citrus": {
+              "cells": 83,
+              "connected": 36
+            },
+            "cocoa": {
+              "cells": 168,
+              "connected": 62
+            },
+            "gold": {
+              "cells": 42,
+              "connected": 42
+            },
+            "orange": {
+              "cells": 81,
+              "connected": 14
+            },
+            "cream": {
+              "cells": 46,
+              "connected": 14
+            },
+            "charcoal": {
+              "cells": 167,
+              "connected": 149
+            }
+          }
+        },
+        {
+          "level": 6,
+          "id": "tropical-fruit-lantern",
+          "name": "港口灯",
+          "kind": "kit",
+          "icon": "assets/Colony/art/toy-market/collection/lantern-256.png",
+          "mask": "harbor/tropical-fruit-lantern-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 86,
+              "connected": 79
+            },
+            "citrus": {
+              "cells": 47,
+              "connected": 30
+            },
+            "cocoa": {
+              "cells": 45,
+              "connected": 20
+            },
+            "gold": {
+              "cells": 17,
+              "connected": 8
+            },
+            "orange": {
+              "cells": 44,
+              "connected": 26
+            },
+            "yellow": {
+              "cells": 23,
+              "connected": 22
+            },
+            "cream": {
+              "cells": 12,
+              "connected": 10
+            }
+          }
+        },
+        {
+          "level": 7,
+          "id": "restaurant-papaya",
+          "name": "木瓜",
+          "kind": "produce",
+          "icon": "docs/design/ant-restaurant/fruit-harbor/papaya-256.png",
+          "mask": "harbor/restaurant-papaya-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 26,
+              "connected": 8
+            },
+            "citrus": {
+              "cells": 220,
+              "connected": 200
+            },
+            "leaf": {
+              "cells": 15,
+              "connected": 8
+            },
+            "cocoa": {
+              "cells": 55,
+              "connected": 48
+            },
+            "gold": {
+              "cells": 53,
+              "connected": 9
+            },
+            "orange": {
+              "cells": 105,
+              "connected": 16
+            },
+            "charcoal": {
+              "cells": 30,
+              "connected": 11
+            }
+          }
+        },
+        {
+          "level": 8,
+          "id": "restaurant-dragon-fruit",
+          "name": "火龙果",
+          "kind": "produce",
+          "icon": "docs/design/ant-restaurant/fruit-harbor/dragon-fruit-256.png",
+          "mask": "harbor/restaurant-dragon-fruit-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 158,
+              "connected": 129
+            },
+            "citrus": {
+              "cells": 38,
+              "connected": 8
+            },
+            "leaf": {
+              "cells": 68,
+              "connected": 24
+            },
+            "plum": {
+              "cells": 14,
+              "connected": 9
+            },
+            "cocoa": {
+              "cells": 77,
+              "connected": 28
+            },
+            "gold": {
+              "cells": 40,
+              "connected": 9
+            },
+            "orange": {
+              "cells": 76,
+              "connected": 30
+            }
+          }
+        },
+        {
+          "level": 9,
+          "id": "restaurant-mangosteen",
+          "name": "山竹",
+          "kind": "produce",
+          "icon": "docs/design/ant-restaurant/fruit-harbor/mangosteen-256.png",
+          "mask": "harbor/restaurant-mangosteen-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 51,
+              "connected": 28
+            },
+            "leaf": {
+              "cells": 68,
+              "connected": 51
+            },
+            "plum": {
+              "cells": 202,
+              "connected": 202
+            },
+            "cocoa": {
+              "cells": 51,
+              "connected": 23
+            },
+            "gold": {
+              "cells": 67,
+              "connected": 52
+            },
+            "orange": {
+              "cells": 42,
+              "connected": 25
+            },
+            "charcoal": {
+              "cells": 101,
+              "connected": 62
+            }
+          }
+        },
+        {
+          "level": 10,
+          "id": "restaurant-guava",
+          "name": "番石榴",
+          "kind": "produce",
+          "icon": "docs/design/ant-restaurant/fruit-harbor/guava-256.png",
+          "mask": "harbor/restaurant-guava-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 73,
+              "connected": 73
+            },
+            "citrus": {
+              "cells": 30,
+              "connected": 8
+            },
+            "leaf": {
+              "cells": 199,
+              "connected": 80
+            },
+            "gold": {
+              "cells": 55,
+              "connected": 9
+            },
+            "orange": {
+              "cells": 33,
+              "connected": 10
+            },
+            "yellow": {
+              "cells": 96,
+              "connected": 86
+            },
+            "cream": {
+              "cells": 50,
+              "connected": 33
+            }
+          }
+        },
+        {
+          "level": 11,
+          "id": "tropical-fruit-sign",
+          "name": "港口木牌",
+          "kind": "kit",
+          "icon": "assets/Colony/art/toy-market/collection/sign-256.png",
+          "mask": "harbor/tropical-fruit-sign-grid.png",
+          "colors": {
+            "leaf": {
+              "cells": 54,
+              "connected": 37
+            },
+            "cocoa": {
+              "cells": 44,
+              "connected": 8
+            },
+            "gold": {
+              "cells": 35,
+              "connected": 9
+            },
+            "orange": {
+              "cells": 41,
+              "connected": 11
+            },
+            "yellow": {
+              "cells": 45,
+              "connected": 10
+            },
+            "white": {
+              "cells": 73,
+              "connected": 29
+            },
+            "cream": {
+              "cells": 78,
+              "connected": 26
+            }
+          }
+        },
+        {
+          "level": 12,
+          "id": "tropical-fruit-planter",
+          "name": "陶盆",
+          "kind": "kit",
+          "icon": "assets/Colony/art/toy-market/collection/planter-256.png",
+          "mask": "harbor/tropical-fruit-planter-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 42,
+              "connected": 42
+            },
+            "leaf": {
+              "cells": 85,
+              "connected": 24
+            },
+            "cocoa": {
+              "cells": 70,
+              "connected": 30
+            },
+            "orange": {
+              "cells": 70,
+              "connected": 32
+            },
+            "white": {
+              "cells": 73,
+              "connected": 64
+            },
+            "cream": {
+              "cells": 72,
+              "connected": 23
+            },
+            "charcoal": {
+              "cells": 84,
+              "connected": 66
+            }
+          }
+        }
+      ]
+    },
+    {
+      "theme": "tropical-vegetable",
+      "name": "夏日菜棚",
+      "source": "Generate-a-catalog-SPRITE-SHEET-for-the.png",
+      "items": [
+        {
+          "level": 13,
+          "id": "okra",
+          "name": "秋葵",
+          "kind": "produce",
+          "icon": "summer/okra-256.png",
+          "mask": "summer/okra-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 21,
+              "connected": 8
+            },
+            "leaf": {
+              "cells": 99,
+              "connected": 17
+            },
+            "cocoa": {
+              "cells": 100,
+              "connected": 76
+            },
+            "gold": {
+              "cells": 98,
+              "connected": 22
+            },
+            "orange": {
+              "cells": 22,
+              "connected": 8
+            },
+            "yellow": {
+              "cells": 101,
+              "connected": 26
+            },
+            "cream": {
+              "cells": 40,
+              "connected": 24
+            }
+          }
+        },
+        {
+          "level": 14,
+          "id": "vine-stall",
+          "name": "藤棚菜摊",
+          "kind": "stall",
+          "icon": "summer/vine-stall-256.png",
+          "mask": "summer/vine-stall-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 40,
+              "connected": 38
+            },
+            "citrus": {
+              "cells": 106,
+              "connected": 78
+            },
+            "leaf": {
+              "cells": 80,
+              "connected": 31
+            },
+            "cocoa": {
+              "cells": 210,
+              "connected": 168
+            },
+            "orange": {
+              "cells": 105,
+              "connected": 15
+            },
+            "cream": {
+              "cells": 67,
+              "connected": 34
+            },
+            "charcoal": {
+              "cells": 79,
+              "connected": 34
+            }
+          }
+        },
+        {
+          "level": 15,
+          "id": "eggplant",
+          "name": "茄子",
+          "kind": "produce",
+          "icon": "summer/eggplant-256.png",
+          "mask": "summer/eggplant-grid.png",
+          "colors": {
+            "leaf": {
+              "cells": 42,
+              "connected": 38
+            },
+            "plum": {
+              "cells": 161,
+              "connected": 159
+            },
+            "blue": {
+              "cells": 79,
+              "connected": 27
+            },
+            "cocoa": {
+              "cells": 10,
+              "connected": 9
+            },
+            "gold": {
+              "cells": 41,
+              "connected": 31
+            },
+            "white": {
+              "cells": 10,
+              "connected": 8
+            },
+            "charcoal": {
+              "cells": 81,
+              "connected": 25
+            }
+          }
+        },
+        {
+          "level": 16,
+          "id": "bell-pepper",
+          "name": "甜椒",
+          "kind": "produce",
+          "icon": "summer/bell-pepper-256.png",
+          "mask": "summer/bell-pepper-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 202,
+              "connected": 94
+            },
+            "citrus": {
+              "cells": 74,
+              "connected": 35
+            },
+            "leaf": {
+              "cells": 45,
+              "connected": 36
+            },
+            "cocoa": {
+              "cells": 100,
+              "connected": 68
+            },
+            "gold": {
+              "cells": 37,
+              "connected": 17
+            },
+            "orange": {
+              "cells": 101,
+              "connected": 36
+            },
+            "cream": {
+              "cells": 37,
+              "connected": 25
+            }
+          }
+        },
+        {
+          "level": 17,
+          "id": "corn",
+          "name": "玉米",
+          "kind": "produce",
+          "icon": "summer/corn-256.png",
+          "mask": "summer/corn-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 105,
+              "connected": 103
+            },
+            "leaf": {
+              "cells": 146,
+              "connected": 81
+            },
+            "gold": {
+              "cells": 39,
+              "connected": 9
+            },
+            "orange": {
+              "cells": 52,
+              "connected": 8
+            },
+            "yellow": {
+              "cells": 68,
+              "connected": 26
+            },
+            "white": {
+              "cells": 39,
+              "connected": 10
+            },
+            "cream": {
+              "cells": 52,
+              "connected": 22
+            }
+          }
+        },
+        {
+          "level": 18,
+          "id": "bamboo-basket",
+          "name": "竹筐",
+          "kind": "kit",
+          "icon": "summer/bamboo-basket-256.png",
+          "mask": "summer/bamboo-basket-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 81,
+              "connected": 30
+            },
+            "leaf": {
+              "cells": 80,
+              "connected": 48
+            },
+            "blue": {
+              "cells": 43,
+              "connected": 43
+            },
+            "gold": {
+              "cells": 77,
+              "connected": 16
+            },
+            "orange": {
+              "cells": 162,
+              "connected": 114
+            },
+            "white": {
+              "cells": 28,
+              "connected": 9
+            },
+            "cream": {
+              "cells": 78,
+              "connected": 54
+            }
+          }
+        },
+        {
+          "level": 19,
+          "id": "luffa",
+          "name": "丝瓜",
+          "kind": "produce",
+          "icon": "summer/luffa-256.png",
+          "mask": "summer/luffa-grid.png",
+          "colors": {
+            "leaf": {
+              "cells": 119,
+              "connected": 11
+            },
+            "cocoa": {
+              "cells": 116,
+              "connected": 45
+            },
+            "gold": {
+              "cells": 118,
+              "connected": 52
+            },
+            "yellow": {
+              "cells": 119,
+              "connected": 31
+            },
+            "white": {
+              "cells": 15,
+              "connected": 8
+            },
+            "cream": {
+              "cells": 96,
+              "connected": 96
+            },
+            "charcoal": {
+              "cells": 11,
+              "connected": 8
+            }
+          }
+        },
+        {
+          "level": 20,
+          "id": "bitter-melon",
+          "name": "苦瓜",
+          "kind": "produce",
+          "icon": "summer/bitter-melon-256.png",
+          "mask": "summer/bitter-melon-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 59,
+              "connected": 59
+            },
+            "leaf": {
+              "cells": 236,
+              "connected": 121
+            },
+            "gold": {
+              "cells": 121,
+              "connected": 12
+            },
+            "orange": {
+              "cells": 43,
+              "connected": 8
+            },
+            "yellow": {
+              "cells": 122,
+              "connected": 98
+            },
+            "cream": {
+              "cells": 37,
+              "connected": 9
+            },
+            "charcoal": {
+              "cells": 20,
+              "connected": 8
+            }
+          }
+        },
+        {
+          "level": 21,
+          "id": "zucchini",
+          "name": "西葫芦",
+          "kind": "produce",
+          "icon": "summer/zucchini-256.png",
+          "mask": "summer/zucchini-grid.png",
+          "colors": {
+            "leaf": {
+              "cells": 201,
+              "connected": 138
+            },
+            "cocoa": {
+              "cells": 98,
+              "connected": 56
+            },
+            "gold": {
+              "cells": 53,
+              "connected": 10
+            },
+            "yellow": {
+              "cells": 51,
+              "connected": 9
+            },
+            "white": {
+              "cells": 19,
+              "connected": 11
+            },
+            "cream": {
+              "cells": 120,
+              "connected": 82
+            },
+            "charcoal": {
+              "cells": 31,
+              "connected": 15
+            }
+          }
+        },
+        {
+          "level": 22,
+          "id": "cherry-tomato",
+          "name": "小番茄",
+          "kind": "produce",
+          "icon": "summer/cherry-tomato-256.png",
+          "mask": "summer/cherry-tomato-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 154,
+              "connected": 44
+            },
+            "citrus": {
+              "cells": 67,
+              "connected": 20
+            },
+            "leaf": {
+              "cells": 130,
+              "connected": 60
+            },
+            "cocoa": {
+              "cells": 76,
+              "connected": 24
+            },
+            "gold": {
+              "cells": 36,
+              "connected": 9
+            },
+            "orange": {
+              "cells": 77,
+              "connected": 21
+            },
+            "charcoal": {
+              "cells": 38,
+              "connected": 8
+            }
+          }
+        },
+        {
+          "level": 23,
+          "id": "canopy-pennant",
+          "name": "菜棚挂旗",
+          "kind": "kit",
+          "icon": "summer/canopy-pennant-256.png",
+          "mask": "summer/canopy-pennant-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 107,
+              "connected": 107
+            },
+            "leaf": {
+              "cells": 43,
+              "connected": 26
+            },
+            "cocoa": {
+              "cells": 46,
+              "connected": 15
+            },
+            "orange": {
+              "cells": 46,
+              "connected": 13
+            },
+            "white": {
+              "cells": 34,
+              "connected": 11
+            },
+            "cream": {
+              "cells": 92,
+              "connected": 68
+            },
+            "charcoal": {
+              "cells": 43,
+              "connected": 18
+            }
+          }
+        },
+        {
+          "level": 24,
+          "id": "vine-trellis",
+          "name": "藤架",
+          "kind": "kit",
+          "icon": "summer/vine-trellis-256.png",
+          "mask": "summer/vine-trellis-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 53,
+              "connected": 9
+            },
+            "leaf": {
+              "cells": 88,
+              "connected": 21
+            },
+            "plum": {
+              "cells": 38,
+              "connected": 20
+            },
+            "cocoa": {
+              "cells": 198,
+              "connected": 35
+            },
+            "gold": {
+              "cells": 87,
+              "connected": 17
+            },
+            "orange": {
+              "cells": 97,
+              "connected": 13
+            },
+            "yellow": {
+              "cells": 50,
+              "connected": 25
+            }
+          }
+        }
+      ]
+    },
+    {
+      "theme": "orchard-fruit",
+      "name": "四季果园",
+      "source": "Landscape-catalog-SPRITE-SHEET-premium-t.png",
+      "items": [
+        {
+          "level": 25,
+          "id": "apple",
+          "name": "苹果",
+          "kind": "produce",
+          "icon": "orchard/apple-256.png",
+          "mask": "orchard/apple-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 195,
+              "connected": 180
+            },
+            "leaf": {
+              "cells": 77,
+              "connected": 75
+            },
+            "cocoa": {
+              "cells": 97,
+              "connected": 45
+            },
+            "gold": {
+              "cells": 67,
+              "connected": 15
+            },
+            "orange": {
+              "cells": 97,
+              "connected": 23
+            },
+            "white": {
+              "cells": 14,
+              "connected": 8
+            },
+            "cream": {
+              "cells": 63,
+              "connected": 59
+            }
+          }
+        },
+        {
+          "level": 26,
+          "id": "orchard-stall",
+          "name": "果园装车摊",
+          "kind": "stall",
+          "icon": "orchard/orchard-stall-256.png",
+          "mask": "orchard/orchard-stall-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 22,
+              "connected": 22
+            },
+            "citrus": {
+              "cells": 128,
+              "connected": 60
+            },
+            "leaf": {
+              "cells": 34,
+              "connected": 9
+            },
+            "blue": {
+              "cells": 147,
+              "connected": 146
+            },
+            "cocoa": {
+              "cells": 128,
+              "connected": 19
+            },
+            "orange": {
+              "cells": 126,
+              "connected": 57
+            },
+            "charcoal": {
+              "cells": 128,
+              "connected": 56
+            }
+          }
+        },
+        {
+          "level": 27,
+          "id": "pear",
+          "name": "梨",
+          "kind": "produce",
+          "icon": "orchard/pear-256.png",
+          "mask": "orchard/pear-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 96,
+              "connected": 68
+            },
+            "leaf": {
+              "cells": 74,
+              "connected": 66
+            },
+            "cocoa": {
+              "cells": 95,
+              "connected": 75
+            },
+            "gold": {
+              "cells": 96,
+              "connected": 96
+            },
+            "orange": {
+              "cells": 48,
+              "connected": 41
+            },
+            "yellow": {
+              "cells": 74,
+              "connected": 40
+            },
+            "cream": {
+              "cells": 48,
+              "connected": 30
+            }
+          }
+        },
+        {
+          "level": 28,
+          "id": "peach",
+          "name": "桃",
+          "kind": "produce",
+          "icon": "orchard/peach-256.png",
+          "mask": "orchard/peach-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 139,
+              "connected": 61
+            },
+            "citrus": {
+              "cells": 70,
+              "connected": 48
+            },
+            "leaf": {
+              "cells": 56,
+              "connected": 55
+            },
+            "cocoa": {
+              "cells": 69,
+              "connected": 50
+            },
+            "gold": {
+              "cells": 139,
+              "connected": 133
+            },
+            "orange": {
+              "cells": 70,
+              "connected": 39
+            },
+            "cream": {
+              "cells": 69,
+              "connected": 35
+            }
+          }
+        },
+        {
+          "level": 29,
+          "id": "grape",
+          "name": "葡萄",
+          "kind": "produce",
+          "icon": "orchard/grape-256.png",
+          "mask": "orchard/grape-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 83,
+              "connected": 10
+            },
+            "leaf": {
+              "cells": 131,
+              "connected": 131
+            },
+            "plum": {
+              "cells": 165,
+              "connected": 132
+            },
+            "blue": {
+              "cells": 31,
+              "connected": 29
+            },
+            "cocoa": {
+              "cells": 65,
+              "connected": 23
+            },
+            "orange": {
+              "cells": 17,
+              "connected": 17
+            },
+            "charcoal": {
+              "cells": 82,
+              "connected": 9
+            }
+          }
+        },
+        {
+          "level": 30,
+          "id": "balance-scale",
+          "name": "木秤",
+          "kind": "kit",
+          "icon": "orchard/balance-scale-256.png",
+          "mask": "orchard/balance-scale-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 106,
+              "connected": 17
+            },
+            "citrus": {
+              "cells": 55,
+              "connected": 9
+            },
+            "cocoa": {
+              "cells": 111,
+              "connected": 31
+            },
+            "gold": {
+              "cells": 56,
+              "connected": 14
+            },
+            "orange": {
+              "cells": 62,
+              "connected": 8
+            },
+            "white": {
+              "cells": 10,
+              "connected": 9
+            },
+            "cream": {
+              "cells": 54,
+              "connected": 12
+            }
+          }
+        },
+        {
+          "level": 31,
+          "id": "plum",
+          "name": "李子",
+          "kind": "produce",
+          "icon": "orchard/plum-256.png",
+          "mask": "orchard/plum-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 22,
+              "connected": 8
+            },
+            "leaf": {
+              "cells": 77,
+              "connected": 77
+            },
+            "plum": {
+              "cells": 221,
+              "connected": 151
+            },
+            "blue": {
+              "cells": 67,
+              "connected": 33
+            },
+            "gold": {
+              "cells": 99,
+              "connected": 96
+            },
+            "orange": {
+              "cells": 99,
+              "connected": 49
+            },
+            "charcoal": {
+              "cells": 20,
+              "connected": 12
+            }
+          }
+        },
+        {
+          "level": 32,
+          "id": "cherry",
+          "name": "樱桃",
+          "kind": "produce",
+          "icon": "orchard/cherry-256.png",
+          "mask": "orchard/cherry-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 83,
+              "connected": 12
+            },
+            "citrus": {
+              "cells": 27,
+              "connected": 16
+            },
+            "leaf": {
+              "cells": 74,
+              "connected": 32
+            },
+            "cocoa": {
+              "cells": 83,
+              "connected": 45
+            },
+            "gold": {
+              "cells": 73,
+              "connected": 25
+            },
+            "orange": {
+              "cells": 83,
+              "connected": 49
+            },
+            "charcoal": {
+              "cells": 83,
+              "connected": 76
+            }
+          }
+        },
+        {
+          "level": 33,
+          "id": "persimmon",
+          "name": "柿子",
+          "kind": "produce",
+          "icon": "orchard/persimmon-256.png",
+          "mask": "orchard/persimmon-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 172,
+              "connected": 162
+            },
+            "citrus": {
+              "cells": 82,
+              "connected": 53
+            },
+            "leaf": {
+              "cells": 69,
+              "connected": 19
+            },
+            "cocoa": {
+              "cells": 38,
+              "connected": 23
+            },
+            "gold": {
+              "cells": 46,
+              "connected": 13
+            },
+            "orange": {
+              "cells": 163,
+              "connected": 155
+            },
+            "yellow": {
+              "cells": 70,
+              "connected": 25
+            }
+          }
+        },
+        {
+          "level": 34,
+          "id": "fig",
+          "name": "无花果",
+          "kind": "produce",
+          "icon": "orchard/fig-256.png",
+          "mask": "orchard/fig-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 91,
+              "connected": 22
+            },
+            "leaf": {
+              "cells": 23,
+              "connected": 11
+            },
+            "plum": {
+              "cells": 107,
+              "connected": 82
+            },
+            "orange": {
+              "cells": 95,
+              "connected": 92
+            },
+            "yellow": {
+              "cells": 46,
+              "connected": 11
+            },
+            "cream": {
+              "cells": 54,
+              "connected": 9
+            },
+            "charcoal": {
+              "cells": 107,
+              "connected": 91
+            }
+          }
+        },
+        {
+          "level": 35,
+          "id": "fruit-crate",
+          "name": "果箱",
+          "kind": "kit",
+          "icon": "orchard/fruit-crate-256.png",
+          "mask": "orchard/fruit-crate-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 76,
+              "connected": 28
+            },
+            "leaf": {
+              "cells": 118,
+              "connected": 58
+            },
+            "cocoa": {
+              "cells": 18,
+              "connected": 8
+            },
+            "gold": {
+              "cells": 151,
+              "connected": 90
+            },
+            "orange": {
+              "cells": 74,
+              "connected": 10
+            },
+            "yellow": {
+              "cells": 62,
+              "connected": 32
+            },
+            "charcoal": {
+              "cells": 65,
+              "connected": 15
+            }
+          }
+        },
+        {
+          "level": 36,
+          "id": "orchard-sign",
+          "name": "果园路牌",
+          "kind": "kit",
+          "icon": "orchard/orchard-sign-256.png",
+          "mask": "orchard/orchard-sign-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 154,
+              "connected": 154
+            },
+            "leaf": {
+              "cells": 113,
+              "connected": 72
+            },
+            "cocoa": {
+              "cells": 52,
+              "connected": 33
+            },
+            "orange": {
+              "cells": 52,
+              "connected": 13
+            },
+            "white": {
+              "cells": 58,
+              "connected": 18
+            },
+            "cream": {
+              "cells": 32,
+              "connected": 8
+            },
+            "charcoal": {
+              "cells": 29,
+              "connected": 16
+            }
+          }
+        }
+      ]
+    },
+    {
+      "theme": "root-vegetable",
+      "name": "根茎粮仓",
+      "source": "Landscape-4-columns-3-rows-SPRITE-SHEET.png",
+      "items": [
+        {
+          "level": 37,
+          "id": "carrot",
+          "name": "胡萝卜",
+          "kind": "produce",
+          "icon": "granary/carrot-256.png",
+          "mask": "granary/carrot-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 29,
+              "connected": 19
+            },
+            "citrus": {
+              "cells": 72,
+              "connected": 51
+            },
+            "leaf": {
+              "cells": 69,
+              "connected": 47
+            },
+            "cocoa": {
+              "cells": 72,
+              "connected": 60
+            },
+            "gold": {
+              "cells": 72,
+              "connected": 31
+            },
+            "orange": {
+              "cells": 72,
+              "connected": 18
+            },
+            "yellow": {
+              "cells": 69,
+              "connected": 34
+            }
+          }
+        },
+        {
+          "level": 38,
+          "id": "produce-depot",
+          "name": "土产粮仓",
+          "kind": "stall",
+          "icon": "granary/produce-depot-256.png",
+          "mask": "granary/produce-depot-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 44,
+              "connected": 38
+            },
+            "leaf": {
+              "cells": 41,
+              "connected": 41
+            },
+            "blue": {
+              "cells": 105,
+              "connected": 57
+            },
+            "cocoa": {
+              "cells": 201,
+              "connected": 78
+            },
+            "orange": {
+              "cells": 201,
+              "connected": 86
+            },
+            "white": {
+              "cells": 17,
+              "connected": 9
+            },
+            "charcoal": {
+              "cells": 18,
+              "connected": 16
+            }
+          }
+        },
+        {
+          "level": 39,
+          "id": "potato",
+          "name": "土豆",
+          "kind": "produce",
+          "icon": "granary/potato-256.png",
+          "mask": "granary/potato-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 34,
+              "connected": 13
+            },
+            "citrus": {
+              "cells": 63,
+              "connected": 23
+            },
+            "cocoa": {
+              "cells": 68,
+              "connected": 39
+            },
+            "gold": {
+              "cells": 138,
+              "connected": 121
+            },
+            "orange": {
+              "cells": 69,
+              "connected": 13
+            },
+            "yellow": {
+              "cells": 40,
+              "connected": 10
+            },
+            "cream": {
+              "cells": 137,
+              "connected": 108
+            }
+          }
+        },
+        {
+          "level": 40,
+          "id": "daikon",
+          "name": "白萝卜",
+          "kind": "produce",
+          "icon": "granary/daikon-256.png",
+          "mask": "granary/daikon-grid.png",
+          "colors": {
+            "leaf": {
+              "cells": 49,
+              "connected": 34
+            },
+            "cocoa": {
+              "cells": 49,
+              "connected": 10
+            },
+            "gold": {
+              "cells": 49,
+              "connected": 10
+            },
+            "orange": {
+              "cells": 47,
+              "connected": 45
+            },
+            "yellow": {
+              "cells": 49,
+              "connected": 24
+            },
+            "white": {
+              "cells": 63,
+              "connected": 62
+            },
+            "cream": {
+              "cells": 46,
+              "connected": 29
+            }
+          }
+        },
+        {
+          "level": 41,
+          "id": "beetroot",
+          "name": "甜菜根",
+          "kind": "produce",
+          "icon": "granary/beetroot-256.png",
+          "mask": "granary/beetroot-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 177,
+              "connected": 87
+            },
+            "leaf": {
+              "cells": 66,
+              "connected": 19
+            },
+            "blue": {
+              "cells": 21,
+              "connected": 15
+            },
+            "cocoa": {
+              "cells": 87,
+              "connected": 19
+            },
+            "orange": {
+              "cells": 12,
+              "connected": 8
+            },
+            "cream": {
+              "cells": 67,
+              "connected": 27
+            },
+            "charcoal": {
+              "cells": 88,
+              "connected": 58
+            }
+          }
+        },
+        {
+          "level": 42,
+          "id": "burlap-sack",
+          "name": "麻布袋",
+          "kind": "kit",
+          "icon": "granary/burlap-sack-256.png",
+          "mask": "granary/burlap-sack-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 135,
+              "connected": 23
+            },
+            "leaf": {
+              "cells": 76,
+              "connected": 76
+            },
+            "blue": {
+              "cells": 43,
+              "connected": 41
+            },
+            "cocoa": {
+              "cells": 67,
+              "connected": 15
+            },
+            "gold": {
+              "cells": 135,
+              "connected": 34
+            },
+            "orange": {
+              "cells": 135,
+              "connected": 52
+            },
+            "cream": {
+              "cells": 68,
+              "connected": 15
+            }
+          }
+        },
+        {
+          "level": 43,
+          "id": "sweet-potato",
+          "name": "红薯",
+          "kind": "produce",
+          "icon": "granary/sweet-potato-256.png",
+          "mask": "granary/sweet-potato-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 108,
+              "connected": 42
+            },
+            "citrus": {
+              "cells": 68,
+              "connected": 42
+            },
+            "cocoa": {
+              "cells": 108,
+              "connected": 87
+            },
+            "gold": {
+              "cells": 37,
+              "connected": 9
+            },
+            "orange": {
+              "cells": 108,
+              "connected": 101
+            },
+            "yellow": {
+              "cells": 33,
+              "connected": 12
+            },
+            "charcoal": {
+              "cells": 108,
+              "connected": 41
+            }
+          }
+        },
+        {
+          "level": 44,
+          "id": "taro",
+          "name": "芋头",
+          "kind": "produce",
+          "icon": "granary/taro-256.png",
+          "mask": "granary/taro-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 104,
+              "connected": 25
+            },
+            "plum": {
+              "cells": 57,
+              "connected": 20
+            },
+            "cocoa": {
+              "cells": 107,
+              "connected": 68
+            },
+            "orange": {
+              "cells": 53,
+              "connected": 8
+            },
+            "white": {
+              "cells": 66,
+              "connected": 40
+            },
+            "cream": {
+              "cells": 54,
+              "connected": 26
+            },
+            "charcoal": {
+              "cells": 104,
+              "connected": 45
+            }
+          }
+        },
+        {
+          "level": 45,
+          "id": "lotus-root",
+          "name": "莲藕",
+          "kind": "produce",
+          "icon": "granary/lotus-root-256.png",
+          "mask": "granary/lotus-root-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 71,
+              "connected": 14
+            },
+            "cocoa": {
+              "cells": 71,
+              "connected": 49
+            },
+            "gold": {
+              "cells": 72,
+              "connected": 10
+            },
+            "orange": {
+              "cells": 143,
+              "connected": 39
+            },
+            "yellow": {
+              "cells": 71,
+              "connected": 11
+            },
+            "white": {
+              "cells": 52,
+              "connected": 8
+            },
+            "cream": {
+              "cells": 141,
+              "connected": 24
+            }
+          }
+        },
+        {
+          "level": 46,
+          "id": "onion",
+          "name": "洋葱",
+          "kind": "produce",
+          "icon": "granary/onion-256.png",
+          "mask": "granary/onion-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 45,
+              "connected": 10
+            },
+            "citrus": {
+              "cells": 78,
+              "connected": 33
+            },
+            "cocoa": {
+              "cells": 78,
+              "connected": 59
+            },
+            "orange": {
+              "cells": 79,
+              "connected": 67
+            },
+            "white": {
+              "cells": 128,
+              "connected": 124
+            },
+            "cream": {
+              "cells": 78,
+              "connected": 46
+            },
+            "charcoal": {
+              "cells": 44,
+              "connected": 25
+            }
+          }
+        },
+        {
+          "level": 47,
+          "id": "wood-scoop",
+          "name": "木铲",
+          "kind": "kit",
+          "icon": "granary/wood-scoop-256.png",
+          "mask": "granary/wood-scoop-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 89,
+              "connected": 60
+            },
+            "leaf": {
+              "cells": 22,
+              "connected": 19
+            },
+            "blue": {
+              "cells": 18,
+              "connected": 18
+            },
+            "cocoa": {
+              "cells": 88,
+              "connected": 50
+            },
+            "orange": {
+              "cells": 89,
+              "connected": 10
+            },
+            "cream": {
+              "cells": 89,
+              "connected": 53
+            },
+            "charcoal": {
+              "cells": 18,
+              "connected": 18
+            }
+          }
+        },
+        {
+          "level": 48,
+          "id": "measuring-basket",
+          "name": "计量筐",
+          "kind": "kit",
+          "icon": "granary/measuring-basket-256.png",
+          "mask": "granary/measuring-basket-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 19,
+              "connected": 10
+            },
+            "citrus": {
+              "cells": 157,
+              "connected": 64
+            },
+            "leaf": {
+              "cells": 29,
+              "connected": 11
+            },
+            "cocoa": {
+              "cells": 150,
+              "connected": 49
+            },
+            "gold": {
+              "cells": 152,
+              "connected": 97
+            },
+            "orange": {
+              "cells": 155,
+              "connected": 62
+            },
+            "charcoal": {
+              "cells": 23,
+              "connected": 8
+            }
+          }
+        }
+      ]
+    },
+    {
+      "theme": "leafy-vegetable",
+      "name": "青叶菜圃",
+      "source": "Landscape-4-3-catalog-SPRITE-SHEET-exact.png",
+      "items": [
+        {
+          "level": 49,
+          "id": "lettuce",
+          "name": "生菜",
+          "kind": "produce",
+          "icon": "leafy/lettuce-256.png",
+          "mask": "leafy/lettuce-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 37,
+              "connected": 18
+            },
+            "leaf": {
+              "cells": 146,
+              "connected": 12
+            },
+            "cocoa": {
+              "cells": 72,
+              "connected": 13
+            },
+            "gold": {
+              "cells": 144,
+              "connected": 12
+            },
+            "orange": {
+              "cells": 36,
+              "connected": 12
+            },
+            "yellow": {
+              "cells": 74,
+              "connected": 8
+            },
+            "cream": {
+              "cells": 73,
+              "connected": 8
+            }
+          }
+        },
+        {
+          "level": 50,
+          "id": "leafy-stall",
+          "name": "青叶供货站",
+          "kind": "stall",
+          "icon": "leafy/leafy-stall-256.png",
+          "mask": "leafy/leafy-stall-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 94,
+              "connected": 94
+            },
+            "citrus": {
+              "cells": 77,
+              "connected": 19
+            },
+            "leaf": {
+              "cells": 150,
+              "connected": 134
+            },
+            "blue": {
+              "cells": 41,
+              "connected": 41
+            },
+            "cocoa": {
+              "cells": 77,
+              "connected": 32
+            },
+            "orange": {
+              "cells": 77,
+              "connected": 21
+            },
+            "cream": {
+              "cells": 77,
+              "connected": 21
+            }
+          }
+        },
+        {
+          "level": 51,
+          "id": "spinach",
+          "name": "菠菜",
+          "kind": "produce",
+          "icon": "leafy/spinach-256.png",
+          "mask": "leafy/spinach-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 27,
+              "connected": 11
+            },
+            "leaf": {
+              "cells": 195,
+              "connected": 62
+            },
+            "cocoa": {
+              "cells": 26,
+              "connected": 11
+            },
+            "gold": {
+              "cells": 50,
+              "connected": 12
+            },
+            "orange": {
+              "cells": 29,
+              "connected": 24
+            },
+            "cream": {
+              "cells": 98,
+              "connected": 38
+            },
+            "charcoal": {
+              "cells": 53,
+              "connected": 9
+            }
+          }
+        },
+        {
+          "level": 52,
+          "id": "bok-choy",
+          "name": "小白菜",
+          "kind": "produce",
+          "icon": "leafy/bok-choy-256.png",
+          "mask": "leafy/bok-choy-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 47,
+              "connected": 10
+            },
+            "leaf": {
+              "cells": 93,
+              "connected": 34
+            },
+            "gold": {
+              "cells": 93,
+              "connected": 28
+            },
+            "orange": {
+              "cells": 47,
+              "connected": 13
+            },
+            "yellow": {
+              "cells": 93,
+              "connected": 15
+            },
+            "white": {
+              "cells": 53,
+              "connected": 25
+            },
+            "cream": {
+              "cells": 89,
+              "connected": 89
+            }
+          }
+        },
+        {
+          "level": 53,
+          "id": "cabbage",
+          "name": "卷心菜",
+          "kind": "produce",
+          "icon": "leafy/cabbage-256.png",
+          "mask": "leafy/cabbage-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 72,
+              "connected": 14
+            },
+            "leaf": {
+              "cells": 143,
+              "connected": 52
+            },
+            "cocoa": {
+              "cells": 71,
+              "connected": 20
+            },
+            "gold": {
+              "cells": 72,
+              "connected": 10
+            },
+            "orange": {
+              "cells": 52,
+              "connected": 49
+            },
+            "yellow": {
+              "cells": 143,
+              "connected": 53
+            },
+            "cream": {
+              "cells": 71,
+              "connected": 26
+            }
+          }
+        },
+        {
+          "level": 54,
+          "id": "wash-basin",
+          "name": "洗菜盆",
+          "kind": "kit",
+          "icon": "leafy/wash-basin-256.png",
+          "mask": "leafy/wash-basin-grid.png",
+          "colors": {
+            "leaf": {
+              "cells": 61,
+              "connected": 25
+            },
+            "plum": {
+              "cells": 126,
+              "connected": 85
+            },
+            "blue": {
+              "cells": 128,
+              "connected": 111
+            },
+            "gold": {
+              "cells": 60,
+              "connected": 39
+            },
+            "orange": {
+              "cells": 19,
+              "connected": 11
+            },
+            "white": {
+              "cells": 27,
+              "connected": 9
+            },
+            "cream": {
+              "cells": 27,
+              "connected": 13
+            }
+          }
+        },
+        {
+          "level": 55,
+          "id": "purple-cabbage",
+          "name": "紫甘蓝",
+          "kind": "produce",
+          "icon": "leafy/purple-cabbage-256.png",
+          "mask": "leafy/purple-cabbage-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 19,
+              "connected": 8
+            },
+            "plum": {
+              "cells": 135,
+              "connected": 26
+            },
+            "blue": {
+              "cells": 143,
+              "connected": 53
+            },
+            "cocoa": {
+              "cells": 142,
+              "connected": 36
+            },
+            "white": {
+              "cells": 18,
+              "connected": 9
+            },
+            "cream": {
+              "cells": 24,
+              "connected": 14
+            },
+            "charcoal": {
+              "cells": 140,
+              "connected": 42
+            }
+          }
+        },
+        {
+          "level": 56,
+          "id": "sword-lettuce",
+          "name": "油麦菜",
+          "kind": "produce",
+          "icon": "leafy/sword-lettuce-256.png",
+          "mask": "leafy/sword-lettuce-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 31,
+              "connected": 10
+            },
+            "citrus": {
+              "cells": 45,
+              "connected": 11
+            },
+            "leaf": {
+              "cells": 73,
+              "connected": 11
+            },
+            "gold": {
+              "cells": 77,
+              "connected": 36
+            },
+            "orange": {
+              "cells": 47,
+              "connected": 41
+            },
+            "yellow": {
+              "cells": 77,
+              "connected": 13
+            },
+            "cream": {
+              "cells": 39,
+              "connected": 16
+            }
+          }
+        },
+        {
+          "level": 57,
+          "id": "chives",
+          "name": "韭菜",
+          "kind": "produce",
+          "icon": "leafy/chives-256.png",
+          "mask": "leafy/chives-grid.png",
+          "colors": {
+            "citrus": {
+              "cells": 28,
+              "connected": 28
+            },
+            "leaf": {
+              "cells": 77,
+              "connected": 24
+            },
+            "cocoa": {
+              "cells": 76,
+              "connected": 29
+            },
+            "gold": {
+              "cells": 77,
+              "connected": 15
+            },
+            "orange": {
+              "cells": 28,
+              "connected": 26
+            },
+            "yellow": {
+              "cells": 38,
+              "connected": 9
+            },
+            "cream": {
+              "cells": 39,
+              "connected": 11
+            }
+          }
+        },
+        {
+          "level": 58,
+          "id": "celery",
+          "name": "西芹",
+          "kind": "produce",
+          "icon": "leafy/celery-256.png",
+          "mask": "leafy/celery-grid.png",
+          "colors": {
+            "leaf": {
+              "cells": 164,
+              "connected": 67
+            },
+            "cocoa": {
+              "cells": 41,
+              "connected": 10
+            },
+            "gold": {
+              "cells": 49,
+              "connected": 9
+            },
+            "orange": {
+              "cells": 25,
+              "connected": 9
+            },
+            "yellow": {
+              "cells": 50,
+              "connected": 9
+            },
+            "white": {
+              "cells": 21,
+              "connected": 20
+            },
+            "cream": {
+              "cells": 29,
+              "connected": 28
+            }
+          }
+        },
+        {
+          "level": 59,
+          "id": "produce-twine",
+          "name": "扎菜绳",
+          "kind": "kit",
+          "icon": "leafy/produce-twine-256.png",
+          "mask": "leafy/produce-twine-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 61,
+              "connected": 38
+            },
+            "citrus": {
+              "cells": 101,
+              "connected": 32
+            },
+            "leaf": {
+              "cells": 37,
+              "connected": 22
+            },
+            "cocoa": {
+              "cells": 100,
+              "connected": 35
+            },
+            "gold": {
+              "cells": 101,
+              "connected": 89
+            },
+            "orange": {
+              "cells": 100,
+              "connected": 51
+            },
+            "charcoal": {
+              "cells": 36,
+              "connected": 9
+            }
+          }
+        },
+        {
+          "level": 60,
+          "id": "shade-canopy",
+          "name": "遮棚",
+          "kind": "kit",
+          "icon": "leafy/shade-canopy-256.png",
+          "mask": "leafy/shade-canopy-grid.png",
+          "colors": {
+            "berry": {
+              "cells": 17,
+              "connected": 8
+            },
+            "citrus": {
+              "cells": 68,
+              "connected": 22
+            },
+            "leaf": {
+              "cells": 64,
+              "connected": 43
+            },
+            "gold": {
+              "cells": 32,
+              "connected": 13
+            },
+            "orange": {
+              "cells": 32,
+              "connected": 16
+            },
+            "yellow": {
+              "cells": 32,
+              "connected": 9
+            },
+            "cream": {
+              "cells": 34,
+              "connected": 30
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
