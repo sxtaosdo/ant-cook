@@ -1,4 +1,4 @@
-import { Color, Graphics, Node, Sprite, Tween, tween, UIOpacity, UITransform, Vec3, view } from 'cc';
+import { Color, Graphics, isValid, Node, Tween, tween, UIOpacity, UITransform, Vec3, view } from 'cc';
 import type { GameColor } from '../../gameModel';
 import { colonyColor } from '../colonyColors';
 
@@ -14,7 +14,9 @@ export interface DeliveryReceiver {
   dispose(): void;
 }
 
-export const CART_CAPACITY = 8;
+const CART_LAYER_CAPACITY = 8;
+export const CART_CAPACITY = 3 * CART_LAYER_CAPACITY;
+const CART_STAGING_X = -176;
 
 /** The authored stationary anchor is shared by hit feedback and the final delivery leg. */
 export class HoleReceiver implements DeliveryReceiver {
@@ -60,71 +62,144 @@ export class HoleReceiver implements DeliveryReceiver {
 /** Moving visuals travel through the same stationed mouth, from left to right only. */
 abstract class SideReceiver extends HoleReceiver {
   public override readonly hasExit = true;
-  private stopMove: (() => void) | null = null;
+  private readonly moves = new Map<Node, () => void>();
   protected offscreen(): number { return view.getVisibleSize().width / (2 * Math.max(0.01, Math.abs(this.visual.worldScale.x))) + 160; }
   protected move(x: number, seconds: number, exiting: boolean): Promise<void> {
-    this.stopMove?.();
+    return this.slide(this.visual, x, seconds, exiting ? 'quadIn' : 'cubicOut');
+  }
+  protected slide(node: Node, x: number, seconds: number, easing: 'quadIn' | 'quadOut' | 'cubicOut'): Promise<void> {
+    this.moves.get(node)?.();
     if (this.dead) return Promise.resolve();
     return new Promise(resolve => {
-      const finish = (): void => { if (this.stopMove === cancel) this.stopMove = null; resolve(); };
-      const motion = tween(this.visual).to(seconds, { position: new Vec3(x, 0, 0) }, { easing: exiting ? 'quadIn' : 'cubicOut' }).call(finish);
+      const finish = (): void => { if (this.moves.get(node) === cancel) this.moves.delete(node); resolve(); };
+      const motion = tween(node).to(seconds, { position: new Vec3(x, 0, 0) }, { easing }).call(finish);
       const cancel = (): void => { motion.stop(); finish(); };
-      this.stopMove = cancel; motion.start();
+      this.moves.set(node, cancel); motion.start();
     });
   }
-  public override dispose(): void { super.dispose(); this.stopMove?.(); }
+  public override dispose(): void { super.dispose(); for (const cancel of this.moves.values()) cancel(); }
+}
+
+interface CartLoad {
+  readonly node: Node;
+  readonly art: Graphics;
+  readonly crates: GameColor[];
+  claimed: number;
 }
 
 export class CartReceiver extends SideReceiver {
-  private readonly crates: GameColor[] = [];
-  private claimed = 0;
+  private loading: CartLoad | null = null;
+  private standby: CartLoad | null = null;
   private parked = false;
   private closing = false;
-  private travel: Promise<void> = Promise.resolve();
+  private lane: Promise<void> = Promise.resolve();
+  private finishing: Promise<void> | null = null;
+  private readonly carts = new Set<CartLoad>();
+  private readonly departing = new Set<Promise<void>>();
   private readonly waiting = new Set<() => void>();
   private wake(): void { for (const fn of this.waiting) fn(); this.waiting.clear(); }
+
   public override enter(): Promise<void> {
-    this.visual.active = true;
+    if (this.dead || this.closing || this.loading) return this.lane;
     this.opacity.opacity = 255;
-    this.visual.setPosition(-this.offscreen(), 0, 0);
-    this.draw();
-    return this.travel = this.move(0, 0.56, false).then(() => { if (!this.dead) { this.parked = true; this.wake(); } });
+    this.loading = this.assemble(this.visual, this.art);
+    return this.lane = this.move(0, 0.56, false).then(() => this.openMouth());
   }
+
   public override async admit(): Promise<boolean> {
     while (!this.dead && !this.closing) {
-      // Parallel workers reserve a visible crate space before they approach the mouth.
-      if (this.parked && this.crates.length + this.claimed < CART_CAPACITY) { this.claimed++; return true; }
+      const cart = this.loading;
+      if (this.parked && cart && cart.crates.length + cart.claimed < CART_CAPACITY) {
+        cart.claimed++;
+        // Book the next vehicle once all 24 spaces are accounted for, not after all 24 land.
+        if (cart.crates.length + cart.claimed === CART_CAPACITY) this.stageNext();
+        return true;
+      }
       await new Promise<void>(resolve => this.waiting.add(resolve));
     }
     return false;
   }
+
   public override received(color: GameColor): void {
-    if (this.dead || !this.parked || !this.claimed) return;
-    this.claimed--; this.crates.push(color); this.draw();
-    if (this.crates.length < CART_CAPACITY) return;
+    const cart = this.loading;
+    if (this.dead || !this.parked || !cart?.claimed) return;
+    cart.claimed--; cart.crates.push(color); this.draw(cart);
+    if (cart.crates.length === CART_CAPACITY) this.handoff(cart, this.standby!);
+  }
+
+  public override finish(): Promise<void> {
+    if (this.finishing) return this.finishing;
+    if (this.dead) return Promise.resolve();
+    this.closing = true; this.wake();
+    return this.finishing = this.finishLane();
+  }
+
+  private async finishLane(): Promise<void> {
+    await this.lane;
+    if (this.dead) return;
     this.parked = false;
-    this.travel = this.move(this.offscreen(), 0.48, true).then(async () => {
-      if (this.dead || this.closing) { if (!this.dead) this.visual.active = false; return; }
-      this.crates.length = 0;
-      // Do not replace a loaded vehicle in place: the next empty one starts offscreen left.
-      this.visual.setPosition(-this.offscreen(), 0, 0);
-      this.draw();
-      await this.move(0, 0.52, false);
-      if (!this.dead) { this.parked = true; this.wake(); }
+    if (this.loading) this.depart(this.loading, 0.58);
+    this.loading = null;
+    await Promise.all(this.departing);
+  }
+
+  public override dispose(): void {
+    if (this.dead) return;
+    super.dispose(); this.wake();
+    for (const cart of this.carts) this.retire(cart);
+    this.loading = this.standby = null;
+  }
+
+  private assemble(node: Node, art: Graphics): CartLoad {
+    node.active = true;
+    node.setPosition(-this.offscreen(), 0, 0);
+    const cart = { node, art, crates: [], claimed: 0 };
+    this.carts.add(cart); this.draw(cart);
+    return cart;
+  }
+
+  private stageNext(): void {
+    const node = new Node('ReplacementCart');
+    node.layer = this.visual.layer; node.parent = this.visual.parent;
+    node.addComponent(UITransform).setContentSize(176, 92);
+    this.standby = this.assemble(node, node.addComponent(Graphics));
+    void this.slide(node, CART_STAGING_X, 0.42, 'cubicOut');
+  }
+
+  private handoff(full: CartLoad, next: CartLoad): void {
+    this.parked = false;
+    this.loading = next; this.standby = null;
+    const from = next.node.position.x;
+    const seconds = Math.min(0.38, 0.22 + Math.max(0, CART_STAGING_X - from) / 1700);
+    // Both move in the same direction with the same easing, maintaining at least the staging gap.
+    // Unlock reservations as soon as the replacement docks; the old vehicle can still be exiting.
+    this.lane = Promise.all([
+      this.slide(full.node, -CART_STAGING_X, seconds, 'quadOut'),
+      this.slide(next.node, 0, seconds, 'quadOut'),
+    ]).then(() => {
+      if (this.dead) return;
+      this.depart(full, 0.28);
+      this.openMouth();
     });
   }
-  public override async finish(): Promise<void> {
-    if (this.dead || this.closing) return;
-    this.closing = true; this.wake(); await this.travel;
-    if (this.dead || !this.parked) return;
-    this.parked = false;
-    await this.move(this.offscreen(), 0.58, true);
-    if (!this.dead) this.visual.active = false;
-  }
-  public override dispose(): void { super.dispose(); this.wake(); }
 
-  private draw(): void {
-    const g = this.art; g.clear();
+  private openMouth(): void { if (!this.dead && !this.closing) { this.parked = true; this.wake(); } }
+
+  private depart(cart: CartLoad, seconds: number): void {
+    const trip = this.slide(cart.node, this.offscreen(), seconds, 'quadIn').then(() => { if (!this.dead) this.retire(cart); });
+    this.departing.add(trip);
+    void trip.then(() => this.departing.delete(trip));
+  }
+
+  private retire(cart: CartLoad): void {
+    this.carts.delete(cart);
+    if (!isValid(cart.node, true)) return;
+    cart.node.active = false;
+    if (cart.node !== this.visual) cart.node.destroy();
+  }
+
+  private draw(cart: CartLoad): void {
+    const g = cart.art; g.clear();
     const fill = (c: string): void => { g.fillColor = new Color(c); };
     const box = (c: string, x: number, y: number, w: number, h: number, r: number): void => { fill(c); g.roundRect(x, y, w, h, r); g.fill(); };
     const oval = (c: string, x: number, y: number, rx: number, ry: number): void => { fill(c); g.ellipse(x, y, rx, ry); g.fill(); };
@@ -137,11 +212,14 @@ export class CartReceiver extends SideReceiver {
     poly('#D49157', [[-60,-6],[-44,21],[57,21],[46,-6]]);
     poly('#794B36', [[-50,-3],[-38,17],[50,17],[40,-3]]);
     poly('#E4AE71', [[-69,-7],[-48,30],[69,30],[64,22],[-45,22],[-62,-7]]);
-    for (let i = 0; i < this.crates.length; i++) {
-      const x = -39 + i % 4 * 19 - (i >= 4 ? 7 : 0), y = i < 4 ? 10 : -1;
-      box('#704937', x, y - 3, 17, 14, 3);
-      g.fillColor = colonyColor(this.crates[i]!); g.roundRect(x + 1, y, 15, 12, 3); g.fill();
-      box('#FFFFFF6B', x + 3, y + 8, 9, 2, 1);
+    // Paint the rear stacks first, so the front stacks naturally overlap them.
+    for (let row = 0; row < 2; row++) for (let tier = 0; tier < 3; tier++) for (let column = 0; column < 4; column++) {
+      const color = cart.crates[tier * CART_LAYER_CAPACITY + row * 4 + column];
+      if (!color) continue;
+      const x = -39 + column * 20 - row * 7, y = (row ? -2 : 10) + tier * 10;
+      box('#704937', x, y - 3, 18, 14, 3);
+      g.fillColor = colonyColor(color); g.roundRect(x + 1, y, 16, 11, 3); g.fill();
+      box('#FFFFFF6B', x + 3, y + 7, 9, 2, 1);
     }
     poly('#B66F40', [[-69,-7],[51,-7],[51,-18],[-67,-18]]);
     poly('#985732', [[51,-7],[68,28],[68,14],[51,-18]]);
