@@ -103,6 +103,33 @@
         "assetId": "2f2bbca8-bdd8-4b72-8d73-200994aa48be"
       },
       "title": "Ant 首页｜补给木车与蚂蚁"
+    },
+    {
+      "id": "1e492207-30be-4b1c-950e-3457096e4e3a",
+      "type": "image",
+      "position": {
+        "x": 2300,
+        "y": 96
+      },
+      "title": "Ant 餐饮配送｜热带果港四件新增食材",
+      "data": {
+        "prompt": "A 2 by 2 prop sprite sheet of exactly four distinctly different fruit props for casual game Ant restaurant supply. No titles or labels, absolutely no text, no people, no ants. Perfect plain pure flat WHITE (#FFFFFF) background evenly lit, each object entirely isolated and centered in its separate quadrant with ample blank gutter, no outside cast shadows at all. On every object use clear rounded toy/clay forms, smooth painted gradients, 3/4 top front camera and rich saturated colors, visually match the mango reference's cute miniature collectible silhouette. Upper left (papaya): one elongated pear-shaped PAPAYA HALF with orange flesh and a deep oval seed cavity full of small charcoal seeds, lime-green rind only at back outer edge, shape diagonally oriented from lower left to upper right. Upper right (dragon fruit): ONE WHOLE magenta pitaya, very clear jagged silhouette with chartreuse leaf tips on its thick scales, rose oval center, diagonal lean. Lower left (mangosteen): one squat round deep violet whole mangosteen fruit with a vivid four-lobed green calyx and short stem; small clean lobed highlight, not an eggplant, no cut half. Lower right (guava): pale green large guava slightly pear shaped as one whole body and a single small front slice attached visibly showing salmon pink interior with little cream seeds, no other objects. Keep each item under 34% full image width and under 38% height. Square composition, dark enough edge against white so we can remove white without halos. No bases, no rings, no ground surface, no hard outlines.",
+        "images": [
+          {
+            "type": "library",
+            "assetId": "d4851ad6-5a92-47da-b9fc-ab4f8809096d"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "assetId": "d3c8eb15-96e9-489d-bd4b-f71682b05409"
+      }
     }
   ],
   "edges": [],

@@ -35,6 +35,17 @@
       "path": ".ohmygame/local/references/2a2dd472327be8b998c8417447d84cbd.jpg",
       "origin": "uploaded",
       "purpose": "reference"
+    },
+    "d4851ad6-5a92-47da-b9fc-ab4f8809096d": {
+      "name": "mango-256.png",
+      "path": "assets/Colony/art/toy-market/items/mango-256.png"
+    },
+    "d3c8eb15-96e9-489d-bd4b-f71682b05409": {
+      "name": "A-2-by-2-prop-sprite-sheet-of-exactly-fo.png",
+      "path": ".ohmygame/media/generated/A-2-by-2-prop-sprite-sheet-of-exactly-fo.png",
+      "origin": "generated",
+      "purpose": "asset",
+      "prompt": "A 2 by 2 prop sprite sheet of exactly four distinctly different fruit props for casual game Ant restaurant supply. No titles or labels, absolutely no text, no people, no ants. Perfect plain pure flat WHITE (#FFFFFF) background evenly lit, each object entirely isolated and centered in its separate quadrant with ample blank gutter, no outside cast shadows at all. On every object use clear rounded toy/clay forms, smooth painted gradients, 3/4 top front camera and rich saturated colors, visually match the mango reference's cute miniature collectible silhouette. Upper left (papaya): one elongated pear-shaped PAPAYA HALF with orange flesh and a deep oval seed cavity full of small charcoal seeds, lime-green rind only at back outer edge, shape diagonally oriented from lower left to upper right. Upper right (dragon fruit): ONE WHOLE magenta pitaya, very clear jagged silhouette with chartreuse leaf tips on its thick scales, rose oval center, diagonal lean. Lower left (mangosteen): one squat round deep violet whole mangosteen fruit with a vivid four-lobed green calyx and short stem; small clean lobed highlight, not an eggplant, no cut half. Lower right (guava): pale green large guava slightly pear shaped as one whole body and a single small front slice attached visibly showing salmon pink interior with little cream seeds, no other objects. Keep each item under 34% full image width and under 38% height. Square composition, dark enough edge against white so we can remove white without halos. No bases, no rings, no ground surface, no hard outlines."
     }
   }
 }

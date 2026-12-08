@@ -1,0 +1,20 @@
+{
+  "schema": "ant-restaurant-chapter-preview-v1",
+  "themeId": "tropical-fruit",
+  "title": "热带果港",
+  "saveCompatibility": "isolated-preview-only",
+  "items": [
+    { "level": 1, "id": "mango", "name": "芒果", "kind": "produce" },
+    { "level": 2, "id": "tropical-fruit-stall", "name": "海港水果摊", "kind": "stall", "beat": "开摊" },
+    { "level": 3, "id": "pineapple", "name": "菠萝", "kind": "produce" },
+    { "level": 4, "id": "banana", "name": "香蕉", "kind": "produce" },
+    { "level": 5, "id": "coconut", "name": "椰子", "kind": "produce" },
+    { "level": 6, "id": "tropical-fruit-lantern", "name": "港口灯", "kind": "decoration", "beat": "点灯" },
+    { "level": 7, "id": "restaurant-papaya", "name": "木瓜", "kind": "produce", "art": "papaya" },
+    { "level": 8, "id": "restaurant-dragon-fruit", "name": "火龙果", "kind": "produce", "art": "dragon-fruit" },
+    { "level": 9, "id": "restaurant-mangosteen", "name": "山竹", "kind": "produce", "art": "mangosteen" },
+    { "level": 10, "id": "restaurant-guava", "name": "番石榴", "kind": "produce", "art": "guava" },
+    { "level": 11, "id": "tropical-fruit-sign", "name": "港口木牌", "kind": "decoration" },
+    { "level": 12, "id": "tropical-fruit-planter", "name": "陶盆", "kind": "decoration", "beat": "首摊摆满" }
+  ]
+}
