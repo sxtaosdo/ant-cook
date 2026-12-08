@@ -1,10 +1,11 @@
-import { _decorator, Label, Node } from 'cc';
+import { _decorator, Color, Label, Node, UITransform } from 'cc';
 import { ColonyPopupView } from '../../progress/script/popupView';
 import { RollingNumber } from '../../../scripts/presentation/rollingNumber';
+import { fitMarketDialog, MARKET_CREAM, MARKET_INK, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 
 const { ccclass, property } = _decorator;
 
-/** Fixed cards/mask/art come from the dedicated Creator prefab; this view only projects data. */
+/** Dedicated offer cards sit inside the common dialog chrome. */
 @ccclass('ColonySpeedView')
 export class ColonySpeedView extends ColonyPopupView {
   @property(Label) public titleLabel: Label | null = null;
@@ -19,7 +20,24 @@ export class ColonySpeedView extends ColonyPopupView {
 
   private actionPending = false;
 
-  protected prepareOpen(): void { this.actionPending = false; }
+  protected prepareOpen(): void {
+    this.actionPending = false;
+    const panel = this.dismissButton?.parent;
+    const size = panel?.getComponent(UITransform);
+    if (!panel || !size) return;
+    size.setContentSize(680, 860);
+    const title = panel.getChildByName('SpeedTitlePlaque');
+    if (title) {
+      title.setPosition(0, 330, 0);
+      skinMarketNode(title, 'paper', 20, 475, 84);
+    }
+    skinMarketNode(panel.getChildByName('SpeedDailyInfoCard'), 'secondary', 22);
+    skinMarketNode(panel.getChildByName('SpeedBalanceCard'), 'secondary', 22);
+    skinMarketNode(panel.getChildByName('SpeedFreeAdCard'), 'paper', 22);
+    skinMarketDialog(panel);
+    fitMarketDialog(panel);
+    skinMarketClose(this.dismissButton, size.width, size.height);
+  }
 
   /** Mirrors the controller's pending command; reward and storage state stay with their owners. */
   public setActionPending(pending: boolean): void {
@@ -35,15 +53,20 @@ export class ColonySpeedView extends ColonyPopupView {
       || !this.offerDetailLabel || !this.actionLabel || !this.feedbackLabel || !this.actionButton || !this.dismissButton) {
       throw new Error('Speed popup binding is missing');
     }
+    for (const label of [this.titleLabel, this.summaryLabel, this.durationLabel, this.remainingLabel, this.offerDetailLabel]) label.color = new Color(MARKET_INK);
     this.titleLabel.string = page.title;
     this.summaryLabel.string = page.summary;
     this.durationLabel.string = page.speed.durationText;
     RollingNumber.write(this.remainingLabel, page.speed.remainingSeconds, { format: () => page.speed!.remainingText });
     this.offerDetailLabel.string = offer.detail;
     this.actionLabel.string = this.actionPending ? '处理中' : offer.button;
+    const enabled = offer.enabled && !this.actionPending;
+    skinMarketNode(this.actionButton, enabled ? 'primary' : 'secondary', 19);
+    this.actionLabel.color = new Color(enabled ? MARKET_CREAM : MARKET_INK);
     this.feedbackLabel.string = feedback;
     this.feedbackLabel.node.active = Boolean(feedback);
-    this.bind(this.actionButton, offer.enabled && !this.actionPending, () => this.event.emit('action', offer.action));
+    skinMarketNotice(this.feedbackLabel, 586, 64);
+    this.bind(this.actionButton, enabled, () => this.event.emit('action', offer.action));
     this.bind(this.dismissButton, !this.actionPending, () => this.event.emit('close'));
   }
 }

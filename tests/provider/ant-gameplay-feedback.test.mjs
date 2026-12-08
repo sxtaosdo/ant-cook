@@ -216,7 +216,7 @@ function popupView(View, data) {
   const view = new View(); view.event = { on() {}, emit() {} }; view.node = { children: [], isValid: true, activeInHierarchy: true, getChildByName: () => null };
   const button = () => ({ node: { isValid: true, activeInHierarchy: true, targetOff() {}, on() {},
     getChildByName: () => ({ getComponent: () => ({ string: '' }) }) } });
-  view.titleLabel = { string: '' }; view.detailLabel = { string: '' }; view.primaryLabel = { string: '' };
+  view.titleLabel = { string: '' }; view.detailLabel = { string: '', node: { parent: null } }; view.primaryLabel = { string: '' };
   view.primaryButton = button(); view.homeButton = button();
   view.init(data); view.open(); return view;
 }

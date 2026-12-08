@@ -21,6 +21,7 @@ const TIPS: Readonly<Record<string, string>> = {
 export class ColonyHomeView extends mk.StaticViewBase {
   public tutorial: string | null = null;
   private targetPath: string | null = null;
+  private headerVisible = true;
   private readonly frames = new Map<string, Promise<SpriteFrame | null>>();
   private readonly hideFeedback = (): void => {
     this.child('HomeSubtitleLabel').active = false;
@@ -105,6 +106,12 @@ export class ColonyHomeView extends mk.StaticViewBase {
       this.unschedule(this.hideFeedback);
       this.hideFeedback();
     }
+  }
+
+  public setHeaderVisible(visible: boolean): void {
+    if (visible === this.headerVisible) return;
+    this.headerVisible = visible;
+    for (const name of ['HomeCoin', 'HomeGem', 'ShopButton', 'LeaderboardButton', 'SettingsButton']) this.child(name).active = visible;
   }
 
   public setFeedback(message: string): void { this.showFeedback(message); }

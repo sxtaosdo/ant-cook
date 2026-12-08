@@ -1,5 +1,6 @@
 import { _decorator, Color, Label, Node, Sprite, UITransform, view, Widget } from 'cc';
 import { ColonyPopupView } from './popupView';
+import { fitMarketDialog, skinMarketClose, skinMarketDialog, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 const { ccclass, property } = _decorator;
 
 @ccclass('ColonyCommunityView')
@@ -27,7 +28,10 @@ export class ColonyCommunityView extends ColonyPopupView {
   public render(): void {
     if (!this.panel || !this.contentRoot || !this.leaderboardTab || !this.socialTab || !this.closeButton
       || !this.loadingRoot || !this.loadingLabel || !this.retryButton || !this.feedbackLabel) throw new Error('Community shell binding is missing');
-    this.panel.height = Math.min(1200, view.getVisibleSize().height - 100);
+    this.panel.height = Math.min(1150, view.getVisibleSize().height - 116);
+    skinMarketDialog(this.panel.node);
+    fitMarketDialog(this.panel.node);
+    skinMarketClose(this.closeButton, this.panel.width, this.panel.height);
     this.contentRoot.getComponent(Widget)!.updateAlignment();
     this.loadingRoot.getComponent(Widget)!.updateAlignment();
     const social = this._model.page.layout === 'social';
@@ -41,5 +45,7 @@ export class ColonyCommunityView extends ColonyPopupView {
     this.loadingLabel.string = this.failure || '页面加载中…';
     this.retryButton.active = Boolean(this.failure);
     this.feedbackLabel.string = this._model.feedback;
+    this.feedbackLabel.node.active = Boolean(this._model.feedback);
+    skinMarketNotice(this.feedbackLabel, 610, 46);
   }
 }

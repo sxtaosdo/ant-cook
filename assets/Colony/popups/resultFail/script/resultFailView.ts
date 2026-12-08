@@ -1,7 +1,7 @@
 import { _decorator, Button, Color, Label, Node } from 'cc';
 import mk from 'mk';
 import { ResultFailModel } from './resultFailModel';
-import { MARKET_CREAM, MARKET_INK, skinMarketNode } from '../../../scripts/presentation/marketSkin';
+import { MARKET_CREAM, MARKET_INK, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 
 const { ccclass, property } = _decorator;
 
@@ -40,7 +40,8 @@ export class ColonyResultFailView extends mk.MVCViewBase<ResultFailModel> {
       throw new Error('Result Prefab is missing required editor bindings');
     }
     const panel = this.node.getChildByName('ResultPanel');
-    skinMarketNode(panel, 'paper', 38);
+    skinMarketDialog(panel);
+    skinMarketNotice(this.detailLabel, 514, 110);
     const badge = panel?.getChildByName('ResultBadge');
     if (badge) badge.active = false;
     skinMarketNode(this.primaryButton.node, 'primary', 22);

@@ -1,5 +1,5 @@
 import { Color, Graphics, Node, tween, UITransform } from 'cc';
-import { drawMarketPlate } from '../../../scripts/presentation/marketSkin';
+import { drawMarketDialog, drawMarketPlate } from '../../../scripts/presentation/marketSkin';
 
 export type ResultIcon = 'check' | 'crate' | 'coin' | 'stall' | 'home' | 'next' | 'replay' | 'video';
 const ink = '#5C3A2C';
@@ -78,9 +78,7 @@ export function resultIcon(g: Graphics, kind: ResultIcon, x: number, y: number, 
 
 export function drawResultTicket(g: Graphics, height: number, coinReward: boolean): void {
   const top = height / 2, hero = top - 151;
-  box(g, 0, -10, 574, height, 42, '#4B3027');
-  box(g, 0, 0, 574, height, 42, '#D1A36E');
-  box(g, 0, 0, 568, height - 6, 39, '#FFF7E7');
+  drawMarketDialog(g, 574, height);
   box(g, 0, top - 138, 542, 248, 32, '#FFF0D8');
   disk(g, 0, hero, 100, '#FADDA3');
   disk(g, 0, hero, 94, '#FFF5DF');

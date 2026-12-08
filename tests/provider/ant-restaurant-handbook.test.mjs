@@ -7,6 +7,7 @@ import * as player from '../../assets/Colony/scripts/application/playerProgress.
 import * as levels from '../../assets/Colony/scripts/application/operationalLevels.ts';
 import * as objects from '../../assets/Colony/scripts/application/collectionObject.ts';
 import * as dailyTasks from '../../assets/Colony/scripts/application/dailyTasks.ts';
+import * as payment from '../../assets/Colony/scripts/application/payment.ts';
 import { leaderboardTestConfig, socialTestConfig } from '../ant/support/leaderboardTestConfig.ts';
 import { buildRestaurantChapterPreview } from '../../scripts/previewAntRestaurantChapter.mjs';
 
@@ -19,7 +20,7 @@ function moduleFixture(path, imports) {
 }
 const progressModel = moduleFixture('popups/progress/script/progressModel', { mk: { MVCModelBase: class {} } });
 const { ProgressPresentation } = moduleFixture('scripts/presentation/progressPresentation', {
-  progressModel, playerProgress: player, operationalLevels: levels, collectionObject: objects, dailyTasks,
+  progressModel, playerProgress: player, operationalLevels: levels, collectionObject: objects, dailyTasks, payment,
 });
 
 function fixture(count) {
@@ -65,6 +66,8 @@ test('early handbook access preserves gates and uses the same collection subpage
   assert.ok(!menu.read().rows.some(row => row.action.startsWith('collection:')));
   await menu.act('section:themes');
   assert.equal(menu.read().title, '配送收集');
+  assert.equal(menu.read().activeTab, 'collection');
+  assert.equal(menu.read().showBack, true);
   await menu.act('back');
   assert.equal(menu.read().activeTab, 'collection');
   assert.equal(writes(), before);
@@ -80,8 +83,31 @@ test('the collection tab keeps existing tracked objects reachable without a Home
   assert.match(tracked.detail, /1\/2/);
   await menu.act(tracked.action);
   assert.ok(menu.read().rows.some(row => row.action === 'untrack-object'));
+  await menu.act('section:shop');
+  assert.equal(menu.read().layout, 'shop');
+  assert.equal(menu.read().showBack, true);
   await menu.act('back');
+  assert.equal(menu.read().title, '芒果 · 对象详情');
   assert.equal(menu.read().activeTab, 'collection');
+  await menu.act('back');
+  assert.equal(menu.read().title, '配送手册');
+  assert.equal(menu.read().activeTab, 'collection');
+  assert.equal(writes(), before);
+});
+
+test('daily and event details retain their tabs and can switch directly to a different top-level page', async () => {
+  const { open, writes } = fixture(24);
+  const menu = open('tasks'), before = writes();
+  await menu.act('section:orders');
+  assert.equal(menu.read().title, '每日目标');
+  assert.equal(menu.read().activeTab, 'daily');
+  assert.equal(menu.read().showBack, true);
+  await menu.act('section:events'); await menu.act('section:season');
+  assert.equal(menu.read().title, '免费补给季');
+  assert.equal(menu.read().activeTab, 'events');
+  await menu.act('back');
+  assert.equal(menu.read().activeTab, 'events');
+  assert.equal(menu.read().showBack, false);
   assert.equal(writes(), before);
 });
 

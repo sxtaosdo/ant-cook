@@ -29,7 +29,9 @@ function fixture() {
       on: (_event, fn) => listeners.add(fn), off: (_event, fn) => listeners.delete(fn) },
     sys: { getSafeAreaRect: () => ({ x: 15, y: 20, width: 610, height: 940 }) } };
   const modules = { cc, mk: { default: { asset: { get: () => new Promise(resolve => pending.push(resolve)) } } },
-    '../../../scripts/presentation/marketSkin': { skinMarketNode() {}, drawMarketPlate() {} },
+    '../../../scripts/presentation/marketSkin': {
+      skinMarketNode() {}, drawMarketPlate() {}, skinMarketDialog() {}, skinMarketClose() {}, skinMarketNotice() {}, MARKET_HEADER_CLEARANCE: 116,
+    },
     '../../../scripts/presentation/colonyColors': { colonyColor: () => new cc.Color() } };
   const exports = {};
   vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../../assets/Colony/popups/settings/script/queueRulesBoard.ts', import.meta.url), 'utf8'), {

@@ -2,7 +2,7 @@ import { Button, Color, Graphics, Label, Node, Sprite, SpriteFrame, sys, UITrans
 import mk from 'mk';
 import type { GameColor } from '../../../scripts/gameModel';
 import { colonyColor } from '../../../scripts/presentation/colonyColors';
-import { drawMarketPlate, MARKET_CREAM, MARKET_INK, skinMarketNode } from '../../../scripts/presentation/marketSkin';
+import { drawMarketPlate, MARKET_CREAM, MARKET_HEADER_CLEARANCE, MARKET_INK, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 
 const ART = 'db://assets/Colony/art/toy-market/ui';
 const FRAME_PATHS = {
@@ -118,7 +118,9 @@ export class QueueRulesBoard {
     drawMarketPlate(glow, 430, 104, 'primary', 18);
     label(banner, 'Eyebrow', '待选区 · 规则说明', 0, 27, 358, 30, 21, '#E9D3AF');
     this.title = label(banner, 'RuleTitle', '', 0, -15, 396, 51, 40, MARKET_CREAM);
+    skinMarketDialog(this.root);
     this.close = button(this.root, 'RulesClose', '×', 284, 481, 68, 68);
+    skinMarketClose(this.close.node.parent, 640, 1088);
 
     this.stage = box(this.root, 'Illustration', 0, 163, STAGE_W, STAGE_H);
     skinMarketNode(this.stage, 'paper', 34);
@@ -130,8 +132,8 @@ export class QueueRulesBoard {
     diagram.moveTo(4, 14); diagram.lineTo(28, -2); diagram.lineTo(4, -17); diagram.close(); diagram.fill();
 
     const paper = box(this.root, 'Explanation', 0, -115, CARD_W - 22, 126);
-    skinMarketNode(paper, 'paper', 23);
     this.detail = label(paper, 'RuleDetail', '', 0, 0, CARD_W - 64, 108, 28, MARKET_INK, false);
+    skinMarketNotice(this.detail, CARD_W - 22, 126);
     this.previous = button(this.root, 'PreviousRule', '‹', -101, -222, 66, 60);
     const pagePlate = box(this.root, 'PagePlate', 0, -222, 106, 48).addComponent(Graphics);
     pagePlate.fillColor = new Color(50, 34, 26, 222);
@@ -174,7 +176,7 @@ export class QueueRulesBoard {
   private readonly fit = (): void => {
     const { width, height } = view.getVisibleSize(), origin = view.getVisibleOrigin(), safe = sys.getSafeAreaRect(false);
     const left = Math.max(0, safe.x - origin.x), right = Math.max(0, origin.x + width - safe.x - safe.width);
-    const top = Math.max(0, origin.y + height - safe.y - safe.height) + 76; // wallet lane
+    const top = Math.max(0, origin.y + height - safe.y - safe.height) + MARKET_HEADER_CLEARANCE;
     const bottom = Math.max(0, safe.y - origin.y);
     const scale = Math.max(0.1, Math.min(1, (width - left - right - 36) / 640, (height - top - bottom - 32) / 1088));
     this.root.setScale(scale, scale, 1); this.root.setPosition((left - right) / 2, (bottom - top) / 2);

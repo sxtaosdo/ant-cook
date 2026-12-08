@@ -56,7 +56,7 @@ async function fixture(config = { enabled: true, platformConfigured: true, provi
   const cc = { Node, Button, EditBox, Color: class { constructor(value) { this.value = value; } }, Label: class {}, Layout: class {}, Sprite: class {}, SpriteFrame: class {},
     _decorator: { ccclass: () => Type => Type, property: (_target, key) => typeof key === 'string' ? undefined : () => {} } };
   const classes = { contracts: { ModuleEntryGate, UNAVAILABLE_ACCOUNT }, playerProfile: { PlayerProfile },
-    marketSkin: { skinMarketNode() {} },
+    marketSkin: { skinMarketNode() {}, skinMarketNotice() {}, skinMarketDialog() {}, fitMarketDialog() {}, skinMarketClose() {} },
     colonyUtil: { ColonyUtil: { applyUiLayer() {} } }, resultPopupNav: { swallowMkInterrupt: promise => promise },
     toolControl: { ToolControl: class {} }, communityControl: { CommunityControl: class {} },
     playState: { PlayState: { current: () => null } }, buildInfo: { COLONY_BUILD_VERSION: 'fixture' } };

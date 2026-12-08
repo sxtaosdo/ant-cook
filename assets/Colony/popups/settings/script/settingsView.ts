@@ -1,7 +1,7 @@
-import { _decorator, Color, EditBox, Label, Layout, Node, Sprite, SpriteFrame } from 'cc';
+import { _decorator, Color, EditBox, Label, Layout, Node, Sprite, SpriteFrame, UITransform } from 'cc';
 import { ColonyPopupView } from '../../progress/script/popupView';
 import { PlayerProfile } from '../../../scripts/application/playerProfile';
-import { MARKET_INK, skinMarketNode } from '../../../scripts/presentation/marketSkin';
+import { fitMarketDialog, MARKET_INK, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 import { installQueueRulesEntry, QueueRulesBoard } from './queueRulesBoard';
 import { UNAVAILABLE_ACCOUNT, type ProductAccountAction, type ProductAccountProjection } from '../../../../shell/contracts';
 
@@ -63,8 +63,16 @@ export class ColonySettingsView extends ColonyPopupView {
         this.queueRulesBoard.show();
       });
     }
+    const outer = settings?.parent?.getComponent(Sprite);
+    if (outer) outer.enabled = false;
     const frame = settings?.getChildByName?.('Frame');
-    skinMarketNode(frame, 'paper', 37);
+    const size = frame?.getComponent(UITransform);
+    if (size) {
+      settings!.getComponent(UITransform)?.setContentSize(size.width, size.height);
+      skinMarketDialog(frame);
+      fitMarketDialog(settings);
+      skinMarketClose(this.closeButton, size.width, size.height);
+    }
     const title = this.settingsRoot?.getChildByName?.('Title')?.getComponent(Label);
     if (title) title.color = new Color(MARKET_INK);
     skinMarketNode(this.nicknameEdit?.node, 'secondary', 19);
@@ -121,6 +129,7 @@ export class ColonySettingsView extends ColonyPopupView {
       if (!this._model.feedback && this.noticeLabel) {
         this.noticeLabel.node.active = true;
         this.noticeLabel.string = ACCOUNT_UI_UNAVAILABLE;
+        skinMarketNotice(this.noticeLabel, 528, 44);
       }
       if (!this.accountUiDiagnosed) { this.accountUiDiagnosed = true; console.warn('SETTINGS_ACCOUNT_UI_UNAVAILABLE'); }
       return;
@@ -195,6 +204,7 @@ export class ColonySettingsView extends ColonyPopupView {
     }
     this.noticeLabel.node.active = Boolean(this._model.feedback);
     this.noticeLabel.string = this._model.feedback;
+    skinMarketNotice(this.noticeLabel, 528, 44);
     this.renderAccount(settings.account ?? UNAVAILABLE_ACCOUNT);
   }
 }

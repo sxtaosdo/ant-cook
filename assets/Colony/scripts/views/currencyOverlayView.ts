@@ -10,6 +10,7 @@ import { ColonyToolView } from '../../popups/tool/script/toolView';
 import { ColonyResultSuccessView } from '../../popups/resultSuccess/script/resultSuccessView';
 import { ColonyResultFailView } from '../../popups/resultFail/script/resultFailView';
 import { RollingNumber } from '../presentation/rollingNumber';
+import { MARKET_PROFILE_TOP, MARKET_WALLET_TOP } from '../presentation/marketSkin';
 
 const { ccclass, property } = _decorator;
 interface WalletReadout { readonly coins: number; readonly diamonds: number; readonly owner?: object }
@@ -32,7 +33,6 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
   private lastWallet: WalletReadout | null = null;
   private onWalletChanged: (() => void) | null = null;
   private coverPageProfiles: ((covered: boolean) => void) | null = null;
-  private showNickname: (() => boolean) | null = null;
   private readonly switchHolds = new Set<object>();
   private heldCoins: { amount: number } | null = null;
   private restingPosition: Vec3 | null = null;
@@ -40,13 +40,12 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
   private animationEpoch = 0;
 
   public bind(owner: Node, readWallet: () => WalletReadout | null, onShop: () => void,
-    coverPageProfiles?: (covered: boolean) => void, showNickname?: () => boolean, onWalletChanged?: () => void): void {
+    coverPageProfiles?: (covered: boolean) => void, onWalletChanged?: () => void): void {
     if (!this.bars || !this.coins || !this.diamonds || !this.diamondButton || !this.plusButton) throw new Error('Currency overlay bindings are missing');
     this.popupOwner = owner; this.readWallet = readWallet;
     this.lastWallet = readWallet();
     this.onWalletChanged = onWalletChanged ?? null;
     this.coverPageProfiles = coverPageProfiles ?? null;
-    this.showNickname = showNickname ?? null;
     for (const button of [this.diamondButton, this.plusButton]) {
       button.node.targetOff(this); button.node.on(Button.EventType.CLICK, onShop, this);
     }
@@ -60,8 +59,16 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     this.coverPageProfiles?.(false);
   }
 
-  /** Saved Widgets own screen placement; code only supplies the device's safe-area inset. */
   private fitSafeArea(): void {
+    this.animationEpoch++;
+    Tween.stopAllByTarget(this.bars!);
+    this.alignHeader();
+    this.bars!.active = this.displayWanted;
+    this.profileStrip!.active = this.displayWanted;
+  }
+
+  /** Saved Widgets own screen placement; read the live Canvas before a new entrance. */
+  private alignHeader(): void {
     const screenWidget = this.node.getComponent(Widget);
     const transform = this.node.getComponent(UITransform);
     const barsWidget = this.bars?.getComponent(Widget);
@@ -72,27 +79,31 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     const safeArea = sys.getSafeAreaRect(false);
     const origin = transform.convertToNodeSpaceAR(new Vec3(0, top, 0));
     const safe = transform.convertToNodeSpaceAR(new Vec3(0, Math.min(top, safeArea.y + safeArea.height), 0));
-    barsWidget.top = Math.max(0, origin.y - safe.y);
-    Tween.stopAllByTarget(this.bars!);
-    this.animationEpoch++;
+    const safeInset = Math.max(0, origin.y - safe.y);
+    barsWidget.top = safeInset + MARKET_WALLET_TOP;
     barsWidget.enabled = true;
     barsWidget.updateAlignment();
     this.restingPosition = this.bars!.position.clone();
-    profileWidget.top = barsWidget.top + this.bars!.getComponent(UITransform)!.height * Math.abs(this.bars!.scale.y) + 8;
+    profileWidget.top = safeInset + MARKET_PROFILE_TOP;
     profileWidget.updateAlignment();
-    this.bars!.active = this.displayWanted;
-    this.profileStrip!.active = this.displayWanted;
   }
 
   public hasBusinessPopup(): boolean {
+    return this.ownsPopup(view => view instanceof ColonyProgressView ? view.countsAsBusinessPopup()
+      : businessViews.some(type => view instanceof type));
+  }
+
+  public hasSettlementPopup(): boolean {
+    return this.ownsPopup(view => view instanceof ColonyResultSuccessView || view instanceof ColonyResultFailView);
+  }
+
+  private ownsPopup(matches: (view: ReturnType<typeof mk.uiManage.get>[number]) => boolean): boolean {
     const owner = this.popupOwner;
     if (!owner?.isValid) return false;
     return mk.uiManage.get().some(view => {
       let node: Node | null = view.node;
       while (node && node !== owner) node = node.parent;
-      if (!node) return false;
-      if (view instanceof ColonyProgressView) return view.countsAsBusinessPopup();
-      return businessViews.some(type => view instanceof type);
+      return Boolean(node) && matches(view);
     });
   }
 
@@ -150,17 +161,21 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
       this.displayWanted = visible;
       const epoch = ++this.animationEpoch;
       Tween.stopAllByTarget(this.bars);
+      const wasActive = this.bars.active;
+      const drawnPosition = this.bars.position.clone();
+      if (visible) this.alignHeader();
       const end = this.restingPosition!;
       const barsWidget = this.bars.getComponent(Widget)!;
       // Keep rendering through retraction; stale completion cannot hide a reopened popup.
       barsWidget.enabled = false;
       if (visible) {
-        if (!this.bars.active) this.bars.setPosition(end.x, end.y + 100, end.z);
+        if (wasActive) this.bars.setPosition(drawnPosition);
+        else this.bars.setPosition(end.x, end.y + 16, end.z);
         this.bars.active = true;
         tween(this.bars).to(0.32, { position: end.clone() }, { easing: 'quadOut' })
-          .call(() => { if (epoch === this.animationEpoch && barsWidget.isValid) barsWidget.enabled = true; }).start();
+          .call(() => { if (epoch === this.animationEpoch && barsWidget.isValid) this.alignHeader(); }).start();
       } else {
-        tween(this.bars).to(0.32, { position: new Vec3(end.x, end.y + 100, end.z) }, { easing: 'quadIn' })
+        tween(this.bars).to(0.32, { position: new Vec3(end.x, end.y + 16, end.z) }, { easing: 'quadIn' })
           .call(() => {
             if (epoch !== this.animationEpoch || !this.bars?.isValid) return;
             this.bars.active = false; this.bars.setPosition(end);
@@ -168,12 +183,13 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
             if (this.profileStrip) this.profileStrip.active = false;
           }).start();
       }
-      for (const button of [this.diamondButton, this.plusButton]) if (button) button.interactable = visible;
     }
+    // A receipt cannot be paused or replaced by the shop without changing settlement ownership.
+    // Leave its two balances visible, but do not offer an overlapping shop action.
+    const canShop = !this.hasSettlementPopup();
+    if (this.plusButton) this.plusButton.node.active = canShop;
+    for (const button of [this.diamondButton, this.plusButton]) if (button) button.interactable = visible && canShop;
     if (this.profileStrip) this.profileStrip.active = this.bars.active;
-    const nickname = this.nicknameLabel?.node;
-    const showNickname = this.showNickname?.() !== false;
-    if (nickname?.isValid && nickname.active !== showNickname) nickname.active = showNickname;
     // The page's pair stays hidden until the foreground strip finishes retracting.
     this.coverPageProfiles?.(Boolean(this.profileStrip?.active));
     if (!this.bars.active || !wallet) return;
@@ -187,7 +203,7 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     if (this.bars?.isValid) Tween.stopAllByTarget(this.bars);
     this.heldCoins = null;
     this.readWallet = null; this.lastWallet = null; this.onWalletChanged = null;
-    this.popupOwner = null; this.showNickname = null; this.switchHolds.clear();
+    this.popupOwner = null; this.switchHolds.clear();
     this.coverPageProfiles?.(false); this.coverPageProfiles = null;
     for (const button of [this.diamondButton, this.plusButton]) if (button?.node?.isValid) button.node.targetOff(this);
   }

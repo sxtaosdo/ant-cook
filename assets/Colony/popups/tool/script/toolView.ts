@@ -1,6 +1,7 @@
-import { _decorator, Button, Label, Node, Sprite, SpriteFrame, UITransform } from 'cc';
+import { _decorator, Button, Color, Label, Node, Sprite, SpriteFrame, UITransform } from 'cc';
 import mk from 'mk';
 import { ToolModel } from './toolModel';
+import { MARKET_CREAM, MARKET_INK, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 
 const { ccclass, property } = _decorator;
 const ICONS: Record<string, string> = {
@@ -40,15 +41,22 @@ export class ColonyToolView extends mk.MVCViewBase<ToolModel> {
     const height = 600 + optionCount * 80;
     const top = height / 2;
     panel.getComponent(UITransform)!.setContentSize(620, height);
-    for (const [name, y] of [['Title', top - 95], ['Close', top - 80], ['Icon', top - 210], ['Description', top - 335], ['Status', top - 450]] as const) {
+    skinMarketDialog(panel);
+    skinMarketClose(panel.getChildByName('Close'), 620, height);
+    for (const [name, y] of [['Title', top - 95], ['Icon', top - 210], ['Description', top - 335], ['Status', top - 450]] as const) {
       const node = panel.getChildByName(name)!;
       node.setPosition(node.position.x, y, 0);
     }
-    panel.getChildByName('Title')!.getComponent(Label)!.string = page.title;
-    panel.getChildByName('Description')!.getComponent(Label)!.string = page.rows[0]?.detail ?? '';
+    const title = panel.getChildByName('Title')!.getComponent(Label)!;
+    const description = panel.getChildByName('Description')!.getComponent(Label)!;
+    title.color = description.color = new Color(MARKET_INK);
+    title.string = page.title;
+    description.string = page.rows[0]?.detail ?? '';
     const used = !page.rows.some((item) => item.action.startsWith('free-tool:'));
     const statusDetail = page.rows[1]?.action === 'noop' ? page.rows[1].detail : '';
-    panel.getChildByName('Status')!.getComponent(Label)!.string = feedback || statusDetail || (used
+    const status = panel.getChildByName('Status')!.getComponent(Label)!;
+    skinMarketNotice(status, 533, 78);
+    status.string = feedback || statusDetail || (used
       ? '本局免费次数已用完 · 额外补给最多一次'
       : page.rows[1]?.detail ?? '确认后才会使用道具');
     const icon = panel.getChildByName('Icon')!;
@@ -65,7 +73,10 @@ export class ColonyToolView extends mk.MVCViewBase<ToolModel> {
       option.active = Boolean(row);
       if (!row) continue;
       option.setPosition(0, top - 565 - index * 80, 0);
-      option.getComponentInChildren(Label)!.string = row.button;
+      skinMarketNode(option, row.enabled ? 'primary' : 'secondary', 21);
+      const label = option.getComponentInChildren(Label)!;
+      label.color = new Color(row.enabled ? MARKET_CREAM : MARKET_INK);
+      label.string = row.button;
       this.bind(option, row.enabled, () => this.event.emit('action', row.action));
     }
     this.bind(panel.getChildByName('Close')!, true, () => this.event.emit('close'));

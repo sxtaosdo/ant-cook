@@ -7,6 +7,7 @@ const THEMES = ['tropical-fruit', 'tropical-vegetable', 'orchard-fruit', 'root-v
 const VIEWPORT_WIDTH = 340;
 const ITEM_HEIGHT = 45;
 const ITEM_GAP = 20;
+const THEME_EDGE_PAD = 14; // Fits both sides even with the editor's minimum 40px theme gap.
 const VISIBLE_BUFFER = 64 + ITEM_GAP;
 const CURRENT_WIDTH = 218, SMALL_WIDTH = 64;
 const STAMP_SECS = 0.12, SHIFT_SECS = 0.24;
@@ -23,7 +24,7 @@ export function railHandoffPose(progress: number, gap = ITEM_GAP) {
   const t = Math.max(0, Math.min(1, progress));
   const width = CURRENT_WIDTH + (SMALL_WIDTH - CURRENT_WIDTH) * t;
   const nextWidth = SMALL_WIDTH + (CURRENT_WIDTH - SMALL_WIDTH) * t;
-  const start = -VIEWPORT_WIDTH / 2;
+  const start = -VIEWPORT_WIDTH / 2 + THEME_EDGE_PAD;
   const oldLeft = start - (SMALL_WIDTH + gap) * t;
   return { oldLeft, width, nextLeft: oldLeft + width + gap, nextWidth };
 }
@@ -166,13 +167,14 @@ export class LevelRailView {
     this.displayLevel = single ? null : level;
     this.railFill = null;
     this.railProgress = null;
-    let cursor = 0;
-    let segmentStart = 0;
+    const edge = single ? 0 : THEME_EDGE_PAD;
+    let cursor = edge;
+    let segmentStart = cursor;
     this.setBackground(false);
     for (let index = 1; index <= (single ? 1 : 60); index += 1) {
       const active = single || index === level;
       const width = active ? (single ? 328 : CURRENT_WIDTH) : SMALL_WIDTH;
-      if (active) this.currentOffset = cursor;
+      if (active) this.currentOffset = cursor - edge;
       const record = { index, left: cursor, width, current: active, node: null as Node | null };
       this.items.push(record);
       const item = active ? this.createCard(record) : null;
@@ -198,7 +200,7 @@ export class LevelRailView {
       cursor += width;
       if (single || index % 12 === 0) {
         const strip = this.backgrounds.get(single ? themeId : THEMES[index / 12 - 1]!)!.node;
-        strip.getComponent(UITransform)!.setContentSize(cursor - segmentStart, 80);
+        strip.getComponent(UITransform)!.setContentSize(cursor - segmentStart + edge * 2, 80);
         strip.setPosition((segmentStart + cursor) / 2, 0, 0);
         cursor += single ? ITEM_GAP : gapAfter(index, this.look.themeGap);
         segmentStart = cursor;

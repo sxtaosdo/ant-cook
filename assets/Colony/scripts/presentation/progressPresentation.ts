@@ -30,6 +30,10 @@ const row = <Action extends string>(title: string, detail: string, action: Actio
 const date = (time: number): string => new Date(time + 8 * 3600000).toISOString().slice(0, 10);
 const normalizeSection = (section: ProgressSection): ProgressSection => section === 'tasks' ? 'daily'
   : section === 'task-achievements' ? 'achievements' : section;
+const HANDBOOK_DETAIL_TABS: Partial<Record<ProgressSection, DeliveryHandbookTab>> = {
+  orders: 'daily', weekend: 'events', season: 'events', return: 'events',
+  themes: 'collection', 'theme-detail': 'collection', 'object-detail': 'collection',
+};
 
 /** 导航与命令留在表现协调层；MK 弹窗只接收投影。 */
 export class ProgressPresentation {
@@ -37,6 +41,7 @@ export class ProgressPresentation {
   private objectId = '';
   private control: ProgressControl | ToolControl | CommunityControl | null = null;
   private returnSection: ProgressSection | null = null;
+  private shopReturnSection: ProgressSection | null = null;
   private social: SocialPresentation | null = null;
   private pendingGm: { action: string; level: number } | null = null;
   private cancelled = false;
@@ -81,12 +86,13 @@ export class ProgressPresentation {
     if (canOpen && !canOpen()) return false;
     await context.guide?.cancel();
     if (context.destroyed || generation !== context.generation || page !== context.StateMachine?.current || (canOpen && !canOpen())) return false;
-    if (section === 'market') { await ConstructionState.open(context); return true; }
     if (context.destroyed || !context.progress) return false;
     if (context.progressPopup) {
       if (section === 'shop') { await context.progressPopup.navigateToShop(); return true; }
       return false;
     }
+    if (section === 'shop' && context.currencyView?.hasSettlementPopup()) return false;
+    if (section === 'market') { await ConstructionState.open(context); return true; }
     if (section === 'social') {
       if (!context.progress.socialAvailable()) { context.toast.show(context.progress.socialUnlockHint(), 'feature-locked', 'social'); return false; }
       context.progress.advanceSocial();
@@ -213,7 +219,7 @@ export class ProgressPresentation {
     const s = p.snapshot();
     const unlock = p.availability();
     let activeTab: DeliveryHandbookTab | undefined;
-    let summary = `金币 ${s.coins}    钻石 ${s.diamonds}\n${s.clockRolledBack ? '时间回退：每日领奖暂缓' : `${s.clearedLevels.length}/60 关 · 连胜 ${s.streak}`}`;
+    let summary = s.clockRolledBack ? '时间回退：每日领奖暂缓' : '';
     let title = '';
     let rows: ProgressRow[] = [];
     switch (this.section) {
@@ -484,9 +490,10 @@ export class ProgressPresentation {
         break;
       }
     }
+    const detailTab = this.section === 'object-detail' && this.returnSection === 'social' ? undefined : HANDBOOK_DETAIL_TABS[this.section];
     return { title: activeTab ? '配送手册' : title, summary, rows, layout: this.section.startsWith('confirm-') ? 'confirm' : this.section === 'shop' ? 'shop' : this.section === 'themes' || this.section === 'theme-detail' ? 'collection' : undefined,
-      showBack: !activeTab && !this.section.startsWith('tool-') && !(['market', 'settings', 'speed'] as ProgressSection[]).includes(this.section) && (this.section !== 'shop' || Boolean(this.returnSection)),
-      activeTab };
+      showBack: !activeTab && !this.section.startsWith('tool-') && !(['market', 'settings', 'speed'] as ProgressSection[]).includes(this.section) && (this.section !== 'shop' || Boolean(this.shopReturnSection)),
+      activeTab: activeTab ?? detailTab };
   }
 
   private toolOwner(): PlayState | null {
@@ -668,7 +675,8 @@ export class ProgressPresentation {
     }
     if (kind === 'section') {
       if (value === 'market') { await this.close(); await ConstructionState.open(this.context); return ''; }
-      if (value === 'shop' && this.section !== 'shop') this.returnSection = this.section;
+      if (value === 'shop' && this.section !== 'shop') this.shopReturnSection = this.section;
+      if (value === 'daily' || value === 'events' || value === 'achievements' || value === 'collection') this.returnSection = null;
       this.section = normalizeSection(value as ProgressSection);
       return '';
     }
@@ -703,7 +711,7 @@ export class ProgressPresentation {
       if (this.section === 'object-detail' && (this.returnSection === 'social' || this.returnSection === 'collection')) {
         this.section = this.returnSection; this.returnSection = null; return '';
       }
-      if (this.section === 'shop' && this.returnSection) { this.section = this.returnSection; this.returnSection = null; await this.switchControl(); }
+      if (this.section === 'shop' && this.shopReturnSection) { this.section = this.shopReturnSection; this.shopReturnSection = null; }
       else this.section = this.section === 'object-detail' ? 'theme-detail'
         : this.section === 'theme-detail' ? 'themes'
         : this.section === 'themes' ? 'collection'
@@ -776,7 +784,7 @@ export class ProgressPresentation {
       const tool = value as SupplyTool;
       const round = this.context.round;
       if (!round || !this.context.play?.canUseExtraSupply(tool)) throw new Error('当前没有可生效的目标，未消耗钻石');
-      if (p.snapshot().diamonds < 10) { this.returnSection = this.section; this.section = 'shop'; await this.switchControl(); return '钻石不足，充值暂未开放，可先领取30钻体验礼包'; }
+      if (p.snapshot().diamonds < 10) { this.shopReturnSection = this.section; this.section = 'shop'; await this.switchControl(); return '钻石不足，充值暂未开放，可先领取30钻体验礼包'; }
       p.buyExtraSupply(round.id, tool, 'diamond');
       this.context.play.useExtraSupply(tool);
       await this.close();

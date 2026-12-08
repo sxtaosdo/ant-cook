@@ -64,6 +64,7 @@ async function fixture(available = true) {
     return exports;
   };
   classes.popupView = load('assets/Colony/popups/progress/script/popupView.ts');
+  classes.marketSkin = { fitMarketDialog() {}, skinMarketDialog() {}, skinMarketClose() {}, skinMarketNotice() {}, skinMarketNode() {} };
   classes.speedView = load('assets/Colony/popups/speed/script/speedView.ts');
   classes.progressModel = load('assets/Colony/popups/progress/script/progressModel.ts');
   classes.progressControl = load('assets/Colony/popups/progress/script/progressControl.ts');

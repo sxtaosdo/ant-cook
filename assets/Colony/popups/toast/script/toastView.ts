@@ -13,9 +13,10 @@ export class ColonyToastView extends mk.ViewBase {
     this.caption.string = text;
     const node = this.node;
     const span = Math.min(610, Math.max(270, 64 + [...text].length * 22));
-    skinMarketNode(node, 'paper', 23, span, 64);
+    skinMarketNode(node, 'secondary', 18, span, 64);
     this.caption.color = new Color(MARKET_INK);
-    this.caption.node.getComponent(UITransform)?.setContentSize(span - 38, 52);
+    this.caption.node.getComponent(UITransform)?.setContentSize(span - 28, 58);
+    this.caption.overflow = Label.Overflow.SHRINK;
     Tween.stopAllByTarget(node);
     const height = view.getVisibleSize().height;
     const parent = node.parent?.getComponent(UITransform);

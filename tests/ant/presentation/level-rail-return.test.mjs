@@ -3,11 +3,18 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { DEFAULT_RAIL_LOOK } from '../../../assets/Colony/scripts/application/levelPresentationConfig.ts';
+import { RollingNumber } from '../support/rollingNumberStub.mjs';
 
 function fixture() {
   let now = 0, nextTimer = 0;
   const timers = new Map(), calls = [];
-  class UITransform { setContentSize(width, height) { Object.assign(this, { width, height }); } }
+  class UITransform {
+    anchorX = 0.5;
+    setContentSize(width, height) { Object.assign(this, { width, height }); }
+    convertToWorldSpaceAR(point) { return point; }
+    convertToNodeSpaceAR(point) { return { x: point.x + scroll.offset }; }
+  }
   class Sprite { static SizeMode = { CUSTOM: 0 }; }
   class UIOpacity {}
   class Label {}
@@ -21,6 +28,8 @@ function fixture() {
     getChildByName(name) { return this.children.find(child => child.name === name); }
     addComponent(type) { const component = new type(); component.node = this; this.components.set(type, component); return component; }
     getComponent(type) { return this.components.get(type); }
+    getComponentInChildren(type) { return this.getComponent(type) ?? this.children.map(child => child.getComponentInChildren(type)).find(Boolean); }
+    removeFromParent() { if (this.owner) this.owner.children = this.owner.children.filter(child => child !== this); this.owner = null; }
     setPosition(x, y) { this.position = { x, y }; } setSiblingIndex() {}
     on(event, fn, owner) { const handlers = this.events.get(event) ?? []; handlers.push(() => fn.call(owner)); this.events.set(event, handlers); }
     emit(event) { for (const handler of this.events.get(event) ?? []) handler(); }
@@ -30,21 +39,31 @@ function fixture() {
   class ScrollView {
     isValid = true; offset = 0;
     stopAutoScroll() { this.stops = (this.stops ?? 0) + 1; timers.delete(this.endTimer); }
-    getScrollOffset() { return { x: this.offset, y: 0 }; }
+    getScrollOffset() { return { x: -this.offset, y: 0 }; }
+    isAutoScrolling() { return timers.has(this.endTimer); }
     scrollToOffset(offset, duration) {
       this.offset = offset.x; calls.push({ x: offset.x, duration, at: now }); this.node.emit('scrolling');
       if (!duration) this.node.emit('scroll-ended');
       else { this.endTimer = ++nextTimer; timers.set(this.endTimer, { fn: () => this.node.emit('scroll-ended'), at: now + duration * 1000 }); }
     }
   }
-  const cc = { Node, UITransform, Sprite, UIOpacity, Label, Graphics, ScrollView,
-    Color: class {}, Vec2: class { constructor(x, y) { Object.assign(this, { x, y }); } },
+  class Vec2 { constructor(x, y) { Object.assign(this, { x, y }); } }
+  const cc = { Node, UITransform, Sprite, UIOpacity, Label, Graphics, ScrollView, isValid: node => node.isValid,
+    Color: class {}, Vec2, Vec3: Vec2,
     Tween: { stopAllByTarget() {} }, tween: () => { const chain = { to: () => chain, call: () => chain, start: () => chain }; return chain; },
   };
-  const source = readFileSync(new URL('../../assets/Colony/scripts/views/levelRailView.ts', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../../../assets/Colony/scripts/views/levelRailView.ts', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
-  runInNewContext(compiled, { exports, require: () => cc,
+  class Pool {
+    items = [];
+    constructor(config) { this.config = config; }
+    get() { return this.items.pop() ?? this.config.createFunc(); }
+    put(item) { this.items.push(this.config.resetFunc(item)); }
+    clear() { this.config.clearFunc(this.items.splice(0)); }
+    destroy() { this.clear(); }
+  }
+  runInNewContext(compiled, { exports, require: name => name === 'cc' ? cc : name === 'mk' ? { default: { ObjectPool: { Sync: Pool } } } : { DEFAULT_RAIL_LOOK, RollingNumber },
     setTimeout: (fn, delay) => { const id = ++nextTimer; timers.set(id, { fn, at: now + delay }); return id; }, clearTimeout: id => timers.delete(id),
   });
   function node(name, parent) { const result = new Node(name); result.addComponent(UITransform); if (parent) result.parent = parent; return result; }
@@ -68,21 +87,21 @@ function fixture() {
   return { rail, viewport, content, scroll, calls, timers, advance, render, UITransform };
 }
 
-test('current level starts at the left edge including levels 1, 7 and 60', () => {
+test('current level starts after the art inset including levels 1, 7 and 60', () => {
   for (const level of [1, 7, 60]) {
     const f = fixture(); f.render(level);
     const card = f.content.getChildByName('Levels')?.getChildByName(`Level${level}`) ?? f.content.getChildByName(`Level${level}`);
-    assert.equal(f.scroll.offset, card.position.x - card.getComponent(f.UITransform).width / 2);
+    assert.equal(f.scroll.offset, card.position.x - card.getComponent(f.UITransform).width / 2 - 14);
     assert.ok(f.content.getComponent(f.UITransform).width >= f.scroll.offset + f.viewport.getComponent(f.UITransform).width);
   }
 });
 
-test('release waits a full second then returns smoothly once; holding a stopped drag never returns', () => {
+test('release waits the full default delay; holding a stopped drag never returns', () => {
   const f = fixture(); f.render(7); const initial = f.scroll.offset;
   f.viewport.emit('touch-start'); f.scroll.offset += 200; f.viewport.emit('scrolling'); f.viewport.emit('scroll-ended');
   f.advance(1500); assert.equal(f.calls.length, 0);
-  f.viewport.emit('touch-end'); f.advance(999); assert.equal(f.calls.length, 0);
-  f.advance(1); assert.equal(f.calls.length, 1); assert.equal(f.calls[0].x, initial); assert.equal(f.calls[0].duration, 0.3);
+  f.viewport.emit('touch-end'); f.advance(DEFAULT_RAIL_LOOK.returnDelayMs - 1); assert.equal(f.calls.length, 0);
+  f.advance(1); assert.equal(f.calls.length, 1); assert.equal(f.calls[0].x, initial); assert.equal(f.calls[0].duration, DEFAULT_RAIL_LOOK.returnDurationMs / 1000);
   f.advance(2000); assert.equal(f.calls.length, 1);
 });
 
@@ -90,7 +109,7 @@ test('new scrolling restarts the delay and re-touch interrupts a return', () => 
   const f = fixture(); f.render(7); const initial = f.scroll.offset;
   f.scroll.offset += 150; f.viewport.emit('scroll-ended'); f.advance(700);
   f.viewport.emit('scrolling'); f.advance(1000); assert.equal(f.calls.length, 0);
-  f.viewport.emit('scroll-ended'); f.advance(1000); assert.equal(f.calls[0].x, initial);
+  f.viewport.emit('scroll-ended'); f.advance(DEFAULT_RAIL_LOOK.returnDelayMs); assert.equal(f.calls[0].x, initial);
   assert.equal(f.rail.returning, true); const stops = f.scroll.stops;
   f.viewport.emit('touch-start'); assert.equal(f.rail.returning, false); assert.equal(f.scroll.stops, stops + 1);
   f.advance(400); assert.equal(f.timers.has(f.scroll.endTimer), false);
@@ -98,13 +117,13 @@ test('new scrolling restarts the delay and re-touch interrupts a return', () => 
 
 test('cancelled touch returns, but rerender and dispose cancel callbacks for the old level', () => {
   const f = fixture(); f.render(7);
-  f.viewport.emit('touch-start'); f.scroll.offset += 200; f.viewport.emit('touch-cancel'); f.advance(1000); assert.equal(f.calls.length, 1);
-  f.scroll.offset += 100; f.viewport.emit('scroll-ended'); f.render(60); f.advance(1100); assert.equal(f.calls.length, 0);
-  f.scroll.offset -= 100; f.viewport.emit('scroll-ended'); f.rail.dispose(); f.advance(1100); assert.equal(f.calls.length, 0); assert.equal(f.timers.size, 0);
+  f.viewport.emit('touch-start'); f.scroll.offset += 200; f.viewport.emit('touch-cancel'); f.advance(DEFAULT_RAIL_LOOK.returnDelayMs + DEFAULT_RAIL_LOOK.returnDurationMs); assert.equal(f.calls.length, 1);
+  f.scroll.offset += 100; f.viewport.emit('scroll-ended'); f.render(60); f.advance(DEFAULT_RAIL_LOOK.returnDelayMs + 100); assert.equal(f.calls.length, 0);
+  f.scroll.offset -= 100; f.viewport.emit('scroll-ended'); f.rail.dispose(); f.advance(DEFAULT_RAIL_LOOK.returnDelayMs + 100); assert.equal(f.calls.length, 0); assert.equal(f.timers.size, 0);
 });
 
 test('dispose cancels a return already in flight', () => {
   const f = fixture(); f.render(7); f.scroll.offset += 100;
-  f.viewport.emit('scroll-ended'); f.advance(1000); assert.equal(f.rail.returning, true);
+  f.viewport.emit('scroll-ended'); f.advance(DEFAULT_RAIL_LOOK.returnDelayMs); assert.equal(f.rail.returning, true);
   f.rail.dispose(); assert.equal(f.timers.size, 0);
 });

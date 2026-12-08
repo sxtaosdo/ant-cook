@@ -6,7 +6,7 @@ import ts from 'typescript';
 import { RollingNumber } from '../ant/support/rollingNumberStub.mjs';
 import { DEFAULT_RAIL_LOOK } from '../../assets/Colony/scripts/application/levelCatalog.ts';
 
-function layout(level, single = false) {
+function layout(level, single = false, look) {
   class UITransform { setContentSize(width, height) { Object.assign(this, { width, height }); } }
   class Graphics {}
   class Label {}
@@ -33,23 +33,27 @@ function layout(level, single = false) {
     cancelReturn() {}, stopProgress() {}, clearCards() { this.items.length = 0; }, setBackground() {}, drawProgress() {}, refreshVisibleCards() {},
     createCard(item) { const node = new Node(`Level${item.index}`); item.node = node; return node; },
   });
-  rail.render(level, 'Food', 'tropical-fruit', 100, 100, single); timers.forEach(fn => fn());
+  rail.render(level, 'Food', 'tropical-fruit', 100, 100, single, look); timers.forEach(fn => fn());
   return { rail, pose: exports.railHandoffPose };
 }
 
-test('theme rail has readable gaps and keeps the current card reachable at both ends', () => {
-  for (const level of [1, 7, 12, 13, 60]) {
-    const { rail } = layout(level);
+test('every main theme has padded artwork, a separate seam, and a reachable current card', () => {
+  for (const themeGap of [40, 82, 120]) for (const level of [1, 7, 12, 13, 60]) {
+    const { rail } = layout(level, false, { themeGap });
     assert.equal(rail.items.length, 60);
     for (let index = 1; index < rail.items.length; index++) {
       const previous = rail.items[index - 1], current = rail.items[index];
-      assert.equal(current.left - previous.left - previous.width, index % 12 === 0 ? 82 : 20);
-      if (index % 12 === 0) {
-        const strip = [...rail.backgrounds.values()][index / 12 - 1].node;
-        assert.equal(strip.position.x + strip.transform.width / 2, previous.left + previous.width);
-      }
+      assert.equal(current.left - previous.left - previous.width, index % 12 === 0 ? themeGap : 20);
     }
-    assert.equal(rail.scroll.offset, rail.items[level - 1].left);
+    const strips = [...rail.backgrounds.values()].map(entry => entry.node);
+    for (const [theme, strip] of strips.entries()) {
+      const first = rail.items[theme * 12], last = rail.items[theme * 12 + 11];
+      assert.equal(first.left - (strip.position.x - strip.transform.width / 2), 14);
+      assert.equal(strip.position.x + strip.transform.width / 2 - (last.left + last.width), 14);
+      const next = strips[theme + 1];
+      if (next) assert.equal(next.position.x - next.transform.width / 2 - (strip.position.x + strip.transform.width / 2), themeGap - 28);
+    }
+    assert.equal(rail.scroll.offset, rail.items[level - 1].left - 14);
     assert.equal(rail.railProgress.string, `LV ${level} · 0%`);
     rail.targetRatio = 1;
     rail.drawPercent();
@@ -68,8 +72,8 @@ test('single-level daily rail retains its one wide progress card', () => {
 test('the handoff matches the stable clip at both ends without overlapping neighbors', () => {
   const { pose } = layout(2);
   const start = pose(-1), end = pose(2);
-  assert.equal(start.oldLeft, -170); assert.equal(start.width, 218); assert.equal(start.nextWidth, 64);
-  assert.equal(end.nextLeft, -170); assert.equal(end.nextWidth, 218);
+  assert.equal(start.oldLeft, -156); assert.equal(start.width, 218); assert.equal(start.nextWidth, 64);
+  assert.equal(end.nextLeft, -156); assert.equal(end.nextWidth, 218);
   assert.ok(end.oldLeft + end.width < -170);
   for (const gap of [20, 82]) {
     let previous = pose(0, gap).nextLeft;
@@ -79,6 +83,6 @@ test('the handoff matches the stable clip at both ends without overlapping neigh
       assert.ok(Math.abs(frame.nextLeft - frame.oldLeft - frame.width - gap) < 0.001);
       previous = frame.nextLeft;
     }
-    assert.equal(pose(1, gap).nextLeft, -170);
+    assert.equal(pose(1, gap).nextLeft, -156);
   }
 });

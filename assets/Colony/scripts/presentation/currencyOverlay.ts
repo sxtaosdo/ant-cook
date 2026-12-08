@@ -28,7 +28,8 @@ export async function mountCurrencyOverlay(session: ColonySceneBootstrap): Promi
     }, () => { void ProgressPresentation.open(session, 'shop'); }, covered => {
         if (session.destroyed) return;
         session.hudView?.setProfileVisible(!covered);
-      }, () => !session.playRoot?.activeInHierarchy && !(session.navigating && session.round), () => {
+        session.homeView?.setHeaderVisible(!covered);
+      }, () => {
         if (session.destroyed || session.settings?.snapshot().soundEnabled === false) return;
         const cue = session.audioUnits.get('wallet-change');
         if (cue) void mk.audio.play(cue, { volumeNum: 0.4 }).catch(cause => console.warn('Wallet feedback unavailable', cause));

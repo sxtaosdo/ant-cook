@@ -29,7 +29,8 @@ function fixture() {
   }
   const popup = load('../../assets/Colony/popups/progress/script/popupView.ts');
   const { ColonySpeedView } = load('../../assets/Colony/popups/speed/script/speedView.ts', { '../../progress/script/popupView': popup,
-    '../../../scripts/presentation/rollingNumber': { RollingNumber } });
+    '../../../scripts/presentation/rollingNumber': { RollingNumber },
+    '../../../scripts/presentation/marketSkin': { fitMarketDialog() {}, skinMarketDialog() {}, skinMarketClose() {}, skinMarketNotice() {}, skinMarketNode() {} } });
   const view = new ColonySpeedView(); view.node = new Node();
   for (const key of ['titleLabel', 'summaryLabel', 'durationLabel', 'remainingLabel', 'offerDetailLabel', 'actionLabel', 'feedbackLabel']) view[key] = { string: '', node: new Node() };
   view.actionButton = new Node(); view.dismissButton = new Node();

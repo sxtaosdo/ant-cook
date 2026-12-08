@@ -11,7 +11,7 @@ function fixture() {
   let height = 1334, safeTop = height;
   const callbacks = new Map();
   const animations = [];
-  const stack = []; class Business {} class Speed {} class Progress { countsAsBusinessPopup() { return !this.gm; } } class Toast {}
+  const stack = []; class Business {} class Speed {} class Result {} class Progress { countsAsBusinessPopup() { return !this.gm; } } class Toast {}
   const source = readFileSync(new URL('../../assets/Colony/scripts/views/currencyOverlayView.ts', import.meta.url), 'utf8');
   const exports = {}, decorator = () => () => {};
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS,
@@ -28,7 +28,9 @@ function fixture() {
     : name.endsWith('/rollingNumber') ? { RollingNumber }
     : name.includes('progressView') ? { ColonyProgressView: Progress }
     : name.includes('speedView') ? { ColonySpeedView: Speed }
-    : Object.fromEntries(['ColonyCommunityView','ColonySettingsView','ColonyConfirmView','ColonyShopView','ColonyToolView','ColonyResultSuccessView','ColonyResultFailView'].map(key => [key, Business])) });
+    : name.includes('marketSkin') ? { MARKET_WALLET_TOP: 38, MARKET_PROFILE_TOP: 4 }
+    : name.includes('result') ? { ColonyResultSuccessView: Result, ColonyResultFailView: Result }
+    : Object.fromEntries(['ColonyCommunityView','ColonySettingsView','ColonyConfirmView','ColonyShopView','ColonyToolView'].map(key => [key, Business])) });
   const owner = { isValid: true }, overlay = new exports.ColonyCurrencyOverlayView();
   const listeners = [], button = { node: { isValid: true, targetOff() {}, on(_event, action) { listeners.push(action); } } };
   const screenWidget = { updateAlignment() {} }, transform = { get height() { return height; }, anchorY: 0.5,
@@ -42,14 +44,17 @@ function fixture() {
   overlay.coins = { string: '', isValid: true }; overlay.diamonds = { string: '' };
   overlay.nicknameLabel = { node: { isValid: true, active: true } };
   overlay.diamondButton = button; overlay.plusButton = button;
-  let wallet = { coins: 40, diamonds: 30 }, clicks = 0, playing = false, cues = 0;
+  let wallet = { coins: 40, diamonds: 30 }, clicks = 0, cues = 0;
   const profileCoverage = [];
-  overlay.bind(owner, () => wallet, () => clicks++, covered => profileCoverage.push(covered), () => !playing, () => cues++);
+  overlay.bind(owner, () => wallet, () => clicks++, covered => profileCoverage.push(covered), () => cues++);
   const popup = (Type = Business, parent = owner) => Object.assign(new Type(), { node: { parent, activeInHierarchy: false } });
-  return { stack, overlay, popup, Progress, Speed, Toast, owner, listeners, barsWidget, profileWidget, callbacks, animations, profileCoverage,
+  return { stack, overlay, popup, Progress, Speed, Result, Toast, owner, listeners, barsWidget, profileWidget, callbacks, animations, profileCoverage,
     finish(animation = animations.at(-1)) { if (!animation.stopped) { animation.target.setPosition(animation.end.position); animation.done(); } },
-    resize(nextHeight, nextSafeTop = nextHeight) { height = nextHeight; safeTop = nextSafeTop; callbacks.get('canvas-resize').call(overlay); },
-    setWallet: value => { wallet = value; }, setPlaying: value => { playing = value; }, clicks: () => clicks, cues: () => cues };
+    resize(nextHeight, nextSafeTop = nextHeight, notify = true) {
+      height = nextHeight; safeTop = nextSafeTop;
+      if (notify) callbacks.get('canvas-resize').call(overlay);
+    },
+    setWallet: value => { wallet = value; }, clicks: () => clicks, cues: () => cues };
 }
 
 test('actual manager stack excludes Toast, GM and foreign owners, including a hidden underlying business popup', () => {
@@ -78,22 +83,30 @@ test('dedicated speed popup retains the owner wallet while foreign speed and Toa
 
 test('top placement follows the Canvas and safe-area inset instead of the old fixed y, including resize', () => {
   const f = fixture();
-  assert.equal(f.overlay.bars.position.y, 634.5);
-  assert.equal(f.barsWidget.top, 0);
-  assert.equal(f.profileWidget.top, 73);
+  assert.equal(f.overlay.bars.position.y, 596.5);
+  assert.equal(f.barsWidget.top, 38);
+  assert.equal(f.profileWidget.top, 4);
   assert.equal(f.overlay.profileStrip.active, false);
   f.stack.push(f.popup()); f.overlay.lateUpdate();
   f.resize(1334, 1290);
   assert.equal(f.barsWidget.enabled, true);
-  assert.equal(f.barsWidget.top, 44);
-  assert.equal(f.overlay.bars.position.y, 590.5);
-  assert.equal(f.overlay.profileStrip.position.y, 536);
+  assert.equal(f.barsWidget.top, 82);
+  assert.equal(f.overlay.bars.position.y, 552.5);
+  assert.equal(f.overlay.profileStrip.position.y, 605);
   assert.equal(f.overlay.bars.active, true);
   f.resize(1600);
-  assert.equal(f.overlay.bars.position.y, 767.5);
-  assert.equal(f.barsWidget.top, 0);
+  assert.equal(f.overlay.bars.position.y, 729.5);
+  assert.equal(f.barsWidget.top, 38);
   f.overlay.onDestroy();
   assert.equal(f.callbacks.size, 0);
+});
+
+test('a new popup aligns the wallet to the live Canvas after page layout, not the previous resting height', () => {
+  const f = fixture();
+  f.resize(1500, 1500, false);
+  f.stack.push(f.popup()); f.overlay.lateUpdate(); f.finish();
+  assert.equal(f.overlay.bars.position.y, 679.5);
+  assert.equal(f.overlay.profileStrip.position.y, 732);
 });
 
 test('popup replacement holds only an existing real business stack, releases after success or failure, and reads the wallet authority', () => {
@@ -179,13 +192,17 @@ test('page profile stays covered through retraction and stale reopen completions
   f.overlay.onDestroy(); assert.equal(f.profileCoverage.at(-1), false);
 });
 
-test('open play popups hide the overlay nickname but leave currency and version strip intact', () => {
+test('popups show the top profile and balances; a settlement does not offer an overlapping shop', () => {
   const f = fixture();
-  f.setPlaying(true); f.stack.push(f.popup()); f.overlay.lateUpdate();
-  assert.equal(f.overlay.profileStrip.active, true); assert.equal(f.overlay.nicknameLabel.node.active, false);
-  assert.equal(f.overlay.coins.string, '40');
-  f.setPlaying(false); f.overlay.lateUpdate();
+  f.stack.push(f.popup(f.Result, {}), f.popup()); f.overlay.lateUpdate();
   assert.equal(f.overlay.profileStrip.active, true); assert.equal(f.overlay.nicknameLabel.node.active, true);
+  assert.equal(f.overlay.plusButton.interactable, true);
+  f.stack.push(f.popup(f.Result)); f.overlay.lateUpdate();
+  assert.equal(f.overlay.hasSettlementPopup(), true);
+  assert.equal(f.overlay.coins.string, '40'); assert.equal(f.overlay.diamonds.string, '30');
+  assert.equal(f.overlay.plusButton.node.active, false); assert.equal(f.overlay.diamondButton.interactable, false);
+  f.stack.pop(); f.overlay.lateUpdate();
+  assert.equal(f.overlay.plusButton.node.active, true); assert.equal(f.overlay.plusButton.interactable, true);
 });
 
 test('the departure screen omits the profile strip while the play HUD keeps its profile updates', () => {
@@ -220,7 +237,7 @@ test('resize settles a closing animation and destruction cancels outstanding com
   f.resize(1334, 1290);
   assert.equal(retract.stopped, true); assert.equal(f.overlay.bars.active, false);
   assert.equal(f.overlay.profileStrip.active, false); assert.equal(f.barsWidget.enabled, true);
-  retract.done(); assert.equal(f.overlay.bars.position.y, 590.5);
+  retract.done(); assert.equal(f.overlay.bars.position.y, 552.5);
   f.stack.push(f.popup()); f.overlay.lateUpdate(); const entrance = f.animations.at(-1);
   f.overlay.onDestroy(); assert.equal(entrance.stopped, true); entrance.done();
   assert.equal(f.barsWidget.enabled, false); assert.equal(f.callbacks.size, 0);

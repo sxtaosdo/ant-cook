@@ -107,6 +107,7 @@ for (const phase of ['movement', 'clear', 'fade']) test(`real PlayState exit can
       ...Object.fromEntries(['boardView', 'slotView', 'hudView', 'toolBarView', 'loadingView', 'constructionView'].map(name => [`../views/${name}`, {}])) });
     const Subject = exitClass({ unmountPlay, mk: { uiManage: { close: async () => {} } }, ColonyResultSuccessView: class {}, ColonyResultFailView: class {}, swallowMkInterrupt: value => value });
     const subject = new Subject();
+    subject.playSound = async () => {}; // The extracted lifecycle methods can dispatch the pickup cue.
     const board = { getSlotWorldPosition: () => f.cc.Vec3.ZERO, clearCell: () => { clearStarted = true; return clearGate; }, applyCounts: () => { projections++; return new Map(); }, playDispatchPulse() {}, dispose() {} };
     Object.assign(subject, { context: session, board, transport: f.transport, transportTasks: new Set(), waitingStacks: new Set(), hardNotice: { dispose() {} }, resultControl: null });
     subject.launchWorker(session, board, f.transport, firstMove(oldModel), session.generation);
