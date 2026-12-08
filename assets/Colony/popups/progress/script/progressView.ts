@@ -122,10 +122,7 @@ export class ColonyProgressView extends ColonyPopupView {
       list.renderItemFn = (card, index) => this.renderRow(card, this._model.page.rows[index]!, compact);
       list.refreshList(page.rows.length);
       const pageKey = `${page.title}:${page.activeTab ?? ''}`;
-      if (this.listTitle !== pageKey) {
-        if (page.focusRow !== undefined) list.scrollToIndex(page.focusRow, false, undefined, undefined, true);
-        else list.scrollToTop(false);
-      }
+      if (this.listTitle !== pageKey) list.scrollToTop(false);
       this.listTitle = pageKey;
     }
     this.pickerVisible = Boolean(picker);

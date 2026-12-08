@@ -40,7 +40,8 @@ test('the delivery handbook exposes one row set for both former achievements rou
   const menu = open('tasks');
   const before = writes();
   assert.equal(menu.read().activeTab, 'daily');
-  for (const section of ['events', 'achievements', 'collection', 'stages', 'daily']) {
+  assert.deepEqual(normalize(progressModel.DELIVERY_HANDBOOK_TABS.map(tab => tab.section)), ['daily', 'events', 'achievements', 'collection']);
+  for (const section of ['events', 'achievements', 'collection', 'daily']) {
     await menu.act(`section:${section}`);
     assert.equal(menu.read().title, '配送手册');
     assert.equal(menu.read().activeTab, section);
@@ -48,8 +49,8 @@ test('the delivery handbook exposes one row set for both former achievements rou
   }
   const page = normalize(open('achievements').read());
   assert.deepEqual(normalize(open('task-achievements').read()), page);
-  assert.ok(page.rows.some(row => row.action === 'section:newcomer'));
-  assert.ok(!page.rows.some(row => row.action === 'section:stages' || row.action.startsWith('stage-goal:')));
+  assert.deepEqual(page.rows.slice(0, 7).map(row => row.action), Array.from({ length: 7 }, (_, i) => `newcomer:${i}`));
+  assert.ok(!page.rows.some(row => row.action === 'section:newcomer'));
   assert.equal(writes(), before);
 });
 
@@ -84,33 +85,32 @@ test('the collection tab keeps existing tracked objects reachable without a Home
   assert.equal(writes(), before);
 });
 
-test('only the handbook route tab lists chapter levels and pays each canonical stage reward once', async () => {
-  const { open, progress } = fixture(6);
-  const menu = open('tasks');
-  await menu.act('section:collection');
-  await menu.act('section:themes');
-  await menu.act('theme:0');
-  assert.ok(menu.read().rows.some(r => r.action === 'object:mango'));
-  assert.ok(!menu.read().rows.some(r => r.action === 'section:theme-levels' || r.action.startsWith('level:')));
-  await menu.act('back');
-  await menu.act('back');
-  await menu.act('section:stages');
-  assert.equal(menu.read().activeTab, 'stages');
-  const gold = progress.wallet().coins;
-  assert.equal(menu.read().rows.length, 5);
-  await menu.act('route-chapter:0');
-  const ready = menu.read();
-  assert.equal(ready.rows[ready.focusRow].action, 'stage-goal:6');
-  assert.equal(ready.rows[ready.focusRow - 1].action, 'level:6');
-  assert.equal(ready.rows.find(r => r.action === 'level:8').enabled, false);
-  await menu.act('stage-goal:6');
-  assert.equal(progress.wallet().coins, gold + 20);
-  assert.equal(menu.read().rows.find(r => r.action === 'stage-goal:6').enabled, false);
-  await assert.rejects(menu.act('stage-goal:6'));
-  assert.equal(progress.wallet().coins, gold + 20);
-  await menu.act('back');
-  assert.equal(menu.read().title, '配送手册');
-  assert.equal(menu.read().activeTab, 'stages');
+test('there is no chapter/level list, but each collected object can replay its source', async () => {
+  const menu = fixture(6).open('collection');
+  await menu.act('section:themes'); await menu.act('theme:0');
+  assert.ok(menu.read().rows.some(row => row.action === 'object:mango'));
+  assert.ok(!menu.read().rows.some(row => row.action.startsWith('level:')));
+  await menu.act('object:mango');
+  const rows = menu.read().rows;
+  assert.equal(rows.find(row => row.action === 'level:1').button, '重玩');
+  assert.ok(!rows.some(row => row.button === '重玩' && row.action === 'level:7'));
+});
+
+test('inline growth and canonical stage claims pay once, without leaving the achievements tab', async () => {
+  const locked = fixture(0).open('achievements');
+  assert.ok(locked.read().rows.slice(0, 7).every(row => !row.enabled && row.button === '第3关开放'));
+  const { open, progress } = fixture(6), menu = open('achievements'), gold = progress.wallet().coins;
+  const stage = 'stage-goal:6';
+  const grow = menu.read().rows.slice(0, 7).find(row => row.enabled);
+  assert.ok(grow);
+  for (const action of [grow.action, stage]) {
+    assert.equal(menu.read().rows.find(row => row.action === action).enabled, true);
+    await menu.act(action);
+    assert.equal(menu.read().activeTab, 'achievements');
+    assert.equal(menu.read().rows.find(row => row.action === action).button, '已领取');
+    await assert.rejects(menu.act(action));
+  }
+  assert.equal(progress.wallet().coins, gold + 70);
 });
 
 test('the candidate changes only Lv7–10 and does not replace the live collection identities', () => {

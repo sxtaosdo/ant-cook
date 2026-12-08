@@ -451,7 +451,7 @@ export class ColonyTestBridge {
       active: item.activeInHierarchy, parent: item.parent?.name } : null;
     const hud = this.ctx.hudView?.node;
     const top = hud?.getChildByName('TopBarRoot');
-    return { frameRate: game.frameRate, gm: node(hud?.getChildByName('GmButton')),
+    return { frameRate: game.frameRate, gm: node(this.ctx.node.getChildByName('GmButton')),
       speed: node(top?.getChildByName('SpeedButton')), leaderboard: node(top?.getChildByName('LeaderboardButton')),
       tools: this.ctx.toolBarView?.node.getComponentsInChildren(Button).map(button => ({ ...node(button.node) as object,
         labels: button.node.getComponentsInChildren(Label).map(label => ({ text: label.string, fontSize: label.fontSize, ...node(label.node) as object })) })),

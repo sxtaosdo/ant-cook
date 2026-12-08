@@ -23,7 +23,8 @@ function fixture(mode = 'main', development = true, cleared = 0) {
   for (let level = 1; level <= cleared; level++) original.settleRound(original.startRound(level).id, 'SUCCESS', 1);
   const realAds = { hasPendingReward: () => false, isShowing: () => false, dispose: () => { calls.push('dispose-formal'); } };
   const ctx = { progress: original, ads: realAds, leaderboardConfig: leaderboardTestConfig, socialConfig: socialTestConfig,
-    destroyed: false, progressPopup: null, app: { error: null }, round: { levelId: 7, mode }, play: { snapshot: () => ({ level: 7, result: 'PLAYING' }) } };
+    destroyed: false, progressPopup: null, app: { error: null }, round: { levelId: 7, mode }, play: { snapshot: () => ({ level: 7, result: 'PLAYING' }) },
+    syncGmShortcut: () => {} };
   const makePage = () => ({ showResultPreview: async success => { calls.push(success ? 'success' : 'fail'); },
     refreshBoostBalance: () => { calls.push('boost-refresh'); }, stopGmAutoSelection: () => { calls.push('stop-auto'); },
     resumeArmedGmAuto: () => { calls.push('resume-auto'); } });
@@ -101,7 +102,7 @@ test('GM auto is a session checkbox even on Home; armed entry alone creates the 
   f.ctx.round = null;
   const view = gmPresentation(f);
   const status = [];
-  f.ctx.homeView = { setGmAutoState: enabled => status.push(enabled) };
+  f.ctx.syncGmShortcut = () => status.push(f.gm.autoEnabled);
   assert.equal(view.read().gm.autoEnabled, false);
   assert.ok(!view.read().rows.some(row => row.action === 'gm:auto'));
   assert.equal(f.gm.startArmedIsolatedRound(1, 'main'), undefined);

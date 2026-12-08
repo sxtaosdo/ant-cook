@@ -12,7 +12,7 @@ function fixture(storage){
  class Component{}
  class Node extends Events{static EventType={TOUCH_START:'start',TOUCH_MOVE:'move',TOUCH_END:'end',TOUCH_CANCEL:'cancel'};position=new Vec3(323,-75);scale=new Vec3(1,1,1);active=true;isValid=true;parent={getComponent:()=>new Transform()};get activeInHierarchy(){return this.active;}getComponent(){return new Transform();}setPosition(x,y,z){this.position=new Vec3(x,y,z);}}
  const game=new Events(),Game={EVENT_HIDE:'hide'};let safe={x:20,y:30,width:710,height:1274};
- const cc={Component,Node,EventTouch:class{},UITransform:Transform,Vec2,Vec3,game,Game,sys:{getSafeAreaRect:()=>safe},_decorator:{ccclass:()=>Class=>Class}};
+ const cc={Component,Node,EventTouch:class{},UITransform:Transform,Vec2,Vec3,game,Game,view:new Events(),sys:{getSafeAreaRect:()=>safe},_decorator:{ccclass:()=>Class=>Class}};
  const source=ts.transpileModule(readFileSync(new URL('../../assets/Colony/scripts/views/gmButtonView.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,experimentalDecorators:true,useDefineForClassFields:false}}).outputText;
  const module={exports:{}};vm.runInNewContext(source,{module,exports:module.exports,require:n=>{if(n==='../application/userSettings')return {GM_BUTTON_POSITION_KEY:POSITION_KEY};assert.equal(n,'cc');return cc;},Math},{filename:'actual-gmButtonView.ts'});
  const button=new module.exports.ColonyGmButtonView();button.node=new Node();let opens=0;button.onLoad();button.bind(true,()=>{opens++;},storage);

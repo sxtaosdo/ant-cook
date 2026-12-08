@@ -27,9 +27,7 @@ export class HomeState implements IState<ColonySceneBootstrap> {
       session.refreshProfile();
       ProgressPresentation.notifyPartnerUnlock(session);
     }
-    session.homeView!.bindGm?.(session.gm?.available ?? false, session.gm?.autoEnabled ?? false, () => {
-      void ProgressPresentation.open(session, 'gm');
-    });
+    session.setGmShortcutVisible(true);
     session.homeView!.bind(() => {
       void PlayState.enterLevel(session, session.progress?.nextLevel() ?? 1);
     }, (section) => {
@@ -42,6 +40,7 @@ export class HomeState implements IState<ColonySceneBootstrap> {
 
   /** 隐藏首页。 */
   public async exit(): Promise<void> {
+    this.context.setGmShortcutVisible(false);
     this.context.toast.clear();
     await this.context.guide?.cancel();
     this.context.homeView!.setVisible(false);

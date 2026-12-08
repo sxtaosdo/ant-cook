@@ -111,7 +111,7 @@ test('slot arrival keeps a 500ms gate and pool cancellation cannot strand animat
 
 test('dynamic HUD and toolbar teardown tolerates child components already destroyed', () => {
   const cc = { Button: class {}, Label: class {}, Tween: { stopAllByTarget() {} }, view: { off() {} },
-    _decorator: { ccclass: () => type => type, property: () => () => {} } };
+    isValid: node => Boolean(node && node.isValid !== false), _decorator: { ccclass: () => type => type, property: () => () => {} } };
   const mk = { default: { StaticViewBase: class {} } };
   const { LevelRailView } = load('../views/levelRailView', { cc });
   const rail = Object.create(LevelRailView.prototype);

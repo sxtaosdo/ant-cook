@@ -1,4 +1,4 @@
-import { _decorator, Component, EventTouch, Game, game, Node, sys, UITransform, Vec2, Vec3 } from 'cc';
+import { _decorator, Color, Component, EventTouch, Game, game, Graphics, Label, Node, sys, UITransform, Vec2, Vec3, view } from 'cc';
 import type { LocalStoragePort } from '../../../shell/contracts';
 import { GM_BUTTON_POSITION_KEY } from '../application/userSettings';
 
@@ -10,6 +10,8 @@ type Bounds = { readonly left: number; readonly right: number; readonly bottom: 
 @ccclass('ColonyGmButtonView')
 export class ColonyGmButtonView extends Component {
   private open: (() => void) | null = null;
+  private autoBadge: Node | null = null;
+  private layoutHost: Node | null = null;
   private touchId: number | null = null;
   private touchStart = new Vec2();
   private localStart = new Vec3();
@@ -19,6 +21,48 @@ export class ColonyGmButtonView extends Component {
   private savedPosition: Position | null = null;
   private defaultPosition: Vec3 | null = null;
 
+  /** One overlay node per Ant scene; placed under its popups by the scene owner. */
+  public static create(parent: Node, layer: number): ColonyGmButtonView {
+    const node = new Node('GmButton');
+    node.active = false;
+    node.layer = layer;
+    node.parent = parent;
+    node.setPosition(-314, -440, 0);
+    node.addComponent(UITransform).setContentSize(92, 78);
+    const art = node.addComponent(Graphics);
+    art.fillColor = new Color('#6C4B3B'); art.roundRect(-46, -37, 92, 74, 23); art.fill();
+    art.fillColor = new Color('#FCEDD0'); art.roundRect(-43, -32, 86, 68, 21); art.fill();
+    art.strokeColor = new Color('#D1A778'); art.lineWidth = 2; art.roundRect(-37, -26, 74, 56, 17); art.stroke();
+    const title = new Node('Caption'); title.layer = layer; title.parent = node;
+    title.addComponent(UITransform).setContentSize(76, 61);
+    const label = title.addComponent(Label);
+    label.string = 'GM'; label.fontSize = 29; label.lineHeight = 37; label.isBold = true;
+    label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;
+    label.color = new Color('#573925');
+    const badge = new Node('GmAutoPlay'); badge.layer = layer; badge.parent = node;
+    badge.setPosition(30, 25, 0);
+    const mark = badge.addComponent(Graphics);
+    mark.fillColor = new Color('#FFF4D8'); mark.circle(0, 0, 16); mark.fill();
+    mark.fillColor = new Color('#286D54'); mark.circle(0, 0, 13); mark.fill();
+    mark.fillColor = new Color('#FFF9EA'); mark.moveTo(-3.5, 5.4); mark.lineTo(5.8, 0); mark.lineTo(-3.5, -5.4); mark.close(); mark.fill();
+    badge.active = false;
+    const button = node.addComponent(ColonyGmButtonView);
+    button.autoBadge = badge;
+    return button;
+  }
+
+  public setAutoEnabled(enabled: boolean): void { if (this.autoBadge) this.autoBadge.active = enabled; }
+
+  public restorePosition(): void {
+    this.abortTouch();
+    this.savedPosition = this.readPosition();
+    if (!this.savedPosition && this.defaultPosition) {
+      const { x, y, z } = this.defaultPosition;
+      this.node.setPosition(x, y, z);
+    }
+    this.clampToSafeArea();
+  }
+
   public bind(available: boolean, open: () => void, storage?: LocalStoragePort): void {
     this.unlisten();
     this.open = available ? open : null;
@@ -26,9 +70,7 @@ export class ColonyGmButtonView extends Component {
     this.node.active = available;
     if (!available) return;
     this.defaultPosition ??= new Vec3(this.node.position.x, this.node.position.y, this.node.position.z);
-    this.savedPosition = this.readPosition();
-    if (!this.savedPosition) this.node.setPosition(this.defaultPosition.x, this.defaultPosition.y, this.defaultPosition.z);
-    this.clampToSafeArea();
+    this.restorePosition();
     if (this.node.activeInHierarchy) this.listen();
   }
 
@@ -113,7 +155,19 @@ export class ColonyGmButtonView extends Component {
     if (this.touchId !== null && this.dragged && this.node?.isValid) this.node.setPosition(this.origin.x, this.origin.y, this.origin.z);
     this.touchId = null; this.dragged = false;
   };
-  protected onLoad(): void { game.on(Game.EVENT_HIDE, this.abortTouch, this); }
+  private readonly layoutAfterResize = (): void => {
+    // Resize can be emitted before the parent Canvas and its Widget have their final transforms.
+    this.unschedule(this.fit);
+    this.scheduleOnce(this.fit, 0);
+  };
+  private readonly fit = (): void => { this.clampToSafeArea(); };
+  protected onLoad(): void {
+    game.on(Game.EVENT_HIDE, this.abortTouch, this);
+    view.on('canvas-resize', this.layoutAfterResize, this);
+    this.layoutHost = this.node.parent?.parent ?? null;
+    this.layoutHost?.on(Node.EventType.SIZE_CHANGED, this.layoutAfterResize, this);
+    this.layoutHost?.on(Node.EventType.TRANSFORM_CHANGED, this.layoutAfterResize, this);
+  }
   private listen(): void {
     this.node.targetOff(this);
     this.node.on(Node.EventType.TOUCH_START, this.startTouch, this);
@@ -124,5 +178,11 @@ export class ColonyGmButtonView extends Component {
   private unlisten(): void { this.node?.targetOff(this); this.abortTouch(); }
   protected onEnable(): void { if (this.open) { this.clampToSafeArea(); this.listen(); } }
   protected onDisable(): void { this.unlisten(); }
-  protected onDestroy(): void { game.off(Game.EVENT_HIDE, this.abortTouch, this); this.unlisten(); this.open = null; this.storage = undefined; }
+  protected onDestroy(): void {
+    game.off(Game.EVENT_HIDE, this.abortTouch, this);
+    view.off('canvas-resize', this.layoutAfterResize, this);
+    this.layoutHost?.targetOff(this);
+    this.layoutHost = null;
+    this.unlisten(); this.open = null; this.storage = undefined;
+  }
 }

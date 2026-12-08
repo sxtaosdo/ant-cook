@@ -54,6 +54,8 @@ import type { ColonySoundName } from '../presentation/colonyViews';
 import { LoadingState } from '../presentation/pageStates/loadingState';
 import { PlayState } from '../presentation/pageStates/playState';
 import { DailyActivityPresentation } from '../presentation/dailyActivityPresentation';
+import { ProgressPresentation } from '../presentation/progressPresentation';
+import { ColonyGmButtonView } from '../views/gmButtonView';
 import { ColonyTestBridge } from '../testing/colonyTestBridge';
 import { ColonyBoardView } from '../views/boardView';
 import { ColonyHomeView } from '../views/homeView';
@@ -125,6 +127,7 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
   public profile: PlayerProfile | null = null;
   public currencyView: ColonyCurrencyOverlayView | null = null;
   public gm: GmTestSession | null = null;
+  private gmShortcut: ColonyGmButtonView | null = null;
   public dailyActivity: DailyActivityPresentation | null = null;
   public readonly difficultyKinds = new Map<number, 'E' | 'S' | 'H'>();
   public collectionFrames: { orb: SpriteFrame } | null = null;
@@ -190,8 +193,31 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
       || this.ads?.isShowing() || this.ads?.hasPendingReward()) throw new Error('当前不能清除本机数据');
     const fresh = replaceAntLocalCache(storage, () => this.createLocalPlayer(storage, true));
     this.installLocalPlayer(fresh);
+    this.gmShortcut?.restorePosition();
     this.exitSaveFailed = false;
   }
+
+  public setGmShortcutVisible(visible: boolean): void {
+    const popups = this.popupRoot;
+    if (!visible || !popups || !this.gm?.available || this.destroyed) {
+      if (this.gmShortcut) this.gmShortcut.node.active = false;
+      return;
+    }
+    if (!this.gmShortcut) {
+      this.gmShortcut = ColonyGmButtonView.create(this.node, popups.layer);
+      this.gmShortcut.bind(true, () => {
+        if (this.destroyed || this.navigating || this.inputLocked || this.progressPopup) return;
+        void ProgressPresentation.open(this, 'gm');
+      }, this.developerStorage);
+    }
+    const shortcut = this.gmShortcut.node;
+    const popupIndex = popups.getSiblingIndex();
+    shortcut.setSiblingIndex(popupIndex - Number(shortcut.getSiblingIndex() < popupIndex));
+    shortcut.active = true;
+    this.syncGmShortcut();
+  }
+
+  public syncGmShortcut(): void { this.gmShortcut?.setAutoEnabled(Boolean(this.gm?.autoEnabled)); }
 
   private createLocalPlayer(storage: LocalStoragePort, requireNewIdentity = false) {
     // Synchronous storage lets a failed reset preserve the old player's durable data.

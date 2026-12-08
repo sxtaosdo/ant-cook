@@ -100,7 +100,9 @@ for (const phase of ['movement', 'clear', 'fade']) test(`real PlayState exit can
     let releaseClear, clearStarted = false, projections = 0;
     const clearGate = phase === 'clear' ? new Promise(resolve => { releaseClear = resolve; }) : Promise.resolve();
     const playRoot = new f.cc.Node('PlayRoot'); f.root.parent = playRoot; f.boardRoot.parent = playRoot;
-    const session = { generation: level, play: oldModel, catalog, app: { error: null }, guide: { cancel: async () => {} }, toast: { clear() {} }, playRoot };
+    const gmVisibility = [];
+    const session = { generation: level, play: oldModel, catalog, app: { error: null }, guide: { cancel: async () => {} }, toast: { clear() {} }, playRoot,
+      setGmShortcutVisible: shown => gmVisibility.push(shown) };
     const { unmountPlay } = real('assets/Colony/scripts/presentation/pageNodes.ts', { cc: f.cc, mk: {}, '../colonyUtil': {},
       ...Object.fromEntries(['boardView', 'slotView', 'hudView', 'toolBarView', 'loadingView', 'constructionView'].map(name => [`../views/${name}`, {}])) });
     const Subject = exitClass({ unmountPlay, mk: { uiManage: { close: async () => {} } }, ColonyResultSuccessView: class {}, ColonyResultFailView: class {}, swallowMkInterrupt: value => value });
@@ -113,6 +115,7 @@ for (const phase of ['movement', 'clear', 'fade']) test(`real PlayState exit can
     if (phase === 'fade') await f.advanceUntil(() => f.pending()?.target instanceof f.cc.UIOpacity);
     await subject.exit();
     assert.equal(session.generation, level + 1); assert.equal(session.playRoot, null);
+    assert.deepEqual(gmVisibility, [false]);
     for (const key of ['boardView', 'slotView', 'hudView', 'toolBarView', 'stackRoot', 'transportRoot']) assert.equal(session[key], null);
     assert.equal(subject.transportTasks.size, 0);
     // The state machine can reuse its PlayState instance: keep a new worker pending

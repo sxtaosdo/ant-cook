@@ -21,8 +21,6 @@ const TIPS: Readonly<Record<string, string>> = {
 export class ColonyHomeView extends mk.StaticViewBase {
   public tutorial: string | null = null;
   private targetPath: string | null = null;
-  private gmButton: Node | null = null;
-  private gmAutoEnabled = false;
   private readonly frames = new Map<string, Promise<SpriteFrame | null>>();
   private readonly hideFeedback = (): void => {
     this.child('HomeSubtitleLabel').active = false;
@@ -44,7 +42,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
 
   protected onLoad(): void {
     view.on('canvas-resize', this.fit, this);
-    for (const name of ['EventsButton', 'CollectionButton', 'HomeTrackedObject', 'HomeStageTarget']) this.child(name).active = false;
+    for (const name of ['EventsButton', 'CollectionButton', 'HomeTrackedObject']) this.child(name).active = false;
     this.fit();
   }
 
@@ -57,33 +55,6 @@ export class ColonyHomeView extends mk.StaticViewBase {
       button.targetOff(this);
       button.on(Button.EventType.CLICK, () => onOpen?.(section), this);
     }
-  }
-
-  public bindGm(available: boolean, enabled: boolean, open: () => void): void {
-    if (!available && !this.gmButton) return;
-    if (!this.gmButton) {
-      const node = this.gmButton = new Node('HomeGmButton');
-      node.layer = this.node.layer; node.parent = this.node;
-      node.addComponent(UITransform);
-      const button = node.addComponent(Button);
-      button.transition = Button.Transition.SCALE; button.zoomScale = 0.95;
-      const text = new Node('Text'); text.layer = node.layer; text.parent = node;
-      text.addComponent(UITransform);
-      const label = text.addComponent(Label);
-      label.string = 'GM'; label.isBold = true;
-      label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;
-      const state = new Node('AutoState'); state.layer = node.layer; state.parent = node;
-      state.addComponent(Graphics);
-    }
-    this.gmButton.targetOff(this);
-    this.gmButton.active = available;
-    if (available) this.gmButton.on(Button.EventType.CLICK, open, this);
-    this.setGmAutoState(enabled);
-  }
-
-  public setGmAutoState(enabled: boolean): void {
-    this.gmAutoEnabled = enabled;
-    if (this.gmButton?.activeInHierarchy) this.fit();
   }
 
   public refresh(progress: PlayerProgress): void {
@@ -198,24 +169,6 @@ export class ColonyHomeView extends mk.StaticViewBase {
     place('NightMarketButton', -52, dock, 62, 68);
     place('DailyButton', 52, dock, 62, 68);
     place('StartButton', 0, bottom + 166 * unit, 134, 80);
-    if (this.gmButton?.active) {
-      const gm = place('HomeGmButton', -116, bottom + 229 * unit, 50, 39.42);
-      skinMarketNode(gm, this.gmAutoEnabled ? 'active' : 'paper', 13 * unit);
-      const title = fitLabel(gm, 'Text', 0, 0, 44, 32, 13);
-      title.color = new Color(this.gmAutoEnabled ? '#235640' : '#6E5140');
-      const state = gm.getChildByName('AutoState')!;
-      state.setPosition(20 * unit, 16 * unit);
-      const art = state.getComponent(Graphics)!;
-      art.clear(); art.fillColor = new Color('#FFF2D6'); art.circle(0, 0, 8 * unit); art.fill();
-      art.fillColor = new Color(this.gmAutoEnabled ? '#327B62' : '#AC9D89'); art.circle(0, 0, 6.4 * unit); art.fill();
-      art.fillColor = new Color('#FFF2D6');
-      if (this.gmAutoEnabled) {
-        art.strokeColor = new Color('#FFF2D6'); art.lineWidth = 1.65 * unit;
-        art.lineCap = Graphics.LineCap.ROUND; art.lineJoin = Graphics.LineJoin.ROUND;
-        art.moveTo(-2.9 * unit, 0); art.lineTo(-0.7 * unit, -2.0 * unit); art.lineTo(3.1 * unit, 2.2 * unit); art.stroke();
-      } else { art.circle(0, 0, 3.2 * unit); art.fill(); }
-    }
-
     const extra = Math.max(0, (top - bottom) / unit - 720);
     const ground = bottom + (281 + Math.min(39, extra * 0.39)) * unit;
     place('CartShadow', 1, ground + 2 * unit, 238, 29);

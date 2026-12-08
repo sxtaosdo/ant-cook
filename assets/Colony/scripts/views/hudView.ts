@@ -1,8 +1,6 @@
 import { _decorator, Button, Color, Graphics, instantiate, Label, Node, Prefab, sys, UITransform, Vec3, view, Widget } from 'cc';
 import mk from 'mk';
 import { LevelRailView, levelRailCaption } from './levelRailView';
-import { ColonyGmButtonView } from './gmButtonView';
-import type { LocalStoragePort } from '../../../shell/contracts';
 import { drawSpeedBolt } from '../presentation/speedBolt';
 import { RollingNumber } from '../presentation/rollingNumber';
 import { MARKET_INK, skinMarketNode } from '../presentation/marketSkin';
@@ -35,7 +33,6 @@ export class ColonyHudView extends mk.StaticViewBase {
   @property(Label) private speedText: Label | null = null;
   @property(Label) private speedTime: Label | null = null;
   @property(Node) private speedTimePlate: Node | null = null;
-  @property(ColonyGmButtonView) private gmButton: ColonyGmButtonView | null = null;
   @property(Button)
   private speedButton: Button | null = null;
 
@@ -45,7 +42,7 @@ export class ColonyHudView extends mk.StaticViewBase {
   protected onLoad(): void {
     if (!this.speedButton || !this.levelLabel || !this.topBarRoot || !this.levelRailMount
       || !this.settingsButton || !this.leaderboardButton || !this.coinLabel || !this.diamondLabel
-      || !this.speedText || !this.speedTime || !this.speedTimePlate || !this.gmButton) {
+      || !this.speedText || !this.speedTime || !this.speedTimePlate) {
       throw new Error('HUD Prefab is missing required editor bindings');
     }
     for (const button of [this.settingsButton, this.leaderboardButton]) {
@@ -59,8 +56,7 @@ export class ColonyHudView extends mk.StaticViewBase {
   }
 
   /** 绑定倍速及功能入口。 */
-  public bind(onSpeed: () => void, onSettings?: () => void, onLeaderboard?: () => void, onGm?: () => void,
-    gmAvailable = false, gmStorage?: LocalStoragePort): void {
+  public bind(onSpeed: () => void, onSettings?: () => void, onLeaderboard?: () => void): void {
     const speedButton = this.requireSpeedButton();
     for (const node of this.boundNodes) if (node.isValid) node.targetOff(this);
     this.boundNodes.clear();
@@ -73,7 +69,6 @@ export class ColonyHudView extends mk.StaticViewBase {
       node.targetOff(this);
       if (action) node.on(Button.EventType.CLICK, action, this);
     }
-    this.gmButton!.bind(gmAvailable, () => onGm?.(), gmStorage);
   }
   public setSpeedBoost(multiplier: 1 | 2 | 3, remainingMs: number, source: 'manual' | 'freeFinish' = 'manual'): void {
     const text = this.speedText!;
@@ -263,7 +258,6 @@ export class ColonyHudView extends mk.StaticViewBase {
     const origin = parent.convertToNodeSpaceAR(new Vec3(0, top, 0));
     const safe = parent.convertToNodeSpaceAR(new Vec3(0, top + worldOffset, 0));
     this.topBarRoot.setPosition(safe.x - origin.x, safe.y - origin.y, 0);
-    this.gmButton?.clampToSafeArea();
   }
 
   protected onDestroy(): void {

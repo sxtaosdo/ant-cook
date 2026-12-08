@@ -27,7 +27,6 @@ export const DELIVERY_HANDBOOK_TABS = [
   { section: 'events', title: '活动', node: 'TabEvents' },
   { section: 'achievements', title: '成就', node: 'TabThemes' },
   { section: 'collection', title: '收藏', node: 'TabMarket' },
-  { section: 'stages', title: '路线', node: 'TabRoute' },
 ] as const;
 export type DeliveryHandbookTab = typeof DELIVERY_HANDBOOK_TABS[number]['section'];
 
@@ -45,7 +44,6 @@ export interface ProgressPage {
   readonly leaderboard?: { readonly entries: readonly LeaderboardEntry[]; readonly self: LeaderboardEntry; readonly canVisit?: boolean };
   readonly social?: SocialPage;
   readonly showBack?: boolean;
-  readonly focusRow?: number;
   readonly activeTab?: DeliveryHandbookTab;
 }
 

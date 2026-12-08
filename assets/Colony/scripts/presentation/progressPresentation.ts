@@ -19,18 +19,17 @@ import { COLONY_BUILD_VERSION } from '../application/buildInfo';
 import { AD_BOOST_MS, FREE_BOOST_MS } from '../application/speedBoost';
 import { DAILY_TASKS } from '../application/dailyTasks';
 import { DIAMOND_PRODUCTS } from '../application/payment';
-import { themeForLevel } from '../application/operationalLevels';
 import { readCollectionObject } from '../application/collectionObject';
 import type { ColonySceneBootstrap } from '../bootstrap/colonySceneBootstrap';
 import { PlayState } from './pageStates/playState';
 import { ConstructionState } from './pageStates/constructionState';
 import { SocialPresentation } from './social/socialPresentation';
 
-export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'theme-levels' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'newcomer' | 'stages' | 'collection' | 'achievements' | 'events' | 'weekend' | 'season' | 'return' | 'decorations' | 'levels' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | `tool-${SupplyTool | 'slot'}` | `confirm-tool-${SupplyTool | 'slot'}`;
+export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'collection' | 'achievements' | 'events' | 'weekend' | 'season' | 'return' | 'decorations' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | `tool-${SupplyTool | 'slot'}` | `confirm-tool-${SupplyTool | 'slot'}`;
 const row = <Action extends string>(title: string, detail: string, action: Action, button: string, enabled = true): ProgressRow & { readonly action: Action } => ({ title, detail, action, button, enabled });
 const date = (time: number): string => new Date(time + 8 * 3600000).toISOString().slice(0, 10);
 const normalizeSection = (section: ProgressSection): ProgressSection => section === 'tasks' ? 'daily'
-  : section === 'task-achievements' ? 'achievements' : section === 'levels' ? 'stages' : section;
+  : section === 'task-achievements' ? 'achievements' : section;
 
 /** 导航与命令留在表现协调层；MK 弹窗只接收投影。 */
 export class ProgressPresentation {
@@ -217,7 +216,6 @@ export class ProgressPresentation {
     let summary = `金币 ${s.coins}    钻石 ${s.diamonds}\n${s.clockRolledBack ? '时间回退：每日领奖暂缓' : `${s.clearedLevels.length}/60 关 · 连胜 ${s.streak}`}`;
     let title = '';
     let rows: ProgressRow[] = [];
-    let focusRow: number | undefined;
     switch (this.section) {
       case 'themes': {
         title = '配送收集';
@@ -239,27 +237,6 @@ export class ProgressPresentation {
 
         break;
       }
-      case 'theme-levels': {
-        const basket = p.themeBasketProgress()[this.themeIndex];
-        title = `${basket.name} · 补给路线`;
-        summary = `${basket.cleared}/12 关已完成 · 每关一种收集目标\n通关后可免费重玩，不重复收集`;
-        const stages = p.readStageGoals();
-        rows = Array.from({ length: 12 }, (_, i) => {
-          const levelId = this.themeIndex * 12 + i + 1;
-          const target = themeForLevel(levelId)?.item.name ?? '物品';
-          const cleared = s.clearedLevels.includes(levelId);
-          const level = row(`第 ${levelId} 关 · ${target}`, cleared ? '已收集 · 重玩不重复增加' : levelId > p.nextLevel() ? '完成前一关后解锁' : '首通后摆到供货摊', `level:${levelId}`, cleared ? '重玩' : '出发', levelId <= p.nextLevel());
-          const goal = stages.find(stage => stage.target === levelId);
-          if (!goal) return [level];
-          const ready = goal.progress >= goal.target;
-          const milestone = row(`第 ${levelId} 关 · 阶段奖励`, `${goal.name}\n首通 ${goal.progress}/${goal.target} 关 · ${goal.coins}金币`, `stage-goal:${goal.id}`,
-            goal.claimed ? '已领取' : ready ? '领取' : '进行中', ready && !goal.claimed);
-          return [level, milestone];
-        }).flat();
-        const index = rows.findIndex(entry => entry.enabled && entry.action.startsWith('stage-goal:'));
-        if (index >= 0) focusRow = index;
-        break;
-      }
       case 'object-detail': {
         const detail = readCollectionObject(s.clearedLevels, this.objectId);
         if (!detail) throw new Error('收集对象不存在');
@@ -274,6 +251,10 @@ export class ProgressPresentation {
           row('追踪目标', s.trackedObjectId === detail.item.id ? '配送清单正在关注此对象，可随时取消' : '一次关注一个对象，完成仅提示，不增发奖励', s.trackedObjectId === detail.item.id ? 'untrack-object' : `track-object:${detail.item.id}`, s.trackedObjectId === detail.item.id ? '取消追踪' : '追踪')];
         if (detail.nextLevel !== null) rows.push(row('下一步', detail.nextSource === detail.nextLevel ? `首次通关第 ${detail.nextLevel} 关收集下一件` : `先完成第 ${detail.nextLevel} 关，逐步解锁来源第 ${detail.nextSource} 关`, `level:${detail.nextLevel}`, '去收集'));
         else rows.push(row('下一步', '此对象已经集齐，可返回清单关注其他对象', `theme:${detail.themeIndex}`, '看清单'));
+        // Keep replay at the collected object's source, without recreating a chapter list.
+        for (const level of detail.sourceLevels) if (s.clearedLevels.includes(level)) {
+          rows.push(row(`重玩第 ${level} 关`, '已收集 · 重玩不重复获得', `level:${level}`, '重玩'));
+        }
         break;
       }
       case 'market':
@@ -294,18 +275,6 @@ export class ProgressPresentation {
         if (unlock.challenge) rows.push(row('每日挑战', `${s.daily.day} · 无限免费重试\n${s.dailyCompleted.includes(s.daily.day) ? '今日首胜已领取，可再挑战' : '首次完成40金币'}`, 'challenge', '出发'));
         else rows.push(row('每日挑战', '完成第10关后开放 · 今日首胜奖励40金币', 'noop', '未开放', false));
         break;
-      case 'stages': {
-        activeTab = this.section;
-        const stages = p.readStageGoals();
-        const pending = stages.filter(goal => goal.progress >= goal.target && !goal.claimed);
-        summary = `主线配送 · 已完成 ${s.clearedLevels.length}/${MAIN_LEVEL_COUNT} 关\n${pending.length ? `${pending.length} 份阶段奖待领 · 进入对应站点` : '在对应关号领取阶段奖励 · 重玩不重复'}`;
-        rows = p.themeBasketProgress().map((basket, index) => {
-          const start = index * 12 + 1, end = start + 11;
-          const due = pending.filter(goal => goal.target >= start && goal.target <= end).length;
-          return row(basket.name, `第 ${start}–${end} 关 · ${basket.cleared}/12\n${due ? `${due} 份阶段奖待领` : basket.unlocked ? '食材、器具与陈设配送' : '集齐前一站后开放'}`, `route-chapter:${index}`, due ? '领奖' : basket.unlocked ? '查看路线' : '预览');
-        });
-        break;
-      }
       case 'orders': {
         title = '每日目标'; summary = '八项目标分别领取 · 每日共60金币\n免费收尾不计入加速任务';
         const tasks = s.daily.tasks;
@@ -319,11 +288,6 @@ export class ProgressPresentation {
         });
         break;
       }
-      case 'newcomer':
-        title = '成长手册';
-        summary = unlock.daily ? '长期累计，不会每日重置\n每组完成后领取50金币' : '长期累计，不会每日重置\n完成第3关后开放领奖';
-        rows = Array.from({ length: 7 }, (_, i) => { const goal = p.newcomerProgress(i); const canClaim = unlock.daily && goal.progress >= goal.target; return row(`${i + 1}. ${goal.name}`, `${Math.min(goal.progress, goal.target)}/${goal.target} · 奖励50金币${i === 2 ? ' +3印章' : ''}`, `newcomer:${i}`, s.newcomer.includes(i) ? '已领取' : canClaim ? '领取' : '进行中', !s.newcomer.includes(i) && canClaim); });
-        break;
       case 'collection': {
         activeTab = this.section;
         summary = `收藏 · 持有 ${s.stamps} 枚印章\n配送收集与印章纪念品分开记录`;
@@ -334,12 +298,23 @@ export class ProgressPresentation {
         else rows.push(row('印章纪念品', '完成第15关后可兑换', 'noop', '未开放', false));
         break;
       }
-      case 'achievements':
+      case 'achievements': {
         activeTab = this.section;
-        summary = '成就 · 长期累计，不会每日重置\n完成后领取金币奖励';
-        rows = ACHIEVEMENTS.map(item => row(item.name, `${{ wins: '完成主线配送', builds: '历史建设记录', transported: '搬运货物', challenges: '完成每日挑战' }[item.kind]} ${Math.min(s.totals[item.kind], item.target)}/${item.target} · 奖励 ${item.coins}金币`, `achievement:${item.id}`, s.achievements.includes(item.id) ? '已领取' : s.totals[item.kind] >= item.target ? '领取' : '进行中', !s.achievements.includes(item.id) && s.totals[item.kind] >= item.target));
-        rows.unshift(row('成长手册', `已领取 ${s.newcomer.length}/7 组 · 长期累计，不限连续登录`, 'section:newcomer', '查看'));
+        summary = `成长手册 ${s.newcomer.length}/7 组已领 · 长期累计\n${unlock.daily ? '在本页直接领取成长、阶段及长期成就奖励' : '完成第3关开放成长奖励'}`;
+        rows = Array.from({ length: 7 }, (_, i) => {
+          const goal = p.newcomerProgress(i);
+          const claimed = s.newcomer.includes(i), ready = unlock.daily && goal.progress >= goal.target;
+          return row(goal.name, `成长 · ${Math.min(goal.progress, goal.target)}/${goal.target} · 50金币${i === 2 ? ' ＋3印章' : ''}`,
+            `newcomer:${i}`, claimed ? '已领取' : !unlock.daily ? '第3关开放' : ready ? '领取' : '进行中', ready && !claimed);
+        });
+        rows.push(...p.readStageGoals().map(goal => {
+          const ready = goal.progress >= goal.target;
+          return row(goal.name, `阶段 · 首通 ${goal.progress}/${goal.target} 关 · ${goal.coins}金币`, `stage-goal:${goal.id}`,
+            goal.claimed ? '已领取' : ready ? '领取' : '进行中', ready && !goal.claimed);
+        }));
+        rows.push(...ACHIEVEMENTS.map(item => row(item.name, `${{ wins: '完成主线配送', builds: '历史建设记录', transported: '搬运货物', challenges: '完成每日挑战' }[item.kind]} ${Math.min(s.totals[item.kind], item.target)}/${item.target} · 奖励 ${item.coins}金币`, `achievement:${item.id}`, s.achievements.includes(item.id) ? '已领取' : s.totals[item.kind] >= item.target ? '领取' : '进行中', !s.achievements.includes(item.id) && s.totals[item.kind] >= item.target)));
         break;
+      }
       case 'events': {
         activeTab = this.section;
         summary = '活动 · 限时餐厅补给\n每日任务和长期成就不受活动换期影响';
@@ -511,7 +486,7 @@ export class ProgressPresentation {
     }
     return { title: activeTab ? '配送手册' : title, summary, rows, layout: this.section.startsWith('confirm-') ? 'confirm' : this.section === 'shop' ? 'shop' : this.section === 'themes' || this.section === 'theme-detail' ? 'collection' : undefined,
       showBack: !activeTab && !this.section.startsWith('tool-') && !(['market', 'settings', 'speed'] as ProgressSection[]).includes(this.section) && (this.section !== 'shop' || Boolean(this.returnSection)),
-      focusRow, activeTab };
+      activeTab };
   }
 
   private toolOwner(): PlayState | null {
@@ -585,7 +560,6 @@ export class ProgressPresentation {
       const context = this.context, gm = context.gm, round = context.round;
       if (!gm?.available || context.destroyed || context.navigating || this.cancelled || context.generation !== this.accountGeneration) return '';
       gm.toggleAuto();
-      context.homeView?.setGmAutoState(gm.autoEnabled);
       const page = PlayState.current(context);
       if (!gm.autoEnabled) { page?.stopGmAutoSelection(); return ''; }
       if (!page || !round || context.play?.snapshot().result !== 'PLAYING') return '';
@@ -712,10 +686,6 @@ export class ProgressPresentation {
       this.context.homeView?.refresh(p);
       return feedback;
     }
-    if (kind === 'route-chapter') {
-      if (this.section !== 'stages' || !this.read().rows.some(entry => entry.action === action)) return '';
-      this.themeIndex = Number(value); this.section = 'theme-levels'; return '';
-    }
     if (kind === 'theme') { this.themeIndex = Number(value); this.section = 'theme-detail'; return ''; }
     if (kind === 'object') {
       if (!readCollectionObject(p.snapshot().clearedLevels, value)) throw new Error('收集对象不存在');
@@ -734,12 +704,10 @@ export class ProgressPresentation {
         this.section = this.returnSection; this.returnSection = null; return '';
       }
       if (this.section === 'shop' && this.returnSection) { this.section = this.returnSection; this.returnSection = null; await this.switchControl(); }
-      else this.section = this.section === 'theme-levels' ? 'stages'
-        : this.section === 'object-detail' ? 'theme-detail'
+      else this.section = this.section === 'object-detail' ? 'theme-detail'
         : this.section === 'theme-detail' ? 'themes'
         : this.section === 'themes' ? 'collection'
         : this.section === 'orders' ? 'daily'
-        : this.section === 'newcomer' ? 'achievements'
         : this.section === 'season' || this.section === 'weekend' || this.section === 'return' ? 'events' : 'market';
       if (this.section === 'market') { await this.close(); await ConstructionState.open(this.context); }
       return '';

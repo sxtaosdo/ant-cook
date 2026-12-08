@@ -23,6 +23,7 @@ export class GmTestSession {
   public toggleAuto(): void {
     this.guard();
     this.automatic = !this.automatic;
+    this.context.syncGmShortcut();
   }
 
   /** Called inside normal round entry, after outgoing-round settlement and ad cancellation. */
@@ -97,6 +98,7 @@ export class GmTestSession {
     const previousAuto = this.automatic;
     let cleared = false;
     this.automatic = false;
+    ctx.syncGmShortcut();
     try {
       PlayState.current(ctx)?.stopGmAutoSelection();
       if (!await closeConfirmation() || ctx.destroyed) return false;
@@ -116,7 +118,7 @@ export class GmTestSession {
       this.transitioning = false;
       if (!cleared) {
         this.automatic = previousAuto;
-        ctx.homeView?.setGmAutoState(this.autoEnabled);
+        ctx.syncGmShortcut();
         if (!ctx.destroyed && !ctx.progressPopup) PlayState.current(ctx)?.resumeArmedGmAuto();
       }
     }
