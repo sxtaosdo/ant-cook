@@ -1,4 +1,4 @@
-import { Button, Color, director, Director, EventTouch, Graphics, Label, Node, Sprite, SpriteFrame, tween, Tween, UIOpacity, UITransform, Vec3 } from 'cc';
+import { type BitmapFont, Button, Color, director, Director, EventTouch, Graphics, Label, Node, Sprite, SpriteFrame, tween, Tween, UIOpacity, UITransform, Vec3 } from 'cc';
 import type { ColonyReadModel } from '../application/contracts';
 import { SLOT_ORB_TAKEOFF_SCALE, SLOT_TOKEN_DIAMETER, SLOT_TOKEN_SEAT_Y, SLOT_ZERO_BLEND, SLOT_ZERO_FOLD_S, SLOT_ZERO_GROW_S,
   SLOT_ZERO_ORB_S, SLOT_ZERO_PEAK, SLOT_ZERO_SWAP, slotContraction } from '../application/transportCadence';
@@ -13,6 +13,8 @@ import { RippleCargoEntrance } from './entrances/rippleCargoEntrance';
 import { RestockCargoEntrance } from './entrances/restockCargoEntrance';
 import type { EntranceMode } from '../application/levelPresentationConfig';
 
+const BUILD_CELLS_PER_FRAME = 160;
+const BUILD_BUDGET_MS = 4;
 const CARGO_ENTRANCES = { ripple: () => new RippleCargoEntrance(), 'rows-top-down': () => new RowCargoEntrance(), restock: () => new RestockCargoEntrance() };
 
 /** 棋盘/暂存槽/数字组表现：节点池、入槽动画与暴露高亮。 */
@@ -62,6 +64,8 @@ export class BoardPresentation {
   private squareSpan = 560;
   private stackTile: SpriteFrame | null = null;
   private stackChain: SpriteFrame | null = null;
+  private countFont: BitmapFont | null = null;
+  private cancelBoardBuild: (() => void) | null = null;
   private readonly animationWaits = new Set<() => void>();
   private readonly originalSlotX: number[];
   private readonly puzzleCells = new Map<string, Readonly<{ row: number; column: number }>>();
@@ -85,6 +89,7 @@ export class BoardPresentation {
 
   public setStackTile(frame: SpriteFrame | null): void { this.stackTile = frame; }
   public setStackChain(frame: SpriteFrame | null): void { this.stackChain = frame; }
+  public setCountFont(font: BitmapFont | null): void { this.countFont = font; }
 
   /** Set the theme image and the full CSV grid before reset; null restores plain cells. */
   public setPuzzle(
@@ -126,9 +131,47 @@ export class BoardPresentation {
   public reset(readModel: ColonyReadModel): void {
     this.recycle();
     this.displaySlots = readModel.snapshot.slots.map(() => null);
-    this.createBoard(readModel);
-    this.createSlots(readModel.snapshot.slots.length);
-    this.createStacks(readModel);
+    for (const _ of this.buildCells(readModel)) { /* Immediate projection for non-animated callers. */ }
+    this.finishBoard(readModel);
+  }
+
+  public async resetForEntrance(read: ColonyReadModel, current: () => boolean): Promise<void> {
+    if (this.disposed || !current()) return;
+    if (read.snapshot.board.length <= BUILD_CELLS_PER_FRAME) { this.reset(read); return; }
+    this.recycle();
+    this.displaySlots = read.snapshot.slots.map(() => null);
+    const epoch = this.visualGeneration, live = (): boolean => !this.disposed && current() && this.visualGeneration === epoch;
+    const curtain = this.boardRoot.getComponent(UIOpacity) ?? this.boardRoot.addComponent(UIOpacity);
+    const opacity = curtain.opacity;
+    const cursor = this.buildCells(read);
+    let wake: (() => void) | null = null;
+    const cancel = (): void => {
+      if (this.cancelBoardBuild !== cancel) return;
+      this.cancelBoardBuild = null;
+      if (curtain.isValid) curtain.opacity = opacity;
+      if (wake) { director.off(Director.EVENT_AFTER_DRAW, wake); wake(); }
+    };
+    this.cancelBoardBuild = cancel;
+    curtain.opacity = 0;
+    try {
+      while (live()) {
+        const deadline = performance.now() + BUILD_BUDGET_MS;
+        for (let i = 0; i < BUILD_CELLS_PER_FRAME; i++) {
+          if (cursor.next().done) { this.finishBoard(read); return; }
+          if ((i & 15) === 15 && performance.now() >= deadline) break;
+        }
+        await new Promise<void>(resolve => {
+          wake = () => { wake = null; resolve(); };
+          director.once(Director.EVENT_AFTER_DRAW, wake);
+        });
+      }
+    } finally { cancel(); }
+  }
+
+  private finishBoard(read: ColonyReadModel): void {
+    this.renderExposure(read);
+    this.createSlots(read.snapshot.slots.length);
+    this.createStacks(read);
   }
 
   /** Opening-only visual projection; never dispatches gameplay or transport commands. */
@@ -217,6 +260,7 @@ export class BoardPresentation {
 
   /** 回收全部表现节点并重置瞬态。 */
   public recycle(): void {
+    this.cancelBoardBuild?.();
     this.cancelBottomEntrance?.();
     this.cancelEntrance?.();
     this.stopQueueReflow();
@@ -609,7 +653,7 @@ export class BoardPresentation {
   }
 
   /** 创建棋盘格节点并设置暴露高亮。 */
-  private createBoard(readModel: ColonyReadModel): void {
+  private *buildCells(readModel: ColonyReadModel): Generator<void> {
     const geometry = deriveBoardGeometry(readModel.snapshot.board, this.squareTile ? this.squareSpan : undefined);
     this.geometryValue = geometry;
     const cellSize = geometry.cellSize;
@@ -641,8 +685,8 @@ export class BoardPresentation {
       } else if (picture) picture.active = false;
       if (keyBadge) keyBadge.setSiblingIndex(node.children.length - 1);
       this.cellNodes.set(cell.id, node);
+      yield;
     }
-    this.renderExposure(readModel);
   }
 
   /** 激活 Prefab 序列化的固定槽位锚点。 */
@@ -711,9 +755,10 @@ export class BoardPresentation {
     const label = node.getChildByName('StackCountLabel')?.getComponent(Label)
       ?? this.factory.label(String(stack.count), node, 82, 38, 31, Color.WHITE);
     label.node.name = 'StackCountLabel';
+    label.node.setPosition(this.stackTile ? -3 : 0, this.stackTile ? 5 : 0);
     label.overflow = Label.Overflow.SHRINK;
+    this.styleCount(label, stack.color, 34);
     label.string = stack.mystery && !stack.revealed ? '?' : String(stack.count);
-    label.color = ['white', 'cream', 'yellow', 'gold', 'orange', 'citrus'].includes(stack.color) ? new Color('#493F53') : Color.WHITE;
     if (this.stackChain && !node.getChildByName('UnlockHint')) {
       const hint = new Node('UnlockHint'); hint.layer = node.layer; hint.parent = node;
       // Keep the covered-state chain out of the count's central text band.
@@ -786,11 +831,25 @@ export class BoardPresentation {
       const label = token.getChildByName('SlotCountLabel')?.getComponent(Label)
         ?? this.factory.label(String(occupant.remaining), token, 76, 34, 28, Color.WHITE);
       label.node.name = 'SlotCountLabel';
+      label.node.setPosition(this.stackTile ? -2 : 0, this.stackTile ? 4 : 0);
       label.node.active = true;
+      this.styleCount(label, occupant.color, 30);
       RollingNumber.write(label, occupant.remaining, { snap: true });
-      label.color = ['white', 'cream', 'yellow', 'gold', 'orange', 'citrus'].includes(occupant.color) ? new Color('#493F53') : Color.WHITE;
       this.slotTokens[index] = { node: token, label, stackId: occupant.stackId, color: occupant.color, remaining: occupant.remaining, frame };
     });
+  }
+
+  private styleCount(label: Label, color: GameColor | null, size: number): void {
+    const font = this.countFont;
+    if (font) {
+      if (label.font !== font) label.font = font;
+      label.fontSize = size;
+      label.lineHeight = size * 1.125;
+      label.enableWrapText = false;
+      label.color = Color.WHITE;
+    } else {
+      label.color = color && ['white', 'cream', 'yellow', 'gold', 'orange', 'citrus'].includes(color) ? new Color('#493F53') : Color.WHITE;
+    }
   }
 
   private stopQueueReflow(): void {
@@ -828,8 +887,11 @@ export class BoardPresentation {
         node.setPosition(target);
       }
       const label = node.getChildByName('StackCountLabel')?.getComponent(Label);
-      if (label) { label.color = stack.mystery && !stack.revealed ? Color.WHITE : ['white', 'cream', 'yellow', 'gold', 'orange', 'citrus'].includes(stack.color) ? new Color('#493F53') : Color.WHITE; }
-      if (label) label.string = stack.mystery && !stack.revealed ? '?' : String(stack.count);
+      if (label) {
+        if (!this.countFont) this.styleCount(label, stack.mystery && !stack.revealed ? null : stack.color, 34);
+        const count = stack.mystery && !stack.revealed ? '?' : String(stack.count);
+        if (label.string !== count) label.string = count;
+      }
       const button = node.getComponent(Button);
       const enabled = stack.accessible && !this.moving.has(stackId);
       if (button) button.interactable = true;

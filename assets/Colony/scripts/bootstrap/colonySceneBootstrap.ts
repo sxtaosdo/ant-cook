@@ -11,6 +11,7 @@ import {
   Node,
   type Prefab,
   ResolutionPolicy,
+  type BitmapFont,
   SpriteFrame,
   sys,
   UITransform,
@@ -132,6 +133,8 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
   public readonly difficultyKinds = new Map<number, 'E' | 'S' | 'H'>();
   public collectionFrames: { orb: SpriteFrame } | null = null;
   public hardLevelNoticePrefab: Prefab | null = null;
+  public hardLevelQueenFrame: SpriteFrame | null = null;
+  public boardVisualAssets: { nightMarket: SpriteFrame | null; cell: SpriteFrame | null; stack: SpriteFrame | null; numbers: BitmapFont | null } | null = null;
   public readonly deliveryStations = new Map<import('../application/levelPresentationConfig').DeliveryKind, Prefab>();
   public antTransportHeadings: readonly SpriteFrame[] = [];
   public stackChainFrame: SpriteFrame | null = null;

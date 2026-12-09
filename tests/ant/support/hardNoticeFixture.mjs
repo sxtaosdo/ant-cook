@@ -5,13 +5,14 @@ export async function checkHardNotice(load) {
   class Vec3 { constructor(x=0,y=0,z=0) { Object.assign(this,{x,y,z}); } clone() { return new Vec3(this.x,this.y,this.z); } }
   class Color { constructor(r,g,b,a) { Object.assign(this,{r,g,b,a}); } clone() { return new Color(this.r,this.g,this.b,this.a); } }
   class Sprite { color = new Color(20,20,38,175); }
-  class Graphics { points = []; clear() { this.points.length = 0; } moveTo(x,y) { this.points.push([x,y]); } lineTo() {} close() {} stroke() {} fill() {} roundRect() {} }
+  class Graphics { points = []; clear() { this.points.length = 0; } moveTo(x,y) { this.points.push([x,y]); } lineTo() {} close() {} stroke() {} fill() {} roundRect() {} circle() {} }
   const sweeps = [];
   class Node {
     constructor(name) { this.name=name; if (name === 'HardLevelSweep') sweeps.push(this); }
     children = [];
     set parent(node) { this.owner=node; node.children.push(this); } get parent() { return this.owner; }
     get worldPosition() { return this.position; }
+    getChildByName(name) { return this.children.find(child => child.name === name); }
     destroy() { assert.equal(this.isValid,true);this.isValid=false; for(const child of this.children)child.destroy(); }
     isValid = true; active = true; position = new Vec3(0,-100); components = new Map();
     addComponent(Type) { const c=new Type();c.node=this; this.components.set(Type,c);return c; }
@@ -37,19 +38,21 @@ export async function checkHardNotice(load) {
   await notice.show(null,parent,()=>true);
   await notice.show({},parent,()=>false);assert.equal(roots.length,0);
   const task=notice.show({},parent,()=>true), first=roots[0], firstFx=animations[0];
+  const warning=first.getComponent(View).ribbon, queen=first.getChildByName('HardLevelQueen');
   assert.equal(first.parent,parent);assert.equal(first.active,true,'visible synchronously from a boot-loaded prefab');
-  assert.ok(first.getComponent(Sprite).color.a>=175);assert.ok(first.getComponent(View).ribbon.scale.x<1);
-  firstFx.step(.24);assert.ok(first.getComponent(View).ribbon.scale.x>1);
-  assert.equal(firstFx.duration,1.76);
-  const sweep = sweeps[0].getComponent(Graphics);
-  firstFx.step(.32);const firstLight=sweep.points[0][0];
-  firstFx.step(1.36);assert.ok(Math.abs(sweep.points[0][0]-firstLight)<1e-9,'sweep still loops during the shorter hold');
-  assert.equal(first.getComponent(Sprite).color.a,175);
-  firstFx.step(1.65);assert.ok(first.getComponent(Sprite).color.a<175);
-  firstFx.done();await task;assert.equal(first.isValid,false);assert.equal(firstFx.stopped,true);
+  assert.equal(warning.active,true);assert.equal(queen.active,false);
+  assert.equal(first.getComponent(Sprite).color.a,175);assert.ok(warning.scale.x<1);
+  firstFx.step(.24);assert.ok(warning.scale.x>1);
+  assert.ok(sweeps[0].getComponent(Graphics).points.length > 0);
+  firstFx.step(1.15);assert.equal(warning.active,true);assert.equal(queen.active,false);
+  firstFx.step(1.40);assert.equal(warning.active,false);assert.equal(queen.active,true);
+  assert.equal(queen.getChildByName('QueenEncouragement').getComponent(Label).string,'别急，我们一起搬！');
+  assert.equal(first.getComponent(Sprite).color.a,175,'there is no shade flash between acts');
+  firstFx.step(firstFx.duration);firstFx.done();assert.equal(await task,false);
+  assert.equal(first.isValid,false);assert.equal(firstFx.stopped,true);
   let current=true;
   const beforeChange=notice.show({},parent,()=>current);const out=roots.at(-1), changing=animations.at(-1);
-  current=false;changing.step(.2);await beforeChange;assert.equal(out.isValid,false);assert.equal(changing.stopped,true);
+  current=false;changing.step(.2);assert.equal(await beforeChange,false);assert.equal(out.isValid,false);assert.equal(changing.stopped,true);
   const retry=notice.show({},parent,()=>true), newest=roots.at(-1), fx=animations.at(-1);
   changing.done();assert.equal(newest.isValid,true,'stale completion cannot retire the next notice');
   notice.dispose();notice.dispose();await retry;assert.equal(newest.isValid,false);assert.equal(fx.stopped,true);
@@ -57,10 +60,15 @@ export async function checkHardNotice(load) {
   const supply=notice.show({},parent,()=>true,{tool:'lamp',pool:['lamp','recall'],shovel:null,target:()=>target});
   const root=roots.at(-1), reel=root.children.find(n=>n.name==='HardSupplyReel'), flight=parent.children.find(n=>n.name==='HardSupplyFlight');
   const spin=animations.at(-1), art=reel.children.find(n=>n.name==='ReelTool').getComponent(Graphics);
+  const face=root.getChildByName('HardLevelQueen'), ribbon=root.getComponent(View).ribbon;
   assert.equal(reel.active,false); assert.equal(flight.active,false);
-  spin.step(1.2);assert.equal(reel.active,true);assert.equal(art.tool,'recall');
-  spin.step(2.06);assert.equal(art.tool,'lamp');assert.equal(flight.active,false);
-  spin.step(2.45);assert.equal(root.active,false);assert.equal(flight.active,true);assert.equal(flight.getComponent(Graphics).tool,'lamp');
+  spin.step(1.76);assert.equal(face.active,true);assert.equal(reel.active,false);assert.equal(ribbon.active,false);
+  spin.step(2.62);assert.equal(reel.active,true);assert.equal(face.active,false);assert.equal(art.tool,'recall');
+  spin.step(3.45);assert.equal(art.tool,'lamp');assert.equal(flight.active,false);
+  spin.step(3.80);assert.equal(root.active,false);assert.equal(flight.active,true);assert.equal(flight.getComponent(Graphics).tool,'lamp');
   target.setPosition(176,-560,0); spin.step(spin.duration);assert.deepEqual(flight.position,target.position);
-  spin.done();await supply;assert.equal(flight.isValid,false);assert.equal(root.isValid,false);
+  spin.done();assert.equal(await supply,true);assert.equal(flight.isValid,false);assert.equal(root.isValid,false);
+  const interrupted=notice.show({},parent,()=>true,{tool:'lamp',pool:['lamp'],shovel:null,target:()=>target});
+  const late=animations.at(-1);late.step(3.80);notice.dispose();late.done();
+  assert.equal(await interrupted,false,'cancelling an in-flight award never delivers it');
 }

@@ -36,14 +36,18 @@ export class ResultCoinFlight {
     this.dispose();
     const count = receiptCoinCount(amount);
     if (!count || !wallet.activeInHierarchy || !current()) return Promise.resolve(false);
-    const space = root.getComponent(UITransform)!;
+    const overlay = new Node('ReceiptCoinOverlay');
+    overlay.layer = wallet.layer;
+    overlay.parent = root;
+    const space = overlay.addComponent(UITransform);
     const origin = space.convertToNodeSpaceAR(originWorld);
+    const target = new Vec3();
     const pieces = Array.from({ length: count }, (_, i) => {
       // Alternate high and low in the fan so the stream doesn't read as a single spinning pile.
       const x = (i / (count - 1) * 2 - 1) * Math.min(115, 30 * (count - 1));
       const y = (i % 2 ? -27 : 25) + (1 - Math.abs(x) / 120) * 17;
       const trip = FAST_TRIP + LAND_SPAN * i / (count - 1);
-      const node = coin(root);
+      const node = coin(overlay);
       node.setPosition(origin);
       node.active = i === 0;
       return { node, x, y, trip, landed: false };
@@ -58,12 +62,14 @@ export class ResultCoinFlight {
         game.off(Game.EVENT_HIDE, hush);
         hush();
         motion.stop();
-        for (const { node } of pieces) if (node.isValid) { node.active = false; node.destroy(); }
+        if (overlay.isValid) { overlay.active = false; overlay.destroy(); }
         resolve(complete);
       };
       const draw = (): void => {
-        if (!current() || !wallet.isValid || !wallet.activeInHierarchy) { finish(false); return; }
-        const target = space.convertToNodeSpaceAR(wallet.worldPosition);
+        if (!current() || !overlay.isValid || !wallet.isValid || !wallet.activeInHierarchy) { finish(false); return; }
+        const last = root.children.length - 1;
+        if (overlay.getSiblingIndex() !== last) overlay.setSiblingIndex(last);
+        space.convertToNodeSpaceAR(wallet.worldPosition, target);
         for (const piece of pieces) {
           if (piece.landed) continue;
           const { node, x, y, trip } = piece;

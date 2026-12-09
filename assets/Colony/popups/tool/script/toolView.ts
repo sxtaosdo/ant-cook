@@ -39,7 +39,8 @@ export class ColonyToolView extends mk.MVCViewBase<ToolModel> {
     const { page, feedback } = this._model;
     if (!panel || !page.tool) throw new Error('Tool panel binding is missing');
     const actionCount = Math.min(4, page.rows.length);
-    const height = 569 + OPTION_PITCH * Math.max(0, Math.ceil(actionCount / 2) - 1);
+    const actionY = feedback || page.tool.status ? TOOL_ACTION_Y : TOOL_ACTION_Y - 57;
+    const height = actionCount ? actionY + 65 + OPTION_PITCH * (Math.ceil(actionCount / 2) - 1) : 472;
     panel.getComponent(UITransform)!.setContentSize(TOOL_PANEL_WIDTH, height);
     for (const name of ['Title', 'Icon', 'Description', 'Status']) panel.getChildByName(name)!.active = false;
     skinMarketDialog(panel);
@@ -54,7 +55,7 @@ export class ColonyToolView extends mk.MVCViewBase<ToolModel> {
       if (!row) continue;
       const solo = index === actionCount - 1 && index % 2 === 0;
       const width = solo ? 286 : 254;
-      option.setPosition(solo ? 0 : index % 2 === 0 ? -137 : 137, height / 2 - TOOL_ACTION_Y - Math.floor(index / 2) * OPTION_PITCH, 0);
+      option.setPosition(solo ? 0 : index % 2 === 0 ? -137 : 137, height / 2 - actionY - Math.floor(index / 2) * OPTION_PITCH, 0);
       option.getComponent(UITransform)!.setContentSize(width, OPTION_HEIGHT);
       const label = option.getComponentInChildren(Label)!;
       layoutToolLabel(label, row.button, width - 18, 35, 26, row.detail ? 13 : 0, true);
@@ -87,7 +88,7 @@ export class ColonyToolView extends mk.MVCViewBase<ToolModel> {
     if (!root?.isValid || !root.activeInHierarchy || !panel) return false;
     this.clearBindings();
     this.header?.showStatus('关闭未完成 · 点击右上角重试关闭');
-    for (let index = 0; index < 4; index++) panel.getChildByName(`Option${index}`)!.getComponent(Button)!.interactable = false;
+    for (let index = 0; index < 4; index++) panel.getChildByName(`Option${index}`)!.active = false;
     const close = panel.getChildByName('Close')!;
     close.getComponent(Button)!.interactable = true;
     this.boundNodes.add(close);

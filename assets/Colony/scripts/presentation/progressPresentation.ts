@@ -471,8 +471,8 @@ export class ProgressPresentation {
         const available = this.context.ads?.available('slot') === true;
         const ready = Boolean(this.toolOwner()?.canUnlockRewardedSlot());
         toolPanel = { kind: 'slot', description: '完整看完视频，解锁一个本局暂存槽。',
-          status: !available ? '广告暂不可用 · 原有槽位不受影响' : ready ? '仅本局有效' : '当前槽位无法解锁' };
-        rows = [row(title, toolPanel.description, 'unlock-ad-slot', available && ready ? '看广告解锁' : '暂不可用', ready && available), row('继续本局', '', 'cancel-ad-slot', '取消')];
+          status: !available ? '广告暂不可用' : ready ? '' : '当前槽位无法解锁' };
+        rows = [row(title, '', 'unlock-ad-slot', available && ready ? '看广告解锁' : '暂不可用', ready && available)];
         break;
       }
       case 'tool-trowel':
@@ -494,19 +494,18 @@ export class ProgressPresentation {
           toolPanel = { kind: tool, returning: true, description: '有空槽时可放回暂放的方块。', status: canUse ? `托盘里还有 ${parked.remaining} 件待搬` : '请先腾出一个暂存槽' };
           rows.push(row(name, '', `free-tool:${tool}`, '放回方块', canUse));
         } else if (free > 0) {
-          toolPanel = { kind: tool, description, status: canUse ? `本局免费剩余 ${free} 次` : '当前没有可用目标 · 不扣次数' };
+          toolPanel = { kind: tool, description, status: canUse ? '' : '当前没有可用目标' };
           rows.push(row(name, '', `free-tool:${tool}`, canUse ? '使用' : '当前不可用', canUse));
         } else if (tool === 'trowel' || tool === 'compass') {
           const extraUsed = Boolean(this.context.round && s.rounds[this.context.round.id]?.extraSupply);
           const can = Boolean(owner && this.context.play?.canUseExtraSupply(tool) && !extraUsed);
-          toolPanel = { kind: tool, description, status: extraUsed ? '本局额外补给已用完' : can ? '免费次数已用完 · 本局可额外补给 1 次' : '当前不能额外补给' };
+          toolPanel = { kind: tool, description, status: extraUsed ? '本局额外补给已用完' : can ? '' : '当前不能额外补给' };
           rows.push(row('永久库存', `持有 ${s.toolInventory[tool]} 个`, `stored-supply:${tool}`, '库存使用', can && s.toolInventory[tool] > 0));
           if (s.supplyTokens > 0) rows.push(row('补给券', `持有 ${s.supplyTokens} 张`, `supply:${tool}`, '补给券使用', can));
           rows.push(row('自愿观看视频', this.context.hasAds ? '完整观看 · 每日最多 3 次' : '未配置广告', `ad-supply:${tool}`, this.context.hasAds ? '看广告使用' : '广告不可用', can && this.context.hasAds));
           rows.push(row('钻石使用', `${s.diamonds < 10 ? '需 10 钻 · ' : ''}当前 ${s.diamonds} 钻`, `diamond-supply:${tool}`, s.diamonds >= 10 ? '10 钻石使用' : '去商城', can));
         } else {
           toolPanel = { kind: tool, description, status: '本局次数已用完 · 下局恢复 1 次' };
-          rows.push(row(name, '', 'close-tool', '知道了'));
         }
         break;
       }
@@ -571,7 +570,6 @@ export class ProgressPresentation {
       return entry.isCurrent() && entry.requestNavigation?.() ? '' : '暂时无法打开玩法选择，请稍后再试';
     }
     if (this.section === 'confirm-slot-ad') {
-      if (kind === 'cancel-ad-slot') { await this.close(); return ''; }
       if (kind !== 'unlock-ad-slot') return '';
       const ads = this.context.ads, control = this.control;
       const owner = this.toolOwner();
@@ -587,7 +585,6 @@ export class ProgressPresentation {
       return status === 'unavailable' || status === 'failed' ? '广告暂不可用，槽位未解锁'
         : status === 'completed' || status === 'stale' ? '本局已结束，槽位未解锁' : '未完整观看广告，槽位仍锁定';
     }
-    if (kind === 'close-tool' && this.section.startsWith('tool-')) { await this.close(); return ''; }
     if (kind === 'free-tool') {
       if (this.cancelled || !Object.hasOwn(TOOL_COPY, value) || this.section !== `tool-${value}`
         || !this.control || this.context.progressPopup !== this.control) return '道具页已过期，请重新打开';

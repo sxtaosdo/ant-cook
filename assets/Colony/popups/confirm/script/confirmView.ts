@@ -32,11 +32,12 @@ export class ColonyConfirmView extends ColonyPopupView {
   public render(): void {
     const { page, feedback } = this._model;
     const [confirm, cancel] = page.rows;
-    if (page.layout !== 'confirm' || !confirm || !cancel || !this.panel || !this.titleLabel || !this.headingLabel
+    if (page.layout !== 'confirm' || !confirm || (!page.tool && !cancel) || !this.panel || !this.titleLabel || !this.headingLabel
       || !this.detailLabel || !this.noticeLabel || !this.closeButton || !this.confirmButton || !this.cancelButton
       || !this.confirmLabel || !this.cancelLabel) throw new Error('Confirmation popup binding is missing');
     const panel = this.panel, primary = this.confirmButton, secondary = this.cancelButton;
     const size = panel.getComponent(UITransform)!;
+    secondary.active = !page.tool;
     for (const label of [this.titleLabel, this.headingLabel, this.detailLabel]) label.node.active = !page.tool;
     this.noticeLabel.node.active = !page.tool && Boolean(feedback);
     skinMarketNotice(this.noticeLabel, 530, 52);
@@ -52,8 +53,8 @@ export class ColonyConfirmView extends ColonyPopupView {
       size.setContentSize(TOOL_PANEL_WIDTH, TOOL_CONFIRM_HEIGHT);
       this.toolHeader ??= new ToolPanelHeader(panel);
       this.toolHeader.show(page.title, page.tool, TOOL_CONFIRM_HEIGHT, this.node, feedback);
-      primary.setPosition(-115, TOOL_CONFIRM_HEIGHT / 2 - TOOL_ACTION_Y, 0);
-      secondary.setPosition(115, TOOL_CONFIRM_HEIGHT / 2 - TOOL_ACTION_Y, 0);
+      const actionY = feedback || page.tool.status ? TOOL_ACTION_Y : TOOL_ACTION_Y - 57;
+      primary.setPosition(0, TOOL_CONFIRM_HEIGHT / 2 - actionY, 0);
       fitMarketDialog(panel);
     } else {
       this.restoreConfirmSize?.(); this.restoreConfirmSize = null;
@@ -72,9 +73,9 @@ export class ColonyConfirmView extends ColonyPopupView {
     this.cancelLabel.color = new Color(MARKET_INK);
     this.confirmLabel.color = new Color(primaryStyled ? MARKET_CREAM : MARKET_INK);
     this.confirmLabel.string = confirm.button;
-    this.cancelLabel.string = cancel.button;
+    this.cancelLabel.string = !page.tool && cancel ? cancel.button : '';
     this.bind(this.closeButton, true, () => this.event.emit('close'));
     this.bind(this.confirmButton, confirm.enabled, () => this.event.emit('action', confirm.action));
-    this.bind(this.cancelButton, cancel.enabled, () => this.event.emit('action', cancel.action));
+    this.bind(this.cancelButton, !page.tool && Boolean(cancel?.enabled), () => { if (cancel) this.event.emit('action', cancel.action); });
   }
 }

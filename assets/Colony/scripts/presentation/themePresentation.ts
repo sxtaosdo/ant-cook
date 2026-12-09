@@ -38,13 +38,16 @@ async function showThemeLevel(
     return frame;
   };
   try {
+    const art = session.boardVisualAssets;
+    const nightMarket = (): SpriteFrame | Promise<SpriteFrame> => art?.nightMarket ?? loadFrame(presentationBackgroundPath('night-market'));
     const [cellFrame, backgroundFrame, cardFrame] = await Promise.all([
-      loadFrame('assets/Colony/art/toy-market/ui/r04/gameplay/cargo-cell.png'),
-      loadFrame(presentationBackgroundPath(background)).then(frame => ({ frame, cover: background !== 'night-market' })).catch(async error => {
-        if (background === 'night-market' || !isCurrent()) throw error;
-        return { frame: await loadFrame(presentationBackgroundPath('night-market')), cover: false };
-      }),
-      loadFrame('assets/Colony/art/toy-market/ui/r07/number-card-neutral.png'),
+      art?.cell ?? loadFrame('assets/Colony/art/toy-market/ui/r04/gameplay/cargo-cell.png'),
+      background === 'night-market' ? Promise.resolve(nightMarket()).then(frame => ({ frame, cover: false }))
+        : loadFrame(presentationBackgroundPath(background)).then(frame => ({ frame, cover: true })).catch(async error => {
+          if (!isCurrent()) throw error;
+          return { frame: await nightMarket(), cover: false };
+        }),
+      art?.stack ?? loadFrame('assets/Colony/art/toy-market/ui/r07/number-card-neutral.png'),
     ]);
     if (!isCurrent()) return;
     board.setSquareTile(cellFrame, span);
@@ -96,7 +99,9 @@ export async function prepareThemePresentation(
   const presentation = resolveLevelPresentation(session.catalog?.presentation, read.currentLevel, target?.theme.id);
   await showThemeLevel(session, board, transport, isCurrent, read.currentLevel, presentation.gameBackground);
   if (!isCurrent()) return;
-  board.reset(read);
+  board.setCountFont(session.boardVisualAssets?.numbers ?? null);
+  await board.resetForEntrance(read, isCurrent);
+  if (!isCurrent()) return;
   const geometry = board.geometry;
   if (geometry) transport.setBoardGeometry(geometry);
   const restock = Boolean(revealRestock);

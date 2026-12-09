@@ -1,7 +1,7 @@
 import type { IState } from 'db://shidai3/index';
 import mk from 'mk';
 import { ColonyToastView } from '../../../popups/toast/script/toastView';
-import { type Asset, assetManager, JsonAsset, Prefab, SpriteFrame } from 'cc';
+import { type Asset, assetManager, BitmapFont, JsonAsset, Prefab, SpriteFrame } from 'cc';
 import { PREVIEW } from 'cc/env';
 import { readLevelDifficulty } from '../../application/levelDifficulty';
 import GlobalConfig from 'GlobalConfig';
@@ -23,7 +23,7 @@ import { RUSH_TONE_NAMES, RUSH_VOICE_NAMES, type ColonySoundName } from '../colo
 import { HomeState } from './homeState';
 import { mountPage } from '../pageNodes';
 import { mountCurrencyOverlay } from '../currencyOverlay';
-import { DELIVERY_KINDS } from '../../application/levelPresentationConfig';
+import { DELIVERY_KINDS, presentationBackgroundPath } from '../../application/levelPresentationConfig';
 
 /** 启动页：加载音频、关卡目录与结算弹窗注册，完成后进入 Home。 */
 export class LoadingState implements IState<ColonySceneBootstrap> {
@@ -96,6 +96,7 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
       this.preloadAudio(session),
       this.loadLevelCatalog(session),
       this.loadCollectionFrames(session),
+      this.preloadBoardArt(session),
       this.preloadHardLevelNotice(session),
       this.preloadDelivery(session),
       mk.uiManage.regis(ColonyResultSuccessView, 'popups/resultSuccess/prefab/resultSuccess', session.popupRoot!, colonyLoad),
@@ -113,7 +114,7 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
 
   /** 预加载对局音效。 */
   private async preloadAudio(session: ColonySceneBootstrap): Promise<void> {
-    const names: ColonySoundName[] = ['click', 'success', 'fail', 'pickup', 'speed-start', 'slot-clear', 'collection-catch', 'collection-lift', 'collection-flight', 'wallet-change', 'receipt-coin-shower', ...RUSH_TONE_NAMES, ...RUSH_VOICE_NAMES];
+    const names: ColonySoundName[] = ['click', 'victory-sequence', 'fail', 'pickup', 'speed-start', 'slot-clear', 'collection-catch', 'collection-lift', 'collection-flight', 'wallet-change', 'receipt-coin-shower', ...RUSH_TONE_NAMES, ...RUSH_VOICE_NAMES];
     await Promise.all(names.map(async (name) => {
       const unit = await mk.audio.add(
         `audio/${name}`,
@@ -124,10 +125,29 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
     }));
   }
   private async preloadHardLevelNotice(session: ColonySceneBootstrap): Promise<void> {
-    try {
-      const prefab = await mk.asset.get('db://assets/Colony/ui/hardLevelNotice.prefab', Prefab, session.node);
-      if (!session.destroyed) session.hardLevelNoticePrefab = prefab ?? null;
-    } catch (cause) { console.warn('Hard-level intro unavailable; keeping the HUD badge', cause); }
+    const [notice, queen] = await Promise.allSettled([
+      mk.asset.get('db://assets/Colony/ui/hardLevelNotice.prefab', Prefab, session.node),
+      mk.asset.get('db://assets/Colony/art/toy-market/ui/hard-level-queen.png', SpriteFrame, session.node),
+    ]);
+    if (session.destroyed) return;
+    if (notice.status === 'fulfilled') session.hardLevelNoticePrefab = notice.value ?? null;
+    else console.warn('Hard-level warning unavailable', notice.reason);
+    if (queen.status === 'fulfilled') session.hardLevelQueenFrame = queen.value ?? null;
+    else console.warn('Hard-level queen artwork unavailable', queen.reason);
+  }
+  private async preloadBoardArt(session: ColonySceneBootstrap): Promise<void> {
+    const load = async <T extends Asset>(path: string, type: new () => T): Promise<T | null> => {
+      try { return await mk.asset.get(`db://${path}`, type, session.node) ?? null; }
+      catch (cause) { console.warn(`Board art unavailable at boot: ${path}`, cause); return null; }
+    };
+    const ui = 'assets/Colony/art/toy-market/ui';
+    const [nightMarket, cell, stack, numbers] = await Promise.all([
+      load(presentationBackgroundPath('night-market'), SpriteFrame),
+      load(`${ui}/r04/gameplay/cargo-cell.png`, SpriteFrame),
+      load(`${ui}/r07/number-card-neutral.png`, SpriteFrame),
+      load(`${ui}/r07/cargo-number-ink.fnt`, BitmapFont),
+    ]);
+    if (!session.destroyed) session.boardVisualAssets = { nightMarket, cell, stack, numbers };
   }
   private async preloadDelivery(session: ColonySceneBootstrap): Promise<void> {
     async function optional<T extends Asset>(path: string, type: new () => T): Promise<T | null> {

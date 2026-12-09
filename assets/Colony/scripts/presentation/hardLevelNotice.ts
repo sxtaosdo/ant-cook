@@ -4,10 +4,8 @@ import { ColonyToolBarView, TOOL_NAMES } from '../views/toolBarView';
 import { ColonyUtil } from '../colonyUtil';
 import { ColonyHardLevelNoticeView } from '../views/hardLevelNoticeView';
 
-const DURATION = 1.76;
-const EXIT_START = DURATION - 0.36;
-const LIGHT_LOOP = 1.04;
-const REEL_START = 1.12, REVEAL = 2.03, FLY = 2.36, END = FLY + 0.40;
+const QUEEN_START = 1.16, REEL_START = 2.53;
+const REVEAL = REEL_START + 0.86, FLY = REVEAL + 0.38, END = FLY + 0.40;
 const REEL_STEPS = [0, .072, .144, .217, .296, .387, .493, .631, .795];
 
 export interface HardSupplyCue {
@@ -19,22 +17,27 @@ export interface HardSupplyCue {
 const clamp = (n: number): number => Math.max(0, Math.min(1, n));
 const out = (n: number): number => 1 - (1 - n) ** 3;
 
-/** One violet warning, synchronized with the first rendered gameplay frame. */
+/** One introduction clock, one shared shade, and never two visible acts. */
 export class HardLevelNotice {
   private finish: (() => void) | null = null;
 
-  public show(prefab: Prefab | null, parent: Node, current: () => boolean, reward?: HardSupplyCue): Promise<void> {
+  public show(prefab: Prefab | null, parent: Node, current: () => boolean, reward?: HardSupplyCue, queenFrame?: SpriteFrame | null): Promise<boolean> {
     this.dispose();
-    if (!prefab || !parent.isValid || !current()) return Promise.resolve();
+    if (!parent.isValid || !current()) return Promise.resolve(false);
+    // A missing optional visual must not revoke the round's supply.
+    if (!prefab) return Promise.resolve(Boolean(reward));
     const node = instantiate(prefab);
     const view = node.getComponent(ColonyHardLevelNoticeView);
-    const ribbon = view?.ribbon, title = view?.title?.node, shade = node.getComponent(Sprite);
-    if (!ribbon || !title || !shade) { node.destroy(); return Promise.resolve(); }
+    const ribbon = view?.ribbon, title = view?.title, shade = node.getComponent(Sprite);
+    if (!ribbon || !title || !shade) { node.destroy(); return Promise.resolve(Boolean(reward)); }
+    title.string = '困难关';
     ColonyUtil.applyUiLayer(node);
     node.parent = parent;
     node.setPosition(0, 0, 0);
     node.active = true;
     node.getComponent(Widget)?.updateAlignment();
+    const warningIcon = node.getChildByName('WarningIcon');
+    const warningOpacity = warningIcon && (warningIcon.getComponent(UIOpacity) ?? warningIcon.addComponent(UIOpacity));
     const rest = ribbon.position.clone();
     const dim = shade.color.clone();
     const opacity = ribbon.getComponent(UIOpacity) ?? ribbon.addComponent(UIOpacity);
@@ -44,51 +47,67 @@ export class HardLevelNotice {
     const shine = this.layer(ribbon, 'HardLevelSweep');
     shine.node.setSiblingIndex(0);
     const clock = { time: 0 };
-    const duration = reward ? END : DURATION;
+    const duration = reward ? END : REEL_START;
+    const queen = this.makeQueen(node, queenFrame);
     // The moving token is a sibling of the notice so the fading shade never fades it.
     const token = reward && this.layer(parent, 'HardSupplyFlight');
     if (token) token.node.active = false;
-    const reel = reward && this.makeReel(node, rest, reward.shovel);
+    const reel = reward && this.makeReel(node, reward.shovel);
+    let tokenPainted = false;
     let step = -2;
     const targetLocal = new Vec3();
 
     return new Promise(resolve => {
-      const finish = (): void => {
+      const finish = (complete = false): void => {
         if (this.finish !== finish) return;
         this.finish = null;
         Tween.stopAllByTarget(clock);
         if (node.isValid) { node.active = false; node.destroy(); }
         if (token && token.node.isValid) { token.node.active = false; token.node.destroy(); }
-        resolve();
+        resolve(complete && Boolean(reward));
       };
       const render = (): void => {
         if (!current() || !node.isValid) { finish(); return; }
         const t = clock.time;
-        const enter = out(clamp(t / 0.26));
-        const rebound = Math.sin(Math.PI * clamp((t - 0.09) / 0.34));
-        const exit = reward ? clamp((t - REVEAL) / (FLY - REVEAL)) : clamp((t - EXIT_START) / (DURATION - EXIT_START));
-        const idle = Math.max(0, t - 0.43);
-        const breathe = 0.012 * out(clamp(idle / 0.24)) * Math.sin(Math.PI * idle / LIGHT_LOOP) ** 2;
-        const alpha = 1 - exit * exit;
-        shade.color = new Color(dim.r, dim.g, dim.b, Math.round((dim.a + 17 * (1 - enter)) * alpha));
-        opacity.opacity = Math.round(255 * alpha);
-        ribbon.setPosition(rest.x - 104 * (1 - enter) + 28 * exit, rest.y + 24 * (1 - enter), rest.z);
-        ribbon.setScale(0.84 + 0.16 * enter + 0.045 * rebound + breathe, 0.76 + 0.24 * enter + 0.055 * rebound + breathe, 1);
-        title.setScale(0.92 + 0.08 * enter + 0.032 * rebound, 0.92 + 0.08 * enter + 0.032 * rebound, 1);
-        const lightTime = t % LIGHT_LOOP;
-        this.drawEnergy(energy, lightTime, alpha);
-        this.drawSweep(shine, lightTime, alpha);
+        const warning = t < QUEEN_START, cheering = !warning && t < REEL_START;
+        const spinning = t >= REEL_START && t < FLY;
+        ribbon.active = energy.node.active = warning;
+        if (warningIcon) warningIcon.active = warning;
+        queen.node.active = cheering;
+        if (reel) reel.root.active = spinning;
+        const shadeEnd = reward ? FLY : REEL_START;
+        shade.color = new Color(dim.r, dim.g, dim.b, Math.round(dim.a * (1 - clamp((t - shadeEnd + .14) / .14))));
+        if (warning) {
+          const enter = out(clamp(t / .26)), exit = clamp((t - QUEEN_START + .20) / .20);
+          const rebound = Math.sin(Math.PI * clamp((t - .09) / .34));
+          const alpha = 1 - exit * exit;
+          opacity.opacity = Math.round(255 * alpha);
+          if (warningOpacity) warningOpacity.opacity = opacity.opacity;
+          ribbon.setPosition(rest.x - 104 * (1 - enter) + 40 * exit, rest.y + 24 * (1 - enter), rest.z);
+          ribbon.setScale(.84 + .16 * enter + .045 * rebound, .76 + .24 * enter + .055 * rebound, 1);
+          title.node.setScale(.92 + .08 * enter + .032 * rebound, .92 + .08 * enter + .032 * rebound, 1);
+          this.drawEnergy(energy, t, alpha);
+          this.drawSweep(shine, t, alpha);
+        } else if (cheering) {
+          const elapsed = t - QUEEN_START;
+          const enter = out(clamp(elapsed / .28)), exit = clamp((t - REEL_START + .17) / .17);
+          queen.opacity = Math.round(255 * enter * (1 - exit * exit));
+          queen.node.setPosition(-92 * (1 - enter) + 34 * exit, -28 * (1 - enter), 0);
+          const scale = .84 + .16 * enter + .045 * Math.sin(Math.PI * clamp((elapsed - .11) / .34));
+          queen.node.setScale(scale, scale, 1);
+        }
         if (!reward || !reel || !token) return;
-        if (t >= REEL_START && t < FLY) {
-          reel.root.active = true;
-          reel.root.getComponent(UIOpacity)!.opacity = Math.round(255 * out(clamp((t - REEL_START) / .16)) * (1 - exit ** 3));
+        if (spinning) {
+          const enter = out(clamp((t - REEL_START) / .17)), exit = clamp((t - FLY + .12) / .12);
+          reel.root.getComponent(UIOpacity)!.opacity = Math.round(255 * enter * (1 - exit * exit));
+          reel.root.setScale(.9 + .1 * enter, .9 + .1 * enter, 1);
           const index = t >= REVEAL ? -1 : REEL_STEPS.reduce((last, at, i) => t - REEL_START >= at ? i : last, 0);
           if (index !== step) {
             step = index;
             const rolling = reward.pool.filter(tool => tool !== reward.tool);
             const tool = index < 0 || !rolling.length ? reward.tool : rolling[index % rolling.length]!;
             this.drawTool(reel.icon, reel.shovel, tool);
-            reel.caption.string = index < 0 ? `${TOOL_NAMES[tool]}  ×1` : '补给发来啦';
+            reel.caption.string = index < 0 ? TOOL_NAMES[tool] : '随机补给';
             reel.number.string = index < 0 ? '+1' : '···';
           }
           const fall = index < 0 ? 0 : 15 * (1 - out(clamp((t - REEL_START - REEL_STEPS[index]!) / .09)));
@@ -97,12 +116,13 @@ export class HardLevelNotice {
           reel.icon.node.setScale(pop, pop, 1);
         } else if (t >= FLY) {
           node.active = false;
-          if (!token.node.active) {
-            this.drawTool(token, this.shovelSprite(token.node, reward.shovel), reward.tool);
-            token.node.active = true;
-          }
           const target = reward.target(), transform = parent.getComponent(UITransform);
+          token.node.active = Boolean(target?.isValid && transform);
           if (!target?.isValid || !transform) return;
+          if (!tokenPainted) {
+            tokenPainted = true;
+            this.drawTool(token, this.shovelSprite(token.node, reward.shovel), reward.tool);
+          }
           transform.convertToNodeSpaceAR(target.worldPosition, targetLocal);
           const start = reel.root.position, p = clamp((t - FLY) / (END - FLY)), travel = p * p * (3 - 2 * p);
           token.node.setPosition(start.x + (targetLocal.x - start.x) * travel,
@@ -113,7 +133,8 @@ export class HardLevelNotice {
       };
       this.finish = finish;
       render();
-      if (this.finish === finish) tween(clock).to(duration, { time: duration }, { onUpdate: render }).call(finish).start();
+      if (this.finish === finish) tween(clock).to(duration, { time: duration }, { onUpdate: render })
+        .call(() => finish(node.isValid && current())).start();
     });
   }
 
@@ -125,9 +146,32 @@ export class HardLevelNotice {
     return node.addComponent(Graphics);
   }
 
-  private makeReel(parent: Node, rest: Vec3, frame: SpriteFrame | null) {
+  private makeQueen(parent: Node, frame?: SpriteFrame | null): UIOpacity {
+    const glow = this.layer(parent, 'HardLevelQueen'), root = glow.node;
+    root.active = false;
+    const hasPortrait = Boolean(frame?.rect.width && frame.rect.height);
+    if (frame && hasPortrait) {
+      for (const [radius, alpha] of [[205, 32], [174, 47], [143, 58]] as const) {
+        glow.fillColor = new Color(239, 178, 112, alpha); glow.circle(0, 55, radius); glow.fill();
+      }
+      const portrait = new Node('QueenPortrait'); portrait.layer = root.layer; portrait.parent = root;
+      portrait.setPosition(0, 49);
+      const { width, height } = frame.rect, fit = Math.min(345 / width, 380 / height);
+      portrait.addComponent(UITransform).setContentSize(width * fit, height * fit);
+      const sprite = portrait.addComponent(Sprite);
+      sprite.sizeMode = Sprite.SizeMode.CUSTOM; sprite.spriteFrame = frame;
+    }
+    const y = hasPortrait ? -190 : 0;
+    glow.fillColor = new Color('#422C51'); glow.roundRect(-231, y - 50, 462, 96, 24); glow.fill();
+    glow.fillColor = new Color('#7E4F87'); glow.roundRect(-227, y - 45, 454, 86, 21); glow.fill();
+    this.reelLabel(root, 'QueenTitle', y + 19, 26, 414).string = '蚁后助阵';
+    this.reelLabel(root, 'QueenEncouragement', y - 20, 26, 414).string = '别急，我们一起搬！';
+    return root.addComponent(UIOpacity);
+  }
+
+  private makeReel(parent: Node, frame: SpriteFrame | null) {
     const plate = this.layer(parent, 'HardSupplyReel');
-    const root = plate.node; root.setPosition(rest.x, rest.y - 156);
+    const root = plate.node; root.setPosition(0, 0);
     root.addComponent(UIOpacity).opacity = 0; root.active = false;
     plate.fillColor = new Color('#342049'); plate.roundRect(-136, -96, 272, 192, 22); plate.fill();
     plate.fillColor = new Color('#9660AC'); plate.roundRect(-129, -89, 258, 178, 17); plate.fill();
@@ -141,9 +185,9 @@ export class HardLevelNotice {
       caption: this.reelLabel(root, 'SupplyCaption', 69, 25), number: this.reelLabel(root, 'SupplyQuantity', -71, 22) };
   }
 
-  private reelLabel(parent: Node, name: string, y: number, size: number): Label {
+  private reelLabel(parent: Node, name: string, y: number, size: number, width = 250): Label {
     const node = new Node(name); node.layer = parent.layer; node.parent = parent;
-    node.setPosition(0, y); node.addComponent(UITransform).setContentSize(250, 35);
+    node.setPosition(0, y); node.addComponent(UITransform).setContentSize(width, 36);
     const label = node.addComponent(Label);
     label.color = new Color('#FFF2D4'); label.fontSize = size; label.lineHeight = size + 4; label.isBold = true;
     label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;

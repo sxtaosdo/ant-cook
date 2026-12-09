@@ -167,23 +167,28 @@ test('milestone pops once, while the shared bolt and glow survive the streak', (
   assert.equal(f.badge.active, true);
 });
 
-test('earned arcade chirps land once; praise starts at actual award three, caps without repeats and cancels on takeover', () => {
+test('one complete cue at landing; natural completion survives a streak break or speed takeover', () => {
   const f = fixture();
-  for (let step = 1; step <= 7; step++) {
-    if (step > 1) f.audio.length = 0;
+  const sounds = ['rush-step-1', 'rush-step-2', 'rush-great', 'rush-amazing', 'rush-incredible', 'rush-unbelievable', 'rush-step-6'];
+  const calls = ['Great!', 'Amazing!', 'Incredible!', 'Unbelievable!'];
+  for (let step = 1; step <= sounds.length; step++) {
     f.render(step * 100, 2500, 8000, 1.5, 0, step);
-    assert.ok(!f.audio.some(name => name.startsWith('rush-')), 'silent takeoff');
+    assert.deepEqual(f.audio, sounds.slice(0, step - 1), 'silent takeoff');
     f.render(step * 100 + 1, 2450, 7735, 1.5, 0, step);
-    assert.equal(f.audio.at(-1), `rush-step-${Math.min(6, step)}`);
-    const voices = ['rush-great', 'rush-amazing', 'rush-incredible', 'rush-unbelievable'];
+    assert.deepEqual(f.audio, sounds.slice(0, step));
+    assert.match(f.caption(), /Combo!/);
     f.render(step * 100 + 2, 2250, 7550, 1.5, 0, step);
-    f.render(step * 100 + 3, 2200, 7500, 1.5, 0, step);
-    assert.deepEqual(f.audio.filter(name => voices.includes(name)), step >= 3 && step <= 6 ? [voices[step - 3]] : []);
+    if (calls[step - 3]) assert.ok(f.caption().endsWith(calls[step - 3]));
+    f.render(0, 0, 7500, 1.5, 0, step);
+    f.render(0, 0, 0, 2, 0, step);
+    assert.deepEqual(f.audio, sounds.slice(0, step), 'clear graphics without cutting the tail');
   }
   f.render(800, 2500, 8000, 1.5, 0, 3);
   f.render(800, 2300, 7700, 2, 0, 3);
-  f.render(800, 2100, 7500, 1.5, 0, 3);
-  assert.equal(f.audio.includes('rush-great'), false);
+  f.render(801, 2100, 7500, 1.5, 0, 3);
+  assert.deepEqual(f.audio, sounds, 'takeover before impact never starts a late cue');
+  f.view.hush();
+  assert.equal(f.audio.at(-1), 'stop', 'background, failure or departure still interrupts');
 });
 
 test('badge fits digit count and visible suffix without reserving room for earned speed', () => {
@@ -216,13 +221,19 @@ test('the traveling bolt lands on the shared button and pulses without affecting
   f.render(105, 2500, 7740);
   assert.equal(f.flight.active, false);
   assert.deepEqual(f.buttonGlow.node.worldPosition, f.bolt.worldPosition);
+  f.render(108, 2500, 7651);
+  assert.ok(f.bolt.scale.x > 1, 'icon is already growing before the screen cue');
+  assert.equal(f.screen('Wave'), undefined, 'no ripple before the bolt reaches peak scale');
   f.render(108, 2500, 7650);
+  assert.equal(f.screen('Wave').node.active, true);
   const peak = f.bolt.scale.x;
-  assert.ok(peak >= 1.42 && f.buttonGlow.opacity >= 170);
-  f.render(0, 0, 5500);
+  assert.ok(Math.abs(peak - 1.42) < 1e-9 && f.buttonGlow.opacity >= 170);
+  f.render(108, 2500, 7649);
+  assert.ok(f.bolt.scale.x < peak);
+  f.render(0, 0, 5185);
   const dim = f.bolt.scale.x;
-  f.render(0, 0, 4940);
-  assert.ok(f.bolt.scale.x - dim >= 0.24, 'pulse remains visible after the streak ends');
+  f.render(0, 0, 4625);
+  assert.ok(f.bolt.scale.x - dim >= 0.19, 'pulse remains visible after the streak ends');
   assert.equal(f.button.scale.x, 1);
   f.render(200, 2500, 8000);
   f.render(205, 2500, 7650);
@@ -233,10 +244,10 @@ test('the traveling bolt lands on the shared button and pulses without affecting
   assert.equal(f.bolt.scale.x, 1);
 });
 
-test('after landing, rush expands from the button to a viewport corner, then lights only a soft screen border', () => {
+test('at the bounce peak, rush expands from the button to a viewport corner, then lights only a soft screen border', () => {
   const f = fixture();
   f.render(100, 2500, 8000);
-  f.render(100, 2240, 7740);
+  f.render(100, 2150, 7650);
   const wave = f.screen('Wave'), glow = f.screen('Glow');
   assert.deepEqual(wave.node.worldPosition, f.bolt.worldPosition);
   assert.equal(wave.node.owner, f.play, 'only the transient ring retains its original foreground layer');
@@ -249,18 +260,18 @@ test('after landing, rush expands from the button to a viewport corner, then lig
   const edge = Math.hypot(750 - f.bolt.worldPosition.x, f.bolt.worldPosition.y);
   const radii = [radius()];
   for (const ms of [145, 290, 435]) {
-    f.render(100, 2240 - ms, 7740 - ms);
+    f.render(100, 2150 - ms, 7650 - ms);
     radii.push(radius());
   }
   const steps = radii.slice(1).map((value, index) => value - radii[index]);
   assert.ok(steps[0] > 0 && steps[1] > steps[0] && steps[2] > steps[1], 'the ring accelerates over equal time intervals');
-  f.render(100, 1661, 7161);
+  f.render(100, 1571, 7071);
   assert.ok(edge - radius() > 0 && edge - radius() < edge * 0.004, 'at 579 ms the ring is about to reach the corner');
   assert.equal(wave.node.active, true);
   assert.equal(glow.node.active, false);
-  f.render(100, 1660, 7160);
+  f.render(100, 1570, 7070);
   assert.equal(wave.node.active, false, 'the sweep still ends at 580 ms');
-  f.render(100, 1440, 6940);
+  f.render(100, 1350, 6850);
   assert.equal(wave.node.active, false);
   assert.equal(glow.node.active, true);
   assert.deepEqual(glow.size, { width: 750, height: 1500 });
@@ -288,7 +299,7 @@ test('after landing, rush expands from the button to a viewport corner, then lig
 test('a refreshed boost replays one wave without removing or stacking the existing glow', () => {
   const f = fixture();
   f.render(100, 2500, 8000);
-  f.render(100, 2240, 7740);
+  f.render(100, 2150, 7650);
   f.render(170, 2500, 4400);
   const glow = f.screen('Glow'), wave = f.screen('Wave');
   const steady = glow.sprite.color.a;
@@ -296,7 +307,10 @@ test('a refreshed boost replays one wave without removing or stacking the existi
   assert.equal(f.flight.active, true);
   assert.equal(wave.node.active, false);
   assert.equal(glow.sprite.color.a, steady);
-  f.render(200, 2240, 7740);
+  f.render(200, 2200, 7700);
+  assert.equal(wave.node.active, false);
+  assert.equal(glow.sprite.color.a, steady);
+  f.render(200, 2150, 7650);
   assert.equal(wave.node.active, true);
   assert.equal(glow.sprite.color.a, steady);
   assert.equal(f.screen('Glow').node, glow.node);

@@ -51,9 +51,9 @@ export class SpeedBoostScreen {
 
   public constructor(private readonly playRoot: Node, private readonly scenery: Node | null, private readonly rushOrigin: Node) {}
 
-  public startRush(flightMs: number): void {
+  public startRush(waveDelayMs: number): void {
     this.baseAlpha = this.armed && this.glow?.sprite.node.active ? this.glow.sprite.color.a / this.breath() : 0;
-    this.waveDelayMs = flightMs;
+    this.waveDelayMs = waveDelayMs;
     this.waveStarted = false;
     this.armed = true;
   }
@@ -90,7 +90,7 @@ export class SpeedBoostScreen {
     const waveReady = this.armed && elapsed >= 0;
     if (waveReady && !this.waveStarted) {
       this.waveStarted = true;
-      this.width = 0; // Measure at impact, when the moving bolt reaches the speed control.
+      this.width = 0; // Measure from the bolt at its impact bounce peak.
     }
     if (waveReady && elapsed < SWEEP_MS && !this.wave) this.wave = this.layer(this.playRoot, 'RushScreenWave', (x, y) => {
       const distance = Math.hypot(x, y);

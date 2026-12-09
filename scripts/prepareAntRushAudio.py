@@ -1,13 +1,8 @@
-"""Bake the Ant rush cue and four synthetic arcade calls; no runtime dependency.
+"""Bake the six original Ant rush chimes (pulse plus triangle oscillators).
 
-Voice inputs: meSpeak 2.0.2, English/US, speed 195, pitch 68, raw PCM WAV
-for Great!, Amazing!, Incredible!, Unbelievable!, named rush-{word}.wav.
-Original cue: two pulse voices plus a triangle transient (NES APU-inspired,
-not a rip or transcription). Re-run with --voices pointing to the raw input folder.
+Then re-bake the voice tiers with prepareAntRushVoice.py if a tone changed.
 """
-import argparse
-from array import array
-from math import pi, sin, floor, sqrt
+from math import pi, sin
 from pathlib import Path
 from struct import pack
 from wave import open as wav
@@ -50,35 +45,6 @@ def sprint(tier):
     output(f'rush-step-{tier}', result, .78)
 
 
-def voice(path):
-    with wav(str(path), 'rb') as file:
-        assert file.getsampwidth() == 2 and file.getnchannels() == 1
-        rate = file.getframerate()
-        raw = array('h', file.readframes(file.getnframes()))
-    last = 0
-    active = [i for i, x in enumerate(raw) if abs(x) >= 135]
-    raw = raw[max(0, active[0] - rate // 170):active[-1] + rate // 95]
-    result = []
-    for i in range(0, floor((len(raw) - 1) * RATE / rate)):
-        at = i * rate / RATE
-        lo = floor(at)
-        x = raw[lo] + (raw[lo + 1] - raw[lo]) * (at - lo)
-        # Slightly gritty speaker colour, not music or reverb that could spill into the next cue.
-        filtered = x - .64 * last
-        last = x
-        compressed = (1 if filtered >= 0 else -1) * sqrt(abs(filtered))
-        result.append(compressed * min(1, i / 94))
-    for i in range(100):
-        result[-1 - i] *= i / 100
-    output(path.stem, result, .83)
-
-
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--voices', type=Path)
-    args = parser.parse_args()
     for step in range(1, 7):
         sprint(step)
-    if args.voices:
-        for word in ['great', 'amazing', 'incredible', 'unbelievable']:
-            voice(args.voices / f'rush-{word}.wav')

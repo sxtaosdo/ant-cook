@@ -24,7 +24,8 @@ export class SpeedBoostPresentation {
   public constructor(private readonly context: ColonySceneBootstrap, private readonly transport: TransportPresentation,
     private readonly combo?: DispatchComboManager,
     private readonly renderCombo?: (status: DispatchComboStatus, shownRate: EffectiveSpeedMultiplier, visualDeltaMs: number) => void,
-    private readonly onBoostStart?: () => void) {
+    private readonly onBoostStart?: () => void,
+    private readonly onInterruptRushSound?: () => void) {
     this.boost = new SpeedBoostSession(context.progress!);
     const generation = context.generation, page = context.StateMachine.current, roundId = context.round?.id;
     this.ownsRound = () => !this.disposed && !context.destroyed && !context.navigating
@@ -71,6 +72,7 @@ export class SpeedBoostPresentation {
     if (this.combo.recordDispatch(cellId, this.boost.multiplier)) this.syncCombo();
   }
   public stopForNavigation(): void {
+    this.onInterruptRushSound?.();
     this.combo?.breakStreak();
     this.combo?.endRush();
     this.resetLegacy();
@@ -79,7 +81,7 @@ export class SpeedBoostPresentation {
   public syncCombo(): void { if (!this.disposed) this.renderTransportRate(); }
   public finishRound(failed = false): void {
     this.finished = true;
-    if (failed) this.combo?.fail();
+    if (failed) { this.combo?.fail(); this.onInterruptRushSound?.(); }
     else this.combo?.endRush();
     this.syncCombo();
   }
@@ -188,6 +190,7 @@ export class SpeedBoostPresentation {
   private readonly hide = (): void => {
     this.suspended = true;
     this.fractionMs = 0;
+    this.onInterruptRushSound?.();
     this.combo?.breakStreak();
     this.combo?.endRush();
     this.syncCombo();

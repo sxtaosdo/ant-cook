@@ -40,21 +40,22 @@ function fixture() {
     moveTo(x,y) {this.current=[[x,y]];} lineTo(x,y) {this.current.push([x,y]);} stroke() {} close() {}
   }
   class Button extends Component { static EventType={CLICK:'click'}; static Transition={SCALE:3}; interactable=true; }
-  class UITransform extends Component { setContentSize(width, height) { this.width = width; this.height = height; } convertToWorldSpaceAR(point) { return point; } convertToNodeSpaceAR(point) { return point; } }
+  class UITransform extends Component { setContentSize(width, height) { this.width = width; this.height = height; } convertToWorldSpaceAR(point) { return point; } convertToNodeSpaceAR(point, out) { return out ? Object.assign(out, point) : point; } }
   class Widget extends Component { updateAlignment() {} }
   class Vec3 { constructor(x=1,y=1,z=1){Object.assign(this,{x,y,z});} clone(){return new Vec3(this.x,this.y,this.z);} }
   class Color { constructor(...args) { this.args=args; } }
   class Node extends Events {
     static EventType={TOUCH_START:'start',TOUCH_MOVE:'move',TOUCH_END:'end',TOUCH_CANCEL:'cancel'};
-    isValid=true; active=true; parent=null; children=[]; components=new Map(); position=new Vec3(0,0,0); scale=new Vec3(); angle=0;
+    isValid=true; active=true; owner=null; children=[]; components=new Map(); position=new Vec3(0,0,0); scale=new Vec3(); angle=0;
+    get parent(){return this.owner;} set parent(owner){this.owner=owner;if(owner&&!owner.children.includes(this))owner.children.push(this);}
     constructor(name='root') { super(); this.name=name; if(name==='ReceiptFlyingCoin')coinNodes.push(this); }
     get worldPosition() { return this.position; }
     get activeInHierarchy() { return this.active && (!this.parent || this.parent.activeInHierarchy); }
-    getChildByName(name) { let child=this.children.find(n=>n.name===name); if(!child){ child=new Node(name); child.parent=this; this.children.push(child); } return child; }
+    getChildByName(name) { let child=this.children.find(n=>n.name===name); if(!child){ child=new Node(name); child.parent=this; } return child; }
     getComponent(Key) { if(!this.components.has(Key)){ const c=new Key(); c.node=this; this.components.set(Key,c); } return this.components.get(Key); }
     addComponent(Key) { const c=this.getComponent(Key); if(Key===Graphics&&this.name==='VictoryConfetti')papers.push(c); return c; }
     getComponentInChildren(Key) { return this.getChildByName('Text').getComponent(Key); }
-    setContentSize() {} setSiblingIndex() {} getSiblingIndex() { return 1; } setRotationFromEuler() {}
+    setContentSize() {} setSiblingIndex(index) {if(this.parent){const children=this.parent.children;children.splice(this.getSiblingIndex(),1);children.splice(index,0,this);}} getSiblingIndex() { return this.parent?.children.indexOf(this)??0; } setRotationFromEuler() {}
     setPosition(x,y,z) { this.position=typeof x==='number'?new Vec3(x,y,z):x.clone(); }
     setScale(x,y,z) { this.scale=typeof x==='number'?new Vec3(x,y,z):x.clone(); }
     destroy() { this.isValid=false; this.handlers.clear(); for(const child of this.children)child.destroy(); for(const c of this.components.values()){ c.isValid=false; c.node=null; } }
@@ -192,10 +193,11 @@ test('success ticket shows only granted rewards and gives daily, replay and stal
 test('success departure waits for both the last paper and the catch before flying coins; cancellation is silent', async()=>{
   const f=fixture(), view=f.view('resultSuccess');
   Object.assign(view._model,{coins:40,collection:{iconPath:'mango',count:1,target:2,collected:1,total:12,earned:false}});
-  view.open();const wallet=new f.Node('WalletCoinIcon').getComponent(f.Sprite);wallet.spriteFrame={name:'coin'};
+  const canvas=new f.Node('Canvas');view.node.parent=canvas;
+  view.open();const wallet=new f.Node('WalletCoinIcon').getComponent(f.Sprite);wallet.node.parent=canvas;wallet.spriteFrame={name:'coin'};
   let walletHeld=true, done=false;const cues=[];
   const coinAudio=[];
-  const coinFlight={target:()=>wallet,release:()=>{walletHeld=false;},startSound:()=>{coinAudio.push('start');return ()=>coinAudio.push('stop');}};view.setCoinFlight(coinFlight);
+  const coinFlight={target:()=>wallet,layer:()=>canvas,release:()=>{walletHeld=false;},startSound:()=>{coinAudio.push('start');return ()=>coinAudio.push('stop');}};view.setCoinFlight(coinFlight);
   const task=view.playDeparture(true,coinFlight,phase=>cues.push(phase)).then(()=>{done=true;});
   assert.equal(view.primaryButton.interactable,false);assert.equal(view.homeButton.interactable,false);assert.equal(f.flights.length,0);
   const mango={name:'mango',rect:{width:205,height:240}};f.assets[0].resolve(mango);await tick();assert.equal(f.flights.length,0);
@@ -218,7 +220,11 @@ test('success departure waits for both the last paper and the catch before flyin
   const shower=f.animations.at(-1);
   const visible=()=>f.coinNodes.filter(n=>n.active);
   assert.equal(visible().length,1);assert.equal(done,false);
-  shower.sample(.10);assert.equal(visible().length,8);assert.ok(visible()[7].position.x-visible()[0].position.x>150);
+  const overlay=canvas.children.at(-1);
+  assert.equal(overlay.name,'ReceiptCoinOverlay');assert.equal(visible()[0].parent,overlay);
+  const laterUI=new f.Node('LaterUI');laterUI.parent=canvas;
+  shower.sample(.10);assert.equal(canvas.children.at(-1),overlay);
+  assert.equal(visible().length,8);assert.ok(visible()[7].position.x-visible()[0].position.x>150);
   shower.sample(.64);assert.deepEqual(coinAudio,[]);
   shower.sample(.67);assert.equal(visible().length,7);assert.deepEqual(coinAudio,['start']);assert.equal(walletHeld,true);
   shower.sample(.90);assert.equal(visible().length,1);assert.deepEqual(coinAudio,['start']);assert.equal(done,false);

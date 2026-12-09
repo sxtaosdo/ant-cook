@@ -40,20 +40,20 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       node.getComponent(UITransform)!.setContentSize(96, 108);
       for (const child of node.children) if (child.name.endsWith('ButtonText')) child.active = false;
       if (tool === 'trowel') {
-        const art = node.getChildByName('trowelIcon')!; art.setPosition(0, 26);
+        const art = node.getChildByName('trowelIcon')!; art.setPosition(0, 11);
         art.getComponent(UITransform)!.setContentSize(70, 70);
       } else {
         for (const old of ['slotIcon', 'compassIcon']) { const icon = node.getChildByName(old); if (icon) icon.active = false; }
         const icon = this.box(node, 'TrialIcon', 70, 66);
-        icon.setPosition(0, 27); icon.setSiblingIndex(0); icon.addComponent(UIOpacity);
+        icon.setPosition(0, 12); icon.setSiblingIndex(0); icon.addComponent(UIOpacity);
         ColonyToolBarView.paintTrialIcon(icon.addComponent(Graphics), tool);
       }
       const legacyBadge = node.getChildByName('CountBadge');
       if (legacyBadge) legacyBadge.active = false;
       const badge = this.box(node, 'BadgeArt', 29, 29);
-      badge.setPosition(25, 3);
+      badge.setPosition(25, -12);
       const art = badge.addComponent(Graphics); art.fillColor = new Color('#87CB59'); art.circle(0, 0, 14); art.fill();
-      const status = node.getChildByName('Status'); status?.setPosition(25, 3);
+      const status = node.getChildByName('Status'); status?.setPosition(25, -12);
       // The authored badges used a 4/3 scale; normalize before sizing their separate hit areas.
       status?.setScale(1, 1, 1);
       status?.getComponent(UITransform)?.setContentSize(40, 38);
@@ -63,7 +63,12 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       focus.setSiblingIndex(0); focus.active = false;
       const g = focus.addComponent(Graphics); g.fillColor = new Color('#CCEDD3'); g.roundRect(-44, -52, 88, 104, 18); g.fill();
       g.strokeColor = new Color('#488459'); g.lineWidth = 3; g.roundRect(-44, -52, 88, 104, 18); g.stroke();
-      this.label(node, 'ToolCaption', TOOL_NAMES[tool], 0, -27, 94, 26, 19);
+      if (tool === 'tray') {
+        const cargo = this.box(node, 'ParkedCargoMark', 22, 22);
+        cargo.setPosition(-23, -12);
+        cargo.addComponent(Graphics);
+        cargo.active = false;
+      }
     }
     const hint = this.box(this.node, 'TrialTargetHint', 300, 38);
     hint.setPosition(0, 67);
@@ -170,9 +175,14 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       if (status) RollingNumber.write(status, amount, { format: n => n > 0 ? String(n) : '＋', duration: 0.16 });
       const opacity = node.getChildByName('TrialIcon')?.getComponent(UIOpacity);
       if (opacity) opacity.opacity = amount || (tool === 'tray' && parked) ? 255 : 125;
-      if (tool === 'tray') {
-        const label = node.getChildByName('ToolCaption')?.getComponent(Label);
-        if (label) { label.string = parked ? '托盘有货' : TOOL_NAMES.tray; label.color = parked ? colonyColor(parked.color) : new Color('#563B2B'); }
+      const mark = tool === 'tray' ? node.getChildByName('ParkedCargoMark')?.getComponent(Graphics) : null;
+      if (mark) {
+        mark.node.active = Boolean(parked);
+        if (parked) {
+          mark.clear();
+          mark.fillColor = new Color('#68482E'); mark.roundRect(-11, -11, 22, 22, 5); mark.fill();
+          mark.fillColor = colonyColor(parked.color); mark.roundRect(-8, -8, 16, 16, 4); mark.fill();
+        }
       }
     }
   }

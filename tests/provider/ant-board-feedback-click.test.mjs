@@ -90,7 +90,9 @@ function fixture() {
   board.applySelection = () => {}; board.moveStackToSlot = async () => {}; board.pulseSlot = async () => {};
   page.playSound = async () => {}; page.runTransportLoop = async () => {}; page.checkFreeFinish = () => {};
   board.shakeStack = id => shakes.push(id);
-  board.createBoard(read());
+  const initial = read();
+  for (const _ of board.buildCells(initial)) { /* Mount the actual board cells. */ }
+  board.renderExposure(initial);
   board.createStacks(read());
   const click = async id => {
     pending = null;

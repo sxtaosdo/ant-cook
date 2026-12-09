@@ -29,7 +29,7 @@ test('slot counters retain tokens through COUNT, replace ownership on RELEASE an
       acquire(_pool, name, x, y, _w, _h, parent) {
         gets++; const node = free.pop() ?? { isValid: true, label: null, getComponentInChildren() { return this.label; },
           getChildByName(name) { return name === 'SlotCountLabel' ? { getComponent: () => this.label } : null; } };
-        if (!node.label?.isValid) node.label = { isValid: true, string: '', node: {} };
+        if (!node.label?.isValid) node.label = { isValid: true, string: '', node: { setPosition(x, y) { this.position = { x, y }; } } };
         Object.assign(node, { name, parent, active: true, position: { x, y } }); parent.children.push(node); return node;
       }
       token(node, _color, frame) { node.frame = frame; }
@@ -59,6 +59,7 @@ test('slot counters retain tokens through COUNT, replace ownership on RELEASE an
   for (const index of [0, 1, 5]) {
     assert.equal(slots[index].children.length, 1); assert.equal(slots[index].children[0].frame, replacement);
     assert.equal(slots[index].children[0].position.y, cadence.SLOT_TOKEN_SEAT_Y);
+    assert.deepEqual(slots[index].children[0].label.node.position, { x: -2, y: 4 });
   }
   assert.equal(a.getComponentInChildren(Label).isValid, true);
 });

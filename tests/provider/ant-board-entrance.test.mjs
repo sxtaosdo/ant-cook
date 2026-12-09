@@ -11,12 +11,12 @@ function load(file, modules) {
   const source = readFileSync(new URL(`../../assets/Colony/scripts/presentation/${file}.ts`, import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
-  vm.runInNewContext(compiled, { exports, require: name => modules[name] ?? {} });
+  vm.runInNewContext(compiled, { exports, performance, require: name => modules[name] ?? {} });
   return exports;
 }
 
 function fixture(count = 9) {
-  const animations = [], nodes = [], recycled = [];
+  const animations = [], nodes = [], recycled = [], draws = new Set();
   class Vec3 {
     constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
     clone() { return new Vec3(this.x, this.y, this.z); }
@@ -40,6 +40,7 @@ function fixture(count = 9) {
   class Graphics { ellipses = 0; ellipse() { this.ellipses++; } fill() {} circle() {} stroke() {} }
   class Sprite { static SizeMode = { CUSTOM: 0 }; }
   const cc = { Sprite, Node, Vec3, UIOpacity, UITransform, Graphics, Color: class {},
+    Director: { EVENT_AFTER_DRAW: 'draw' }, director: { once: (_, fn) => draws.add(fn), off: (_, fn) => draws.delete(fn) },
     Tween: { stopAllByTarget(target) { for (const animation of animations) if (animation.target === target) animation.stopped = true; } },
     tween: target => {
       const animation = { target, to(duration, properties, options) { Object.assign(this, { duration, properties, options }); return this; },
@@ -66,7 +67,8 @@ function fixture(count = 9) {
   board.geometryValue = { cellSize: 18, minRow: 0, maxRow: span - 1, minColumn: 0, maxColumn: span - 1,
     toPosition: (row, column) => ({ x: column * 18, y: row * 18 }) };
   const originals = cells.map(node => [node.position.clone(), node.scale.clone(), node.angle]);
-  return { board, root, slots, stacks, cells, originals, animations, nodes, recycled, UIOpacity, Graphics };
+  return { board, root, slots, stacks, cells, originals, animations, nodes, recycled, UIOpacity, Graphics, draws,
+    frame() { for (const fn of draws) { draws.delete(fn); fn(); } } };
 }
 
 function assertRestored(f) {
@@ -115,12 +117,27 @@ test('large boards still use one clock and only two temporary draw layers', asyn
   const f = fixture(1444), finished = f.board.animateEntrance();
   assert.equal(f.animations.length, 1); assert.equal(f.nodes.length, 1449);
   const shadows = f.nodes.find(node => node.name === 'BoardArrivalShadows');
-  assert.equal(shadows.getComponent(f.Graphics).ellipses, 1444);
+  assert.equal(shadows.getComponent(f.Graphics).ellipses, 38, 'dense runs tessellate once per row');
   for (const time of [0.05, 0.38, 0.64, 0.89, 1.15]) {
     f.animations[0].advance(time);
     for (const node of f.cells) assert.ok(Number.isFinite(node.position.y) && node.scale.x > 0 && node.scale.y > 0);
   }
   f.animations[0].complete(); await finished; assertRestored(f);
+});
+
+test('dense initial mounting is time-sliced and cancels without restoring over a replacement', async () => {
+  const f = fixture(0), read = { snapshot: { board: new Array(680), slots: [] } };
+  let built = 0, finished = 0;
+  f.board.buildCells = function* () { for (let i = 0; i < read.snapshot.board.length; i++) { built++; yield; } };
+  f.board.finishBoard = () => { finished++; };
+  const one = f.board.resetForEntrance(read, () => true), curtain = f.root.getComponent(f.UIOpacity);
+  assert.ok(built > 0 && built <= 160); assert.equal(f.draws.size, 1); assert.equal(curtain.opacity, 0);
+  f.frame(); await Promise.resolve();
+  assert.ok(built > 160 && built <= 320); assert.equal(finished, 0);
+  f.board.recycle(); const two = f.board.resetForEntrance(read, () => true);
+  await one; assert.equal(f.draws.size, 1); assert.equal(curtain.opacity, 0);
+  while (f.draws.size) { f.frame(); await Promise.resolve(); }
+  await two; assert.equal(curtain.opacity, 255); assert.equal(finished, 1);
 });
 
 test('restock presents lower cargo first and cancellation restores the exact page geometry', async () => {
@@ -162,7 +179,7 @@ test('empty boards complete immediately without allocating animation nodes', asy
 function themeFixture() {
   let releaseEntrance, owns = true;
   const node = { isValid: true }, component = () => ({ isValid: true, node });
-  const board = { geometry: {}, reset() {}, setSquareTile() {}, setStackTile() {}, setStackChain() {},
+  const board = { geometry: {}, async resetForEntrance() {}, setCountFont() {}, setSquareTile() {}, setStackTile() {}, setStackChain() {},
     setQueueInputAllowed() {}, playBottomBlockEntrance: async () => {},
     animateEntrance: () => new Promise(resolve => { releaseEntrance = resolve; }) };
   const hud = { ...component(), clearTheme() {}, async showLevelRail() {}, setFirstLevelSkin() {}, setResources() {}, setFeedback() {}, setThemeCollected() {} };
@@ -176,7 +193,7 @@ function themeFixture() {
     read: { currentLevel: 2, snapshot: { board: [{}], remainingCells: 1 } },
     transport: { setSquareTile() {}, setBoardGeometry() {} }, owns: () => owns,
     replace() { owns = false; session.generation++; }, release() { releaseEntrance(); },
-    async waitUntilAnimating() { for (let i = 0; i < 12 && !releaseEntrance; i++) await Promise.resolve(); assert.ok(releaseEntrance); } };
+    async waitUntilAnimating() { for (let i = 0; i < 32 && !releaseEntrance; i++) await Promise.resolve(); assert.ok(releaseEntrance); } };
 }
 
 test('theme projection keeps input locked through the entire entrance before allowing selection', async () => {

@@ -118,8 +118,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         : context.gm?.startArmedIsolatedRound?.(level, 'main')
           ?? (developer?.kind === 'live' ? owner.startDeveloperRound(level) : owner.startRound(level, 'main'));
       if (developer?.kind === 'live' && context.progress === owner) PlayState.liveDeveloperRounds.set(context.round, owner);
-      context.play = new ColonyFlowModel(catalog, 'animation');
-      context.play.reset(level);
+      context.play = new ColonyFlowModel(catalog, 'animation', level);
       if (restock && context.playRoot && context.popupRoot) {
         const board = context.boardView?.node;
         bridge = keepStallVisible(context.node, context.popupRoot, [board?.getChildByName('BackgroundArt'),
@@ -254,7 +253,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     this.lastDispatchAt = -Infinity;
     this.speedBoost = new SpeedBoostPresentation(session, this.transport, this.combo,
       (status, rate, delta) => this.comboView?.render(status, rate, delta),
-      () => { void this.playSound('speed-start', 0.38).catch(cause => console.warn('Speed sound failed', cause)); });
+      () => { void this.playSound('speed-start', 0.38).catch(cause => console.warn('Speed sound failed', cause)); },
+      () => this.comboView?.hush());
     toolBarView.bind((tool, details) => { void this.tapTool(tool, details); });
     const transport = this.transport;
     const generation = session.generation;
@@ -269,8 +269,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const tool = pool[(roll >>> 0) % pool.length];
     const warning = hard ? this.hardNotice.show(session.hardLevelNoticePrefab, session.popupRoot!, current, tool ? {
       tool, pool, shovel: toolBarView.supplyShovel, target: () => toolBarView.supplyTarget(tool),
-    } : undefined).then(() => {
-      if (tool && current() && session.play === hardPlay && hardPlay?.grantHardSupply(tool)) {
+    } : undefined, session.hardLevelQueenFrame).then(landed => {
+      if (landed && tool && current() && session.play === hardPlay && hardPlay?.grantHardSupply(tool)) {
         this.refreshToolCounts(); toolBarView.pulseSupply(tool);
       }
     }) : undefined;
@@ -289,22 +289,21 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     });
     if (!current()) return;
     const scenery = boardView.node.getChildByName('BackgroundArt');
-    let playing: mk.Audio_.Unit | undefined;
+    const started = new Set<mk.Audio_.Unit>();
     let cueGeneration = 0;
     const stopCue = (): void => {
       cueGeneration++;
-      if (playing) mk.audio.stop(playing);
-      playing = undefined;
+      for (const unit of started) mk.audio.stop(unit);
+      started.clear();
     };
     this.comboView = new DispatchComboPresentation(hudView.node, scenery, session.playRoot!, hudView.speedBoltTarget, {
       play: (name: RushSoundName) => {
-        stopCue();
         if (!current() || session.settings?.snapshot().soundEnabled === false) return;
         const unit = session.audioUnits.get(name);
         if (!unit) return;
-        const id = cueGeneration; playing = unit;
-        void mk.audio.play(unit, { volumeNum: name.startsWith('rush-step-') ? .40 : .42 }).then(() => {
-          if (cueGeneration !== id && playing !== unit) mk.audio.stop(unit);
+        const id = cueGeneration; started.add(unit);
+        void mk.audio.play(unit, { volumeNum: .43 }).then(() => {
+          if (cueGeneration !== id && !started.has(unit)) mk.audio.stop(unit);
         }).catch(cause => console.warn('Rush sound unavailable', cause));
       }, stop: stopCue,
     });
@@ -820,7 +819,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
             const held = wallet.holdCoinsUntilArrival(reward.coins);
             const release = () => held(true);
             this.releaseResultCoins = release;
-            coinFlight = { target: () => wallet.coinFlightTarget(), release,
+            coinFlight = { target: () => wallet.coinFlightTarget(), layer: () => wallet.node.parent, release,
               startSound: () => {
                 const unit = session.audioUnits.get('receipt-coin-shower');
                 if (!unit || session.generation !== generation || session.destroyed || session.settings?.snapshot().soundEnabled === false) return;
@@ -881,7 +880,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     };
     const nav = {
       coinFlight,
-      onVictoryStamp: (): void => playResultSound('success'),
+      onVictoryStamp: (): void => playResultSound('victory-sequence', .82),
       onFailureShown: (): void => playResultSound('fail'),
       onCollectionSound: (phase: CollectionSoundPhase): void => {
         const volume = phase === 'lift' ? 0.30 : phase === 'flight' ? 0.27 : 0.42;

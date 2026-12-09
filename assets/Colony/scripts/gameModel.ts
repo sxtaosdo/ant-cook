@@ -1,6 +1,6 @@
 import { smoothBoardRoute, type BoardBounds } from './application/boardRoute';
 import type { DevelopmentLevelCatalog, DevelopmentLevelConfig } from './application/levelCatalog';
-import { GAME_COLORS, validateDevelopmentLevel, type QueueColumns, type BoardShape, type GameColor } from './application/levelCatalog';
+import { GAME_COLORS, isValidatedDevelopmentLevel, validateDevelopmentLevel, type QueueColumns, type BoardShape, type GameColor } from './application/levelCatalog';
 
 export { GAME_COLORS, type BoardShape, type GameColor } from './application/levelCatalog';
 /** 对局结果：进行中 / 成功 / 失败。 */
@@ -77,10 +77,14 @@ type LevelDefinition = {
   readonly queueColumns: QueueColumns;
 };
 export const TRANSPORT_DISPATCH_INTERVAL_MS = 180;
+const compiledLevels = new WeakMap<DevelopmentLevelConfig, LevelDefinition>();
 
-/** 将开发关卡配置冻结为关卡定义。 */
+/** Share boot-validated definitions, never round state or mutable editor input. */
 function createDevelopmentLevel(config: DevelopmentLevelConfig): LevelDefinition {
-  config = validateDevelopmentLevel(config, config.level);
+  const trusted = isValidatedDevelopmentLevel(config);
+  const cached = trusted && compiledLevels.get(config);
+  if (cached) return cached;
+  if (!trusted) config = validateDevelopmentLevel(config, config.level);
   const initialSlots = config.initialSlots ?? 5;
   if (initialSlots !== 5 && initialSlots !== 6) throw new Error(`Level ${config.level} initialSlots must be 5 or 6`);
   const cells = config.cells.map((cell) => Object.freeze({
@@ -91,7 +95,7 @@ function createDevelopmentLevel(config: DevelopmentLevelConfig): LevelDefinition
     cleared: false,
     ...(cell.keyId ? { keyId: cell.keyId } : {}),
   }));
-  return Object.freeze({
+  const definition = Object.freeze({
     level: config.level,
     shape: config.shape,
     initialSlots,
@@ -108,6 +112,8 @@ function createDevelopmentLevel(config: DevelopmentLevelConfig): LevelDefinition
       ...(group.lockId ? { lockId: group.lockId } : {}),
     }))),
   });
+  if (trusted) compiledLevels.set(config, definition);
+  return definition;
 }
 
 /** 从关卡目录构建全部关卡定义。 */
@@ -144,9 +150,9 @@ export class ColonyFlowModel {
 
   private readonly definitions: readonly LevelDefinition[];
 
-  public constructor(private readonly catalog: DevelopmentLevelCatalog, private readonly slotRelease: 'pickup' | 'animation' = 'pickup') {
+  public constructor(private readonly catalog: DevelopmentLevelCatalog, private readonly slotRelease: 'pickup' | 'animation' = 'pickup', initialLevel = 1) {
     this.definitions = levelDefinitions(catalog);
-    this.reset();
+    this.reset(initialLevel);
   }
 
   /** 关卡总数。 */

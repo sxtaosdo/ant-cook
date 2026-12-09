@@ -32,7 +32,8 @@ for(const tool of ['trowel','compass'])test(`${tool}: badge opens details withou
  assert.equal(first.projection.tool.kind,tool);
  assert.match(first.projection.tool.description,tool==='trowel'?/外露货物/:/数字块/);
  assert.doesNotMatch(first.projection.tool.description,/库存|金币|\n/);
- assert.match(first.projection.tool.status,/免费/);
+ assert.equal(first.projection.tool.status,'');
+ assert.deepEqual(Array.from(first.projection.rows,r=>r.button),['使用']);
  await first.forceClose();assert.equal(f.state.effects,0);assert.deepEqual(f.state.inventory,{trowel:3,compass:2});assert.equal(f.state.coins,77);
  await f.page.tapTool(tool,true);const sheet=f.state.controls.at(-1);await Promise.all([sheet.click(`free-tool:${tool}`),sheet.click(`free-tool:${tool}`)]);
  assert.equal(f.state.effects,1);assert.deepEqual(f.state.used,[tool]);assert.equal(f.state.coins,77);assert.deepEqual(f.state.inventory,{trowel:3,compass:2});
@@ -75,7 +76,8 @@ for (const outcome of ['completed', 'cancelled', 'unavailable', 'stale-owner']) 
  await f.page.tapRewardedSlot();const offer=f.state.controls[0];
  assert.equal(offer.projection.tool.kind,'slot');
  assert.match(offer.projection.tool.description,/看完视频/);
- assert.match(offer.projection.tool.status,outcome==='unavailable'?/原有槽位不受影响/:/仅本局有效/);
+ assert.equal(offer.projection.tool.status,outcome==='unavailable'?'广告暂不可用':'');
+ assert.deepEqual(Array.from(offer.projection.rows,r=>r.action),['unlock-ad-slot']);
  assert.equal(offer.projection.rows[0].enabled,outcome!=='unavailable');
  await offer.click('confirm-free-tool:slot');assert.equal(f.state.effects,0);
  if(outcome!=='unavailable')await Promise.all([offer.click('unlock-ad-slot'),offer.click('unlock-ad-slot')]);
@@ -105,8 +107,8 @@ test('zero-count trial tools open the same sheet from both hit areas and never o
   for(const details of [false,true]) {
    await f.page.tapTool(tool,details);const offer=f.state.controls.at(-1);
    assert.ok(offer instanceof f.ToolControl);assert.equal(offer.projection.tool.kind,tool);
-   assert.match(offer.projection.tool.status,/下局恢复/);assert.deepEqual(Array.from(offer.projection.rows,r=>r.action),['close-tool']);
-   await offer.click('close-tool');assert.equal(f.context.progressPopup,null);assert.equal(f.state.effects,0);
+   assert.match(offer.projection.tool.status,/下局恢复/);assert.equal(offer.projection.rows.length,0);
+   await offer.forceClose();assert.equal(f.context.progressPopup,null);assert.equal(f.state.effects,0);
   }
  }
 });

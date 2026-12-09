@@ -13,7 +13,7 @@ const ICON_GAP = 7;
 const TEXT_GAP = 5;
 const RUSH_FLIGHT_MS = 260;
 const PRAISE = ['Great!', 'Amazing!', 'Incredible!', 'Unbelievable!'] as const;
-const PRAISE_DELAY_MS = 105;
+const PRAISE_DELAY_MS = 145; // Same lead-in encoded in the combined speech clips.
 const RUSH_BREATH_MS = 1120;
 const RUSH_POP_PEAK_MS = 90;
 const RUSH_POP_END_MS = 315;
@@ -114,14 +114,14 @@ export class DispatchComboPresentation {
       this.announce(milestone);
       if (active) {
         this.flightSpace.convertToNodeSpaceAR(this.icon.worldPosition, this.flightFrom);
-        this.speedScreen.startRush(this.speedBolt ? RUSH_FLIGHT_MS : 0);
-        this.cancelCue();
+        this.speedScreen.startRush(this.speedBolt ? RUSH_FLIGHT_MS + RUSH_POP_PEAK_MS : 0);
+        this.clearCue();
         if (combo.awards) this.cue = { award: combo.awards, landed: false, spoken: false };
       }
     }
-    this.speedScreen.render(rate, combo.remainingMs, combo.durationMs, visualDeltaMs);
     const age = combo.durationMs - combo.remainingMs;
     this.showRush(active, age);
+    this.speedScreen.render(rate, combo.remainingMs, combo.durationMs, visualDeltaMs);
     this.renderCue(active && combo.count > 0, age);
     if (combo.count > 0) {
       // The arc measures the time to keep the streak, never the earned boost.
@@ -132,28 +132,27 @@ export class DispatchComboPresentation {
   }
 
   private renderCue(current: boolean, elapsed: number): void {
-    if (!current) { this.cancelCue(); return; }
+    if (!current) { this.clearCue(); return; }
     const cue = this.cue, impact = this.speedBolt ? RUSH_FLIGHT_MS : 0;
     if (!cue || elapsed < impact) return;
+    const index = cue.award - 3;
     if (!cue.landed) {
       cue.landed = true;
-      if (elapsed <= impact + 275) this.sound?.play(RUSH_TONE_NAMES[Math.min(cue.award, 6) - 1]!);
+      if (elapsed <= impact + 275) this.sound?.play(RUSH_VOICE_NAMES[index] ?? RUSH_TONE_NAMES[Math.min(cue.award, 6) - 1]!);
     }
-    const index = cue.award - 3;
     if (!cue.spoken && PRAISE[index] && elapsed >= impact + PRAISE_DELAY_MS) {
       cue.spoken = true;
       if (elapsed <= impact + PRAISE_DELAY_MS + 275) {
         this.praise = PRAISE[index];
-        this.sound?.play(RUSH_VOICE_NAMES[index]!);
       }
     }
     if (elapsed >= impact + 950) this.praise = '';
   }
 
-  private cancelCue(): void {
-    if (this.cue?.landed) this.sound?.stop();
-    this.cue = null; this.praise = '';
-  }
+  private clearCue(): void { this.cue = null; this.praise = ''; }
+
+  /** Drop late cues immediately; stop started audio only on an actual lifecycle interruption. */
+  public hush(): void { this.clearCue(); this.sound?.stop(); }
 
   private showRush(active: boolean, elapsed: number): void {
     const bolt = this.speedBolt, glow = this.rushGlow;
@@ -178,8 +177,9 @@ export class DispatchComboPresentation {
     const landed = elapsed - RUSH_FLIGHT_MS, t = Math.min(landed, RUSH_POP_END_MS);
     const impact = t < RUSH_POP_PEAK_MS ? 1 - (1 - t / RUSH_POP_PEAK_MS) ** 2
       : ((RUSH_POP_END_MS - t) / (RUSH_POP_END_MS - RUSH_POP_PEAK_MS)) ** 2;
-    const breath = Math.sin(Math.PI * (landed % RUSH_BREATH_MS) / RUSH_BREATH_MS) ** 2;
-    const scale = 0.96 + 0.25 * breath + 0.46 * impact;
+    // Keep breathing out of the impact so the sweep starts at the actual scale peak.
+    const breath = Math.sin(Math.PI * (Math.max(0, landed - RUSH_POP_END_MS) % RUSH_BREATH_MS) / RUSH_BREATH_MS) ** 2;
+    const scale = 1 + 0.20 * breath + 0.42 * impact;
     bolt.setScale(scale, scale, 1);
     glow.node.setPosition(bolt.position);
     glow.opacity = Math.round(25 + 72 * breath + 151 * impact);
@@ -194,7 +194,7 @@ export class DispatchComboPresentation {
   }
 
   public dispose(): void {
-    this.cancelCue();
+    this.hush();
     this.clearRush();
     if (this.rushFlight.isValid) this.rushFlight.destroy();
     if (this.rushGlow?.node.isValid) this.rushGlow.node.destroy();

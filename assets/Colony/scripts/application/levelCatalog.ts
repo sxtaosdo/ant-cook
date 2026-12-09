@@ -129,6 +129,12 @@ export function resolveLevelPresentation(config: LevelPresentationConfig | undef
 
 const COLORS = new Set<string>(GAME_COLORS);
 const SHAPES = new Set<string>(['PROVISIONAL_ORANGE_POP', 'PROVISIONAL_FOX', 'NIGHT_MARKET']);
+const validatedImmutableLevels = new WeakSet<DevelopmentLevelConfig>();
+
+/** Only this boundary can certify that a definition and its nested data cannot change. */
+export function isValidatedDevelopmentLevel(level: DevelopmentLevelConfig): boolean {
+  return validatedImmutableLevels.has(level);
+}
 
 /** 解析并校验开发关卡 JSON 目录。 */
 export function parseDevelopmentLevelCatalog(raw: unknown): DevelopmentLevelCatalog {
@@ -203,7 +209,7 @@ export function validateDevelopmentLevel(raw: unknown, expectedLevel: number): D
       throw new Error(`Level ${level} group count does not match cells for ${color}`);
     }
   }
-  return Object.freeze({
+  const definition = Object.freeze({
     level,
     sourceId,
     shape: shape as BoardShape,
@@ -215,6 +221,8 @@ export function validateDevelopmentLevel(raw: unknown, expectedLevel: number): D
     cells: Object.freeze(cells),
     groups: Object.freeze(groups),
   });
+  validatedImmutableLevels.add(definition);
+  return definition;
 }
 
 /** 解析棋盘格并校验边界。 */

@@ -61,12 +61,13 @@ test('HUD measures from both button hitboxes, including the mount scale and asym
     settingsButton: { node: settings }, levelRailMount: mount, railView: rail });
   for (const [left, right, expected] of [[0, 0, 405], [31, 7, 367], [160, 95, 150]]) {
     Object.assign(safe, { x: left, width: 750 - left - right });
+    [speed.position.y, ranking.position.y, settings.position.y] = [27, 31, 35];
     hud.fitRailWidth();
     const span = rail.width * mount.scale.x;
     assert.ok(Math.abs(span - expected) < 0.001);
     assert.ok(Math.abs(mount.position.x - span / 2 - (speed.position.x + 53) - 12) < 0.001);
     assert.ok(Math.abs(ranking.position.x - 43 - (mount.position.x + span / 2) - 12) < 0.001);
-    assert.equal(mount.position.y, 30);
+    assert.deepEqual([speed, ranking, settings, mount].map(button => button.position.y), [30, 30, 30, 30]);
   }
 });
 

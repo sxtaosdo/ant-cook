@@ -1,4 +1,4 @@
-import type { Sprite } from 'cc';
+import type { Node, Sprite } from 'cc';
 import type { CollectionFeedback } from '../scripts/presentation/constructionPresentation';
 
 export type ResultPopupKind = 'success' | 'fail';
@@ -27,7 +27,7 @@ export interface ResultPopupNav {
   readonly canAd?: () => boolean;
   readonly isAdPending?: () => boolean;
   readonly canNavigate?: () => boolean;
-  readonly coinFlight?: { target(): Sprite | null; release(): void; startSound?(): (() => void) | undefined };
+  readonly coinFlight?: { target(): Sprite | null; layer?(): Node | null; release(): void; startSound?(): (() => void) | undefined };
   readonly onCollectionSound?: (phase: CollectionSoundPhase) => void;
   readonly onVictoryStamp?: () => void;
   readonly onFailureShown?: () => void;

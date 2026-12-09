@@ -11,6 +11,21 @@ const fixture = (initialSlots: 5 | 6): DevelopmentLevelCatalog => ({ levels: [{
   groups: [{ id: 'blue', color: 'blue', count: 5, pile: 0, depth: 0 }, { id: 'red', color: 'berry', count: 4, pile: 0, depth: 1 }],
 }] });
 
+test('new rounds reuse only validated immutable definitions, not previous round state', () => {
+  const raw = fixture(5);
+  const parsed = parseDevelopmentLevelCatalog({ schema: 'food-hunt-development-level-catalog-v1', ...raw });
+  const a = new ColonyFlowModel(parsed), b = new ColonyFlowModel(parsed);
+  assert.equal(Reflect.get(a, 'definitions')[0], Reflect.get(b, 'definitions')[0]);
+  a.selectStack('blue');
+  assert.ok(a.snapshot().slots[0]);
+  assert.ok(b.snapshot().slots.every(slot => slot === null));
+  const cells = raw.levels[0]!.cells.map(cell => ({ ...cell }));
+  const mutable = { levels: [{ ...raw.levels[0]!, cells }] };
+  assert.doesNotThrow(() => new ColonyFlowModel(mutable));
+  cells[0]!.color = 'berry';
+  assert.throws(() => new ColonyFlowModel(mutable), /group count does not match cells/);
+});
+
 test('only configured main supply rounds start at six slots without consuming a tool', () => {
   const catalog = createOperationalCatalog();
   const model = new ColonyFlowModel(catalog);

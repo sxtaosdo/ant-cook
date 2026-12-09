@@ -11,6 +11,7 @@ export class RippleCargoEntrance implements CargoEntrance {
       opacity: node.getComponent(UIOpacity) ?? node.addComponent(UIOpacity),
       delay: Math.min(1, Math.hypot(node.position.x - center.x, node.position.y - center.y) / radius) * 0.34,
       lift: Math.min(76, Math.max(38, geometry.cellSize * 2.4)),
+      settled: false, alpha: -1,
     }));
     const panel = slotRoot.getComponent(UIOpacity) ?? slotRoot.addComponent(UIOpacity);
     const originals = [...cells.map(cell => cell.opacity), panel].map(opacity => ({ opacity, value: opacity.opacity }));
@@ -24,7 +25,22 @@ export class RippleCargoEntrance implements CargoEntrance {
     const shadows = effect('BoardArrivalShadows');
     shadows.node.setSiblingIndex(0);
     shadows.graphics.fillColor = new Color(64, 42, 24, 24);
-    for (const cell of cells) shadows.graphics.ellipse(cell.position.x, cell.position.y - geometry.cellSize * 0.24, geometry.cellSize * 0.38, geometry.cellSize * 0.12);
+    const size = geometry.cellSize;
+    const shadow = (left: number, right: number, y: number): void => {
+      shadows.graphics.ellipse((left + right) * .5, y - size * .24, (right - left) * .5 + size * .38, size * .12);
+    };
+    if (cells.length <= 480) {
+      for (const { position: { x, y } } of cells) shadow(x, x, y);
+    } else {
+      // There is no visible gap between shadows in a dense row. Tessellate a run once.
+      const rows = cells.map(cell => cell.position).sort((a, b) => a.y - b.y || a.x - b.x);
+      let left = rows[0]!, right = left;
+      for (const point of rows.slice(1)) {
+        if (point.y !== right.y || point.x - right.x > size * 1.1) { shadow(left.x, right.x, right.y); left = point; }
+        right = point;
+      }
+      shadow(left.x, right.x, right.y);
+    }
     shadows.graphics.fill();
     const halo = effect('BoardArrivalRipple');
     halo.node.setPosition(center.x, center.y); halo.node.setSiblingIndex(1);
@@ -50,8 +66,9 @@ export class RippleCargoEntrance implements CargoEntrance {
         if (!current()) { cancel(); return; }
         const time = clock.time;
         for (const cell of cells) {
-          if (!cell.node.isValid) continue;
+          if (!cell.node.isValid || cell.settled || (time <= cell.delay && cell.alpha === 0)) continue;
           const age = Math.max(0, Math.min(0.84, time - cell.delay));
+          cell.settled = age >= 0.84;
           let height = 0, squash = 0;
           if (age < 0.30) height = cell.lift * (1 - Math.pow(1 - age / 0.30, 3));
           else if (age < 0.38) height = cell.lift;
@@ -63,7 +80,8 @@ export class RippleCargoEntrance implements CargoEntrance {
           cell.node.setPosition(cell.position.x, cell.position.y + height, cell.position.z);
           cell.node.setScale(cell.scale.x * scale * (1 + squash), cell.scale.y * scale * (1 - squash), cell.scale.z);
           cell.node.angle = cell.angle + Math.sin(cell.position.x * 0.035 + cell.position.y * 0.017) * lift * 3;
-          cell.opacity.opacity = Math.round(255 * appear);
+          const alpha = Math.round(255 * appear);
+          if (cell.alpha !== alpha) { cell.alpha = alpha; cell.opacity.opacity = alpha; }
         }
         if (slotRoot.isValid) panel.opacity = Math.round(255 * smooth((time - 0.32) / 0.32));
         shadows.opacity.opacity = Math.round(46 * smooth(time / 0.16) * (1 - smooth((time - 0.62) / 0.50)));
