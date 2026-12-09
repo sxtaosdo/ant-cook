@@ -67,7 +67,7 @@ test('HUD measures from both button hitboxes, including the mount scale and asym
     assert.ok(Math.abs(span - expected) < 0.001);
     assert.ok(Math.abs(mount.position.x - span / 2 - (speed.position.x + 53) - 12) < 0.001);
     assert.ok(Math.abs(ranking.position.x - 43 - (mount.position.x + span / 2) - 12) < 0.001);
-    assert.deepEqual([speed, ranking, settings, mount].map(button => button.position.y), [30, 30, 30, 30]);
+    assert.deepEqual([speed, ranking, settings, mount].map(node => node.position.y), [27, 31, 35, 30]);
   }
 });
 

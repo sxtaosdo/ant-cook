@@ -7,6 +7,7 @@ export type GameColor = typeof GAME_COLORS[number];
 export type BoardShape = 'PROVISIONAL_ORANGE_POP' | 'PROVISIONAL_FOX' | 'NIGHT_MARKET';
 export const MAX_BOARD_SIDE = 80;
 export const MAX_GROUP_COUNT = MAX_BOARD_SIDE * MAX_BOARD_SIDE;
+export const MAX_DELIVERY_COUNT = 99;
 export type QueueColumns = 3 | 4 | 5;
 export const MAIN_SUPPLY_LEVELS = [8, 14, 20] as const;
 
@@ -287,7 +288,7 @@ function integer(value: unknown, label: string, minimum: number): number {
 
 function boundedCount(value: unknown, label: string): number {
   const count = integer(value, label, 1);
-  if (count > MAX_GROUP_COUNT) throw new Error(`${label} exceeds ${MAX_GROUP_COUNT}`);
+  if (count > MAX_DELIVERY_COUNT) throw new Error(`${label} exceeds ${MAX_DELIVERY_COUNT}`);
   return count;
 }
 function ruleId(value: unknown, label: string): string {

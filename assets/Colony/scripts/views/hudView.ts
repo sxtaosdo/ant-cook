@@ -6,7 +6,6 @@ import { RollingNumber } from '../presentation/rollingNumber';
 import { MARKET_INK, skinMarketNode } from '../presentation/marketSkin';
 
 const { ccclass, property } = _decorator;
-const TOP_ROW_Y = 30;
 const TOP_BUTTON_HEIGHT = 68;
 const TOP_BUTTON_TOUCH_HEIGHT = 94;
 const SPEED_BUTTON_WIDTH = 100;
@@ -64,7 +63,7 @@ export class ColonyHudView extends mk.StaticViewBase {
     }
     const speed = this.speedButton.node;
     speed.getComponent(Widget)!.enabled = false;
-    speed.setPosition(-304, TOP_ROW_Y, 0);
+    speed.setPosition(-304, 30, 0);
     speed.getComponent(UITransform)!.width = 106;
     const rate = this.speedText.node;
     rate.getComponent(Widget)!.enabled = false;
@@ -72,11 +71,11 @@ export class ColonyHudView extends mk.StaticViewBase {
     rate.getComponent(UITransform)!.width = 64;
     this.speedText.fontSize = 29;
     this.speedBoltTarget?.setPosition(-26, 0, 0);
-    this.speedTimePlate.setPosition(15, -16, 0);
-    this.speedTimePlate.getComponent(UITransform)!.setContentSize(56, 23);
-    this.speedTime.node.getComponent(UITransform)!.setContentSize(54, 22);
-    this.speedTime.fontSize = 17;
-    skinMarketNode(this.speedTimePlate, 'paper', 8, 56, 23);
+    this.speedTimePlate.setPosition(0, -49, 0);
+    this.speedTimePlate.getComponent(UITransform)!.setContentSize(94, 27);
+    this.speedTime.node.getComponent(UITransform)!.setContentSize(90, 26);
+    this.speedTime.fontSize = 19;
+    skinMarketNode(this.speedTimePlate, 'paper', 10, 94, 27);
     if (this.nicknameLabel) this.nicknameLabel.node.active = false;
     const difficulty = this.node?.getChildByName('DifficultyBadge');
     if (difficulty) difficulty.active = false;
@@ -117,7 +116,6 @@ export class ColonyHudView extends mk.StaticViewBase {
       if (time.node) time.color = new Color(MARKET_INK);
     }
     RollingNumber.write(text, multiplier, { format: n => `${n}×`, duration: 0.16 });
-    text.node?.setPosition(15, timed ? 12 : 0, 0);
     this.speedTimePlate!.active = timed;
     RollingNumber.write(time, seconds, { format: n => timed ? `${Math.floor(n / 60)}:${(n % 60).toString().padStart(2, '0')}` : '', duration: 0.13 });
   }
@@ -299,7 +297,7 @@ export class ColonyHudView extends mk.StaticViewBase {
     const align = (node: Node, edge: number, alignLeft: boolean): number => {
       const bounds = node.getComponent(UITransform)!;
       const leftSpan = bounds.width * bounds.anchorX, rightSpan = bounds.width - leftSpan;
-      node.setPosition(edge + (alignLeft ? leftSpan : -rightSpan), TOP_ROW_Y, node.position.z);
+      node.setPosition(edge + (alignLeft ? leftSpan : -rightSpan), node.position.y, node.position.z);
       return edge + (alignLeft ? bounds.width : -bounds.width);
     };
     const speedRight = align(speed, left + SPEED_SCREEN_INSET, true);

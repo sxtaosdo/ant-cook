@@ -188,10 +188,13 @@ test('denser boards fit the sample frame and delivery groups form non-overlappin
       assert.ok(positions[index - 1]! - positions[index]! >= 104);
     }
   }
-  const first = snapshot.stacks.find((stack) => stack.depth === 0)!;
+  const first = snapshot.stacks.find(stack => stack.depth === 0
+    && snapshot.stacks.some(next => next.pile === stack.pile && next.depth === 1));
+  assert.ok(first, 'sample needs a column with a successor');
   model.selectStack(first.id);
   const after = model.snapshot();
-  const next = after.stacks.find((stack) => stack.pile === first.pile && stack.accessible)!;
+  const next = after.stacks.find(stack => stack.pile === first.pile && stack.accessible && !stack.selected);
+  assert.ok(next);
   assert.equal(stackPilePosition(next, after.stacks).y, 0);
 });
 

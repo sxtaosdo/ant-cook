@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createOperationalCatalog, themeForLevel } from '../../assets/Colony/scripts/application/operationalLevels.ts';
-import type { DevelopmentLevelCatalog } from '../../assets/Colony/scripts/application/levelCatalog.ts';
+import { MAX_DELIVERY_COUNT, type DevelopmentLevelCatalog } from '../../assets/Colony/scripts/application/levelCatalog.ts';
 
 const root = new URL('../../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root));
@@ -25,5 +25,6 @@ test('every main board has the checked-in import of its default displayed collec
     assert.ok(entry.cells > entry.previousCells, level.sourceId);
     assert.equal(entry.boardSha256, sha(JSON.stringify(level.cells.map(({ row, column, color }) => [row, column, color]))), level.sourceId);
     assert.equal(entry.maxGroup, Math.max(...level.groups.map(group => group.count)), level.sourceId);
+    assert.ok(entry.maxGroup <= MAX_DELIVERY_COUNT, level.sourceId);
   }
 });

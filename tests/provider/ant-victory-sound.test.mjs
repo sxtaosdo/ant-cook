@@ -26,6 +26,23 @@ test('receipt audio plays the complete original check before the celebration, wi
   assert.ok(tail.length > sequence.format.readUInt32LE(8), 'the cheer continues for over one second');
 });
 
+test('successive rush cues have audible Do–Re–Mi–Fa–Sol–La fundamentals', () => {
+  const notes = [72, 74, 76, 77, 79, 81];
+  for (const [index, midi] of notes.entries()) {
+    const { format, samples } = wave(`rush-step-${index + 1}`), rate = format.readUInt32LE(4);
+    const power = n => {
+      let x = 0, y = 0;
+      const angular = 2 * Math.PI * 440 * 2 ** ((n - 69) / 12) / rate;
+      for (let i = 0; i < samples.length / 2; i++) {
+        const sample = samples.readInt16LE(i * 2);
+        x += sample * Math.cos(i * angular); y += sample * Math.sin(i * angular);
+      }
+      return Math.hypot(x, y);
+    };
+    assert.ok(power(midi) > Math.max(power(midi - 1), power(midi + 1)) * 2);
+  }
+});
+
 for (const [i, name] of ['great', 'amazing', 'incredible', 'unbelievable'].entries()) {
   test(`rush tier ${i + 3} includes its intact chirp and ${name} in one clip`, () => {
     const tone = wave(`rush-step-${i + 3}`), call = wave(`rush-${name}`);

@@ -44,11 +44,20 @@ test('the enlarged first mango lesson wins using one simultaneous slot', () => {
 
 test('difficulty evidence covers every tuned main level with the approved targets', () => {
   assert.deepEqual(evidence.map(entry => entry.level), Array.from({ length: 59 }, (_, index) => index + 2));
+  const newFruit = new Set([7, 8, 9, 10, 31, 32, 33, 34]);
   for (const entry of evidence) {
     const target = difficultyTarget(entry.level);
     assert.equal(entry.minimumSlots, target.capacity);
     assert.equal(entry.spec.kind, target.kind);
-    if (target.kind !== 'E') assert.ok(entry.badTrace?.length && entry.asyncBadTrace?.length, `main ${entry.level} needs batch and asynchronous wrong-choice FAIL traces`);
+    if (target.kind !== 'E' || newFruit.has(entry.level)) {
+      assert.ok(entry.badTrace?.length && entry.asyncBadTrace?.length, `main ${entry.level} needs batch and asynchronous wrong-choice FAIL traces`);
+      assert.notDeepEqual(entry.badTrace, entry.upperTrace);
+    }
+    if (entry.level === 8 || entry.level === 32) {
+      const faces = entry.groups.filter(group => group.depth === 0);
+      assert.equal(faces.length, 5);
+      assert.ok(new Set(faces.map(group => group.color)).size >= 4, 'opening offers genuinely different colors');
+    }
   }
 });
 

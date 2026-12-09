@@ -44,7 +44,7 @@ test('repeated projection and pool reuse keep the count label separate from link
   assert.equal(count.string,'78');assert.equal(node.getChildByName('LinkBadge'),undefined);assert.equal(node.getChildByName('LockBadge')!.getComponent(Label)!.string,'锁');assert.equal(node.getChildByName('LockBadge')!.active,false);
   assert.deepEqual(projected.linkedStacks.get('pair'),['special']);
   assert.ok(projected.stackRoot.getChildByName('QueueMetalLinks')?.getComponent(Graphics));
-  projected.stackNodes.clear();projected.linkedStacks.clear();const ordinary={...stack,id:'ordinary',count:4096,mystery:undefined,linkId:undefined,lockId:undefined};
+  projected.stackNodes.clear();projected.linkedStacks.clear();const ordinary={...stack,id:'ordinary',count:99,mystery:undefined,linkId:undefined,lockId:undefined};
   projected.createStacks({snapshot:{stacks:[ordinary],queueColumns:5}});
-  assert.equal(node.children.filter(child=>child.name==='StackCountLabel').length,1);assert.equal(count.string,'4096');assert.equal(node.getChildByName('LockBadge')!.active,false);
+  assert.equal(node.children.filter(child=>child.name==='StackCountLabel').length,1);assert.equal(count.string,'99');assert.equal(node.getChildByName('LockBadge')!.active,false);
 });

@@ -1,4 +1,4 @@
-import { GAME_COLORS, MAIN_SUPPLY_LEVELS, MAX_GROUP_COUNT, validateDevelopmentLevel, type DevelopmentLevelConfig, type DevelopmentLevelGroup } from '../../assets/Colony/scripts/application/levelCatalog.js';
+import { GAME_COLORS, MAIN_SUPPLY_LEVELS, MAX_DELIVERY_COUNT, validateDevelopmentLevel, type DevelopmentLevelConfig, type DevelopmentLevelGroup } from '../../assets/Colony/scripts/application/levelCatalog.js';
 import { counts, importBoard, type PaletteColor } from './core.js';
 import { boardStamp, editorStateFor, initialDraft, reflowGroups, rowMajorOrder, rulesFor, type LevelDraft } from './groupsCore.js';
 
@@ -33,11 +33,24 @@ function editedDraft(draft: LevelDraft): LevelDraft {
   return next;
 }
 export function boardChangedSinceBlocks(draft: LevelDraft): boolean { const stamp = editorStateFor(draft).boardStamp; return stamp !== null && stamp !== boardStamp(draft.board); }
-/** One candidate block per used color, in fixed palette order. Counts alone are no witness. */
+/** Split each color into balanced legal loads. Counts alone are no witness. */
 export function generateBlocks(draft: LevelDraft): LevelDraft {
   const totals = counts(draft.board); if (!totals.some(total => total > 0)) throw new Error('先在上方画出食物，再生成待选方块。');
   const next = structuredClone(draft); next.groups = [];
-  for (const [index, color] of GAME_COLORS.entries()) if (totals[index]! > 0) { const pile = next.groups.length % next.queueColumns; next.groups.push({ id: `group-${String.fromCharCode(65 + index)}`, color, count: totals[index]!, pile, depth: next.groups.filter(group => group.pile === pile).length }); }
+  const depths = Array.from({ length: next.queueColumns }, () => 0);
+  for (const [index, color] of GAME_COLORS.entries()) {
+    const total = totals[index]!;
+    if (!total) continue;
+    const batches = Math.ceil(total / MAX_DELIVERY_COUNT);
+    const base = Math.floor(total / batches), extra = total % batches;
+    const prefix = `group-${String.fromCharCode(65 + index)}`;
+    for (let batch = 0; batch < batches; batch++) {
+      const pile = next.groups.length % next.queueColumns;
+      const depth = depths[pile]!;
+      depths[pile] = depth + 1;
+      next.groups.push({ id: batch ? `${prefix}-${batch + 1}` : prefix, color, count: base + Number(batch < extra), pile, depth });
+    }
+  }
   next.cellKeys = {}; next.selectionOrder = []; next.editorState = { autoFillOnEnter: false, boardStamp: boardStamp(next.board), linkGroups: [] };
   rulesFor(prepareDraft(next, next.cellOrder.length > 0)); return next;
 }
@@ -142,7 +155,7 @@ export function draftProblems(draft: LevelDraft): string[] {
   if (rowMajorOrder(draft.board).length === 0) return ['上方食物图案还是空的。请先绘制食物，或点“载入普通示例”。'];
   if (draft.groups.length === 0) return ['下方还没有待选方块。请点“自动填充待选区”或“＋添加方块”。'];
   const problems: string[] = [];
-  for (const group of draft.groups) if (!Number.isSafeInteger(group.count) || group.count < 1 || group.count > MAX_GROUP_COUNT) problems.push(`第${group.pile + 1}列第${group.depth + 1}块：数量请输入1至${MAX_GROUP_COUNT}的整数。`);
+  for (const group of draft.groups) if (!Number.isSafeInteger(group.count) || group.count < 1 || group.count > MAX_DELIVERY_COUNT) problems.push(`第${group.pile + 1}列第${group.depth + 1}块：数量请输入1至${MAX_DELIVERY_COUNT}的整数。`);
   if (colorStatistics(draft).some(item => item.status !== 'equal')) problems.push('同色数量尚未一致，请按统计卡调整短缺或超出的方块。');
   problems.push(...linkProblems(draft));
   if (problems.length === 0) try { rulesFor(draft); } catch (error) { problems.push(friendlyError(error)); }
