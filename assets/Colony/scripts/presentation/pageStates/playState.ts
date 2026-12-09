@@ -281,11 +281,10 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       bridge.release();
     }), () => {
       slotView.showRewardedSlot(read.snapshot.slots.length, () => { void this.tapRewardedSlot(); });
-      const frame = boardView.node.getChildByName('BoardFrame'), hole = boardView.node.getChildByName('AntHole');
+      const hole = boardView.node.getChildByName('AntHole');
       if (!hole) return;
       const kind = hole.activeInHierarchy ? presentation.delivery : 'hole';
       const feedback = new TransportFeedback(boardView.node, hole, kind, session.deliveryStations?.get(kind));
-      if (hole.activeInHierarchy) feedback.fitAboveSlot(slotView.slots[Math.floor(read.snapshot.slots.length / 2)]!, frame);
       transport.setFeedback(feedback);
       return feedback.enter();
     });

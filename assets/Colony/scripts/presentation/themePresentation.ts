@@ -30,7 +30,7 @@ async function showThemeLevel(
   background: NonNullable<LevelPresentationOptions['gameBackground']>,
 ): Promise<void> {
   const boardView = session.boardView!;
-  const span = session.round?.mode === 'main' && [2, 6, 7].includes(level) ? 520 : 560;
+  const span = session.round?.mode === 'main' && [2, 6, 7].includes(level) ? 544 : 584;
   const loadFrame = async (path: string): Promise<SpriteFrame> => {
     const frame = await mk.asset.get(`db://${path}`, SpriteFrame, boardView.node);
     if (!isCurrent()) throw new Error('Theme presentation superseded');

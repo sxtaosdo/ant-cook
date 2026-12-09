@@ -15,7 +15,7 @@ export class TransportFeedback {
   private lastPick = -Infinity;
   private disposed = false;
 
-  public constructor(board: Node, private readonly anchor: Node, kind: DeliveryKind, prefab?: Prefab) {
+  public constructor(board: Node, anchor: Node, kind: DeliveryKind, prefab?: Prefab) {
     this.spark = new Node('PickupSpark'); this.spark.layer = board.layer; this.spark.parent = board;
     this.spark.addComponent(UITransform).setContentSize(100, 100);
     this.sparkArt = this.spark.addComponent(Graphics);
@@ -32,21 +32,6 @@ export class TransportFeedback {
   public received(color: GameColor): void { this.receiver.received(color); }
   public finish(): Promise<void> { return this.receiver.finish(); }
 
-  /** Fit the visual anchor and the actual return point together when the middle slot is close. */
-  public fitAboveSlot(slot: Node, frame: Node | null): void {
-    const space = this.anchor.parent?.getComponent(UITransform);
-    const slotBox = slot.getComponent(UITransform), boardBox = frame?.getComponent(UITransform);
-    if (!space || !slotBox || !boardBox) return;
-    const slotTop = slotBox.convertToWorldSpaceAR(new Vec3(0, Math.max(40, slotBox.height / 2), 0));
-    const frameBottom = boardBox.convertToWorldSpaceAR(new Vec3(0, -boardBox.height / 2, 0));
-    const lower = space.convertToNodeSpaceAR(slotTop).y + 31;
-    const upper = space.convertToNodeSpaceAR(frameBottom).y - 32;
-    if (upper >= lower) this.anchor.setPosition(0, Math.min(upper, Math.max(lower, this.anchor.position.y)), 0);
-    else if (upper + 22 >= lower) {
-      this.anchor.setPosition(0, (upper + lower) / 2, 0);
-      this.anchor.setScale(0.85, 0.68, 1);
-    }
-  }
   public pickup(world: Vec3, color: GameColor, cellSize: number): void {
     const now = Date.now();
     if (now - this.lastPick < 105 || !this.spark.isValid) return;

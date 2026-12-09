@@ -28,13 +28,24 @@ export class ColonyBoardView extends mk.StaticViewBase {
   }
 
   /** Move the board content and frame together without shifting fullscreen scenery. */
-  public setBoardVerticalOffset(offset: number): void {
+  public setBoardVerticalOffset(offset: number, scale: number): void {
     const content = this.content;
     const widget = content.getComponent(Widget);
-    if (widget?.isAlignVerticalCenter) widget.verticalCenter = this.contentVerticalCenter + offset;
-    content.setPosition(this.contentPosition.x, this.contentPosition.y + offset, this.contentPosition.z);
+    // The grid's local center is at the authored frame center, not Content's origin.
+    const contentOffset = offset + (this.framePosition.y - this.contentPosition.y) * (1 - scale);
+    if (widget?.isAlignVerticalCenter) widget.verticalCenter = this.contentVerticalCenter + contentOffset;
+    content.setPosition(this.contentPosition.x, this.contentPosition.y + contentOffset, this.contentPosition.z);
     const frame = this.node.getChildByName('BoardFrame');
     frame?.setPosition(this.framePosition.x, this.framePosition.y + offset, this.framePosition.z);
+  }
+
+  /** Keep frame, cells and the real receiver anchor in the same play-page layout. */
+  public setPlayScaleAndReceiver(scale: number, receiverY: number, receiverScale: number): void {
+    this.content.setScale(scale, scale, 1);
+    this.node.getChildByName('BoardFrame')?.setScale(scale, scale, 1);
+    const hole = this.node.getChildByName('AntHole');
+    hole?.setPosition(0, receiverY, 0);
+    hole?.setScale(0.85, receiverScale, 1);
   }
 
   /** 棋盘内容挂载点。 */
@@ -47,16 +58,9 @@ export class ColonyBoardView extends mk.StaticViewBase {
   public setThemeLayers(layers: readonly { frame: SpriteFrame | null; x: number; y: number }[] | null): void {
     if (this.ambient?.isValid) this.ambient.active = false;
     const frameNode = this.node.getChildByName('BoardFrame');
-    if (frameNode) {
-      frameNode.active = false;
-      frameNode.setScale(Vec3.ONE);
-    }
-    this.contentRoot!.setScale(Vec3.ONE);
+    if (frameNode) frameNode.active = false;
     const hole = this.node.getChildByName('AntHole');
-    if (hole) {
-      hole.active = false;
-      hole.setPosition(0, -380);
-    }
+    if (hole) hole.active = false;
     const names = ['BackgroundArt', 'ThemeMid', 'ThemeNear'];
     names.forEach((name, index) => {
       const node = this.node.getChildByName(name);
@@ -96,17 +100,10 @@ export class ColonyBoardView extends mk.StaticViewBase {
     const frame = this.node.getChildByName('BoardFrame');
     if (!frame) throw new Error('Board Prefab is missing BoardFrame');
     frame.active = true;
-    frame.setScale(0.925, 0.925);
-    this.contentRoot!.setScale(0.925, 0.925);
     frame.setSiblingIndex(1);
-    this.contentRoot!.setSiblingIndex(2);
+    this.content.setSiblingIndex(2);
     const hole = this.node.getChildByName('AntHole');
-    if (hole) {
-      hole.active = true;
-      const compact = Math.min(16, Math.max(0, 1600 - view.getVisibleSize().height) * 0.19);
-      hole.setPosition(0, -340 - compact);
-      hole.setScale(0.85, 0.85);
-    }
+    if (hole) hole.active = true;
   }
 
 }

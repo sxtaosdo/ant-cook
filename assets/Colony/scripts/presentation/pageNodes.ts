@@ -1,4 +1,4 @@
-import { instantiate, Node, Prefab, view, Widget } from 'cc';
+import { instantiate, Node, Prefab, sys, UITransform, view, Widget } from 'cc';
 import mk from 'mk';
 import type { ColonySceneBootstrap } from '../bootstrap/colonySceneBootstrap';
 import { ColonyUtil } from '../colonyUtil';
@@ -53,7 +53,13 @@ export function unmountPlay(session: ColonySceneBootstrap): void {
 }
 
 export function layoutPlay(session: ColonySceneBootstrap): void {
-  const height = view.getVisibleSize().height;
+  const { width, height } = view.getVisibleSize();
+  const origin = view.getVisibleOrigin();
+  const safe = sys.getSafeAreaRect(false);
+  const leftInset = Math.max(0, safe.x - origin.x);
+  const rightInset = Math.max(0, origin.x + width - safe.x - safe.width);
+  const bottom = -height / 2 + Math.max(0, safe.y - origin.y);
+  const top = height / 2 - Math.max(0, origin.y + height - safe.y - safe.height);
   const extra = Math.max(0, (height - 1334) / 2);
   const move = (node: Node, y: number): void => {
     const widget = node.getComponent(Widget);
@@ -62,15 +68,35 @@ export function layoutPlay(session: ColonySceneBootstrap): void {
   };
   const compact = Math.min(40, Math.max(0, 1600 - height) * 0.47);
   const slotCompact = Math.min(70, Math.max(0, 1600 - height) * 0.82);
-  // Leave the dock and its full touch area on screen without covering the bottom queue row.
   const short = Math.max(0, Math.min(1, (1180 - height) / 180));
-  move(session.boardView!.node, 146 + extra);
-  session.boardView!.setBoardVerticalOffset(30);
-  move(session.slotView!.node, -15 - extra - slotCompact);
-  const queue = session.stackRoot!;
-  move(queue, -160 - extra - compact + 10 * short);
-  queue.setScale(1 - 0.28 * short, 1 - 0.28 * short, 1);
-  move(session.toolBarView!.node, Math.max(-535 - extra, 68 - height / 2));
+  const tall = Math.min(1, extra / 125);
+  const queueScale = 1 - 0.30 * short;
+  // Fit from the safe bottom up: dock, three resting queue rows, then the rack.
+  const dockY = Math.max(-575 - extra, bottom + 77);
+  const queueY = Math.max(-220 - extra - compact + 14 * tall + 10 * short, dockY + 50 + 258 * queueScale);
+  const slotY = Math.max(-92 - extra - slotCompact + 26 * tall, queueY + 50 * queueScale + 55);
+  move(session.toolBarView!.node, dockY);
+  move(session.stackRoot!, queueY);
+  session.stackRoot!.setScale(queueScale, queueScale, 1);
+  move(session.slotView!.node, slotY);
+
+  // Reserve a real delivery lane even on short screens. Shrink the board uniformly
+  // only when the available height or width is tighter than the normal frame.
+  const board = session.boardView!;
+  const frame = board.node.getChildByName('BoardFrame')!.getComponent(UITransform)!;
+  const receiverScale = 0.64 + 0.21 * Math.max(0, Math.min(1, (height - 1000) / 420));
+  const receiverHalfHeight = 32 * receiverScale;
+  const closestMouth = slotY + 50 + receiverHalfHeight;
+  const boardBottom = closestMouth + receiverHalfHeight + 5;
+  const boardTop = top - 101;
+  const horizontalRoom = width - 2 * Math.max(leftInset, rightInset) - 32;
+  const scale = Math.max(0, Math.min(1.055, horizontalRoom / frame.width, (boardTop - boardBottom) / frame.height));
+  const halfHeight = frame.height * scale / 2;
+  const center = Math.max(boardBottom + halfHeight, Math.min(176 + extra, boardTop - halfHeight));
+  const mouthY = Math.max(closestMouth, center - halfHeight - 46);
+  move(board.node, center - 30);
+  board.setBoardVerticalOffset(30, scale);
+  board.setPlayScaleAndReceiver(scale, mouthY - board.node.position.y, receiverScale);
   move(session.hudView!.node, 555 + extra);
   session.hudView!.fitSafeArea();
 }
