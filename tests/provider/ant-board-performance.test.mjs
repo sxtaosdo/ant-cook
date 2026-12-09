@@ -40,7 +40,7 @@ test('slot counters retain tokens through COUNT, replace ownership on RELEASE an
   board.slotNodes = slots.slice(0, 5);
   board.displaySlots = [{ stackId: 'a', color: 'leaf', remaining: 3 }, { stackId: 'b', color: 'leaf', remaining: 3 }, null, null, null];
   board.renderSlots(); const a = slots[0].children[0], b = slots[1].children[0];
-  assert.ok(cadence.SLOT_TOKEN_SEAT_Y > 0 && cadence.SLOT_TOKEN_SEAT_Y <= cadence.SLOT_TOKEN_DIAMETER / 2);
+  assert.equal(cadence.SLOT_TOKEN_SEAT_Y, 28, 'seated blocks sit 10 design pixels lower without moving the tray');
   assert.equal(a.position.y, cadence.SLOT_TOKEN_SEAT_Y);
   board.renderSlots(); assert.equal(gets, 2); assert.equal(puts, 0);
   board.displaySlots[0].remaining = 2; board.renderSlots();

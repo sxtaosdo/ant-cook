@@ -24,6 +24,8 @@ test('free and normal speed remove timed text after a timed boost; expiration cl
   const hud = new ColonyHudView();
   hud.speedText = { string: '' }; hud.speedTime = { string: '' }; hud.speedTimePlate = { active: false };
   hud.setSpeedBoost(2, 65000); assert.equal(hud.speedTime.string, '1:05'); assert.equal(hud.speedTimePlate.active, true);
+  hud.setSpeedBoost(1.5, 65000); assert.equal(hud.speedText.string, '1.5×');
+  assert.equal(hud.speedTime.string, ''); assert.equal(hud.speedTimePlate.active, false);
   hud.setSpeedBoost(3, 65000, 'freeFinish'); assert.equal(hud.speedText.string, '3×');
   assert.equal(hud.speedTime.string, ''); assert.equal(hud.speedTimePlate.active, false);
   hud.setSpeedBoost(2, -100); assert.equal(hud.speedTime.string, '0:00');

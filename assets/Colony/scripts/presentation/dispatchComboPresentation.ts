@@ -10,9 +10,7 @@ const BADGE_PADDING = 11;
 const ICON_SIZE = 32;
 const ICON_GAP = 7;
 const TEXT_GAP = 5;
-const RUSH_GAP = 13;
-const RUSH_WIDTH = 38;
-const RUSH_HEIGHT = 35;
+const RUSH_FLIGHT_MS = 260;
 const RUSH_BREATH_MS = 1120;
 const RUSH_POP_PEAK_MS = 90;
 const RUSH_POP_END_MS = 315;
@@ -26,7 +24,7 @@ const WARNING = new Color('#FFAA89');
 const RUSH_MINT = new Color('#9EF1D7');
 const RUSH_DARK = new Color('#184438');
 
-/** Non-interactive: streak, earned rush and the legacy speed control are separate signals. */
+/** The streak keeps its own badge; earned speed lands on the shared HUD control. */
 export class DispatchComboPresentation {
   private readonly root: Node;
   private readonly badge: Node;
@@ -39,23 +37,25 @@ export class DispatchComboPresentation {
   private readonly widths = new Map<string, number>();
   private badgeWidth = 0;
   private badgeLayout = '';
-  private readonly rushTag: Node;
-  private readonly rushBolt: Node;
-  private readonly rushGlow: UIOpacity;
+  private readonly rushFlight: Node;
+  private readonly rushGlow: UIOpacity | null;
   private readonly speedScreen: SpeedBoostScreen;
-  private rushPhaseMs = 0;
-  private rushPopMs = RUSH_POP_END_MS;
+  private readonly flightSpace: UITransform;
+  private readonly flightFrom = new Vec3();
+  private readonly flightTo = new Vec3();
+  private rushing = false;
   private count = 0;
   private lastMilestone = 0;
   private announced = 0;
   private drawnRingStep = -1;
 
-  public constructor(parent: Node, scenery: Node | null, playRoot: Node) {
+  public constructor(parent: Node, scenery: Node | null, playRoot: Node, private readonly speedBolt: Node | null) {
     this.root = this.node(parent, 'DispatchCombo', 0, 0);
     this.root.setPosition(0, -36);
     this.badge = this.node(this.root, 'ComboBadge', 0, BADGE_HEIGHT);
     this.badge.active = false;
-    this.speedScreen = new SpeedBoostScreen(playRoot, scenery, this.badge);
+    this.speedScreen = new SpeedBoostScreen(playRoot, scenery, speedBolt ?? this.badge);
+    this.flightSpace = playRoot.getComponent(UITransform)!;
     this.plate = this.badge.addComponent(Graphics);
     this.icon = this.node(this.badge, 'ComboIcon', ICON_SIZE, ICON_SIZE);
     const icon = this.icon.addComponent(Graphics);
@@ -75,24 +75,23 @@ export class DispatchComboPresentation {
     this.meter = this.label(this.badge, 'ComboMetrics', 1, BADGE_HEIGHT, 0, 26);
     this.meter.overflow = Label.Overflow.NONE;
     this.meter.node.active = false;
-    this.rushTag = this.node(this.root, 'RushTag', RUSH_WIDTH, RUSH_HEIGHT);
-    this.rushTag.active = false;
-    const tagArt = this.rushTag.addComponent(Graphics);
-    tagArt.fillColor = RUSH_DARK;
-    tagArt.roundRect(-RUSH_WIDTH / 2, -RUSH_HEIGHT / 2, RUSH_WIDTH, RUSH_HEIGHT, 12);
-    tagArt.fill();
-    tagArt.fillColor = RUSH_MINT;
-    tagArt.roundRect(-RUSH_WIDTH / 2 + 2, -RUSH_HEIGHT / 2 + 2, RUSH_WIDTH - 4, RUSH_HEIGHT - 4, 10);
-    tagArt.fill();
-    const glint = this.node(this.rushTag, 'RushGlint', RUSH_WIDTH, RUSH_HEIGHT);
-    const glow = glint.addComponent(Graphics);
-    glow.fillColor = new Color('#F2FFF3');
-    glow.roundRect(2 - RUSH_WIDTH / 2, 2 - RUSH_HEIGHT / 2, RUSH_WIDTH - 4, RUSH_HEIGHT - 4, 10);
-    glow.fill();
-    this.rushGlow = glint.addComponent(UIOpacity);
-    this.rushGlow.opacity = 0;
-    this.rushBolt = this.node(this.rushTag, 'RushBolt', RUSH_WIDTH, RUSH_HEIGHT);
-    drawSpeedBolt(this.rushBolt.addComponent(Graphics), 0, 0, 1.43, RUSH_DARK);
+    this.rushFlight = this.node(playRoot, 'RushBoltFlight', 38, 38);
+    this.rushFlight.active = false;
+    const flightArt = this.rushFlight.addComponent(Graphics);
+    flightArt.fillColor = RUSH_DARK; flightArt.circle(0, 0, 19); flightArt.fill();
+    flightArt.fillColor = RUSH_MINT; flightArt.circle(0, 0, 16); flightArt.fill();
+    drawSpeedBolt(flightArt, 0, 0, 1.55, RUSH_DARK);
+    const button = speedBolt?.parent;
+    this.rushGlow = button ? this.node(button, 'RushButtonGlow', 34, 34).addComponent(UIOpacity) : null;
+    if (this.rushGlow && speedBolt) {
+      const glint = this.rushGlow.node;
+      glint.setSiblingIndex(speedBolt.getSiblingIndex());
+      const art = glint.addComponent(Graphics);
+      art.fillColor = new Color('#F2FFF3'); art.circle(0, 0, 16); art.fill();
+      art.strokeColor = RUSH_MINT; art.lineWidth = 3; art.circle(0, 0, 16); art.stroke();
+      this.rushGlow.opacity = 0;
+      glint.active = false;
+    }
   }
 
   public render(combo: DispatchComboStatus, rate: EffectiveSpeedMultiplier, visualDeltaMs = 0): void {
@@ -107,53 +106,63 @@ export class DispatchComboPresentation {
       RollingNumber.write(this.caption, 0, { format: () => '', snap: true });
     } else if (crossed) {
       this.announce(milestone);
-      if (active) this.speedScreen.startRush();
+      if (active) {
+        this.flightSpace.convertToNodeSpaceAR(this.icon.worldPosition, this.flightFrom);
+        this.speedScreen.startRush(this.speedBolt ? RUSH_FLIGHT_MS : 0);
+      }
     }
     this.speedScreen.render(rate, combo.remainingMs, combo.durationMs, visualDeltaMs);
-    this.showRush(active, crossed, visualDeltaMs);
+    this.showRush(active, combo.durationMs - combo.remainingMs);
     if (combo.count > 0) {
       // The arc measures the time to keep the streak, never the earned boost.
       const step = Math.ceil(RING_STEPS * combo.continuityMs / combo.windowMs);
       if (step !== this.drawnRingStep) this.drawRing(step);
       this.drawCaption();
     }
-    this.placeRush();
   }
 
-  private placeRush(): void {
-    if (!this.rushTag.active) return;
-    const x = this.badge.active ? this.badgeWidth / 2 + RUSH_GAP + RUSH_WIDTH / 2 : 0;
-    if (this.rushTag.position.x !== x) this.rushTag.setPosition(x, 0, 0);
-  }
-
-  private showRush(active: boolean, crossed: boolean, deltaMs: number): void {
-    const changed = this.rushTag.active !== active;
-    if (changed) this.rushTag.active = active;
-    if (!active) {
-      if (changed) {
-        this.rushPhaseMs = 0;
-        this.rushPopMs = RUSH_POP_END_MS;
-        this.rushGlow.opacity = 0;
-        this.rushBolt.setScale(Vec3.ONE);
-      }
+  private showRush(active: boolean, elapsed: number): void {
+    const bolt = this.speedBolt, glow = this.rushGlow;
+    if (!active || !bolt?.isValid || !glow?.node.isValid) {
+      this.clearRush();
       return;
     }
-    if (changed || crossed) this.rushPhaseMs = this.rushPopMs = 0;
-    else if (deltaMs > 0) {
-      this.rushPhaseMs = (this.rushPhaseMs + deltaMs) % RUSH_BREATH_MS;
-      this.rushPopMs = Math.min(RUSH_POP_END_MS, this.rushPopMs + deltaMs);
-    } else return;
-    // A clear impact on activation/refresh, then a visible but local pulse during earned speed.
-    const t = this.rushPopMs;
+    this.rushing = true;
+    const fly = elapsed < RUSH_FLIGHT_MS;
+    this.rushFlight.active = fly;
+    glow.node.active = !fly;
+    if (fly) {
+      this.flightSpace.convertToNodeSpaceAR(bolt.worldPosition, this.flightTo);
+      const { x, y, z } = this.flightFrom, to = this.flightTo;
+      const t = Math.max(0, elapsed) / RUSH_FLIGHT_MS, travel = t * t * (3 - 2 * t);
+      this.rushFlight.setPosition(x + (to.x - x) * travel, y + (to.y - y) * travel + 32 * Math.sin(Math.PI * t), z);
+      const size = 1 - 0.36 * t;
+      this.rushFlight.setScale(size, size, 1);
+      bolt.setScale(Vec3.ONE);
+      return;
+    }
+    const landed = elapsed - RUSH_FLIGHT_MS, t = Math.min(landed, RUSH_POP_END_MS);
     const impact = t < RUSH_POP_PEAK_MS ? 1 - (1 - t / RUSH_POP_PEAK_MS) ** 2
       : ((RUSH_POP_END_MS - t) / (RUSH_POP_END_MS - RUSH_POP_PEAK_MS)) ** 2;
-    const breath = Math.sin(Math.PI * this.rushPhaseMs / RUSH_BREATH_MS) ** 2;
+    const breath = Math.sin(Math.PI * (landed % RUSH_BREATH_MS) / RUSH_BREATH_MS) ** 2;
     const scale = 0.96 + 0.25 * breath + 0.46 * impact;
-    this.rushBolt.setScale(scale, scale, 1);
-    this.rushGlow.opacity = Math.round(25 + 72 * breath + 151 * impact);
+    bolt.setScale(scale, scale, 1);
+    glow.node.setPosition(bolt.position);
+    glow.opacity = Math.round(25 + 72 * breath + 151 * impact);
+  }
+
+  private clearRush(): void {
+    if (!this.rushing) return;
+    this.rushing = false;
+    if (this.rushFlight.isValid) this.rushFlight.active = false;
+    if (this.speedBolt?.isValid) this.speedBolt.setScale(Vec3.ONE);
+    if (this.rushGlow?.node.isValid) { this.rushGlow.opacity = 0; this.rushGlow.node.active = false; }
   }
 
   public dispose(): void {
+    this.clearRush();
+    if (this.rushFlight.isValid) this.rushFlight.destroy();
+    if (this.rushGlow?.node.isValid) this.rushGlow.node.destroy();
     this.speedScreen.dispose();
     Tween.stopAllByTarget(this.caption.node);
     if (this.root.isValid) this.root.destroy();
@@ -169,7 +178,6 @@ export class DispatchComboPresentation {
       .to(0.125, { scale: Vec3.ONE }, { easing: 'quadOut' }).delay(0.68).call(() => {
         this.announced = 0;
         this.drawCaption();
-        this.placeRush();
       }).start();
   }
 

@@ -266,7 +266,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     });
     if (!current()) return;
     const scenery = boardView.node.getChildByName('BackgroundArt');
-    this.comboView = new DispatchComboPresentation(hudView.node, scenery, session.playRoot!);
+    this.comboView = new DispatchComboPresentation(hudView.node, scenery, session.playRoot!, hudView.speedBoltTarget);
     this.speedBoost.syncCombo();
     if (session.gm?.levelInfoVisible) this.refreshLevelInfo();
     if (warning) await warning;

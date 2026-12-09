@@ -66,7 +66,7 @@ export class ColonyHudView extends mk.StaticViewBase {
     rate.setPosition(15, 0, 0);
     rate.getComponent(UITransform)!.width = 64;
     this.speedText.fontSize = 29;
-    speed.getChildByName('SpeedBolt')?.setPosition(-26, 0, 0);
+    this.speedBoltTarget?.setPosition(-26, 0, 0);
     this.speedTimePlate.setPosition(0, -49, 0);
     this.speedTimePlate.getComponent(UITransform)!.setContentSize(94, 27);
     this.speedTime.node.getComponent(UITransform)!.setContentSize(90, 26);
@@ -93,10 +93,11 @@ export class ColonyHudView extends mk.StaticViewBase {
       if (action) node.on(Button.EventType.CLICK, action, this);
     }
   }
-  public setSpeedBoost(multiplier: 1 | 2 | 3, remainingMs: number, source: 'manual' | 'freeFinish' = 'manual'): void {
+  public get speedBoltTarget(): Node | null { return this.speedButton?.node.getChildByName('SpeedBolt') ?? null; }
+  public setSpeedBoost(multiplier: 1 | 1.5 | 2 | 3, remainingMs: number, source: 'manual' | 'freeFinish' = 'manual'): void {
     const text = this.speedText!;
     const time = this.speedTime!;
-    const timed = multiplier > 1 && source === 'manual';
+    const timed = multiplier >= 2 && source === 'manual';
     const seconds = Math.ceil(Math.max(0, remainingMs) / 1000);
     if (this.shownRate !== multiplier) {
       this.shownRate = multiplier;
@@ -105,7 +106,7 @@ export class ColonyHudView extends mk.StaticViewBase {
         text.color = new Color(multiplier === 1 ? MARKET_INK : '#235640');
         text.enableOutline = false;
       }
-      const bolt = this.speedButton?.node.getChildByName('SpeedBolt')?.getComponent(Graphics);
+      const bolt = this.speedBoltTarget?.getComponent(Graphics);
       if (bolt) { bolt.clear(); drawSpeedBolt(bolt, 0, 0, 1.55, new Color(multiplier === 1 ? '#745137' : '#2F7654')); }
       if (time.node) time.color = new Color(MARKET_INK);
     }

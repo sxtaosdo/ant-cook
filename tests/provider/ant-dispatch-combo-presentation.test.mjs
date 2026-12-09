@@ -49,6 +49,9 @@ function fixture() {
     constructor(name) { this.name = name; }
     position = new Vec3(); scale = Vec3.ONE; worldScale = Vec3.ONE;
     set parent(owner) { this.owner = owner; owner.children.push(this); }
+    get parent() { return this.owner; }
+    getSiblingIndex() { return this.owner.children.indexOf(this); }
+    setSiblingIndex(index) { this.owner.children.splice(this.getSiblingIndex(), 1); this.owner.children.splice(index, 0, this); }
     get worldPosition() {
       const p = this.owner?.worldPosition ?? new Vec3();
       return new Vec3(p.x + this.position.x, p.y + this.position.y, p.z + this.position.z);
@@ -84,12 +87,15 @@ function fixture() {
   frame.parent = board;
   hud.parent = play;
   hud.setPosition(0, 640);
-  const view = new exports.DispatchComboPresentation(hud, scenery, play);
-  const root = hud.getChildByName('DispatchCombo'), badge = root.getChildByName('ComboBadge'), rush = root.getChildByName('RushTag');
+  const button = new Node('SpeedButton'); button.parent = hud; button.setPosition(-304, 32);
+  const bolt = new Node('SpeedBolt'); bolt.parent = button; bolt.setPosition(-26, 0);
+  const view = new exports.DispatchComboPresentation(hud, scenery, play, bolt);
+  const root = hud.getChildByName('DispatchCombo'), badge = root.getChildByName('ComboBadge');
+  const icon = badge.getChildByName('ComboIcon');
   return {
-    view, root, badge, rush, ring: badge.getChildByName('ComboIcon').getChildByName('ComboRing').getComponent(Graphics),
+    view, root, badge, button, bolt, icon, flight: play.getChildByName('RushBoltFlight'), ring: icon.getChildByName('ComboRing').getComponent(Graphics),
     caption: () => `${badge.getChildByName('ComboCaption').getComponent(Label).string} ${badge.getChildByName('ComboSuffix').getComponent(Label).string}`,
-    rushBolt: rush.getChildByName('RushBolt'), rushGlow: rush.getChildByName('RushGlint').getComponent(UIOpacity),
+    buttonGlow: button.getChildByName('RushButtonGlow').getComponent(UIOpacity),
     digits: badge.getChildByName('ComboCaption'), suffix: badge.getChildByName('ComboSuffix'), UITransform, Graphics,
     play, frame, scenery,
     render: (count, continuityMs, remainingMs = 0, rate = remainingMs > 0 ? 1.5 : 1, visualDeltaMs = 0) =>
@@ -107,7 +113,7 @@ test('the compact badge uses only streak time for its ring and disappears rather
   const f = fixture();
   f.render(0, 0);
   assert.equal(f.badge.active, false);
-  assert.equal(f.rush.active, false);
+  assert.equal(f.flight.active, false);
   f.render(37, 2500);
   assert.equal(f.badge.active, true);
   assert.equal(f.caption(), '37 Combo');
@@ -122,12 +128,12 @@ test('the compact badge uses only streak time for its ring and disappears rather
   assert.equal(f.badge.active, false);
 });
 
-test('milestone pops once, while rush has a text-free bolt that survives the streak', () => {
+test('milestone pops once, while the shared bolt and glow survive the streak', () => {
   const f = fixture();
   f.render(100, 2500, 8000);
   assert.equal(f.caption(), '100 Combo!');
-  assert.deepEqual(f.rush.children.map(c => c.name), ['RushGlint', 'RushBolt']);
-  assert.equal(f.rushBolt.getComponent(f.Graphics).points.length, 6);
+  assert.deepEqual(f.root.children.map(c => c.name), ['ComboBadge']);
+  assert.equal(f.flight.getComponent(f.Graphics).points.length, 6);
   assert.equal(f.digits.scale.y, 0.88);
   assert.equal(f.badge.scale.y, 1);
   const right = f.badge.getComponent(f.UITransform).contentSize.width / 2;
@@ -135,7 +141,8 @@ test('milestone pops once, while rush has a text-free bolt that survives the str
   assert.ok(right - textRight >= 10, 'Combo! has real padding inside the plate');
   const icon = f.badge.getChildByName('ComboIcon');
   assert.equal(icon.position.x - icon.getComponent(f.UITransform).width / 2 + right, right - textRight, 'the visible row is centered');
-  assert.equal(f.rush.active, true);
+  assert.equal(f.flight.active, true);
+  assert.deepEqual(f.flight.worldPosition, f.icon.worldPosition);
   assert.equal(f.frame.children.length, 0, 'no bonus outline on the board UI');
   const ringClears = f.ring.clears;
   f.render(101, 2500, 7000);
@@ -147,17 +154,18 @@ test('milestone pops once, while rush has a text-free bolt that survives the str
   const stale = f.badgeAnimation();
   f.render(0, 0, 5500);
   assert.equal(f.badge.active, false);
-  assert.equal(f.rush.active, true);
+  assert.equal(f.flight.active, false);
+  assert.equal(f.buttonGlow.node.active, true);
   assert.equal(stale.stopped, true);
   f.render(1, 2500, 3400);
   stale.finish();
   assert.equal(f.caption(), '1 Combo');
   f.render(1, 900, 0);
-  assert.equal(f.rush.active, false);
+  assert.equal(f.buttonGlow.node.active, false);
   assert.equal(f.badge.active, true);
 });
 
-test('badge fits digit count and visible suffix; rush alone is centered without reserving badge width', () => {
+test('badge fits digit count and visible suffix without reserving room for earned speed', () => {
   const f = fixture(), size = () => f.badge.getComponent(f.UITransform).width;
   f.render(9, 2500); const single = size();
   f.render(10, 2500); const double = size();
@@ -165,39 +173,51 @@ test('badge fits digit count and visible suffix; rush alone is centered without 
   assert.ok(single < double && double < milestone);
   assert.equal(f.badge.position.x, 0);
   f.badgeAnimation().finish(); assert.ok(size() < milestone);
-  f.render(0, 0, 5500); assert.equal(f.rush.position.x, 0);
+  f.render(0, 0, 5500); assert.equal(f.buttonGlow.node.parent, f.button);
 });
 
-test('earned activation and a second milestone punch and light the bolt without changing tag size or manual speed', () => {
+test('the traveling bolt lands on the shared button and pulses without affecting the button hitbox', () => {
   const f = fixture();
-  f.render(100, 2500, 8000, 2, 90);
-  assert.equal(f.rush.active, false, 'a manual boost masks the award');
+  f.render(100, 2500, 8000, 2);
+  assert.equal(f.flight.active, false, 'a manual boost masks the award');
   f.render(0, 0);
   f.render(100, 2500, 8000);
-  f.render(108, 2500, 7910, 1.5, 90);
-  const peak = f.rushBolt.scale.x;
-  assert.ok(peak >= 1.42 && f.rushGlow.opacity >= 170);
-  f.render(0, 0, 6880, 1.5, 1030);
-  assert.equal(f.badge.active, false);
-  assert.equal(f.rush.active, true);
-  const dim = f.rushBolt.scale.x;
-  f.render(0, 0, 6320, 1.5, 560);
-  assert.ok(f.rushBolt.scale.x - dim >= 0.24, 'local pulse remains visible after the combo ends');
-  assert.equal(f.rush.scale.x, 1);
-  f.render(200, 2500, 8000, 1.5, 16);
-  f.render(205, 2500, 7910, 1.5, 90);
-  assert.equal(f.rushBolt.scale.x, peak, 'a newly earned refresh restarts the local impact');
-  f.render(205, 2500, 0, 2, 16);
-  assert.equal(f.rush.active, false);
-  assert.equal(f.rushGlow.opacity, 0);
-  assert.equal(f.rushBolt.scale.x, 1);
+  const start = f.flight.worldPosition;
+  f.render(101, 2500, 7870);
+  assert.ok(f.flight.worldPosition.x < start.x && f.flight.worldPosition.x > f.bolt.worldPosition.x);
+  assert.ok(f.flight.worldPosition.y > start.y);
+  assert.equal(f.bolt.scale.x, 1);
+  assert.equal(f.buttonGlow.node.active, false);
+  assert.equal(f.screen('Wave'), undefined, 'no ripple before landing');
+  f.button.setPosition(-298, 37);
+  f.render(105, 2500, 7741);
+  assert.ok(Math.hypot(f.flight.worldPosition.x - f.bolt.worldPosition.x, f.flight.worldPosition.y - f.bolt.worldPosition.y) < 1);
+  f.render(105, 2500, 7740);
+  assert.equal(f.flight.active, false);
+  assert.deepEqual(f.buttonGlow.node.worldPosition, f.bolt.worldPosition);
+  f.render(108, 2500, 7650);
+  const peak = f.bolt.scale.x;
+  assert.ok(peak >= 1.42 && f.buttonGlow.opacity >= 170);
+  f.render(0, 0, 5500);
+  const dim = f.bolt.scale.x;
+  f.render(0, 0, 4940);
+  assert.ok(f.bolt.scale.x - dim >= 0.24, 'pulse remains visible after the streak ends');
+  assert.equal(f.button.scale.x, 1);
+  f.render(200, 2500, 8000);
+  f.render(205, 2500, 7650);
+  assert.equal(f.bolt.scale.x, peak, 'refresh restarts the local impact');
+  f.render(205, 2500, 0, 2);
+  assert.equal(f.buttonGlow.node.active, false);
+  assert.equal(f.buttonGlow.opacity, 0);
+  assert.equal(f.bolt.scale.x, 1);
 });
 
-test('rush first expands from the badge to a viewport corner, then lights only a soft screen border', () => {
+test('after landing, rush expands from the button to a viewport corner, then lights only a soft screen border', () => {
   const f = fixture();
   f.render(100, 2500, 8000);
+  f.render(100, 2240, 7740);
   const wave = f.screen('Wave'), glow = f.screen('Glow');
-  assert.deepEqual(wave.node.worldPosition, f.badge.worldPosition);
+  assert.deepEqual(wave.node.worldPosition, f.bolt.worldPosition);
   assert.equal(wave.node.owner, f.play, 'only the transient ring retains its original foreground layer');
   assert.equal(glow.node.owner, f.scenery);
   const { x, y, z } = glow.node.worldPosition;
@@ -205,21 +225,21 @@ test('rush first expands from the badge to a viewport corner, then lights only a
   assert.equal(wave.node.active, true);
   assert.equal(glow.node.active, false);
   const radius = () => f.screen('Wave').size.width / 2 * 0.88;
-  const edge = Math.hypot(375, f.badge.worldPosition.y);
+  const edge = Math.hypot(750 - f.bolt.worldPosition.x, f.bolt.worldPosition.y);
   const radii = [radius()];
   for (const ms of [145, 290, 435]) {
-    f.render(100, 2500 - ms, 8000 - ms);
+    f.render(100, 2240 - ms, 7740 - ms);
     radii.push(radius());
   }
   const steps = radii.slice(1).map((value, index) => value - radii[index]);
   assert.ok(steps[0] > 0 && steps[1] > steps[0] && steps[2] > steps[1], 'the ring accelerates over equal time intervals');
-  f.render(100, 1921, 7421);
+  f.render(100, 1661, 7161);
   assert.ok(edge - radius() > 0 && edge - radius() < edge * 0.004, 'at 579 ms the ring is about to reach the corner');
   assert.equal(wave.node.active, true);
   assert.equal(glow.node.active, false);
-  f.render(100, 1920, 7420);
+  f.render(100, 1660, 7160);
   assert.equal(wave.node.active, false, 'the sweep still ends at 580 ms');
-  f.render(100, 1700, 7200);
+  f.render(100, 1440, 6940);
   assert.equal(wave.node.active, false);
   assert.equal(glow.node.active, true);
   assert.deepEqual(glow.size, { width: 750, height: 1500 });
@@ -247,10 +267,15 @@ test('rush first expands from the badge to a viewport corner, then lights only a
 test('a refreshed boost replays one wave without removing or stacking the existing glow', () => {
   const f = fixture();
   f.render(100, 2500, 8000);
+  f.render(100, 2240, 7740);
   f.render(170, 2500, 4400);
   const glow = f.screen('Glow'), wave = f.screen('Wave');
   const steady = glow.sprite.color.a;
   f.render(200, 2500, 8000);
+  assert.equal(f.flight.active, true);
+  assert.equal(wave.node.active, false);
+  assert.equal(glow.sprite.color.a, steady);
+  f.render(200, 2240, 7740);
   assert.equal(wave.node.active, true);
   assert.equal(glow.sprite.color.a, steady);
   assert.equal(f.screen('Glow').node, glow.node);
@@ -266,6 +291,28 @@ test('a refreshed boost replays one wave without removing or stacking the existi
   assert.equal(wave.node.isValid, false);
   assert.equal(frame.destroyed, true);
   assert.equal(frame.texture.destroyed, true);
+});
+
+test('manual takeover, background/reset and disposal can cancel an undelivered bolt without a late ripple', () => {
+  const manual = fixture();
+  manual.render(100, 2500, 8000);
+  manual.render(105, 2500, 7920);
+  assert.ok(manual.flight.active);
+  manual.render(105, 2500, 0, 2);
+  manual.render(105, 2400, 0, 2, 500);
+  assert.equal(manual.flight.active, false);
+  assert.equal(manual.screen('Wave'), undefined);
+  assert.equal(manual.buttonGlow.node.active, false);
+  assert.equal(manual.bolt.scale.x, 1);
+  const hidden = fixture();
+  hidden.render(100, 2500, 8000);
+  hidden.render(0, 0);
+  assert.equal(hidden.flight.active, false);
+  hidden.render(100, 2500, 8000);
+  hidden.view.dispose();
+  assert.equal(hidden.flight.isValid, false);
+  assert.equal(hidden.buttonGlow.node.isValid, false);
+  assert.equal(hidden.bolt.scale.x, 1);
 });
 
 test('accelerated scenery breathes gently without moving the opaque edges or lighting the transparent center', () => {
@@ -322,7 +369,7 @@ test('manual or finish speed immediately reuses the scenery gradient but never a
   const f = fixture();
   f.render(100, 2500, 0, 2);
   assert.equal(f.caption(), '100 Combo!');
-  assert.equal(f.rush.active, false);
+  assert.equal(f.flight.active, false);
   const leaf = f.screen('Glow');
   assert.ok(leaf.node.active);
   assert.equal(leaf.node.owner, f.scenery);

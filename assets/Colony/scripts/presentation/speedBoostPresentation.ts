@@ -12,6 +12,7 @@ export class SpeedBoostPresentation {
   private readonly boost: SpeedBoostSession;
   private suspended = false;
   private fractionMs = 0;
+  private shownBalanceMs = 0;
   private skipResumeFrame = false;
   private lastComboTick = this.now();
   private disposed = false;
@@ -162,24 +163,25 @@ export class SpeedBoostPresentation {
     if (this.boost.multiplier !== 1) this.combo?.endRush();
     const rate = this.combo?.active ? DISPATCH_RUSH_MULTIPLIER : this.boost.multiplier;
     this.transport.setSpeedMultiplier(rate);
-    if (this.combo && this.renderCombo) this.renderCombo(this.combo.snapshot(), this.finished || this.suspended ? 1 : rate, visualDeltaMs);
+    const visible = !this.finished && !this.suspended;
+    // Use one rate readout, without giving earned speed access to the timed manual balance.
+    this.context.hudView!.setSpeedBoost(visible ? rate : this.boost.multiplier, this.shownBalanceMs, this.boost.source);
+    if (this.combo && this.renderCombo) this.renderCombo(this.combo.snapshot(), visible ? rate : 1, visualDeltaMs);
   }
   private render(visualDeltaMs = 0): void {
+    this.shownBalanceMs = this.boost.read().remainingMs;
     this.renderTransportRate(visualDeltaMs);
-    // The legacy button never projects the combo rate or its timer.
-    this.context.hudView!.setSpeedBoost(this.boost.multiplier, this.boost.read().remainingMs, this.boost.source);
   }
   private fail(): void {
     this.cancelExhaustion();
+    this.shownBalanceMs = 0;
     if (this.boost.source === 'freeFinish') {
       this.renderTransportRate();
-      this.context.hudView!.setSpeedBoost(3, 0, 'freeFinish');
       return;
     }
     try { this.boost.stop(); } catch { /* The already reserved second remains spent. */ }
     this.combo?.endRush();
     this.renderTransportRate();
-    this.context.hudView!.setSpeedBoost(1, 0);
     this.context.hudView!.setFeedback('加速时间保存失败，请稍后重试');
     this.suspended = true;
   }

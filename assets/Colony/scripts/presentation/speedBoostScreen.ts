@@ -44,14 +44,17 @@ export class SpeedBoostScreen {
   private driftTime = 0;
   private readonly drift: LightLayer[] = [];
   private armed = false;
+  private waveDelayMs = 0;
+  private waveStarted = false;
   private wave: LightLayer | null = null;
   private glow: LightLayer | null = null;
 
-  public constructor(private readonly playRoot: Node, private readonly scenery: Node | null, private readonly badge: Node) {}
+  public constructor(private readonly playRoot: Node, private readonly scenery: Node | null, private readonly rushOrigin: Node) {}
 
-  public startRush(): void {
+  public startRush(flightMs: number): void {
     this.baseAlpha = this.armed && this.glow?.sprite.node.active ? this.glow.sprite.color.a / this.breath() : 0;
-    this.width = 0; // Measure from the badge again for this milestone, even without a resize.
+    this.waveDelayMs = flightMs;
+    this.waveStarted = false;
     this.armed = true;
   }
 
@@ -83,7 +86,13 @@ export class SpeedBoostScreen {
         this.drift.push(edge);
       });
     }
-    if (this.armed && !this.wave) this.wave = this.layer(this.playRoot, 'RushScreenWave', (x, y) => {
+    const elapsed = durationMs - remainingMs - this.waveDelayMs;
+    const waveReady = this.armed && elapsed >= 0;
+    if (waveReady && !this.waveStarted) {
+      this.waveStarted = true;
+      this.width = 0; // Measure at impact, when the moving bolt reaches the speed control.
+    }
+    if (waveReady && elapsed < SWEEP_MS && !this.wave) this.wave = this.layer(this.playRoot, 'RushScreenWave', (x, y) => {
       const distance = Math.hypot(x, y);
       const rim = (distance - RIM_RADIUS) / 0.019;
       const bloom = (distance - RIM_RADIUS) / 0.044;
@@ -96,10 +105,9 @@ export class SpeedBoostScreen {
       this.setGlow(r, g, b, steady);
       return;
     }
-    const elapsed = Math.max(0, durationMs - remainingMs);
-    const wave = this.wave!;
-    wave.sprite.node.active = elapsed < SWEEP_MS;
-    if (wave.sprite.node.active) {
+    const wave = this.wave;
+    if (wave) wave.sprite.node.active = waveReady && elapsed < SWEEP_MS;
+    if (wave?.sprite.node.active) {
       const travel = elapsed / SWEEP_MS;
       const radius = 21 + (this.radius - 21) * travel ** 2; // Keep the original slow-to-fast 580 ms sweep.
       const diameter = 2 * radius / RIM_RADIUS;
@@ -158,7 +166,7 @@ export class SpeedBoostScreen {
     if (wave) {
       this.viewPoint.set(centerX, centerY, 0);
       wave.parentTransform.convertToNodeSpaceAR(this.viewPoint, this.viewPoint);
-      wave.parentTransform.convertToNodeSpaceAR(this.badge.worldPosition, this.source);
+      wave.parentTransform.convertToNodeSpaceAR(this.rushOrigin.worldPosition, this.source);
       wave.sprite.node.setPosition(this.source);
       this.radius = Math.hypot(width / (2 * Math.abs(this.playRoot.worldScale.x)) + Math.abs(this.viewPoint.x - this.source.x),
         height / (2 * Math.abs(this.playRoot.worldScale.y)) + Math.abs(this.viewPoint.y - this.source.y));

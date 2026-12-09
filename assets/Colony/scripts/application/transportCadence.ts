@@ -1,6 +1,6 @@
 export const TRANSPORT_DISPATCH_INTERVAL_MS = 60;
 // Local token center above the unchanged wooden pocket center; the mouth is relative to the token.
-export const SLOT_TOKEN_SEAT_Y = 38;
+export const SLOT_TOKEN_SEAT_Y = 28;
 export const SLOT_ANT_MOUTH_Y = 36;
 // The replay and renderer agree: the slot opens at the square-to-orb swap, not after its flight.
 export const SLOT_ZERO_HOLD_FRAMES = 2;
