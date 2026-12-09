@@ -1,4 +1,4 @@
-import { GAME_COLORS, MAIN_SUPPLY_LEVELS, validateDevelopmentLevel, type DevelopmentLevelConfig, type DevelopmentLevelGroup } from '../../assets/Colony/scripts/application/levelCatalog.js';
+import { GAME_COLORS, MAIN_SUPPLY_LEVELS, MAX_GROUP_COUNT, validateDevelopmentLevel, type DevelopmentLevelConfig, type DevelopmentLevelGroup } from '../../assets/Colony/scripts/application/levelCatalog.js';
 import { counts, importBoard, type PaletteColor } from './core.js';
 import { boardStamp, editorStateFor, initialDraft, reflowGroups, rowMajorOrder, rulesFor, type LevelDraft } from './groupsCore.js';
 
@@ -142,7 +142,7 @@ export function draftProblems(draft: LevelDraft): string[] {
   if (rowMajorOrder(draft.board).length === 0) return ['上方食物图案还是空的。请先绘制食物，或点“载入普通示例”。'];
   if (draft.groups.length === 0) return ['下方还没有待选方块。请点“自动填充待选区”或“＋添加方块”。'];
   const problems: string[] = [];
-  for (const group of draft.groups) if (!Number.isSafeInteger(group.count) || group.count < 1 || group.count > 4096) problems.push(`第${group.pile + 1}列第${group.depth + 1}块：数量请输入1至4096的整数。`);
+  for (const group of draft.groups) if (!Number.isSafeInteger(group.count) || group.count < 1 || group.count > MAX_GROUP_COUNT) problems.push(`第${group.pile + 1}列第${group.depth + 1}块：数量请输入1至${MAX_GROUP_COUNT}的整数。`);
   if (colorStatistics(draft).some(item => item.status !== 'equal')) problems.push('同色数量尚未一致，请按统计卡调整短缺或超出的方块。');
   problems.push(...linkProblems(draft));
   if (problems.length === 0) try { rulesFor(draft); } catch (error) { problems.push(friendlyError(error)); }

@@ -344,7 +344,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         // only retry the short lookahead rather than restarting the full search each frame.
         if (!next && !this.pendingSelections && play.selectionWaveSettled && plan[0]?.before !== play.planningKey()) {
           const key = play.planningKey();
-          const searched = await findGmWinningPlan(play, session.round?.mode === 'main',
+          const searched = await findGmWinningPlan(play,
             () => current() && key === play.planningKey(), () => ColonyUtil.delay(0));
           if (!ownsRound()) return;
           if (!current()) continue;

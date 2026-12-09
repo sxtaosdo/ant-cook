@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ColonyFlowModel } from '../../assets/Colony/scripts/gameModel.ts';
-import { GAME_COLORS, validateDevelopmentLevel, type DevelopmentLevelConfig, type DevelopmentLevelGroup } from '../../assets/Colony/scripts/application/levelCatalog.ts';
+import { GAME_COLORS, MAX_BOARD_SIDE, MAX_GROUP_COUNT, validateDevelopmentLevel, type DevelopmentLevelConfig, type DevelopmentLevelGroup } from '../../assets/Colony/scripts/application/levelCatalog.ts';
 import { stackPilePosition } from '../../assets/Colony/scripts/presentation/boardGeometry.ts';
 import { DraftHistory, initialDraft, reflowGroups, rowMajorOrder, rulesFor, draftDocument, importDraft } from '../../scripts/board-editor/groupsCore.ts';
 import { blank } from '../../scripts/board-editor/core.ts';
@@ -28,11 +28,24 @@ test('configured queue columns3/4/5 remain independent of five slots and sparse 
 test('positive quantities1/60/70/78 are valid and direct model input cannot bypass shared structural guards', () => {
   for (const count of [1,60,70,78]) assert.equal(new ColonyFlowModel({levels:[config([group('large','berry',0,0,count)])]}).snapshot().stacks[0]!.count,count);
   const base = config([group('a','berry',0)]);
-  for (const changed of [ {...base, queueColumns:2}, {...base, columns:65}, {...base, groups:[{...base.groups[0], count:0}]},
-    {...base, groups:[{...base.groups[0], count:4097}]}, {...base, groups:[{...base.groups[0], count:Number.MAX_SAFE_INTEGER+1}]},
+  for (const changed of [ {...base, queueColumns:2}, {...base, columns:81}, {...base, groups:[{...base.groups[0], count:0}]},
+    {...base, groups:[{...base.groups[0], count:6401}]}, {...base, groups:[{...base.groups[0], count:Number.MAX_SAFE_INTEGER+1}]},
     {...base, groups:[{...base.groups[0], pile:5}]}, {...base, groups:[{...base.groups[0], depth:1}]}]) {
     assert.throws(() => new ColonyFlowModel({levels:[changed as DevelopmentLevelConfig]}));
   }
+});
+test('an 80×80 image draft can supply all 6400 cells with one group', () => {
+  assert.equal(MAX_BOARD_SIDE, 80);
+  assert.equal(MAX_GROUP_COUNT, 6400);
+  const board = { ...blank(80, 80), pixels: Array<string>(6400).fill('A') };
+  const draft = initialDraft(board);
+  draft.groups = [group('large', 'berry', 0, 0, 6400)];
+  draft.cellOrder = rowMajorOrder(board);
+  assert.equal(rulesFor(draft).groups, 'A:6400:0:0');
+  const level = validateDevelopmentLevel({ ...config(draft.groups), columns: 80, rows: 80,
+    cells: rowMajorOrder(board).map((address, index) => { const [row, column] = address.split('.').map(Number);
+      return { id: `cell-${index}`, row, column, color: 'berry' }; }) }, 1);
+  assert.equal(new ColonyFlowModel({ levels: [level] }).snapshot().stacks[0]!.count, 6400);
 });
 test('mystery reveals only at queue head; same-column consecutive linked members select atomically in configuration order', () => {
   const initial = config([{...group('a','berry',0), linkId:'pair'}, {...group('b','citrus',0,1), linkId:'pair', mystery:true}, group('c','leaf',0,2)]);

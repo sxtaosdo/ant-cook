@@ -1,4 +1,4 @@
-import { DEFAULT_PRESENTATION, DEFAULT_RAIL_LOOK, GAME_COLORS, parseLevelPresentation, parseRuntimeLevels, PRESENTATION_OPTIONS,
+import { DEFAULT_PRESENTATION, DEFAULT_RAIL_LOOK, GAME_COLORS, MAX_GROUP_COUNT, parseLevelPresentation, parseRuntimeLevels, PRESENTATION_OPTIONS,
   PRESENTATION_THEMES, RAIL_LOOK_RANGES, resolveLevelPresentation, type DevelopmentLevelGroup, type LevelPresentationOptions, type RailLook } from '../../assets/Colony/scripts/application/levelCatalog.js';
 import { draftDocument, importDraft, rowMajorOrder, rulesFor, type LevelDraft } from './groupsCore.js';
 import { documentFor, type PaletteColor } from './core.js';
@@ -233,7 +233,7 @@ export function mountGroupsEditor(options: Options): { render(): void; enterConf
       const color = document.createElement('select');
       GAME_COLORS.forEach(id => { const option = document.createElement('option'); option.value = id; option.textContent = colorLabel(id); color.append(option); }); color.value = group.color;
       color.onchange = () => run(() => updateGroup(group.id, { color: color.value as DevelopmentLevelGroup['color'] }));
-      const count = document.createElement('input'); count.type = 'number'; count.min = '1'; count.max = '4096'; count.value = String(group.count); count.onchange = () => run(() => updateGroup(group.id, { count: Number(count.value) }));
+      const count = document.createElement('input'); count.type = 'number'; count.min = '1'; count.max = String(MAX_GROUP_COUNT); count.value = String(group.count); count.onchange = () => run(() => updateGroup(group.id, { count: Number(count.value) }));
       const pile = document.createElement('select'); for (let index = 0; index < draft.queueColumns; index++) { const option = document.createElement('option'); option.value = String(index); option.textContent = `第${index + 1}列`; pile.append(option); } pile.value = String(group.pile); pile.onchange = () => run(() => updateGroup(group.id, { pile: Number(pile.value) }));
       const mystery = document.createElement('input'); mystery.type = 'checkbox'; mystery.checked = Boolean(group.mystery); mystery.onchange = () => run(() => { const next = options.read(); next.groups = next.groups.map(item => { if (item.id !== group.id) return item; const { mystery: _mystery, ...plain } = item; return mystery.checked ? { ...plain, mystery: true as const } : plain; }); next.selectionOrder = []; commit(next); });
       properties.append(labelled('颜色', color), labelled('数字（食物数量）', count), labelled('所在列', pile), labelled('问号方块（先隐藏颜色和数字）', mystery));

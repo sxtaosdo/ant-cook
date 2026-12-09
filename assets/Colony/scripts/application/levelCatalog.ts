@@ -5,7 +5,7 @@ export const GAME_COLORS = [
 
 export type GameColor = typeof GAME_COLORS[number];
 export type BoardShape = 'PROVISIONAL_ORANGE_POP' | 'PROVISIONAL_FOX' | 'NIGHT_MARKET';
-export const MAX_BOARD_SIDE = 64;
+export const MAX_BOARD_SIDE = 80;
 export const MAX_GROUP_COUNT = MAX_BOARD_SIDE * MAX_BOARD_SIDE;
 export type QueueColumns = 3 | 4 | 5;
 export const MAIN_SUPPLY_LEVELS = [8, 14, 20] as const;

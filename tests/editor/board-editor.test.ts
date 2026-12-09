@@ -27,8 +27,8 @@ test('non-square config preserves every color, blanks and CSV row order', () => 
   assert.deepEqual(counts(board), Array(12).fill(1));
 });
 test('invalid dimensions, encoding, schema, empty and malformed documents are rejected', () => {
-  for (const n of [0, 65, 1.5, NaN, Infinity]) assert.throws(() => blank(n, 32));
-  assert.equal(blank(64, 64).pixels.length, 4096);
+  for (const n of [0, 81, 1.5, NaN, Infinity]) assert.throws(() => blank(n, 32));
+  assert.equal(blank(80, 80).pixels.length, 6400);
   assert.throws(() => documentFor(blank(3, 4)), /棋盘为空/);
   const valid = { schema: 'colony-board-v1', rows: 1, columns: 2, boardCells: 'AB' };
   for (const value of [null, [], 'json', {}, { ...valid, schema: 'v2' }, { ...valid, rows: '1' }, { ...valid, boardCells: 'A' }, { ...valid, boardCells: 'AM' }, { ...valid, boardCells: '..' }]) assert.throws(() => importBoard(value));
@@ -128,7 +128,7 @@ test('a single-color image supports every exact count while preserving its occup
   }
   const minimum = imageBoard(image(12, 1, () => colored(0)), 1, 12, palette, false, 12);
   assert.deepEqual(counts(minimum), Array(12).fill(1));
-  const maximum = imageBoard(image(1, 1, () => colored(0)), 64, 64, palette, false, 12);
+  const maximum = imageBoard(image(1, 1, () => colored(0)), 80, 80, palette, false, 12);
   assert.equal(counts(maximum).filter(total => total > 0).length, 12);
 });
 

@@ -1,6 +1,7 @@
 import { DraftHistory, initialDraft, type LevelDraft } from './groupsCore.js';
 import { mountGroupsEditor } from './groupsEditor.js';
 import { colorLabel, colorSymbol, renderColorStatistics } from './groupsView.js';
+import { MAX_BOARD_SIDE } from '../../assets/Colony/scripts/application/levelCatalog.js';
 import { blank, counts, documentFor, imageBoard, importBoard, paintLine, paletteRGB, type Board, type PaletteColor, type Pixels } from './core.js';
 
 function element<T extends HTMLElement>(id: string, type: { new(): T }): T {
@@ -10,6 +11,8 @@ const button = (id: string): HTMLButtonElement => element(id, HTMLButtonElement)
 const input = (id: string): HTMLInputElement => element(id, HTMLInputElement);
 const canvas = element('board', HTMLCanvasElement), pattern = element('pattern', HTMLCanvasElement);
 const rows = input('rows'), columns = input('columns'), zoom = input('zoom'), preset = element('preset', HTMLSelectElement);
+rows.max = columns.max = String(MAX_BOARD_SIDE);
+preset.add(new Option(`${MAX_BOARD_SIDE} × ${MAX_BOARD_SIDE}`, String(MAX_BOARD_SIDE)));
 const status = element('status', HTMLParagraphElement), config = element('config', HTMLTextAreaElement);
 const dialog = element('image-dialog', HTMLDialogElement), removeWhite = input('remove-white');
 const colorCount = element('image-color-count', HTMLSelectElement);

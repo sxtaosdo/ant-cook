@@ -8,26 +8,14 @@ export type GmSearchResult = { readonly kind: 'solved'; readonly plan: GmWinning
 
 const clock = (): number => globalThis.performance?.now() ?? Date.now();
 
-// Non-identity witnesses from scripts/levelDifficultyEvidence.json. The rest of the shipped
-// main boards list the verified groups in order. They are preferences, never unchecked moves.
-const MAIN_WITNESS: Readonly<Record<number, readonly number[]>> = {
-  3: [0, 1, 2, 3, 4, 5, 6, 10, 11, 12, 17, 13, 14, 15, 16, 7, 8, 9],
-  12: [0, 1, 2, 3, 4, 16, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 11, 17, 18, 19, 20, 21, 22],
-  14: [0, 4, 8, 2, 6, 7, 5, 3, 9],
-  16: [12, 14, 15, 16, 17, 18, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-  30: [2, 7, 8, 11, 9, 10, 0, 1, 3, 4, 5, 6],
-  31: [4, 7, 8, 0, 5, 6, 9, 11, 10, 1, 22, 2, 3, 12, 13, 14, 19, 15, 16, 17, 18, 20, 21],
-  32: [2, 5, 0, 7, 3, 1, 8, 6, 13, 11, 4, 15, 9, 10, 12, 14],
-  55: [0, 1, 2, 3, 4, 12, 13, 5, 14, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22, 24, 23, 25, 26, 27, 28, 29],
-};
-
 /** Certify a full tool-free continuation before issuing any input. Browser search yields between branches. */
-export async function findGmWinningPlan(model: ColonyFlowModel, main: boolean, current: () => boolean,
+export async function findGmWinningPlan(model: ColonyFlowModel, current: () => boolean,
   yieldFrame: () => Promise<void> = async () => {}): Promise<GmSearchResult> {
   if (!model.selectionWaveSettled || !current()) return { kind: 'cancelled' };
-  const states = new Set<string>(), ids = model.snapshot().stacks.map(group => group.id);
-  const ordered = (main ? MAIN_WITNESS[model.currentLevel] : undefined)?.flatMap(index => ids[index] ?? []) ?? ids;
-  const rank = new Map(ordered.map((id, i) => [id, i]));
+  const states = new Set<string>();
+  // The live main catalog lists each queue in certified selection order. Read the loaded board
+  // rather than applying stale level-number overrides to rebuilt, archived, or sandbox boards.
+  const rank = new Map(model.snapshot().stacks.map((group, index) => [group.id, index]));
   const deadline = clock() + 4500;
   let slice = clock(), interrupted: 'budget' | 'cancelled' | undefined;
   const stop = (): boolean => {

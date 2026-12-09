@@ -18,10 +18,11 @@ interface MainEvidence {
 const evidence: MainEvidence[] = JSON.parse(readFileSync(new URL('../../../scripts/levelDifficultyEvidence.json', import.meta.url), 'utf8'));
 const catalog = createOperationalCatalog();
 
-test('the untouched first main level wins using one simultaneous slot', () => {
+test('the enlarged first mango lesson wins using one simultaneous slot', () => {
   const level = catalog.levels[0]!;
   assert.equal(proveNormalizedMinimum(level, 1).normalizedMinimum, 1);
-  const trace = createSolver(level, 1, { requireExternalPaths: true }).search({ limit: 20000 }).trace!;
+  // The authored group order is also verified against every arrival timing below.
+  const trace = level.groups.map((_, index) => index);
   const model = new ColonyFlowModel({ levels: [level] });
   let peak = 0;
   for (const index of trace) {

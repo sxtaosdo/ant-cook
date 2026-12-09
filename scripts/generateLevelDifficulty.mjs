@@ -36,9 +36,11 @@ function randomSource(seed) {
   return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 }
 
+export const MAIN_MAX_DELIVERY_COUNT = 120;
+
 // Extend a one-cell accent to its nearest common-colored neighbor so its
 // delivery can contain two cells. Preserve the palette, silhouette and geometry.
-export function prepareContent(level) {
+export function prepareContent(level, maximumCount = MAIN_MAX_DELIVERY_COUNT) {
   if (level.level === 1) return level;
   const counts = Object.fromEntries(symbolColors.map(color => [color, level.cells.filter(cell => cell.color === color).length]));
   const cells = level.cells.map(cell => ({ ...cell }));
@@ -68,22 +70,22 @@ export function prepareContent(level) {
       const donor = same.find(other => other !== group && groups.includes(other) && other.count > 2);
       if (donor) { donor.count -= 1; group.count = 2; }
       else {
-        const destination = same.find(other => other !== group && groups.includes(other) && other.count < 50);
+        const destination = same.find(other => other !== group && groups.includes(other) && other.count < maximumCount);
         if (!destination) throw new Error(`Level ${level.level}: cannot merge singleton group`);
         destination.count += 1; groups.splice(groups.indexOf(group), 1);
       }
     }
   }
   for (const group of [...groups]) {
-    while (group.count > 50) {
-      const amount = group.count === 51 ? 2 : 50;
+    while (group.count > maximumCount) {
+      const amount = group.count === maximumCount + 1 ? 2 : maximumCount;
       group.count -= amount;
       groups.push({ ...group, count: amount, depth: Infinity });
     }
   }
   for (let pile = 0; pile < 5; pile += 1) groups.filter(group => group.pile === pile).sort((a, b) => a.depth - b.depth).forEach((group, depth) => { group.depth = depth; });
   groups.forEach((group, index) => { group.id = `delivery-${index}`; });
-  assert.ok(groups.every(group => group.count >= 2 && group.count <= 50), `Level ${level.level}: initial group range`);
+  assert.ok(groups.every(group => group.count >= 2 && group.count <= maximumCount), `Level ${level.level}: initial group range`);
   for (const color of symbolColors) assert.equal(groups.filter(group => group.color === color).reduce((sum, group) => sum + group.count, 0), counts[color]);
   return { ...level, cells, groups };
 }
@@ -105,16 +107,16 @@ export function resizeContent(level, rows, columns) {
       groups.push({ id: `delivery-${index}`, color, count, pile: index % 5, depth: Math.floor(index / 5) }); left -= count;
     }
   }
-  return prepareContent({ ...level, rows, columns, cells, groups });
+  return prepareContent({ ...level, rows, columns, cells, groups }, 50);
 }
 
-function prefixBundle(counts, reached, capacity, maximumLength, random, minimumKeyCount = 2) {
+function prefixBundle(counts, reached, capacity, maximumLength, random, minimumKeyCount = 2, maximumCount = 50) {
   const options = [];
   for (const color of Object.keys(counts)) {
     for (let debt = 1; debt < capacity; debt += 1) {
       for (let length = debt; length <= maximumLength; length += 1) {
         const count = Math.max(minimumKeyCount, Math.floor(reached[color] / (length - debt + 1)) + 1);
-        if (count <= 50 && length * count <= counts[color]) options.push({ color, count, length, debt });
+        if (count <= maximumCount && length * count <= counts[color]) options.push({ color, count, length, debt });
       }
     }
   }
@@ -134,15 +136,15 @@ function prefixBundle(counts, reached, capacity, maximumLength, random, minimumK
   return null;
 }
 
-export function findBlockingCandidates(level, capacity, maximumDepth = 6) {
+export function findBlockingCandidates(level, capacity, maximumDepth = 6, maximumCount = 50) {
   const colors = [...new Set(level.cells.map(cell => cell.color))], random = randomSource(level.level * 997);
   const candidates = [];
   for (let subset = 1; subset < (1 << colors.length) - 1; subset += 1) {
     const blocking = colors.filter((_, index) => subset & (1 << index));
     const counts = Object.fromEntries(blocking.map(color => [color, level.cells.filter(cell => cell.color === color).length]));
-    const reached = blockingClosure(level, blocking), prefix = prefixBundle(counts, reached, capacity, maximumDepth - 1, random);
+    const reached = blockingClosure(level, blocking), prefix = prefixBundle(counts, reached, capacity, maximumDepth - 1, random, 2, maximumCount);
     if (!prefix) continue;
-    const productionGroups = colors.filter(color => !blocking.includes(color)).reduce((sum, color) => sum + Math.ceil(level.cells.filter(cell => cell.color === color).length / 50), 0);
+    const productionGroups = colors.filter(color => !blocking.includes(color)).reduce((sum, color) => sum + Math.ceil(level.cells.filter(cell => cell.color === color).length / maximumCount), 0);
     candidates.push({ colors: blocking, reached, prefix, productionGroups, score: productionGroups * 2 + prefix.length });
   }
   return candidates.sort((a, b) => a.score - b.score);
@@ -151,18 +153,18 @@ export function findBlockingCandidates(level, capacity, maximumDepth = 6) {
 function candidate(level, spec, random) {
   const blocking = new Set(spec.colors), counts = Object.fromEntries(spec.colors.map(color => [color, level.cells.filter(cell => cell.color === color).length]));
   const reached = blockingClosure(level, spec.colors), queues = Array.from({ length: 5 }, () => []);
-  const maximumDepth = spec.maximumDepth ?? 6;
+  const maximumDepth = spec.maximumDepth ?? 6, maximumCount = spec.maximumCount ?? 50;
   const productionPiles = [];
   const productive = [];
   for (const color of symbolColors.filter(color => !blocking.has(color))) {
-    const total = level.cells.filter(cell => cell.color === color).length, length = Math.ceil(total / 50);
+    const total = level.cells.filter(cell => cell.color === color).length, length = Math.ceil(total / maximumCount);
     for (let index = 0; index < length; index += 1) {
       productive.push({ color, count: Math.floor(total / length) + (index < total % length ? 1 : 0) });
     }
   }
   const wantedPiles = spec.productionPiles ?? (1 + Math.floor(random() * 5));
   for (let pile = 0; pile < wantedPiles; pile += 1) {
-    const bundle = prefixBundle(counts, reached, spec.capacity, maximumDepth - 1, random, spec.minimumKeyCount ?? 2);
+    const bundle = prefixBundle(counts, reached, spec.capacity, maximumDepth - 1, random, spec.minimumKeyCount ?? 2, maximumCount);
     if (!bundle) return null;
     queues[pile] = bundle;
     for (const group of bundle) counts[group.color] -= group.count;
@@ -172,7 +174,7 @@ function candidate(level, spec, random) {
   for (const color of spec.colors) {
     let count = counts[color];
     while (count > 0) {
-      const amount = count === 51 ? 49 : Math.min(50, count);
+      const amount = count === maximumCount + 1 ? maximumCount - 1 : Math.min(maximumCount, count);
       if (amount === 1) return null;
       tails.push({ color, count: amount }); count -= amount;
     }
@@ -208,7 +210,7 @@ function candidate(level, spec, random) {
     queues[pile].splice(depth, 1, { color: group.color, count: first }, { color: group.color, count: group.count - first });
   }
   const groups = queues.flatMap((queue, pile) => queue.map((group, depth) => ({ ...group, id: '', pile, depth })));
-  if (groups.length > (spec.maximumGroups ?? (spec.kind === 'H' ? 30 : 24)) || groups.some(group => group.count < 2 || group.count > 50)) return null;
+  if (groups.length > (spec.maximumGroups ?? (spec.kind === 'H' ? 30 : 24)) || groups.some(group => group.count < 2 || group.count > maximumCount)) return null;
   groups.forEach((group, index) => { group.id = `delivery-${index}`; });
   const result = { ...level, groups };
   const certificate = certifyBlockingPrefixes(result, spec.colors);
@@ -228,7 +230,7 @@ export function generate(level, spec, mode = 'main') {
     return { level: ordered, proof: proveNormalizedMinimum(ordered, spec.capacity), upperTrace: groups.map((_, index) => index), certificate: null };
   }
   if (!spec.colors) {
-    const candidates = findBlockingCandidates(level, spec.capacity, spec.maximumDepth ?? 6);
+    const candidates = findBlockingCandidates(level, spec.capacity, spec.maximumDepth ?? 6, spec.maximumCount);
     for (const candidate of candidates.slice(0, spec.maximumColorSets ?? 40)) {
       try { return generate(level, { ...spec, colors: candidate.colors, maximumAttempts: spec.maximumAttempts ?? 100 }, mode); }
       catch (error) { if (!String(error.message).includes('finite generation budget')) throw error; }
@@ -245,7 +247,7 @@ export function generate(level, spec, mode = 'main') {
     let trace = upper.trace;
     try { checkAsyncReference(proposed.level, trace, mode, spec.capacity); }
     catch {
-      if (asyncSearches >= 2) continue;
+      if (asyncSearches >= (spec.maximumAsyncSearches ?? 2)) continue;
       asyncSearches += 1;
       trace = findAsyncWinningTrace(proposed.level, spec.capacity, mode, 100).trace;
     }
@@ -253,7 +255,12 @@ export function generate(level, spec, mode = 'main') {
     const groups = trace.map(index => proposed.level.groups[index]);
     groups.forEach((group, index) => { group.id = `delivery-${index}`; });
     const finalLevel = { ...proposed.level, groups };
-    const proof = proveNormalizedMinimum(finalLevel, spec.capacity);
+    let proof;
+    try { proof = proveNormalizedMinimum(finalLevel, spec.capacity); }
+    catch (error) {
+      if (!String(error.message).startsWith('UNKNOWN:')) throw error;
+      continue;
+    }
     if (proof.normalizedMinimum !== spec.capacity) throw new Error('Certificate and normalized search disagree');
     const bad = createSolver(finalLevel, 5).search({ failure: true, limit: 20000 });
     if (!bad.trace) continue;
@@ -294,13 +301,18 @@ export function writeMainOutcomes(outcomes) {
         row[rows[0].indexOf('rows')] = String(outcome.level.rows);
         row[rows[0].indexOf('columns')] = String(outcome.level.columns);
         row[rows[0].indexOf('cellOrder')] = outcome.level.cells.map(cell => `${cell.row}.${cell.column}`).join('|');
+        const groupRules = Object.fromEntries(outcome.level.groups.flatMap(({ linkId, lockId, mystery }, index) =>
+          linkId || lockId || mystery ? [[index, { linkId, lockId, mystery }]] : []));
+        const rulesIndex = rows[0].indexOf('groupRules');
+        if (rulesIndex >= 0) row[rulesIndex] = Object.keys(groupRules).length ? JSON.stringify(groupRules) : '';
+        else if (Object.keys(groupRules).length) throw new Error('Missing groupRules column');
       }
     }
     writeFileSync(path, `${rows.map(row => row.map(escape).join(',')).join('\n')}\n`);
   }
   const path = 'scripts/levelDifficultyEvidence.json';
   const previous = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : [];
-  const updated = outcomes.map(({ level, attempt: _attempt, ...evidence }) => ({ level: level.level, sourceId: level.sourceId, minimumSlots: evidence.spec.capacity, groups: level.groups, ...evidence }));
+  const updated = outcomes.filter(({ level }) => level.level !== 1).map(({ level, attempt: _attempt, ...evidence }) => ({ level: level.level, sourceId: level.sourceId, minimumSlots: evidence.spec.capacity, groups: level.groups, ...evidence }));
   writeFileSync(path, `${JSON.stringify([...previous.filter(entry => !updated.some(next => next.level === entry.level)), ...updated].sort((a, b) => a.level - b.level), null, 2)}\n`);
 }
 
@@ -312,7 +324,7 @@ function writeAllMain(selected) {
     if (original.groups.some(group => group.linkId || group.lockId || group.mystery) || original.cells.some(cell => cell.keyId)) {
       throw new Error(`Level ${level.level}: explicit queue rules require the board editor; regeneration would lose group bindings`);
     }
-    const target = difficultyTarget(level.level);
+    const { colors: _legacyPalette, ...target } = difficultyTarget(level.level);
     let retained = existing.find(entry => entry.level === level.level && entry.sourceId === level.sourceId
       && entry.minimumSlots === target.capacity && entry.spec.kind === target.kind
       && (target.kind === 'E' || entry.badTrace && entry.asyncBadTrace));
@@ -351,7 +363,7 @@ function writeAllMain(selected) {
       const { level: _number, sourceId: _sourceId, groups: _groups, minimumSlots: _minimum, ...evidence } = retained;
       outcomes.push({ level, ...evidence });
     } else {
-      const spec = target, generated = generate(level, spec);
+      const spec = { ...target, maximumCount: MAIN_MAX_DELIVERY_COUNT, maximumDepth: target.maximumDepth ?? 7 }, generated = generate(level, spec);
       console.log(level.level, spec.kind, generated.proof.normalizedMinimum, generated.level.groups.length);
       outcomes.push({ ...generated, spec });
     }

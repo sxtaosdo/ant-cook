@@ -1,3 +1,5 @@
+import { MAX_BOARD_SIDE } from '../../assets/Colony/scripts/application/levelCatalog.js';
+
 export interface PaletteColor { id: string; hex: string }
 export interface Board { rows: number; columns: number; pixels: string[] }
 export interface Pixels { width: number; height: number; data: Uint8ClampedArray }
@@ -6,7 +8,7 @@ const symbols = 'ABCDEFGHIJKL';
 const copy = (b: Board): Board => ({ ...b, pixels: [...b.pixels] });
 
 export function blank(rows: number, columns: number): Board {
-  if (![rows, columns].every(n => Number.isInteger(n) && n >= 1 && n <= 64)) throw new Error('行数和列数必须为1–64的整数');
+  if (![rows, columns].every(n => Number.isInteger(n) && n >= 1 && n <= MAX_BOARD_SIDE)) throw new Error(`行数和列数必须为1–${MAX_BOARD_SIDE}的整数`);
   return { rows, columns, pixels: Array<string>(rows * columns).fill('.') };
 }
 export function validate(board: Board, allowEmpty = false): void {

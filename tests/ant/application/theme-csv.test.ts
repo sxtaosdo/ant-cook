@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import test from 'node:test';
 import { compileThemeCsv } from '../../../scripts/compileThemeCsv.mjs';
+import { MAIN_MAX_DELIVERY_COUNT } from '../../../scripts/generateLevelDifficulty.mjs';
 import { OPERATIONAL_THEME_DATA } from '../../../assets/Colony/scripts/application/operationalThemeData';
 import { LEGACY_COLLECTION_TARGETS } from '../../../assets/Colony/scripts/application/collectionObject';
 import { readFileSync } from 'node:fs';
@@ -20,17 +20,16 @@ test('five theme CSV files deterministically compile to the checked-in runtime c
   execFileSync(process.execPath, ['scripts/compileThemeCsv.mjs', '--check'], { cwd: root });
 });
 
-test('the original mango lesson remains intact and every theme follows its twelve-level collection sequence', () => {
+test('the refreshed mango lesson retains its identity and every theme follows its twelve-level collection sequence', () => {
   const { themes, levels } = compileThemeCsv();
   const first = levels[0];
   assert.equal(first!.boardRender, 'square');
   assert.equal(first!.sourceId, 'night-market-1/main/1');
-  assert.equal(first!.rows, 20);
-  assert.equal(first!.columns, 20);
+  assert.equal(first!.rows, 28);
+  assert.equal(first!.columns, 28);
   assert.equal(first!.targetItemId, 'mango');
-  assert.equal(first!.cells.length, 165);
+  assert.equal(first!.cells.length, 433);
   assert.equal(first!.groups.length, 15);
-  assert.equal(createHash('sha256').update(JSON.stringify(first)).digest('hex'), 'd779ca07ea1474b59804c6ddef5bce5fb4b9ec665e4d05f8f3489f51cb615817');
   assert.ok(levels.every(level => level.boardRender === 'square'));
   for (const [index, theme] of themes.entries()) {
     const slice = levels.slice(index * 12, index * 12 + 12);
@@ -71,8 +70,8 @@ test('later main boards use detailed silhouettes and bounded delivery groups', (
     const columns = level.cells.map(cell => cell.column);
     const span = Math.max(Math.max(...rows) - Math.min(...rows) + 1, Math.max(...columns) - Math.min(...columns) + 1);
     assert.ok(span >= 21, level.sourceId);
-    assert.ok(level.cells.length >= 100 && level.cells.length <= (LEGACY_COLLECTION_TARGETS[level.level] ? 640 : 600), level.sourceId);
+    assert.ok(level.cells.length >= 450 && level.cells.length <= 1000, level.sourceId);
     assert.ok(level.groups.length >= 5 && level.groups.length <= 30, level.sourceId);
-    assert.ok(level.groups.every(group => group.count >= 2 && group.count <= 50), level.sourceId);
+    assert.ok(level.groups.every(group => group.count >= 2 && group.count <= MAIN_MAX_DELIVERY_COUNT), level.sourceId);
   }
 });

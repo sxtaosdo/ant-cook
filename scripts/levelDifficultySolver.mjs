@@ -1,6 +1,9 @@
 // Offline content verification; never imported by the game runtime.
 export function createSolver(level, capacity) {
-  const bits = level.cells.map((_, index) => 1n << BigInt(index));
+  // Allocate lower bits to the same bottom-first, stable target order as dispatch.
+  const bits = new Array(level.cells.length);
+  level.cells.map((_, index) => index).sort((a, b) => level.cells[b].row - level.cells[a].row || a - b)
+    .forEach((index, rank) => { bits[index] = 1n << BigInt(rank); });
   const bitIndex = new Map(bits.map((bit, index) => [bit, index]));
   const coordinates = new Map(level.cells.map((cell, index) => [`${cell.row}.${cell.column}`, index]));
   const neighborMasks = [], colorMasks = new Map();
@@ -30,21 +33,14 @@ export function createSolver(level, capacity) {
   }
   const adjacent = mask => (((mask & ~right) << 1n) | ((mask & ~left) >> 1n) | (mask << shift) | (mask >> shift)) & all;
   const gridNeighbors = gridBits.map(adjacent);
-  const initial = { active: (1n << BigInt(bits.length)) - 1n, occupied: gridBits.reduce((mask, bit) => mask | bit, 0n), exposed,
-    positions: [0, 0, 0, 0, 0], slots: Array(capacity).fill(null) };
-  const targetOrder = level.cells.map((_, index) => index).sort((a, b) => level.cells[b].row - level.cells[a].row || a - b);
-  let lastOccupied = null, lastExternal = 0n;
-  function externalMask(state) {
-    if (state.occupied === lastOccupied) return lastExternal;
-    const empty = all ^ state.occupied;
-    let reached = 1n, frontier = 1n;
-    while (frontier) { frontier = adjacent(frontier) & empty & ~reached; reached |= frontier; }
-    let external = 0n;
-    for (let index = 0; index < bits.length; index += 1) {
-      if ((state.active & bits[index]) && (gridNeighbors[index] & reached)) external |= bits[index];
-    }
-    lastOccupied = state.occupied; lastExternal = external; return external;
+  function expandExterior(reached, frontier, empty) {
+    while (frontier) { reached |= frontier; frontier = adjacent(frontier) & empty & ~reached; }
+    return reached;
   }
+  const occupied = gridBits.reduce((mask, bit) => mask | bit, 0n);
+  const allCells = (1n << BigInt(bits.length)) - 1n;
+  const initial = { active: allCells, priority: allCells, occupied, exposed, exterior: expandExterior(0n, 1n, all ^ occupied),
+    positions: [0, 0, 0, 0, 0], slots: Array(capacity).fill(null) };
   const key = state => `${state.active.toString(36)};${state.positions.join(',')};${state.slots.map(slot => slot ? `${slot.group}.${slot.remaining}` : '-').join(',')}`;
   function choose(state, pile) {
     const empty = state.slots.flatMap((slot, index) => slot === null ? [index] : []);
@@ -64,25 +60,27 @@ export function createSolver(level, capacity) {
       for (let slotIndex = 0; slotIndex < capacity; slotIndex += 1) {
         const slot = next.slots[slotIndex];
         if (!slot) continue;
-        const available = next.active & next.exposed & colorMasks.get(slot.color) & ~reserved & externalMask(next);
-        if (!available) continue;
-        const target = targetOrder.find(index => available & bits[index]);
-        if (target === undefined) continue;
-        const bit = bits[target];
-        reserved |= bit;
+        let candidates = next.priority & next.exposed & colorMasks.get(slot.color) & ~reserved;
+        while (candidates && !(gridNeighbors[bitIndex.get(candidates & -candidates)] & next.exterior)) candidates &= candidates - 1n;
+        if (!candidates) continue;
+        reserved |= candidates & -candidates;
         slot.remaining -= 1;
         if (slot.remaining === 0) next.slots[slotIndex] = null;
       }
       if (!reserved) break;
-      next.active &= ~reserved;
-      let arrivals = reserved;
+      next.priority &= ~reserved;
+      let arrivals = reserved, opened = 0n;
       while (arrivals) {
         const bit = arrivals & -arrivals;
         const index = bitIndex.get(bit);
+        next.active &= ~(1n << BigInt(index));
         next.exposed |= neighborMasks[index];
-        next.occupied &= ~gridBits[index];
+        opened |= gridBits[index];
         arrivals &= ~bit;
       }
+      next.occupied &= ~opened;
+      // Only this batch's pickups can connect previously sealed empty space.
+      next.exterior = expandExterior(next.exterior, adjacent(next.exterior) & opened, all ^ next.occupied);
     }
     return { state: next, group: group.index };
   }

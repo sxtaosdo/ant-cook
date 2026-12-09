@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { createOperationalCatalog, themeForLevel } from '../../assets/Colony/scripts/application/operationalLevels.ts';
+import type { DevelopmentLevelCatalog } from '../../assets/Colony/scripts/application/levelCatalog.ts';
+
+const root = new URL('../../', import.meta.url);
+const read = (path: string) => readFileSync(new URL(path, root));
+const sha = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
+
+test('every main board has the checked-in import of its default displayed collectible image', () => {
+  const evidence = JSON.parse(read('scripts/antCollectibleBoardEvidence.json').toString('utf8'));
+  const runtime = JSON.parse(read('assets/Colony/config/runtime-levels.json').toString('utf8')) as DevelopmentLevelCatalog;
+  assert.equal(evidence.schema, 'ant-collectible-board-import-v1');
+  assert.deepEqual(evidence.levels.map((entry: { level: number }) => entry.level), Array.from({ length: 60 }, (_, i) => i + 1));
+  assert.deepEqual(runtime.levels, createOperationalCatalog().levels);
+  for (const level of runtime.levels) {
+    const item = themeForLevel(level.level)!.item;
+    const entry = evidence.levels[level.level - 1];
+    assert.equal(entry.itemId, item.id, level.sourceId);
+    assert.equal(entry.image, item.iconPath, level.sourceId);
+    assert.equal(entry.imageSha256, sha(read(item.iconPath)), level.sourceId);
+    assert.deepEqual([entry.rows, entry.columns, entry.cells], [level.rows, level.columns, level.cells.length], level.sourceId);
+    assert.ok(entry.cells > entry.previousCells, level.sourceId);
+    assert.equal(entry.boardSha256, sha(JSON.stringify(level.cells.map(({ row, column, color }) => [row, column, color]))), level.sourceId);
+    assert.equal(entry.maxGroup, Math.max(...level.groups.map(group => group.count)), level.sourceId);
+  }
+});

@@ -11,7 +11,7 @@ test('GM finds complete tool-free plans for the 60 main and 30 challenge boards 
       const model = new ColonyFlowModel(catalog, 'animation');
       model.reset(level);
       const before = model.snapshot();
-      const result = await findGmWinningPlan(model, main, () => true);
+      const result = await findGmWinningPlan(model, () => true);
       assert.ok(result.kind === 'solved' && result.plan.length, `${main ? 'main' : 'challenge'} ${level}`);
       const { plan } = result;
       assert.deepEqual(model.snapshot(), before);
@@ -32,14 +32,14 @@ test('departing the round cancels the long search, while safe short lookahead fi
   const model = new ColonyFlowModel(createOperationalCatalog(), 'animation');
   model.reset(1);
   const key = model.planningKey();
-  assert.equal((await findGmWinningPlan(model, true, () => false)).kind, 'cancelled');
+  assert.equal((await findGmWinningPlan(model, () => false)).kind, 'cancelled');
   assert.equal(model.planningKey(), key);
-  const first = await findGmWinningPlan(model, true, () => true);
+  const first = await findGmWinningPlan(model, () => true);
   assert.equal(first.kind, 'solved');
   model.selectStack(first.plan[0]!.stackId);
   model.dispatchReady();
   assert.equal(model.selectionWaveSettled, false);
-  assert.equal((await findGmWinningPlan(model, true, () => true)).kind, 'cancelled');
+  assert.equal((await findGmWinningPlan(model, () => true)).kind, 'cancelled');
   const before = model.snapshot();
   assert.ok(nextGmLaunch(model, first.plan.slice(1), () => true));
   assert.equal(nextGmLaunch(model, first.plan.slice(1), () => false), null);
@@ -49,7 +49,7 @@ test('departing the round cancels the long search, while safe short lookahead fi
 test('level 33 streams safe moves into free slots and finishes with no tool use', async () => {
   const model = new ColonyFlowModel(createOperationalCatalog(), 'animation');
   model.reset(33);
-  const initial = await findGmWinningPlan(model, true, () => true);
+  const initial = await findGmWinningPlan(model, () => true);
   assert.equal(initial.kind, 'solved');
   let plan = initial.plan, overlapping = 0;
   let pickups: string[] = [];
@@ -57,7 +57,7 @@ test('level 33 streams safe moves into free slots and finishes with no tool use'
     if (tick % 3 === 0) {
       let next = nextGmLaunch(model, plan, () => true);
       if (!next && model.selectionWaveSettled) {
-        const replanned = await findGmWinningPlan(model, true, () => true);
+        const replanned = await findGmWinningPlan(model, () => true);
         assert.equal(replanned.kind, 'solved');
         plan = replanned.plan;
         next = nextGmLaunch(model, plan, () => true);
