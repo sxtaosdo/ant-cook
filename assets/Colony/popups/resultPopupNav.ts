@@ -39,10 +39,11 @@ export function resolveResultPopupAction(
   event: ResultPopupEvent,
   hasNextLevel: boolean,
   daily = false,
+  visitStall = false,
 ): ResultPopupAction {
   if (event === 'home') return 'home';
   if (kind === 'fail') return 'continue';
-  return daily || hasNextLevel ? 'continue' : 'home';
+  return daily || hasNextLevel || visitStall ? 'continue' : 'home';
 }
 
 /** 吞掉 MK UI「中断」错误，其它异常继续抛出。 */

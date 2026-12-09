@@ -72,9 +72,11 @@ export class ResultSuccessControl extends mk.MVCControlBase<ResultSuccessModel, 
     } finally { this.adBusy = false; }
   }
 
-  /** 主按钮：每日可再挑战；主线有下一关则继续，否则回首页。 */
+  /** 主按钮：每日可再挑战；主线继续闯关或查看摊位。 */
   private async onPrimary(): Promise<void> {
-    await this.finish(resolveResultPopupAction('success', 'primary', this._seed.hasNextLevel, this._seed.daily), true);
+    const seed = this._seed;
+    await this.finish(resolveResultPopupAction('success', 'primary', seed.hasNextLevel, seed.daily,
+      Boolean(seed.firstBuild || seed.collection?.milestone)), true);
   }
 
   /** 回首页按钮。 */

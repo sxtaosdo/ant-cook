@@ -64,8 +64,9 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     const stage = this.label(panel, 'StageCaption');
     this.placeLabel(stage, 0, this.top - 38, 390, 38, 24, MUTED, model.daily ? '每日挑战' : `第 ${model.level} 关`);
     this.placeLabel(this.titleLabel, 0, this.top - 275, 500, 64, 46, INK,
-      milestone === 'open' ? '热带水果摊开张' : milestone === 'light' ? '摊位点亮' : milestone === 'complete' ? '首摊摆满'
-        : !model.daily && !model.hasNextLevel ? '收集完成' : '通关！');
+      milestone === 'open' ? '热带水果摊开张' : milestone === 'light' ? '摊位点亮'
+        : milestone === 'complete' && model.level <= 12 ? '首摊摆满'
+        : milestone === 'complete' || (!model.daily && !model.hasNextLevel) ? '收集完成' : '通关！');
     this.placeLabel(this.label(panel, 'DeliveredNumber'), model.coins > 0 ? -88 : 25, this.top - 390, 141, 54, 39, INK, `${model.transported}`);
     const coins = this.label(panel, 'CoinNumber');
     coins.node.active = model.coins > 0;
@@ -131,7 +132,7 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     this.hideSprite(primary);
     drawResultButton(receiptArt(primary), primaryWidth, 90, primaryKind, true);
     this.placeLabel(this.primaryLabel, 25, 0, 180, 58, 32, CREAM,
-      primaryKind === 'replay' ? '再挑战' : primaryKind === 'stall' ? '看摊位' : '下一关');
+      primaryKind === 'replay' ? '再挑战' : primaryKind === 'stall' ? (milestone === 'complete' ? '查看摊位' : '看摊位') : '下一关');
     side.active = showSide;
     this.place(side, -190, this.top - 509, 98, 90);
     this.hideSprite(side);

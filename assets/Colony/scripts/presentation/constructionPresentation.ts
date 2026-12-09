@@ -31,11 +31,14 @@ export function readReceiptItem(progress: PlayerProgressSnapshot, level: number,
   const theme = readThemeCollections(progress)[target.themeIndex]!;
   const item = theme.items.find(entry => entry.id === (legacy ? LEGACY_COLLECTION_TARGETS[level] : target.item.id));
   if (!item) return undefined;
-  const milestone = !firstClear ? undefined : level === 2 ? 'open' : level === 6 ? 'light' : level === 12 ? 'complete' : undefined;
+  const collected = theme.items.filter(entry => entry.count >= entry.target).length;
+  const earned = firstClear || replacement;
+  // This award adds one item. Reaching its exact target now means this shelf was incomplete before the award.
+  const completedNow = earned && !legacy && item.count === item.target && collected === theme.items.length;
+  const milestone = completedNow ? 'complete' : !firstClear ? undefined : level === 2 ? 'open' : level === 6 ? 'light' : undefined;
   const art = resolveLevelPresentation(config, level, target.theme.id);
   return { itemId: item.id, name: item.name, iconPath: art.collectibleArt === 'board' ? item.boardPath : item.iconPath, count: item.count, target: item.target,
-    collected: theme.items.filter(entry => entry.count >= entry.target).length,
-    total: theme.items.reduce((sum, entry) => sum + entry.target, 0), ...(milestone ? { milestone } : {}), ...(!firstClear && !replacement ? { earned: false } : {}) };
+    collected, total: theme.items.reduce((sum, entry) => sum + entry.target, 0), ...(milestone ? { milestone } : {}), ...(!earned ? { earned: false } : {}) };
 }
 
 /** One theme stall displays its permanent first-clear collection; legacy construction assets stay in the save. */

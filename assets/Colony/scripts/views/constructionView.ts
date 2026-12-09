@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Graphics, instantiate, Label, Node, Sprite, SpriteFrame, sys, UITransform, view, Widget } from 'cc';
+import { _decorator, Button, Color, Graphics, instantiate, Label, Node, Sprite, SpriteFrame, sys, tween, UIOpacity, UITransform, view, Widget } from 'cc';
 import mk from 'mk';
 import { THEME_BASKETS, themeForLevel } from '../application/operationalLevels';
 import type { ConstructionItem, ConstructionModel } from '../presentation/constructionPresentation';
@@ -13,6 +13,7 @@ const INACTIVE = '#9C8570';
 const HEADER_ACTION_X = 303;
 const NAV_BUTTON_SIZE = 84;
 const NAV_BUTTON_RADIUS = 27;
+const COMPLETE_CHECK_X = -58;
 // Fractional anchors measured from the trimmed artwork's bottom center.
 const STALL_COUNTER = [0.30, 0.255, 0.28, 0.267, 0.30] as const;
 const STALL_HANG = [0.58, 0.62, 0.57, 0.58, 0.62] as const;
@@ -26,6 +27,7 @@ export class ColonyConstructionView extends mk.StaticViewBase {
   private revision = 0;
   private model: ConstructionModel | null = null;
   private themeIndex: number | undefined;
+  private completion: { clock: { phase: number }; cancel: () => void } | null = null;
   private backgroundPath?: string;
   private readonly assets = new Map<string, Promise<SpriteFrame | null>>();
   private readonly boundNodes = new Set<Node>();
@@ -36,10 +38,11 @@ export class ColonyConstructionView extends mk.StaticViewBase {
   protected onLoad(): void { view.on('canvas-resize', this.resize, this); }
   private readonly resize = (): void => { if (this.model && this.node.activeInHierarchy) this.render(this.model); };
 
-  public render(model: ConstructionModel): void {
+  public render(model: ConstructionModel, celebrateCompletion = false): void {
     this.model = model;
     const revision = ++this.revision;
     const newTheme = this.themeIndex !== model.themeIndex;
+    if (newTheme || !model.completed) this.cancelCompletion();
     this.themeIndex = model.themeIndex;
     const theme = THEME_BASKETS[model.themeIndex]!;
     const { width, height } = view.getVisibleSize();
@@ -90,11 +93,12 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     if (newTheme) targetIcon.spriteFrame = null;
     targetIcon.node.active = playable;
     targetIcon.node.setPosition(-101, 0);
-    const actionLabel = playable ? `第${nextLevel}关` : model.completed ? '已摆满' : '待开放';
-    this.label(primary, 'Text', playable ? -4 : 24, model.unlocked ? 0 : 10, 164, 48, 30, actionLabel, playable ? MARKET_CREAM : MUTED);
+    const actionLabel = playable ? `第${nextLevel}关` : model.completed ? '已完成' : '待开放';
+    const text = this.label(primary, 'Text', playable ? -4 : 24, model.unlocked ? 0 : 10, 164, 48, 30, actionLabel, playable ? MARKET_CREAM : MUTED);
     const redirect = this.label(primary, 'CurrentThemeHint', -4, -22, 164, 24, 19, '继续当前主题', MARKET_CREAM);
     redirect.node.active = playable && !model.unlocked;
-    this.glyph(primary, playable ? 'play' : 'check', playable ? 106 : -58, 0, playable ? MARKET_CREAM : MUTED);
+    const mark = this.glyph(primary, playable ? 'play' : 'check', playable ? 106 : COMPLETE_CHECK_X, 0, playable ? MARKET_CREAM : MUTED);
+    if (model.completed) this.renderCompletion(mark, text.node, celebrateCompletion);
     this.button(primary, model.primary.action, playable);
     if (target && playable) void this.projectFrame(model.targetIconPath ?? target.iconPath, revision, frame => this.fit(targetIcon, frame, 66, 57));
 
@@ -265,7 +269,7 @@ export class ColonyConstructionView extends mk.StaticViewBase {
       art.circle((i - 2) * 30, 0, i === theme ? 8 : 5); art.fill();
     }
   }
-  private glyph(parent: Node, kind: Glyph, x: number, y: number, tint: string): void {
+  private glyph(parent: Node, kind: Glyph, x: number, y: number, tint: string): Graphics {
     const art = this.graphics(parent, 'MarketGlyph');
     art.node.setPosition(x, y, 0); art.clear();
     art.fillColor = art.strokeColor = new Color(tint);
@@ -283,11 +287,53 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     } else if (kind === 'play') {
       art.moveTo(-8, -13); art.lineTo(14, 0); art.lineTo(-8, 13); art.close(); art.fill();
     } else if (kind === 'check') {
-      art.moveTo(-12, 0); art.lineTo(-3, -9); art.lineTo(15, 10); art.stroke();
+      this.drawCheck(art, 1);
     } else {
       const d = kind === 'left' ? -1 : 1;
       art.moveTo(-d * 6, 14); art.lineTo(d * 7, 0); art.lineTo(-d * 6, -14); art.stroke();
     }
+    return art;
+  }
+  private drawCheck(art: Graphics, progress: number): void {
+    art.clear();
+    if (progress <= 0) return;
+    const bend = .327;
+    art.moveTo(-12, 0);
+    const short = Math.min(1, progress / bend);
+    art.lineTo(-12 + 9 * short, -9 * short);
+    if (progress > bend) {
+      const long = (progress - bend) / (1 - bend);
+      art.lineTo(-3 + 18 * long, -9 + 19 * long);
+    }
+    art.stroke();
+  }
+  private renderCompletion(mark: Graphics, text: Node, animate: boolean): void {
+    if (!animate && !this.completion) return;
+    const opacity = text.getComponent(UIOpacity) ?? text.addComponent(UIOpacity);
+    const paint = (phase: number): void => {
+      const slide = Math.max(0, phase - 1);
+      this.drawCheck(mark, Math.min(phase, 1));
+      mark.node.setPosition(slide > 0 ? COMPLETE_CHECK_X * slide : 0, 0, 0);
+      // Let the full check clear the title's left edge before revealing the letters.
+      const reveal = Math.max(0, (slide - .72) / .28);
+      text.active = reveal > 0;
+      opacity.opacity = Math.round(255 * reveal);
+    };
+    if (this.completion) { paint(this.completion.clock.phase); return; }
+    const clock = { phase: 0 };
+    const update = (): void => paint(clock.phase);
+    const motion = tween(clock).delay(.12)
+      .to(.28, { phase: 1 }, { onUpdate: update })
+      .delay(.14)
+      .to(.28, { phase: 2 }, { easing: 'cubicOut', onUpdate: update })
+      .call(() => { paint(2); this.completion = null; });
+    this.completion = { clock, cancel: () => { motion.stop(); if (text.isValid && mark.isValid) paint(2); } };
+    update();
+    motion.start();
+  }
+  private cancelCompletion(): void {
+    this.completion?.cancel();
+    this.completion = null;
   }
   private label(parent: Node, name: string, x: number, y: number, w: number, h: number, font: number, value?: string, color = MARKET_INK): Label {
     const node = this.getOrCreate(parent, name), label = node.getComponent(Label) ?? node.addComponent(Label);
@@ -318,9 +364,10 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     return node;
   }
   private child(name: string): Node { return this.node.getChildByName(name)!; }
-  protected onDisable(): void { this.revision++; }
+  protected onDisable(): void { this.revision++; this.cancelCompletion(); }
   protected onDestroy(): void {
     this.revision++;
+    this.cancelCompletion();
     view.off('canvas-resize', this.resize, this);
     this.onAction = null;
     for (const node of this.boundNodes) if (node.isValid) node.targetOff(this);

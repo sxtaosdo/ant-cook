@@ -893,7 +893,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         if (success && !seed.daily && (visitStall || !seed.hasNextLevel)) {
           await PlayState.goHome(session);
           if (!session.destroyed && session.round === null) {
-            await ConstructionState.open(session, themeForLevel(seed.level)!.themeIndex, focusedCollectionId);
+            await ConstructionState.open(session, themeForLevel(seed.level)!.themeIndex, focusedCollectionId, seed.collection?.milestone === 'complete');
           }
           return;
         }

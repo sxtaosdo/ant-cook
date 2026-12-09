@@ -6,6 +6,8 @@ import { PlayState } from './playState';
 import { ProgressPresentation } from '../progressPresentation';
 import { mountPage } from '../pageNodes';
 
+type ConstructionEntry = { themeIndex: number; itemId?: string; celebrateCompletion?: boolean };
+
 /** 独立建设页；视图只接收投影和动作回调。 */
 export class ConstructionState implements IState<ColonySceneBootstrap> {
   public context!: ColonySceneBootstrap;
@@ -20,7 +22,7 @@ export class ConstructionState implements IState<ColonySceneBootstrap> {
     return session.StateMachine.current instanceof ConstructionState ? session.StateMachine.current : null;
   }
 
-  public static async open(session: ColonySceneBootstrap, themeIndex = -1, itemId?: string): Promise<void> {
+  public static async open(session: ColonySceneBootstrap, themeIndex = -1, itemId?: string, celebrateCompletion = false): Promise<void> {
     if (session.destroyed || !session.progress || session.navigating || this.opening.has(session)) return;
     if (session.ads?.hasPendingReward()) {
       session.hudView?.setFeedback('奖励待保存，请先重试领取');
@@ -41,17 +43,14 @@ export class ConstructionState implements IState<ColonySceneBootstrap> {
       if (session.progressPopup) await session.progressPopup.forceClose();
       // 搬运可能在关闭弹窗期间结束，取消旧页面异步任务前补记结算。
       settleTerminal();
-      if (!this.current(session)) {
+      const state = this.current(session);
+      if (state) state.showEntry({ themeIndex, itemId });
+      else {
         session.ads?.cancel();
         session.generation += 1;
-        entered = true; await session.StateMachine.changeState(ConstructionState);
+        const entry: ConstructionEntry = { themeIndex, itemId, celebrateCompletion };
+        entered = true; await session.StateMachine.changeState(ConstructionState, entry);
       }
-      const state = this.current(session);
-      if (state && themeIndex >= 0) {
-        state.themeIndex = themeIndex;
-        state.selected = itemId ? readConstruction(session.progress.snapshot(), themeIndex).items.findIndex(item => item.id === itemId) : -1;
-      }
-      state?.refresh();
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       session.app.setError({ code: 'INVALID_OPERATION', message });
@@ -64,7 +63,7 @@ export class ConstructionState implements IState<ColonySceneBootstrap> {
     }
   }
 
-  public async enter(): Promise<void> {
+  public async enter(entry: ConstructionEntry = { themeIndex: -1 }): Promise<void> {
     const session = this.context;
     if (!await mountPage(session, 'construction', () => session.StateMachine.current === this)) return;
     session.hudView?.hideLevelRail();
@@ -73,7 +72,16 @@ export class ConstructionState implements IState<ColonySceneBootstrap> {
     session.inputLocked = false;
     session.constructionView!.bind(action => { void ConstructionState.onAction(session, action); });
     session.constructionView!.setVisible(true);
-    this.refresh();
+    this.showEntry(entry);
+  }
+
+  private showEntry(entry: ConstructionEntry): void {
+    if (entry.themeIndex >= 0) {
+      this.themeIndex = entry.themeIndex;
+      this.selected = entry.itemId ? readConstruction(this.context.progress!.snapshot(), entry.themeIndex)
+        .items.findIndex(item => item.id === entry.itemId) : -1;
+    }
+    this.refresh(this.feedback, entry.celebrateCompletion);
   }
 
   public exit(): void {
@@ -82,7 +90,7 @@ export class ConstructionState implements IState<ColonySceneBootstrap> {
     this.context.constructionView?.node.destroy(); this.context.constructionView = null;
   }
 
-  public refresh(feedback = this.feedback): void {
+  public refresh(feedback = this.feedback, celebrateCompletion = false): void {
     const session = this.context;
     if (!session?.progress || !session.constructionView) return;
     this.feedback = feedback;
@@ -91,7 +99,7 @@ export class ConstructionState implements IState<ColonySceneBootstrap> {
       this.themeIndex = model.themeIndex;
       this.selected = model.selected;
       this.lastModel = { ...model, feedback };
-      session.constructionView.render(this.lastModel);
+      session.constructionView.render(this.lastModel, celebrateCompletion);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       session.app.setError({ code: 'INVALID_OPERATION', message });
