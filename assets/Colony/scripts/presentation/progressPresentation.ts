@@ -27,6 +27,10 @@ import { SocialPresentation } from './social/socialPresentation';
 
 export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'collection' | 'achievements' | 'events' | 'weekend' | 'season' | 'return' | 'decorations' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | 'confirm-slot-ad' | `tool-${SupplyTool}` | `confirm-tool-${SupplyTool}`;
 const row = <Action extends string>(title: string, detail: string, action: Action, button: string, enabled = true): ProgressRow & { readonly action: Action } => ({ title, detail, action, button, enabled });
+const TOOL_COPY = {
+  trowel: { name: '小铲子', description: '清除一格外露货物，工蚁继续搬运。' },
+  compass: { name: '指南针', description: '自动选取一块能搬货的数字块。' },
+} as const;
 const date = (time: number): string => new Date(time + 8 * 3600000).toISOString().slice(0, 10);
 const normalizeSection = (section: ProgressSection): ProgressSection => section === 'tasks' ? 'daily'
   : section === 'task-achievements' ? 'achievements' : section;
@@ -228,6 +232,7 @@ export class ProgressPresentation {
     let summary = s.clockRolledBack ? '时间回退：每日领奖暂缓' : '';
     let title = '';
     let rows: ProgressRow[] = [];
+    let toolPanel: ProgressPage['tool'];
     switch (this.section) {
       case 'themes': {
         title = '配送收集';
@@ -457,44 +462,43 @@ export class ProgressPresentation {
         rows = [row('重新生成当前棋盘', '失败不扣资源；本局已使用的道具不会退还', 'confirm-restart', '确认重开'), row('继续本局', '关闭设置并继续搬运', 'section:settings', '取消')];
         break;
       case 'confirm-slot-ad': {
-        title = '解锁额外槽位？';
+        title = '额外槽位';
         const available = this.context.ads?.available('slot') === true;
         const ready = Boolean(this.toolOwner()?.canUnlockRewardedSlot());
-        rows = [row('本局多一个槽位', available ? '完整观看一次视频后立即解锁；重开或下一关恢复上锁。' : '当前广告不可用，原有槽位不受影响。',
-          'unlock-ad-slot', available ? '看广告解锁' : '暂不可用', ready && available), row('继续本局', '不观看，也可以用原有槽位继续。', 'cancel-ad-slot', '取消')];
+        toolPanel = { kind: 'slot', description: '完整看完视频，解锁一个本局暂存槽。',
+          status: !available ? '广告暂不可用 · 原有槽位不受影响' : ready ? '仅本局有效' : '当前槽位无法解锁' };
+        rows = [row(title, toolPanel.description, 'unlock-ad-slot', available && ready ? '看广告解锁' : '暂不可用', ready && available), row('继续本局', '', 'cancel-ad-slot', '取消')];
         break;
       }
       case 'confirm-tool-trowel':
       case 'confirm-tool-compass': {
         const tool = this.section.slice('confirm-tool-'.length) as SupplyTool;
-        const names = { trowel: '小铲子', compass: '指南针' };
-        const effects = { trowel: '清除一个当前暴露的货物格；挖通后工蚁会继续搬运。', compass: '提示并选取一个当前可用、颜色匹配的数字块；不保证必胜。' };
+        const { name, description } = TOOL_COPY[tool];
         const used = Boolean(this.context.play?.usedToolList().includes(tool));
         const available = Boolean(!this.cancelled && !this.toolConfirmationCommitted && this.toolOwner() && !used && this.context.play?.canUseTool(tool));
-        const stock = `永久库存 ${s.toolInventory[tool]} 个（本次不消耗）`;
-        title = `使用${names[tool]}？`; summary = '';
-        rows = [row(names[tool], `${effects[tool]}\n本局免费次数 ${used ? 0 : 1} · 本次0金币 · 余额 ${s.coins}金币\n${stock}${available ? '' : '\n当前不可用，不会消耗次数或资源'}`,
-          `confirm-free-tool:${tool}`, '确认使用', available), row('继续本局', '不消耗次数、库存或金币', 'cancel-tool', '取消')];
+        title = name; summary = '';
+        toolPanel = { kind: tool, description, status: available ? '本局免费使用 1 次 · 不扣库存' : '当前不可用 · 不扣次数或库存' };
+        rows = [row(name, description, `confirm-free-tool:${tool}`, '确认使用', available), row('继续本局', '', 'cancel-tool', '取消')];
         break;
       }
       case 'tool-trowel':
       case 'tool-compass': {
         const tool = this.section.slice(5) as SupplyTool;
         const used = Boolean(this.context.play?.usedToolList().includes(tool));
-        const names = { trowel: '小铲子', compass: '指南针' };
-        const details = { trowel: '清除一个当前暴露的货物格。没有暴露货物时不会消耗。', compass: '提示并选取一个当前可用、颜色匹配的数字块；不保证必胜。' };
-        title = names[tool];
-        rows.push(row('道具作用', details[tool], 'noop', '说明', false));
+        const { name, description } = TOOL_COPY[tool];
+        title = name;
         if (!used) {
           const can = Boolean(this.context.play?.canUseTool(tool));
-          rows.push(row('本局免费次数', can ? '确认后才使用，不会因打开弹窗而消耗' : '当前没有可生效的目标，不会消耗免费次数', `free-tool:${tool}`, can ? '免费使用' : '当前不可用', can));
-        }
-        else {
-          const can = Boolean(this.context.play?.canUseExtraSupply(tool) && this.context.round && !s.rounds[this.context.round.id]?.extraSupply);
-          rows.push(row('永久库存', `持有 ${s.toolInventory[tool]} 个 · 免费优先，本局额外共享一次`, `stored-supply:${tool}`, '库存使用', can && s.toolInventory[tool] > 0));
-          if (s.supplyTokens > 0) rows.push(row('补给券', `持有 ${s.supplyTokens} 张 · 本局仅可额外使用一次`, `supply:${tool}`, '补给券使用', can));
-          rows.push(row('自愿观看视频', this.context.hasAds ? '完整观看后使用；每日最多3次' : '当前没有配置广告位，免费玩法不受影响', `ad-supply:${tool}`, this.context.hasAds ? '看广告使用' : '广告暂不可用', can && this.context.hasAds));
-          rows.push(row('钻石使用', `消耗10钻石 · 当前 ${s.diamonds} 钻`, `diamond-supply:${tool}`, s.diamonds >= 10 ? '10钻石使用' : '去商城', can));
+          toolPanel = { kind: tool, description, status: can ? '本局免费使用 1 次 · 不扣库存' : '当前没有可用目标 · 不扣次数' };
+          rows.push(row('本局免费次数', '', `free-tool:${tool}`, can ? '免费使用' : '当前不可用', can));
+        } else {
+          const extraUsed = Boolean(this.context.round && s.rounds[this.context.round.id]?.extraSupply);
+          const can = Boolean(this.context.play?.canUseExtraSupply(tool) && this.context.round && !extraUsed);
+          toolPanel = { kind: tool, description, status: extraUsed ? '本局额外补给已用完' : can ? '免费次数已用完 · 本局可额外补给 1 次' : '当前不能额外补给' };
+          rows.push(row('永久库存', `持有 ${s.toolInventory[tool]} 个`, `stored-supply:${tool}`, '库存使用', can && s.toolInventory[tool] > 0));
+          if (s.supplyTokens > 0) rows.push(row('补给券', `持有 ${s.supplyTokens} 张`, `supply:${tool}`, '补给券使用', can));
+          rows.push(row('自愿观看视频', this.context.hasAds ? '完整观看 · 每日最多 3 次' : '未配置广告', `ad-supply:${tool}`, this.context.hasAds ? '看广告使用' : '广告不可用', can && this.context.hasAds));
+          rows.push(row('钻石使用', `${s.diamonds < 10 ? '需 10 钻 · ' : ''}当前 ${s.diamonds} 钻`, `diamond-supply:${tool}`, s.diamonds >= 10 ? '10 钻石使用' : '去商城', can));
         }
         break;
       }
@@ -502,7 +506,7 @@ export class ProgressPresentation {
     const detailTab = this.section === 'object-detail' && this.returnSection === 'social' ? undefined : HANDBOOK_DETAIL_TABS[this.section];
     return { title: activeTab ? '配送手册' : title, summary, rows, layout: this.section.startsWith('confirm-') ? 'confirm' : this.section === 'shop' ? 'shop' : this.section === 'themes' || this.section === 'theme-detail' ? 'collection' : undefined,
       showBack: !activeTab && !this.section.startsWith('tool-') && !(['market', 'events', 'settings', 'speed'] as ProgressSection[]).includes(this.section) && (this.section !== 'shop' || Boolean(this.shopReturnSection)),
-      activeTab: activeTab ?? detailTab };
+      activeTab: activeTab ?? detailTab, ...(toolPanel ? { tool: toolPanel } : {}) };
   }
 
   private toolOwner(): PlayState | null {

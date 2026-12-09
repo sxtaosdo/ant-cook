@@ -9,6 +9,7 @@ function fixture(){
  const snapshot=()=>({level:1,result:state.result,slots:state.slots,stacks:[],transported:0});state.slots=Array(5).fill(null);
  const apply=tool=>{if(state.used.includes(tool)||!state.target)throw Error('not available');state.effects++;state.used.push(tool);if(tool==='slot')state.slots.push(null);};
  const play={snapshot,usedToolList:()=>state.used.slice(),canUseTool:tool=>state.result==='PLAYING'&&state.target&&!state.used.includes(tool)&&(tool!=='slot'||state.slots.length<6),
+ canUseExtraSupply:()=>state.result==='PLAYING'&&state.target,
  unlockRewardedSlot:()=>{apply('slot');return true;},useTrowel:()=>apply('trowel'),useCompass:()=>apply('compass'),lastEventList:()=>[],lastDispatchRoundList:()=>[],suggestedStack:()=>null,selectableQueueExhausted:false,
  feedback:()=>({emptySlots:state.slots.filter(x=>x===null).length,totalSlots:state.slots.length,transportColors:[],pendingDeliveries:0,failureReason:null})};
  const context={generation:1,round:{id:'round-1'},play,destroyed:false,navigating:false,inputLocked:false,progressPopup:null,popupRoot:{},
@@ -27,8 +28,11 @@ function fixture(){
 for(const tool of ['trowel','compass'])test(`${tool}: toolbar opens existing confirmation, cancel is free, confirm applies exactly once`,async()=>{
  const f=fixture();await f.page.tapTool(tool);assert.equal(f.state.effects,0);assert.equal(f.state.controls.length,1);
  const first=f.state.controls[0];assert.equal(first.viewType,f.ConfirmView);assert.equal(first.projection.layout,'confirm');
- assert.match(first.projection.rows[0].detail,/免费|0金币|0 金币/);assert.match(first.projection.rows[0].detail,/77/);
- assert.match(first.projection.rows[0].detail,new RegExp(String(f.state.inventory[tool])));
+ assert.equal(first.projection.title,tool==='trowel'?'小铲子':'指南针');
+ assert.equal(first.projection.tool.kind,tool);
+ assert.match(first.projection.tool.description,tool==='trowel'?/外露货物/:/数字块/);
+ assert.doesNotMatch(first.projection.tool.description,/库存|金币|\n/);
+ assert.match(first.projection.tool.status,/免费.*不扣库存/);
  await first.click('cancel-tool');assert.equal(f.state.effects,0);assert.deepEqual(f.state.inventory,{trowel:3,compass:2});assert.equal(f.state.coins,77);
  await f.page.tapTool(tool);const confirm=f.state.controls.at(-1);await Promise.all([confirm.click(`confirm-free-tool:${tool}`),confirm.click(`confirm-free-tool:${tool}`)]);
  assert.equal(f.state.effects,1);assert.deepEqual(f.state.used,[tool]);assert.equal(f.state.coins,77);assert.deepEqual(f.state.inventory,{trowel:3,compass:2});
@@ -53,7 +57,11 @@ test('save failure before opening leaves tools untouched; post-effect recording 
  f.state.failFlush=false;await f.page.tapTool('trowel');f.state.failRecord=true;const control=f.state.controls[0];await assert.rejects(control.click('confirm-free-tool:trowel'),/record save failed/);await control.click('confirm-free-tool:trowel');assert.equal(f.state.effects,1);assert.deepEqual(f.state.used,['trowel']);
 });
 test('used-tool acquisition keeps the original tool popup',async()=>{
- const used=fixture();used.state.used.push('trowel');used.state.inventory.trowel=0;await used.page.tapTool('trowel');assert.ok(used.state.controls[0] instanceof used.ToolControl);assert.equal(used.state.effects,0);
+ const used=fixture();used.state.used.push('trowel');used.state.inventory.trowel=0;await used.page.tapTool('trowel');
+ const offer=used.state.controls[0];assert.ok(offer instanceof used.ToolControl);assert.equal(used.state.effects,0);
+ assert.equal(offer.projection.tool.kind,'trowel');
+ assert.deepEqual(Array.from(offer.projection.rows,r=>r.action),['stored-supply:trowel','ad-supply:trowel','diamond-supply:trowel']);
+ assert.match(offer.projection.rows[0].detail,/持有 0/);assert.equal(offer.projection.rows[0].enabled,false);
 });
 
 for (const outcome of ['completed', 'cancelled', 'unavailable', 'stale-owner']) test(`rewarded slot: ${outcome} never uses the former free command`, async()=>{
@@ -65,6 +73,9 @@ for (const outcome of ['completed', 'cancelled', 'unavailable', 'stale-owner']) 
   return outcome==='stale-owner'?'completed':outcome;
  }};
  await f.page.tapRewardedSlot();const offer=f.state.controls[0];
+ assert.equal(offer.projection.tool.kind,'slot');
+ assert.match(offer.projection.tool.description,/看完视频/);
+ assert.match(offer.projection.tool.status,outcome==='unavailable'?/原有槽位不受影响/:/仅本局有效/);
  assert.equal(offer.projection.rows[0].enabled,outcome!=='unavailable');
  await offer.click('confirm-free-tool:slot');assert.equal(f.state.effects,0);
  if(outcome!=='unavailable')await Promise.all([offer.click('unlock-ad-slot'),offer.click('unlock-ad-slot')]);
