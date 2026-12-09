@@ -4,7 +4,7 @@ import { GmLevelGrid } from './gmLevelGrid';
 import mk from 'mk';
 import { DELIVERY_HANDBOOK_TABS, type DeliveryHandbookTab, type ProgressRow } from './progressModel';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
-import { fitMarketDialog, MARKET_CREAM, MARKET_INK, skinMarketBack, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { drawMarketPlate, fitMarketDialog, MARKET_CREAM, MARKET_INK, skinMarketBack, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 
 import { layoutMarketTabs } from '../../../scripts/presentation/marketTabs';
 
@@ -68,57 +68,50 @@ export class ColonyProgressView extends ColonyPopupView {
     for (const name of ['Title', 'Summary', 'Close', 'Back']) panel.getChildByName(name)!.active = true;
     secondaryAction.spriteFrame = this.primaryActionFrame;
     const hasSummary = Boolean(page.summary);
-    const standard = !compact && !picker;
     const hasTabs = Boolean(page.activeTab);
-    const height = standard ? HANDBOOK_HEIGHT : 1050, top = height / 2;
+    const height = compact || picker ? 1050 : HANDBOOK_HEIGHT, top = height / 2;
     panel.getComponent(UITransform)!.setContentSize(PANEL_WIDTH, height);
     const place = (name: string, x: number, y: number): void => {
       panel.getChildByName(name)!.setPosition(x, y, 0);
     };
-    place('Title', 0, top - (standard ? 53 : 145));
-    place('Summary', 0, top - (compact ? 278 : hasTabs ? 238 : 144));
-    if (standard) {
-      skinMarketDialog(panel);
-      fitMarketDialog(panel);
-      skinMarketClose(panel.getChildByName('Close'), PANEL_WIDTH, height);
-      skinMarketBack(panel.getChildByName('Back'), PANEL_WIDTH, height);
-    } else {
-      place('Close', 230, top - 130);
-      place('Back', -230, top - 130);
-    }
+    place('Title', 0, top - 53);
+    place('Summary', 0, top - (compact ? 210 : hasTabs ? 238 : 144));
+    skinMarketDialog(panel);
+    fitMarketDialog(panel);
+    skinMarketClose(panel.getChildByName('Close'), PANEL_WIDTH, height);
+    skinMarketBack(panel.getChildByName('Back'), PANEL_WIDTH, height);
     panel.getChildByName('Back')!.active = page.showBack !== false;
     const tabs = panel.getChildByName('Tabs')!;
     tabs.active = hasTabs;
     if (hasTabs) this.renderTabs(tabs, page.activeTab!, top - 147);
-    place('Feedback', 0, -top + (standard ? 50 : 130));
+    place('Feedback', 0, -top + 50);
     const notice = panel.getChildByName('Feedback')!;
     notice.active = Boolean(feedback);
     notice.getComponent(Label)!.string = feedback;
-    if (standard) skinMarketNotice(notice.getComponent(Label), 610, 52);
+    skinMarketNotice(notice.getComponent(Label), 610, 52);
     const title = panel.getChildByName('Title')!.getComponent(Label)!;
     title.string = page.title;
     const summary = panel.getChildByName('Summary')!;
     summary.active = hasSummary;
     const subtitle = summary.getComponent(Label)!;
     subtitle.string = page.summary;
-    if (standard) {
-      title.node.getComponent(UITransform)!.setContentSize(480, 60);
-      title.color = new Color(MARKET_INK); title.fontSize = 39; title.lineHeight = 51; title.isBold = true;
-      title.overflow = Label.Overflow.SHRINK;
-      subtitle.color = new Color('#6C4E38'); subtitle.fontSize = 23; subtitle.lineHeight = 30;
-      skinMarketNotice(subtitle, 610, 70);
-    }
+    title.node.getComponent(UITransform)!.setContentSize(480, 60);
+    title.color = new Color(MARKET_INK); title.fontSize = 39; title.lineHeight = 51; title.isBold = true;
+    title.overflow = Label.Overflow.SHRINK;
+    subtitle.fontSize = 23; subtitle.lineHeight = 30;
+    skinMarketNotice(subtitle, 610, compact ? 54 : 70);
     for (const name of ['Row0', 'Row1']) panel.getChildByName(name)!.active = false;
     const template = panel.getChildByName('Row0')!;
     if (picker) {
       this.gmGrid ??= new GmLevelGrid(panel, picker.count);
+      this.gmGrid.node.setPosition(0, 52, 0);
       this.gmGrid.show(picker.current, !this.pickerVisible, (button, level) => {
         this.bind(button, true, () => this.event.emit('action', `gm-level:${level}`));
       });
     } else {
       this.gmGrid?.hide();
-      const listTop = compact ? hasSummary ? 318 : 270 : hasTabs ? 298 : hasSummary ? 198 : 110;
-      list.node.getComponent(UITransform)!.setContentSize(standard ? 610 : 560, standard ? height - listTop - 88 : hasSummary ? 552 : 600);
+      const listTop = compact ? hasSummary ? 251 : 180 : hasTabs ? 298 : hasSummary ? 198 : 110;
+      list.node.getComponent(UITransform)!.setContentSize(610, height - listTop - 88);
       const rowHeight = compact ? GM_ROW_HEIGHT : page.rows.some(row => row.basketItems) ? BASKET_ROW_HEIGHT : ROW_HEIGHT;
       if (this.rowHeight !== rowHeight || compact) list.configureFixedItems(rowHeight, compact ? 8 : ROW_SPACING);
       this.rowHeight = rowHeight;
@@ -131,7 +124,7 @@ export class ColonyProgressView extends ColonyPopupView {
       this.listTitle = pageKey;
     }
     this.pickerVisible = Boolean(picker);
-    const toggleY = height / 2 - 222;
+    const toggleY = top - 133;
     this.renderGmToggle(panel, 'GmSaveToggle', '隔离存档', 'gm-save', -194, toggleY, 154, page.gm?.isolated);
     this.renderGmToggle(panel, 'GmAutoToggle', '自动消除', 'gm-auto', -29, toggleY, 154, page.gm?.autoEnabled);
     this.renderGmToggle(panel, 'GmLevelInfoToggle', '显示关卡信息', 'gm-level-info', 162, toggleY, 206, page.gm?.levelInfoVisible);
@@ -169,7 +162,7 @@ export class ColonyProgressView extends ColonyPopupView {
       label.string = caption;
       label.fontSize = 22;
       label.lineHeight = 30;
-      label.color = new Color('#573925');
+      label.color = new Color(MARKET_INK);
       label.horizontalAlign = Label.HorizontalAlign.LEFT;
       label.verticalAlign = Label.VerticalAlign.CENTER;
       this.gmToggles.set(name, node);
@@ -179,8 +172,7 @@ export class ColonyProgressView extends ColonyPopupView {
     const gfx = node.getComponent(Graphics)!;
     const left = -width / 2, box = left + 14;
     gfx.clear();
-    gfx.fillColor = new Color('#EBDABC');
-    gfx.roundRect(left, -30, width, 60, 13); gfx.fill();
+    drawMarketPlate(gfx, width, 60, checked ? 'active' : 'secondary', 14);
     gfx.fillColor = checked ? new Color('#327B62') : new Color('#FCF4E3');
     gfx.roundRect(box, -17, 34, 34, 7); gfx.fill();
     gfx.strokeColor = new Color(checked ? '#FFFFFF' : '#96764F');
@@ -194,16 +186,15 @@ export class ColonyProgressView extends ColonyPopupView {
   private renderRow(card: Node, row: ProgressRow, compact: boolean): void {
     const revision = this.revision;
     this.renderedRows.set(card, row);
-    card.getComponent(UITransform)!.setContentSize(compact ? 500 : 594, this.rowHeight);
-    if (compact) card.getComponent(Sprite)!.enabled = true;
-    else skinMarketNode(card, 'paper', 22);
+    card.getComponent(UITransform)!.setContentSize(594, this.rowHeight);
+    skinMarketNode(card, 'paper', 22);
     const title = card.getChildByName('Title')!;
     const detail = card.getChildByName('Detail')!;
     title.active = true;
     detail.active = true;
     const hasIcon = Boolean(row.itemId) || row.stage !== undefined;
-    const left = compact ? -225 : hasIcon ? -163 : -273;
-    const right = compact ? 75 : row.button ? 124 : 266;
+    const left = hasIcon ? -163 : -273;
+    const right = row.button ? 124 : 266;
     const textWidth = right - left;
     title.setPosition((left + right) / 2, compact ? 21 : 39, 0);
     detail.setPosition((left + right) / 2, compact ? -17 : -19, 0);
@@ -216,10 +207,8 @@ export class ColonyProgressView extends ColonyPopupView {
     detailLabel.fontSize = compact ? 18 : 22;
     detailLabel.lineHeight = compact ? 21 : 27;
     detailLabel.horizontalAlign = Label.HorizontalAlign.LEFT;
-    if (!compact) {
-      titleLabel.isBold = true; titleLabel.color = new Color(MARKET_INK);
-      detailLabel.color = new Color('#6C4E38');
-    }
+    titleLabel.isBold = true; titleLabel.color = new Color(MARKET_INK);
+    detailLabel.color = new Color('#6C4E38');
     title.getComponent(Label)!.string = row.title;
     detail.getComponent(Label)!.string = row.detail;
     const basket = card.getChildByName('Basket');
@@ -292,14 +281,12 @@ export class ColonyProgressView extends ColonyPopupView {
     const button = card.getChildByName('Action')!;
     button.active = Boolean(row.button);
     button.getComponent(Sprite)!.spriteFrame = this.primaryActionFrame;
-    button.setPosition(compact ? 170 : 201, row.basketItems ? 76 : 0, 0);
-    button.getComponent(UITransform)!.setContentSize(compact ? 128 : 142, 56);
+    button.setPosition(201, row.basketItems ? 76 : 0, 0);
+    button.getComponent(UITransform)!.setContentSize(142, compact ? 72 : 56);
     const actionText = button.getChildByName('Text')!.getComponent(Label)!;
     actionText.node.getComponent(UITransform)!.setContentSize(125, 46);
-    if (!compact) {
-      skinMarketNode(button, row.enabled ? 'primary' : 'secondary', 18);
-      actionText.color = new Color(row.enabled ? MARKET_CREAM : '#6C4E38');
-    }
+    skinMarketNode(button, row.enabled ? 'primary' : 'secondary', 18);
+    actionText.color = new Color(row.enabled ? MARKET_CREAM : '#6C4E38');
     this.bind(button, row.enabled, () => this.event.emit('action', row.action));
     actionText.string = row.button;
   }

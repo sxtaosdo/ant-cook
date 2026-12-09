@@ -420,6 +420,7 @@ export class ProgressPresentation {
           row('金币 +1000', balance, 'gm:coins', '+1000'),
           row('钻石 +100', balance, 'gm:diamonds', '+100'), row('倍速补足3分钟', '余额超过3分钟时保留', 'gm:speed', '补足'),
           row('胜利弹窗', '仅预览，不结算', 'gm:success', '预览', Boolean(this.context.round)), row('失败弹窗', '仅预览，不结算', 'gm:fail', '预览', Boolean(this.context.round)),
+          row('切换玩法', '打开玩法选择，不会修改隔离或正式存档', 'product-navigation', '打开'),
           row('清除缓存', '清空 Ant 本机存档，创建新玩家', 'gm-clear-cache', '清除')];
         return { title: 'GM', summary: isolated ? '' : '隔离已关闭 · GM 修改将写入正式档', rows, layout: 'gm', gm: { isolated, levelInfoVisible, autoEnabled }, showBack: false };
       }
@@ -539,10 +540,18 @@ export class ProgressPresentation {
   private async act(action: string): Promise<string> {
     const p = this.context.progress!;
     const [kind, value] = action.split(':');
-    if (kind === 'product-navigation' && !this.context.ads?.hasPendingReward()) { ModuleEntryGate.require('ant').requestNavigation?.(); return ''; }
     if (this.context.ads?.hasPendingReward() && kind !== 'ad-supply' && kind !== 'ad-speed') {
       if (kind === 'profile-save') throw new Error('奖励待保存，请重试原广告领取，无需再看视频');
       return '奖励待保存，请重试原广告领取，无需再看视频';
+    }
+    if (kind === 'product-navigation') {
+      const context = this.context;
+      if (action !== 'product-navigation' || this.section !== 'gm' || !context.gm?.available || this.cancelled
+        || context.destroyed || context.navigating || context.generation !== this.accountGeneration || !this.control
+        || context.progressPopup !== this.control || this.control.isClosing) return '';
+      if (context.ads?.isShowing()) return '视频播放中，请稍后再试';
+      const entry = ModuleEntryGate.require('ant');
+      return entry.isCurrent() && entry.requestNavigation?.() ? '' : '暂时无法打开玩法选择，请稍后再试';
     }
     if (this.section === 'confirm-slot-ad') {
       if (kind === 'cancel-ad-slot') { await this.close(); return ''; }

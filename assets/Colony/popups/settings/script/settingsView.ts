@@ -1,8 +1,9 @@
 import { _decorator, Color, EditBox, Label, Layout, Node, Sprite, SpriteFrame, UITransform } from 'cc';
 import { ColonyPopupView } from '../../progress/script/popupView';
 import { PlayerProfile } from '../../../scripts/application/playerProfile';
-import { fitMarketDialog, MARKET_INK, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 import { installQueueRulesEntry, QueueRulesBoard } from './queueRulesBoard';
+import { SettingsLayout } from './settingsLayout';
 import { UNAVAILABLE_ACCOUNT, type ProductAccountAction, type ProductAccountProjection } from '../../../../shell/contracts';
 
 const { ccclass, property } = _decorator;
@@ -22,8 +23,8 @@ export class ColonySettingsView extends ColonyPopupView {
   @property(Node) public agreementButton: Node | null = null;
   @property(Node) public privacyButton: Node | null = null;
   @property(Node) public closeButton: Node | null = null;
+  // Old prefabs may still contain the switch and GM shortcuts; neither is an active setting.
   @property(Node) public productNavigationButton: Node | null = null;
-  // Preserve existing serialized controls until the pending Creator removal is saved.
   @property(Node) public gmButton: Node | null = null;
   @property(Label) public versionLabel: Label | null = null;
   @property(Label) public userIdLabel: Label | null = null;
@@ -37,6 +38,7 @@ export class ColonySettingsView extends ColonyPopupView {
   @property(Label) public accountStatusLabel: Label | null = null;
   @property(Node) public accountActionButton: Node | null = null;
   @property(Label) public accountActionLabel: Label | null = null;
+  private layout: SettingsLayout | null = null;
   private queueRulesEntry: Node | null = null;
   private queueRulesBoard: QueueRulesBoard | null = null;
   private accountRefreshElapsed = 0;
@@ -56,30 +58,20 @@ export class ColonySettingsView extends ColonyPopupView {
 
   protected prepareOpen(): void {
     const settings = this.settingsRoot;
-    if (settings?.parent && this.feedbackButton && this.agreementButton && this.privacyButton && this.productNavigationButton) {
-      this.queueRulesEntry ??= installQueueRulesEntry(settings, [this.feedbackButton, this.agreementButton, this.privacyButton, this.productNavigationButton]);
+    const legacySwitch = this.productNavigationButton ?? settings?.getChildByName?.('ProductNavigationButton');
+    if (legacySwitch) legacySwitch.active = false;
+    if (this.gmButton) this.gmButton.active = false;
+    const frame = settings?.getChildByName?.('Frame');
+    if (settings?.parent && frame?.getComponent(UITransform)) {
+      const outer = settings.parent.getComponent(Sprite);
+      if (outer) outer.enabled = false;
+      this.queueRulesEntry ??= installQueueRulesEntry(settings);
+      this.layout ??= new SettingsLayout(settings, frame, this, this.queueRulesEntry);
+      this.layout.open();
       this.bind(this.queueRulesEntry, true, () => {
         this.queueRulesBoard ??= new QueueRulesBoard(settings, (node, enabled, action) => this.bind(node, enabled, action));
         this.queueRulesBoard.show();
       });
-    }
-    const outer = settings?.parent?.getComponent(Sprite);
-    if (outer) outer.enabled = false;
-    const frame = settings?.getChildByName?.('Frame');
-    const size = frame?.getComponent(UITransform);
-    if (size) {
-      settings!.getComponent(UITransform)?.setContentSize(size.width, size.height);
-      skinMarketDialog(frame);
-      fitMarketDialog(settings);
-      skinMarketClose(this.closeButton, size.width, size.height);
-    }
-    const title = this.settingsRoot?.getChildByName?.('Title')?.getComponent(Label);
-    if (title) title.color = new Color(MARKET_INK);
-    skinMarketNode(this.nicknameEdit?.node, 'secondary', 19);
-    for (const node of [this.feedbackButton, this.agreementButton, this.privacyButton, this.productNavigationButton, this.accountActionButton]) {
-      skinMarketNode(node, 'secondary', 16);
-      const text = node?.getChildByName?.('Text')?.getComponent(Label);
-      if (text) text.color = new Color(MARKET_INK);
     }
     this.accountRefreshElapsed = 0;
     this.accountBindingKey = '';
@@ -101,10 +93,11 @@ export class ColonySettingsView extends ColonyPopupView {
     if (this.profileEditNode?.isValid) this.profileEditNode.targetOff(this);
     this.profileEditNode = null;
   }
-  public close(): void { this.queueRulesBoard?.hide(); this.clearProfileBindings(); super.close(); }
-  public suspend(): void { this.queueRulesBoard?.hide(); this.clearProfileBindings(); super.suspend(); }
-  protected onDisable(): void { this.queueRulesBoard?.hide(); this.clearProfileBindings(); super.onDisable(); }
-  protected onDestroy(): void { this.queueRulesBoard?.hide(); this.clearProfileBindings(); super.onDestroy(); }
+  private endLayout(): void { this.queueRulesBoard?.hide(); this.layout?.close(); this.clearProfileBindings(); }
+  public close(): void { this.endLayout(); super.close(); }
+  public suspend(): void { this.endLayout(); super.suspend(); }
+  protected onDisable(): void { this.endLayout(); super.onDisable(); }
+  protected onDestroy(): void { this.endLayout(); super.onDestroy(); }
 
   protected update(dt: number): void {
     if (!this.isAvailable()) return;
@@ -129,8 +122,9 @@ export class ColonySettingsView extends ColonyPopupView {
       if (!this._model.feedback && this.noticeLabel) {
         this.noticeLabel.node.active = true;
         this.noticeLabel.string = ACCOUNT_UI_UNAVAILABLE;
-        skinMarketNotice(this.noticeLabel, 528, 44);
+        if (!this.layout) skinMarketNotice(this.noticeLabel, 528, 44);
       }
+      this.layout?.renderAccountAction(false);
       if (!this.accountUiDiagnosed) { this.accountUiDiagnosed = true; console.warn('SETTINGS_ACCOUNT_UI_UNAVAILABLE'); }
       return;
     }
@@ -148,6 +142,7 @@ export class ColonySettingsView extends ColonyPopupView {
     const bindingKey = `${action}:${enabled}`;
     if (bindingKey !== this.accountBindingKey) {
       this.accountBindingKey = bindingKey;
+      this.layout?.renderAccountAction(enabled);
       this.bind(this.accountActionButton!, enabled, () => { if (enabled) this.event.emit('account-action', action); });
     }
   }
@@ -156,21 +151,23 @@ export class ColonySettingsView extends ColonyPopupView {
     const settings = this._model.page.settings;
     if (!settings || !this.settingsRoot || !this.controlsLayout || !this.musicButton || !this.soundButton
       || !this.homeButton || !this.restartButton || !this.musicIcon || !this.soundIcon || !this.feedbackButton
-      || !this.agreementButton || !this.privacyButton || !this.closeButton || !this.productNavigationButton
+      || !this.agreementButton || !this.privacyButton || !this.closeButton
       || !this.versionLabel || !this.userIdLabel || !this.noticeLabel || !this.musicOnFrame
       || !this.musicOffFrame || !this.soundOnFrame || !this.soundOffFrame) {
       throw new Error('Settings popup binding is missing');
     }
     this.homeButton.active = settings.inRound;
     this.restartButton.active = settings.inRound;
-    this.controlsLayout.spacingX = settings.inRound ? this.roundSpacing : this.homeSpacing;
-    this.controlsLayout.updateLayout();
-    this.musicIcon.spriteFrame = settings.musicEnabled ? this.musicOnFrame : this.musicOffFrame;
-    this.soundIcon.spriteFrame = settings.soundEnabled ? this.soundOnFrame : this.soundOffFrame;
+    if (!this.layout) {
+      this.controlsLayout.spacingX = settings.inRound ? this.roundSpacing : this.homeSpacing;
+      this.controlsLayout.updateLayout();
+      this.musicIcon.spriteFrame = settings.musicEnabled ? this.musicOnFrame : this.musicOffFrame;
+      this.soundIcon.spriteFrame = settings.soundEnabled ? this.soundOnFrame : this.soundOffFrame;
+    }
     for (const [button, action] of [[this.musicButton, 'toggle-music'], [this.soundButton, 'toggle-sound'],
       [this.homeButton, 'section:confirm-home'], [this.restartButton, 'section:confirm-restart'],
       [this.feedbackButton, 'settings-link:feedback'], [this.agreementButton, 'settings-link:agreement'],
-      [this.privacyButton, 'settings-link:privacy'], [this.productNavigationButton, 'product-navigation']] as const) {
+      [this.privacyButton, 'settings-link:privacy']] as const) {
       this.bind(button, true, () => this.event.emit('action', action));
     }
     this.bind(this.closeButton, true, () => { this.submitProfile(); this.event.emit('close'); });
@@ -198,13 +195,10 @@ export class ColonySettingsView extends ColonyPopupView {
       });
       if (this.saveProfileButton) this.bind(this.saveProfileButton, true, this.submitProfile.bind(this));
     }
-    if (this.gmButton) {
-      this.gmButton.active = settings.gmAvailable;
-      this.bind(this.gmButton, settings.gmAvailable, () => this.event.emit('action', 'section:gm'));
-    }
     this.noticeLabel.node.active = Boolean(this._model.feedback);
     this.noticeLabel.string = this._model.feedback;
-    skinMarketNotice(this.noticeLabel, 528, 44);
+    if (!this.layout) skinMarketNotice(this.noticeLabel, 528, 44);
     this.renderAccount(settings.account ?? UNAVAILABLE_ACCOUNT);
+    this.layout?.render(settings.inRound, settings.musicEnabled, settings.soundEnabled, this.noticeLabel.node.active);
   }
 }

@@ -81,13 +81,12 @@ test('settings shows one example at a time, can go back and exit, and does not r
   root.getChildByName('RulesClose').click(); assert.equal(settings.active, true); assert.equal(listeners.size, 0);
 });
 
-test('the new rules button fits above the existing Settings links without shrinking their tap height', () => {
+test('the rules module installs only its own entry, leaving layout of settings links to the settings view', () => {
   const { Node, UITransform, settings, installQueueRulesEntry } = fixture();
-  const links = Array.from({ length: 4 }, (_, i) => { const node = new Node(`Link${i}`); node.parent = settings; node.addComponent(UITransform); return node; });
-  const entry = installQueueRulesEntry(settings, links);
+  const feedback = new Node('FeedbackButton'); feedback.parent = settings; feedback.setPosition(0, -160);
+  const entry = installQueueRulesEntry(settings);
   assert.equal(entry.name, 'RulesButton');
-  const rows = [entry, ...links];
-  assert.ok(rows.every(row => row.getComponent(UITransform).height === 86));
-  assert.ok(rows.slice(1).every((row, i) => rows[i].position.y - row.position.y >= 86));
-  assert.ok(rows.at(-1).position.y - 43 > -486, 'reserve room for settings feedback and the version');
+  assert.equal(entry.parent, settings);
+  assert.equal(entry.getComponent(UITransform).height, 86);
+  assert.equal(feedback.position.y, -160);
 });

@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Graphics, Label, Node, Sprite, SpriteFrame, UITransform, view } from 'cc';
+import { _decorator, Button, Color, Graphics, isValid, Label, Node, Sprite, SpriteFrame, UITransform, view } from 'cc';
 import mk from 'mk';
 import type { PlayerProgress } from '../application/playerProgress';
 import { themeForLevel } from '../application/operationalLevels';
@@ -206,7 +206,8 @@ export class ColonyHomeView extends mk.StaticViewBase {
     view.off('canvas-resize', this.fit, this);
     view.off('design-resolution-changed', this.fit, this);
     this.unschedule(this.hideFeedback);
-    for (const node of this.node.children) node.targetOff(this);
+    // During a product switch, some children may already have released their event processor.
+    for (const node of this.node?.children ?? []) if (isValid(node, true)) node.targetOff(this);
     this.frames.clear(); this.targetPath = null;
   }
 

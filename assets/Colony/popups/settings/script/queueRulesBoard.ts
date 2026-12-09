@@ -72,7 +72,7 @@ function button(parent: Node, name: string, text: string, x: number, y: number, 
 }
 
 /** Settings keeps its original controls/owner; this adds a read-only route inside that modal. */
-export function installQueueRulesEntry(root: Node, links: readonly Node[]): Node {
+export function installQueueRulesEntry(root: Node): Node {
   const entry = button(root, 'RulesButton', '规则说明', 0, -18, 520, 86).node.parent!;
   entry.getChildByName('Text')!.setPosition(30, 0, 0);
   const badge = box(entry, 'Book', -176, 0, 54, 54).addComponent(Graphics);
@@ -82,10 +82,6 @@ export function installQueueRulesEntry(root: Node, links: readonly Node[]): Node
     badge.moveTo(0, -10); badge.lineTo(side * 13, -6); badge.lineTo(side * 13, 11); badge.lineTo(0, 7); badge.lineTo(0, -10);
   }
   badge.stroke();
-  links.forEach((node, index) => {
-    node.getComponent(UITransform)!.setContentSize(520, 86);
-    node.setPosition(0, -18 - (index + 1) * 98, 0);
-  });
   return entry;
 }
 

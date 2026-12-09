@@ -118,7 +118,7 @@ async function fixture(config = { enabled: true, platformConfigured: true, provi
   const presentation = new ProgressPresentation(context, 'settings');
   const control = presentation.control = presentation.createControl(); context.progressPopup = control; await control.open();
   const view = control._view, initialProfile = profile.snapshot(), initialStore = [...stored], initialWrites = writes;
-  return { facade, account, context, presentation, control, view, attempts, deadlines, profile, stored, Button, warnings,
+  return { facade, account, entry, context, presentation, control, view, attempts, deadlines, profile, stored, Button, warnings,
     reads: () => reads, acquires: () => acquires, exchanges: () => exchanges,
     advance(value) { now = value; }, stale() { current = false; },
     complete(index = attempts.length - 1) { attempts[index].resolve({ provider: 'google', scope: config.scope,
@@ -126,6 +126,33 @@ async function fixture(config = { enabled: true, platformConfigured: true, provi
     unchanged() { assert.deepEqual(profile.snapshot(), initialProfile); assert.deepEqual([...stored], initialStore); assert.equal(writes, initialWrites); },
   };
 }
+
+test('play-mode navigation moves from Settings to an owned, available GM popup and keeps ad/session guards', async () => {
+  const f = await fixture(), { context, presentation, entry, control, view } = f;
+  let opens = 0, showing = false, pending = false;
+  entry.requestNavigation = () => { opens++; return true; };
+  context.ads = { isShowing: () => showing, hasPendingReward: () => pending };
+  context.gm = { available: true, isolated: true };
+  assert.equal(view.productNavigationButton.active, false);
+  await view.productNavigationButton.emit('click'); await presentation.act('product-navigation');
+  assert.equal(opens, 0);
+  presentation.section = 'gm';
+  assert.deepEqual(presentation.read().rows.filter(row => row.action === 'product-navigation').map(row => row.title).join(), '切换玩法');
+  await presentation.act('product-navigation'); assert.equal(opens, 1);
+  showing = true;
+  assert.match(await presentation.act('product-navigation'), /视频播放中/); showing = false;
+  pending = true;
+  assert.match(await presentation.act('product-navigation'), /奖励待保存/); pending = false;
+  context.gm.available = false;
+  await presentation.act('product-navigation');
+  context.gm.available = true;
+  context.progressPopup = null;
+  await presentation.act('product-navigation');
+  context.progressPopup = control;
+  context.generation++;
+  await presentation.act('product-navigation');
+  assert.equal(opens, 1); f.unchanged();
+});
 
 test('disabled/missing local login leaves the actual settings row unavailable with zero SDK/storage work', async () => {
   for (const config of [{ enabled: false }, { enabled: true }]) {
