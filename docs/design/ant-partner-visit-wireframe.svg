@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="774" viewBox="0 0 1160 774" role="img" aria-labelledby="title">
+  <title id="title">Ant 拜访伙伴线稿：可援助、金币到账、无求助</title>
+  <defs>
+    <style>
+      text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB",sans-serif;fill:#212826}.small{font-size:14px}.sub{fill:#565f5a}.body{font-size:16px}.bold{font-weight:650}.strong{fill:#fff}.line{stroke:#b1bab3;stroke-width:1.4}.edge{stroke:#66736d;stroke-width:1.5}.icon{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    </style>
+    <g id="coin"><circle r="10" fill="#fff1c5" stroke="#8d681d" stroke-width="1.4"/><path d="M0-5 4 0 0 5-4 0Z" fill="#edc65b" stroke="#8d681d" stroke-width="1.1"/></g>
+    <g id="heart" class="icon"><path d="M0 8-8 .5C-14-6-5-11 0-5 5-11 14-6 8 .5Z"/></g>
+    <g id="bubble" class="icon"><path d="M9 2c0 4-4 7-9 7h-3l-5 3 1-5c-3-2-4-5-3-8 1-4 5-6 10-6s9 3 9 9Z"/><path d="M-4 1h8"/></g>
+    <g id="bookmark" class="icon"><path d="M-5-8H5V8L0 4-5 8Z"/></g>
+    <g id="ticket" class="icon"><path d="M-10-6h20v3C6-3 6 3 10 3v3h-20V3c4 0 4-6 0-6Z"/><path d="M1-3v6"/></g>
+    <g id="stall" fill="none" stroke="#69776f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path fill="#fff" d="M-46-11h92v45h-92Z"/><path fill="#dde4df" d="M-56 16H56v18H-56Z"/>
+      <path fill="#f5f7f5" d="M-46-44h92l14 26v6q-11 9-20 0-10 9-20 0-10 9-20 0-10 9-20 0-10 9-20 0-9 9-20 0v-6Z"/>
+      <path d="M-31-43l-9 31m20 0 4-31m16 0v31m20 0-4-31m15 0 9 31M-60-18H60M-41 34v6m82-6v6"/>
+      <circle cx="-24" cy="9" r="6"/><circle cx="-10" cy="8" r="7"/><circle cx="18" cy="9" r="6"/><circle cx="33" cy="7" r="8"/>
+    </g>
+    <g id="phone">
+      <rect width="344" height="568" rx="24" fill="#e5eae6" class="edge"/>
+      <rect x="18" y="13" width="102" height="32" rx="16" fill="#fff" class="line"/>
+      <use href="#coin" x="36" y="29"/><text x="52" y="34" class="body bold">2,660</text>
+      <rect x="12" y="56" width="320" height="496" rx="18" fill="#fff" class="edge"/>
+      <path d="m45 77-7 7 7 7m252-14 14 14m0-14-14 14" fill="none" stroke="#26312b" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="172" y="90" font-size="19" font-weight="650" text-anchor="middle">甜薯仔的摊位</text>
+      <rect x="28" y="111" width="288" height="170" rx="12" fill="#f3f5f3" class="line"/>
+      <circle cx="49" cy="133" r="13" fill="#e0e8e1"/><text x="49" y="138" class="small" text-anchor="middle">薯</text>
+      <rect x="231" y="119" width="77" height="32" rx="8" fill="#fff" class="line"/>
+      <use href="#bookmark" x="248" y="135" color="#344d40"/><text x="261" y="140" class="small">关注</text>
+      <use href="#stall" x="172" y="192"/>
+      <text x="172" y="262" class="small bold" text-anchor="middle">根茎粮仓 · 9/12</text>
+      <path d="m49 251-5 6 5 6m246-12 5 6-5 6" fill="none" stroke="#35453c" stroke-width="1.8" stroke-linecap="round"/>
+      <rect x="28" y="420" width="138" height="44" rx="10" fill="#fff" class="line"/>
+      <use href="#heart" x="73" y="441" color="#42534a"/><text x="91" y="447" class="body">点赞</text>
+      <rect x="178" y="420" width="138" height="44" rx="10" fill="#fff" class="line"/>
+      <use href="#bubble" x="219" y="440" color="#42534a"/><text x="238" y="447" class="body">留言</text>
+      <use href="#ticket" x="110" y="499" color="#42534a"/>
+      <text x="130" y="504" class="small">向他求补给券</text>
+    </g>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="m1 1 7 4-7 4" fill="none" stroke="#93691d" stroke-width="1.3"/></marker>
+  </defs>
+  <rect width="1160" height="774" fill="#f8faf8"/>
+  <text x="36" y="48" font-size="29" class="bold">Ant｜拜访伙伴</text>
+  <text x="36" y="76" class="body sub">交互线稿 · 待确认　/　摊位先看见，能赚金币时直接告诉玩家</text>
+  <text x="36" y="113" font-size="18" class="bold">01　这位伙伴有求助</text>
+  <text x="408" y="113" font-size="18" class="bold">02　援助成功 · 金币飞入</text>
+  <text x="780" y="113" font-size="18" class="bold">03　这位伙伴没有求助</text>
+  <g transform="translate(36 128)">
+    <use href="#phone"/>
+    <rect x="28" y="297" width="288" height="109" rx="12" fill="#f6f8f6" class="line"/>
+    <text x="41" y="324" class="body bold">甜薯仔需要帮忙</text><text x="41" y="346" class="small sub">不消耗补给券</text>
+    <rect x="40" y="355" width="264" height="40" rx="9" fill="#344d40"/>
+    <text x="112" y="381" class="body strong bold">帮忙</text><use href="#coin" x="169" y="375"/><text x="185" y="381" class="body strong bold">+10</text>
+  </g>
+  <g transform="translate(408 128)">
+    <use href="#phone"/>
+    <rect x="28" y="297" width="288" height="109" rx="12" fill="#f6f8f6" class="line"/>
+    <text x="41" y="325" class="body bold">已帮助甜薯仔</text>
+    <text x="41" y="350" class="small sub">今日已帮助 1/3</text>
+    <rect x="220" y="352" width="83" height="40" rx="9" fill="#fdf5df" stroke="#ac8638"/>
+    <use href="#coin" x="242" y="372"/><text x="259" y="378" class="body bold">+10</text>
+    <path d="M253 370Q92 308 53 103Q39 60 38 41" fill="none" stroke="#93691d" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+    <use href="#coin" transform="translate(200 339) scale(1.05)"/><use href="#coin" transform="translate(117 258) scale(.9)"/><use href="#coin" transform="translate(65 144) scale(.76)"/>
+    <path d="M257 344l-3-7m13 8 6-5m-1 13 8-1" stroke="#93691d" fill="none" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(780 128)">
+    <use href="#phone"/>
+    <rect x="28" y="297" width="288" height="109" rx="12" fill="#f6f8f6" class="line"/>
+    <text x="41" y="325" class="body bold">去互助看看</text>
+    <text x="41" y="348" class="small sub">帮有求助的伙伴，可得金币</text>
+    <rect x="40" y="355" width="264" height="40" rx="9" fill="#fff" class="line"/>
+    <text x="172" y="381" class="body bold" text-anchor="middle">查看互助　›</text>
+  </g>
+  <text x="36" y="727" class="small sub">仅有可处理的求助时显示 +10</text>
+  <text x="408" y="727" class="small sub">余额等最后一枚落下再更新</text>
+  <text x="780" y="727" class="small sub">只去找有求助的伙伴，不承诺到账</text>
+  <text x="36" y="751" class="small sub">无奖励起点时：屏幕中央散开 → 飞入金币栏；复用过关金币音效。</text>
+</svg>

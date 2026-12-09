@@ -76,6 +76,7 @@ export async function prepareThemePresentation(
   ownsPresentations: () => boolean,
   revealRestock?: () => void,
   startDelivery?: () => Promise<void> | undefined,
+  queenLanding?: Promise<boolean>,
 ): Promise<void> {
   const generation = session.generation;
   const boardView = session.boardView!;
@@ -106,7 +107,7 @@ export async function prepareThemePresentation(
   const geometry = board.geometry;
   if (geometry) transport.setBoardGeometry(geometry);
   const restock = Boolean(revealRestock);
-  const cargo = board.animateEntrance(restock ? presentation.nextEntrance : presentation.entrance);
+  const cargo = board.animateEntrance(restock ? presentation.nextEntrance : presentation.entrance, queenLanding);
   const queue = board.playBottomBlockEntrance(read.currentLevel, session.antCourierFrame, restock ? 0.13 : 0);
   // Set the receiver before the first reveal frame, so cart/belt boards never expose the fallback hole.
   const receiver = startDelivery?.();

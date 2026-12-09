@@ -278,10 +278,15 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       }).catch(cause => console.warn('Hard-level sound unavailable', cause));
       return () => { stopped = true; mk.audio.stop(unit); };
     };
+    let revealQueenCargo: ((landed: boolean) => void) | undefined;
+    const queenLanding = hard && session.hardLevelNoticePrefab && session.hardLevelQueenFrame
+      ? new Promise<boolean>(resolve => { revealQueenCargo = resolve; }) : undefined;
     const warning = hard ? this.hardNotice.show(session.hardLevelNoticePrefab, session.popupRoot!, current, tool ? {
       tool, pool, shovel: toolBarView.supplyShovel, target: () => toolBarView.supplyTarget(tool),
       onLanding: () => { supplyGranted = current() && session.play === hardPlay && (hardPlay?.grantHardSupply(tool) ?? false); },
-    } : undefined, session.hardLevelQueenFrame, playHardCue).then(complete => {
+    } : undefined, session.hardLevelQueenFrame, playHardCue, () => revealQueenCargo?.(true)).then(complete => {
+      // If the visual was skipped or cancelled before the queen arrived, do not leave tiles hidden.
+      revealQueenCargo?.(false);
       // The old count stays visible while the receiving icon pulses.
       if (complete && supplyGranted && current() && session.play === hardPlay) this.refreshToolCounts();
     }) : undefined;
@@ -296,7 +301,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       const feedback = new TransportFeedback(boardView.node, hole, kind, session.deliveryStations?.get(kind));
       transport.setFeedback(feedback);
       return feedback.enter();
-    });
+    }, queenLanding);
     if (!current()) return;
     const scenery = boardView.node.getChildByName('BackgroundArt');
     const started = new Set<mk.Audio_.Unit>();

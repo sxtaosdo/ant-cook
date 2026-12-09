@@ -11,6 +11,7 @@ import { RollingNumber } from './rollingNumber';
 import { RowCargoEntrance } from './entrances/rowCargoEntrance';
 import { RippleCargoEntrance } from './entrances/rippleCargoEntrance';
 import { RestockCargoEntrance } from './entrances/restockCargoEntrance';
+import { QueenCargoEntrance } from './entrances/queenCargoEntrance';
 import type { EntranceMode } from '../application/levelPresentationConfig';
 
 const BUILD_CELLS_PER_FRAME = 160;
@@ -250,11 +251,12 @@ export class BoardPresentation {
   }
 
   /** Each entrance owns one visual clock; page cancellation restores its projection before reuse. */
-  public animateEntrance(mode: EntranceMode = 'ripple'): Promise<void> {
+  public animateEntrance(mode: EntranceMode = 'ripple', queenLanding?: Promise<boolean>): Promise<void> {
     this.cancelEntrance?.();
     if (this.disposed || !this.boardRoot.isValid || !this.cellNodes.size || !this.geometryValue) return Promise.resolve();
     const generation = this.visualGeneration;
-    const { done, cancel } = CARGO_ENTRANCES[mode]().start({
+    const entrance = queenLanding ? new QueenCargoEntrance(queenLanding) : CARGO_ENTRANCES[mode]();
+    const { done, cancel } = entrance.start({
       cells: this.cellNodes.values(), geometry: this.geometryValue, boardRoot: this.boardRoot, slotRoot: this.slotRoot,
       current: () => !this.disposed && generation === this.visualGeneration && this.boardRoot.isValid,
     });

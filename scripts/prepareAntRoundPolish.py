@@ -51,7 +51,7 @@ def tile(name, size, inset, depth):
 def mosaic_tile():
     # The grid uses an opaque square, with the 45° cuts inside the tile rather than
     # through to the board. Muted bevels keep large patches of one color coherent.
-    w, depth, scale = 96, 6, 4
+    w, depth, scale = 96, 3, 4
     # Creator imports RGBA PNGs as sprite frames; the alpha itself stays fully opaque.
     art = Image.new('RGBA', (w * scale, w * scale), (238, 238, 238, 255))
     draw = ImageDraw.Draw(art)
@@ -59,11 +59,32 @@ def mosaic_tile():
     def face(points, light):
         draw.polygon([(x * scale, y * scale) for x, y in points], fill=(light, light, light, 255))
 
-    face([(w - depth, 0), (w, depth), (w, w), (w - depth, w - depth)], 233)
-    face([(0, w - depth), (w - depth, w - depth), (w, w), (depth, w)], 216)
+    face([(w - depth, 0), (w, depth), (w, w), (w - depth, w - depth)], 241)
+    face([(0, w - depth), (w - depth, w - depth), (w, w), (depth, w)], 232)
     face([(0, 0), (w - depth, 0), (w - depth, w - depth), (0, w - depth)], 247)
-    face([(0, 0), (w - depth, 0), (w - depth - 3, 3), (3, 3), (3, w - depth - 3), (0, w - depth)], 255)
+    face([(0, 0), (w - depth, 0), (w - depth - 2, 2), (2, 2), (2, w - depth - 2), (0, w - depth)], 253)
     art.resize((w, w), Image.Resampling.LANCZOS).save(UI / 'r04/gameplay/mosaic-cell.png', optimize=True)
+
+
+def thin_board_frame():
+    # Preserve the serialized frame's bounds; flatten the lip and replace the deep
+    # recessed bowl with a pale mat. The scene background is a separate sprite.
+    w, h, ss = 1200, 1151, 2
+    art = Image.new('RGBA', (w * ss, h * ss))
+    draw = ImageDraw.Draw(art)
+
+    def pill(box, radius, color):
+        draw.rounded_rectangle(tuple(v * ss for v in box), radius=radius * ss, fill=color)
+
+    pill((0, 4, w - 1, h - 1), 82, (106, 71, 49, 86))
+    pill((0, 0, w - 1, h - 6), 80, (187, 143, 101, 255))
+    pill((3, 2, w - 4, h - 16), 77, (230, 199, 153, 255))
+    pill((7, 5, w - 8, h - 20), 73, (255, 235, 199, 255))
+    pill((19, 17, w - 20, h - 29), 63, (215, 179, 137, 255))
+    pill((22, 20, w - 23, h - 32), 60, (238, 218, 190, 255))
+    # A three-source-pixel inner edge, then a flat, slightly warm playing mat.
+    pill((25, 23, w - 26, h - 35), 57, (248, 235, 215, 255))
+    art.resize((w, h), Image.Resampling.LANCZOS).save(UI / 'r04/gameplay/board-frame.png', optimize=True)
 
 
 def queen(source):
@@ -146,6 +167,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     tile('r04/gameplay/cargo-cell.png', (96, 93), 0, 10)
     mosaic_tile()
+    thin_board_frame()
     tile('r07/number-card-neutral.png', (176, 176), 11, 17)
     if args.cheer:
         victory(args.cheer)

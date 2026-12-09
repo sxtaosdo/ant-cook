@@ -124,10 +124,14 @@ export async function checkHardNotice(load) {
 
   const sounded: string[] = [], stopped: string[] = [];
   const sound = (name: string) => { sounded.push(name); return () => stopped.push(name); };
-  const scored = notice.show({},parent,()=>true,cue,portrait,sound), clock=animations.at(-1);
+  let queenArrivals = 0;
+  const onQueenLanded = () => { queenArrivals++; };
+  const scored = notice.show({},parent,()=>true,cue,portrait,sound,onQueenLanded), clock=animations.at(-1);
   clock.step(.039);assert.deepEqual(sounded,[]);
   clock.step(.05);clock.step(.13);clock.step(1.414);assert.deepEqual(sounded,['hard-alert']);
+  assert.equal(queenArrivals,0);
   clock.step(1.42);clock.step(1.50);clock.step(2.914);assert.deepEqual(sounded,['hard-alert','hard-chatter']);
+  assert.equal(queenArrivals,1,'the pallet reveal starts once, with the halo');
   clock.step(2.916);clock.step(3.60);clock.step(3.774);assert.deepEqual(sounded,['hard-alert','hard-chatter','hard-reel']);
   clock.step(3.776);clock.step(3.88);assert.deepEqual(sounded,['hard-alert','hard-chatter','hard-reel','hard-result']);
   for (const hide of hideListeners) hide();
@@ -142,8 +146,9 @@ export async function checkHardNotice(load) {
   skippedClock.step(2.92);skippedClock.step(4.10);notice.dispose();await skipped;
   assert.deepEqual(sounded.slice(4),['hard-reel'],'do not catch up stale cues after a skipped beat');
   assert.deepEqual(stopped,sounded);
-  const fallback = notice.show({},parent,()=>true,undefined,undefined,sound), fallbackClock=animations.at(-1);
+  const fallback = notice.show({},parent,()=>true,undefined,undefined,sound,onQueenLanded), fallbackClock=animations.at(-1);
   fallbackClock.step(.05);fallbackClock.step(1.42);fallbackClock.step(2.92);notice.dispose();await fallback;
+  assert.equal(queenArrivals,1,'the portrait fallback does not trigger the queen entrance');
   assert.deepEqual(sounded.slice(5),['hard-alert'],'without the halo or supply, play only the alert');
   assert.equal(hideListeners.size,0);
 }

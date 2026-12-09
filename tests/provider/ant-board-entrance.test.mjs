@@ -54,7 +54,8 @@ function fixture(count = 9) {
   const { BoardPresentation } = load('boardPresentation', { cc, './nodeFactory': { NodeFactory: class { pool() { return pool; } dispose() {} } },
     './entrances/rippleCargoEntrance': load('entrances/rippleCargoEntrance', { cc }),
     './entrances/restockCargoEntrance': load('entrances/restockCargoEntrance', { cc }),
-    './entrances/rowCargoEntrance': load('entrances/rowCargoEntrance', { cc }) });
+    './entrances/rowCargoEntrance': load('entrances/rowCargoEntrance', { cc }),
+    './entrances/queenCargoEntrance': load('entrances/queenCargoEntrance', { cc }) });
   const root = new Node('board'), slots = new Node('slots'), stacks = new Node('stacks');
   const board = new BoardPresentation(root, slots, [], {}, {}, stacks, () => {});
   const span = Math.ceil(Math.sqrt(count));
@@ -168,6 +169,47 @@ test('row entrance reveals upper cargo first and restores poses when interrupted
   for (const [i, cell] of f.cells.entries()) {
     assert.deepEqual(cell.position, f.originals[i][0]);
     assert.equal(cell.getComponent(f.UIOpacity).opacity, 255);
+  }
+});
+
+test('the queen opens the outside columns before the middle, only after landing', async () => {
+  const f = fixture();
+  let land;
+  const entrance = f.board.animateEntrance('restock', new Promise(resolve => { land = resolve; }));
+  const [left, middle, right] = f.cells, alpha = node => node.getComponent(f.UIOpacity).opacity;
+  assert.equal(f.animations.length, 0); assert.ok(f.cells.every(node => alpha(node) === 0));
+  land(true); await Promise.resolve();
+  assert.equal(f.animations.length, 1);
+  f.animations[0].advance(.13);
+  assert.ok(alpha(left) > 0 && alpha(right) > 0); assert.equal(alpha(middle), 0);
+  assert.ok(left.position.x < f.originals[0][0].x && right.position.x > f.originals[2][0].x);
+  assert.equal(f.nodes.length, 12, 'no layer, mask or effect node per tile');
+  f.animations[0].complete(); await entrance;
+  for (const [i, node] of f.cells.entries()) {
+    assert.deepEqual(node.position, f.originals[i][0]); assert.deepEqual(node.scale, f.originals[i][1]);
+    assert.equal(alpha(node), 255);
+  }
+});
+
+test('skipped or retired queens cannot hide tiles or start a stale entrance', async () => {
+  const f = fixture();
+  const alpha = node => node.getComponent(f.UIOpacity).opacity;
+  await f.board.animateEntrance('ripple', Promise.resolve(false));
+  assert.ok(f.cells.every(node => alpha(node) === 255));
+  let land;
+  const retired = f.board.animateEntrance('ripple', new Promise(resolve => { land = resolve; }));
+  f.board.recycle(); await retired; land(true); await Promise.resolve();
+  assert.equal(f.animations.length, 0); assert.ok(f.cells.every(node => alpha(node) === 255));
+});
+
+test('recycling during the queen sweep restores partial tile poses and stops its clock', async () => {
+  const f = fixture(), work = f.board.animateEntrance('ripple', Promise.resolve(true));
+  await Promise.resolve(); const motion = f.animations[0];
+  motion.advance(.18); f.board.recycle(); await work;
+  assert.ok(motion.stopped);
+  for (const [i, node] of f.cells.entries()) {
+    assert.equal(node.getComponent(f.UIOpacity).opacity, 255);
+    assert.deepEqual(node.position, f.originals[i][0]); assert.deepEqual(node.scale, f.originals[i][1]);
   }
 });
 

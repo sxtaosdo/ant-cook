@@ -27,7 +27,7 @@ export class HardLevelNotice {
   private finish: (() => void) | null = null;
 
   public show(prefab: Prefab | null, parent: Node, current: () => boolean, reward?: HardSupplyCue, queenFrame?: SpriteFrame | null,
-    playCue?: (name: HardSoundName) => (() => void) | undefined): Promise<boolean> {
+    playCue?: (name: HardSoundName) => (() => void) | undefined, onQueenLanded?: () => void): Promise<boolean> {
     this.dispose();
     if (!parent.isValid || !current()) return Promise.resolve(false);
     // A missing optional visual must not revoke the round's supply.
@@ -65,7 +65,7 @@ export class HardLevelNotice {
     const arrow = reward && this.makeArrow(node);
     const reel = reward && this.makeReel(node, reward.shovel);
     const rolling = reward?.pool.filter(tool => tool !== reward.tool) ?? [];
-    let tokenPainted = false, landed = false;
+    let tokenPainted = false, landed = false, queenLanded = false;
     let receiver: { icon: Node; scale: Vec3 } | null = null;
     let step = -2;
     const targetLocal = new Vec3();
@@ -158,6 +158,10 @@ export class HardLevelNotice {
             const spread = .87 + .13 * out(bloom);
             halo.node.setScale(spread, spread, 1);
           }
+        }
+        if (halo && !queenLanded && t >= QUEEN_LANDED) {
+          queenLanded = true;
+          onQueenLanded?.();
         }
         playDueCue(t);
         if (!reward || !arrow || !reel || !token) return;
