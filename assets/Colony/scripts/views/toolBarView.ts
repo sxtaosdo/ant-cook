@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Graphics, Label, Node, Sprite, tween, Tween, UIOpacity, UITransform, Vec3, Widget } from 'cc';
+import { _decorator, Button, Color, Graphics, Label, Node, Sprite, tween, Tween, UIOpacity, UITransform, Vec3, view, Widget } from 'cc';
 import mk from 'mk';
 import type { TrialTool, ColonyTool, SlotStackState } from '../gameModel';
 import { RollingNumber } from '../presentation/rollingNumber';
@@ -22,6 +22,7 @@ export class ColonyToolBarView extends mk.StaticViewBase {
   private readonly extra = new Map<BarTool, Button>();
   private readonly extraCounts = new Map<BarTool, Button>();
   private targetHint: Label | null = null;
+  private finishSlide: Tween<{ progress: number }> | null = null;
 
   protected onLoad(): void {
     for (const [index, tool] of BAR_TOOLS.entries()) {
@@ -107,6 +108,21 @@ export class ColonyToolBarView extends mk.StaticViewBase {
     tween(art).to(.23, { scale: Vec3.ONE }, { easing: 'quadOut' }).start();
   }
 
+  /** The round is in free finish. Keep other HUD and gameplay nodes in place. */
+  public stowForFinish(): void {
+    const node = this.node;
+    if (this.finishSlide || !node.activeInHierarchy) return;
+    const widget = node.getComponent(Widget);
+    const { x, y, z } = node.position;
+    const motion = { progress: 0 };
+    this.finishSlide = tween(motion).to(.5, { progress: 1 }, { easing: 'cubicInOut', onUpdate: () => {
+      const offscreen = -view.getVisibleSize().height / 2 - 120;
+      const next = y + (offscreen - y) * motion.progress;
+      if (widget?.isAlignVerticalCenter) widget.verticalCenter = next;
+      node.setPosition(x, next, z);
+    } }).call(() => { node.active = false; this.finishSlide = null; }).start();
+  }
+
   public get restockArt(): (Node | RestockGraphics | null)[] {
     return [this.node.getChildByName('ToolDock'), this.button('trowel')?.node.getChildByName('trowelIcon') ?? null,
       ...BAR_TOOLS.flatMap(tool => {
@@ -161,7 +177,8 @@ export class ColonyToolBarView extends mk.StaticViewBase {
     for (const tool of BAR_TOOLS) for (const details of [false, true]) {
       const button = details ? this.count(tool) : this.button(tool);
       if (!button) continue;
-      button.node.targetOff(this); button.node.on(Button.EventType.CLICK, () => onTap(tool, details), this);
+      button.node.targetOff(this);
+      button.node.on(Button.EventType.CLICK, () => { if (!this.finishSlide) onTap(tool, details); }, this);
     }
   }
 
@@ -188,6 +205,7 @@ export class ColonyToolBarView extends mk.StaticViewBase {
   }
 
   protected onDestroy(): void {
+    this.finishSlide?.stop(); this.finishSlide = null;
     for (const tool of BAR_TOOLS) for (const button of [this.button(tool), this.count(tool)]) if (button?.node?.isValid) button.node.targetOff(this);
   }
   private count(tool: BarTool): Button | null {

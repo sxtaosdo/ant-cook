@@ -4,9 +4,9 @@
 
 ## Ant rush sounds — source recordings
 
-- Scale notes: `glock_medium_G4_01.wav` from [Versilian Community Sample Library — Glockenspiel](https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Glockenspiel), by Versilian Studios, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Used a single recorded strike; tuned to C5, D5, E5, F5, G5 and A5, trimmed and level-matched with a tail fade.
-- **Great! / Amazing!** — [Male Voice: Short Positive Feedback Phrases](https://freesound.org/people/qubodup/sounds/168129/) by **qubodup**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Excerpted two phrases from the public audio preview, converted to mono and level-matched.
-- **Incredible!** — [Announcements](https://freesound.org/people/Oddworld/sounds/207189/) by Oddworld, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Excerpted the recorded line from the public audio preview, converted to mono and level-matched.
-- **Unbelievable!** — [Unbelieveable higher.mp3](https://freesound.org/people/Anzbot/sounds/563882/) by Anzbot, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Trimmed the public audio preview, converted to mono and level-matched.
+- Scale notes: `Marimba_hit_Outrigger_C4_med_01.wav` and `Marimba_hit_Outrigger_G4_med_01.wav` from [Versilian Community Sample Library — Marimba](https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Marimba), by Versilian Studios, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Downmixed, tuned to C5, D5, E5, F5, G5 and A5, trimmed and level-matched with a tail fade.
+- **Great! / Amazing!** — `Youre Doing Great.ogg` and `Youre Amazing!.ogg` from [Free Random Female Voice Clips](https://ladybug-games.itch.io/random-female-voice-clips) by **PixelatedBree / Ladybug Games**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cut the final word from each line, downmixed and level-matched; no pitch edit.
+- **Incredible!** — [Announcements](https://freesound.org/people/Oddworld/sounds/207189/) by Oddworld, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Excerpted the recorded line from the public audio preview, downmixed, pitched up and level-matched.
+- **Unbelievable!** — [Unbelieveable higher.mp3](https://freesound.org/people/Anzbot/sounds/563882/) by Anzbot, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Trimmed the public audio preview, downmixed, pitched up and level-matched.
 
 Each praise recording follows its matching note in one WAV. See [the preparation script](scripts/prepareAntRushAudio.py) for source filenames, cuts and gains.

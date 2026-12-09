@@ -71,7 +71,8 @@ export class HardLevelNotice {
         if (!current() || !node.isValid) { finish(); return; }
         const t = clock.time;
         const exit = clamp((t - REEL_START) / CAST_EXIT), alpha = 1 - exit * exit;
-        const warning = exit < 1, cheering = warning && t >= QUEEN_START;
+        const queenExit = reward ? clamp((t - FLY + .12) / .12) : exit;
+        const warning = exit < 1, cheering = queenExit < 1 && t >= QUEEN_START;
         const spinning = t >= REEL_START && t < FLY;
         const width = screen?.width || 750, height = screen?.height || 1334;
         const topThird = height / 6, castScale = Math.min(1, width / 750);
@@ -85,9 +86,9 @@ export class HardLevelNotice {
         if (warning) {
           const enter = out(clamp(t / .26));
           const rebound = Math.sin(Math.PI * clamp((t - .09) / .34));
-          const x = width * .17 + width * .72 * (1 - enter) + 40 * exit;
+          const x = width * .15 + width * .74 * (1 - enter) + 40 * exit;
           const y = topThird + 24 * (1 - enter);
-          const scale = .62 * castScale;
+          const scale = .68 * castScale;
           opacity.opacity = Math.round(255 * alpha);
           ribbon.setPosition(x, y, 0);
           ribbon.setScale(scale * (.84 + .16 * enter + .045 * rebound), scale * (.76 + .24 * enter + .055 * rebound), 1);
@@ -110,16 +111,20 @@ export class HardLevelNotice {
         if (cheering) {
           const elapsed = t - QUEEN_START;
           const enter = out(clamp(elapsed / .28));
-          queen.opacity = Math.round(255 * enter * alpha);
-          queen.node.setPosition(-width * .17 - width * .72 * (1 - enter) - 34 * exit, -topThird - 28 * (1 - enter), 0);
+          queen.opacity = Math.round(255 * enter * (1 - queenExit * queenExit));
+          queen.node.setPosition(-width * .17 - width * .72 * (1 - enter) - 34 * queenExit, -topThird - 28 * (1 - enter), 0);
           const scale = .76 * castScale * (.84 + .16 * enter + .045 * Math.sin(Math.PI * clamp((elapsed - .11) / .34)));
           queen.node.setScale(scale, scale, 1);
         }
         if (!reward || !reel || !token) return;
+        const reelX = width * .24, reelY = -topThird + 16 * castScale, reelScale = .94 * castScale;
         if (spinning) {
           const enter = out(clamp((t - REEL_START) / .17)), exit = clamp((t - FLY + .12) / .12);
           reel.root.getComponent(UIOpacity)!.opacity = Math.round(255 * enter * (1 - exit * exit));
-          reel.root.setScale(.9 + .1 * enter, .9 + .1 * enter, 1);
+          // Keep the draw next to the queen instead of cutting to a separate shot.
+          reel.root.setPosition(reelX, reelY, 0);
+          const scale = reelScale * (.9 + .1 * enter);
+          reel.root.setScale(scale, scale, 1);
           const index = t >= REVEAL ? -1 : REEL_STEPS.reduce((last, at, i) => t - REEL_START >= at ? i : last, 0);
           if (index !== step) {
             step = index;
@@ -143,10 +148,11 @@ export class HardLevelNotice {
             this.drawTool(token, this.shovelSprite(token.node, reward.shovel), reward.tool);
           }
           transform.convertToNodeSpaceAR(target.worldPosition, targetLocal);
-          const start = reel.root.position, p = clamp((t - FLY) / (END - FLY)), travel = p * p * (3 - 2 * p);
-          token.node.setPosition(start.x + (targetLocal.x - start.x) * travel,
-            start.y - 4 + (targetLocal.y - start.y + 4) * travel + 68 * Math.sin(Math.PI * p), 0);
-          const scale = 1.04 - .52 * travel;
+          const fromY = reelY - 4 * reelScale;
+          const p = clamp((t - FLY) / (END - FLY)), travel = p * p * (3 - 2 * p);
+          token.node.setPosition(reelX + (targetLocal.x - reelX) * travel,
+            fromY + (targetLocal.y - fromY) * travel + 68 * Math.sin(Math.PI * p), 0);
+          const scale = reelScale + (.52 - reelScale) * travel;
           token.node.setScale(scale, scale, 1);
         }
       };

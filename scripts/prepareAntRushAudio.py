@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Prepare Ant's rush clips from the recordings listed in CREDITS.md.
 
-Supply the VCSL WAV and three Freesound previews in a local source directory.
-Decode each preview to 24 kHz mono signed 16-bit PCM first (on macOS:
-`afconvert -f WAVE -d LEI16@24000 -c 1 input.mp3 <Freesound-ID>.wav`).
-No oscillator, speech generation, or model is used.
+Supply two VCSL marimba strikes and four spoken clips in a local source directory.
+Decode/downmix the recordings to 24 kHz mono signed 16-bit PCM first, using the
+filenames below (e.g. ffmpeg -i input.ogg -ac 1 -ar 24000 -c:a pcm_s16le output.wav).
+Only recording edits are used; no oscillator or speech generation.
 """
 from argparse import ArgumentParser
 from pathlib import Path
@@ -16,14 +16,15 @@ RATE = 24000
 NOTES = (72, 74, 76, 77, 79, 81)
 NOTE_SECONDS = .360
 VOICE_ONSET = .405
-GLOCK = 'glock_medium_G4_01.wav'
-# This VCSL instrument uses C3 as middle C. The recorded G4 measures 787.75 Hz.
-GLOCK_HZ = 787.75
+# Measured sounding frequencies, not the octave numbers in the VCSL filenames.
+MARIMBA = (('marimba-c-mono.wav', 524.7), ('marimba-g-mono.wav', 783.3))
+# Trim just the matching word. Keep the naturally bright Ladybug reads unpitched;
+# brighten the two older recordings by a small varispeed edit.
 CALLS = (
-    ('great', '168129.wav', 10.64, 11.38),
-    ('amazing', '168129.wav', 12.40, 13.52),
-    ('incredible', '207189.wav', 2.16, 3.08),
-    ('unbelievable', '563882.wav', .035, 1.065),
+    ('great', 'ladybug-great.wav', .707, 1.26, 1),
+    ('amazing', 'ladybug-amazing.wav', .49, 1.27, 1),
+    ('incredible', '207189.wav', 2.16, 3.08, 1.22),
+    ('unbelievable', '563882.wav', .035, 1.065, 1.145),
 )
 
 
@@ -43,25 +44,35 @@ def shape(samples, peak, attack, release):
                     for i, sample in enumerate(samples))
 
 
+def resample(samples, step, frames):
+    result = []
+    for i in range(frames):
+        pos = i * step
+        j = int(pos)
+        result.append(samples[j] + (samples[min(j + 1, len(samples) - 1)] - samples[j]) * (pos - j))
+    return result
+
+
 def bake(source):
-    glock_rate, glock = read_pcm(source / GLOCK)
-    edge = max(abs(s) for s in glock) * .015
-    start = max(0, next(i for i, s in enumerate(glock) if abs(s) > edge) - round(.002 * glock_rate))
+    strikes = []
+    for filename, hz in MARIMBA:
+        rate, pcm = read_pcm(source / filename)
+        edge = max(abs(s) for s in pcm) * .025
+        start = max(0, next(i for i, s in enumerate(pcm) if abs(s) > edge) - round(.002 * rate))
+        strikes.append((rate, pcm[start:], hz))
     tones = []
     for midi in NOTES:
-        step = glock_rate / RATE * (440 * 2 ** ((midi - 69) / 12)) / GLOCK_HZ
-        track = []
-        for i in range(round(NOTE_SECONDS * RATE)):
-            where = start + i * step
-            j = int(where)
-            track.append(glock[j] + (glock[j + 1] - glock[j]) * (where - j))
-        tones.append(shape(track, .56, round(.004 * RATE), round(.062 * RATE)))
+        rate, pcm, hz = strikes[int(midi >= 77)]
+        step = rate / RATE * (440 * 2 ** ((midi - 69) / 12)) / hz
+        track = resample(pcm, step, round(NOTE_SECONDS * RATE))
+        tones.append(shape(track, .45, round(.005 * RATE), round(.075 * RATE)))
     calls = []
-    for index, (name, filename, start, end) in enumerate(CALLS, 2):
+    for index, (name, filename, start, end, pitch) in enumerate(CALLS, 2):
         rate, recording = read_pcm(source / filename)
         if rate != RATE or len(recording) < round(end * rate):
             raise ValueError(f'Incomplete or incorrectly converted source: {filename}')
-        speech = shape(recording[round(start * rate):round(end * rate)], .72, round(.008 * RATE), round(.024 * RATE))
+        excerpt = recording[round(start * rate):round(end * rate)]
+        speech = shape(resample(excerpt, pitch, int(len(excerpt) / pitch)), .66, round(.007 * RATE), round(.032 * RATE))
         calls.append((f'rush-{name}', tones[index].ljust(round(VOICE_ONSET * RATE) * 2, b'\0') + speech))
     for name, pcm in [*((f'rush-step-{i}', note) for i, note in enumerate(tones, 1)), *calls]:
         with wav(str(ROOT / f'{name}.wav'), 'wb') as file:

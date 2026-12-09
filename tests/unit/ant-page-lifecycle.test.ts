@@ -101,6 +101,41 @@ test('failed new-page enter recovers home even after mount, while failed save pr
 
 test('hard-level notice starts synchronously, animates and cleans up on finish or exit', () => checkHardNotice(load));
 
+test('the dock slides once per automatic finish, not for manual 3×, and cancels on teardown', () => {
+  const motions = [], widget = { isAlignVerticalCenter: true, verticalCenter: -535 };
+  const cc = { Button: class {}, view: { getVisibleSize: () => ({ height: 1334 }) }, director: { on() {} }, Director: {}, game: { on() {} }, Game: {},
+    _decorator: { ccclass: () => type => type, property: () => () => {} }, tween: target => ({
+      to(duration, _goal, options) { Object.assign(this, { duration, options }); return this; },
+      call(fn) { this.done = fn; return this; }, start() { motions.push(this); return this; }, stop() { this.stopped = true; },
+      paint(progress) { target.progress = progress; this.options.onUpdate(); },
+    }) };
+  const { ColonyToolBarView } = load('../views/toolBarView', { cc, mk: { default: { StaticViewBase: class {} } } });
+  const { SpeedBoostSession } = load('../application/speedBoost', {});
+  const { SpeedBoostPresentation } = load('speedBoostPresentation', { cc, '../application/speedBoost': { SpeedBoostSession } });
+  const fresh = () => {
+    const node = { active: true, get activeInHierarchy() { return this.active; }, position: { x: 4, y: -535, z: 0 },
+      getComponent: () => widget, setPosition(x, y, z) { this.position = { x, y, z }; } };
+    const toolbar = new ColonyToolBarView(); toolbar.node = node;
+    let cycle;
+    let remainingMs = 3000;
+    const progress = { readSpeedBoost: () => ({ day: 'today', remainingMs }),
+      reserveSpeedBoost(ms) { remainingMs -= ms; return { day: 'today', ms }; }, refundSpeedBoost(_day, ms) { remainingMs += ms; } };
+    const context = { generation: 1, StateMachine: { current: {} }, round: { id: 1 }, play: { snapshot: () => ({ result: 'PLAYING' }) },
+      progress, hudView: { bind(fn) { cycle = fn; }, setSpeedBoost() {} } };
+    const speed = new SpeedBoostPresentation(context, { setSpeedMultiplier() {} }, undefined, undefined, undefined, undefined, () => toolbar.stowForFinish());
+    return { node, toolbar, speed, manual: () => cycle() };
+  };
+  const first = fresh(); first.manual(); first.manual();
+  assert.equal(first.speed.evidence.multiplier, 3); assert.equal(motions.length, 0);
+  first.speed.startFreeFinish(); first.speed.refreshBalance();
+  assert.equal(motions.length, 1); assert.equal(motions[0].duration, .5); assert.equal(motions[0].options.easing, 'cubicInOut');
+  motions[0].paint(.5); assert.ok(first.node.position.y < -535 && first.node.position.y > -667); assert.equal(first.node.active, true);
+  assert.equal(first.node.position.y, widget.verticalCenter);
+  motions[0].paint(1); motions[0].done(); assert.ok(first.node.position.y < -667); assert.equal(first.node.active, false);
+  const retry = fresh(); assert.equal(retry.node.active, true); assert.equal(retry.node.position.y, -535);
+  retry.speed.startFreeFinish(); retry.toolbar.onDestroy(); assert.equal(motions[1].stopped, true);
+});
+
 test('slot arrival keeps the two feedback beats without a dead wait; pool cancellation settles the animation', async () => {
   const animations = [], pooled = [];
   const stop = target => animations.filter(a => a.target === target).forEach(a => { a.stopped = true; });

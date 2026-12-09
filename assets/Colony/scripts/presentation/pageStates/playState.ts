@@ -254,7 +254,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     this.speedBoost = new SpeedBoostPresentation(session, this.transport, this.combo,
       (status, rate, delta) => this.comboView?.render(status, rate, delta),
       () => { void this.playSound('speed-start', 0.38).catch(cause => console.warn('Speed sound failed', cause)); },
-      () => this.comboView?.hush());
+      () => this.comboView?.hush(),
+      () => { this.cancelTrialTool(); toolBarView.stowForFinish(); });
     toolBarView.bind((tool, details) => { void this.tapTool(tool, details); });
     const transport = this.transport;
     const generation = session.generation;

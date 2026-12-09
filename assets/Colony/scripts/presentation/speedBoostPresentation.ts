@@ -25,7 +25,8 @@ export class SpeedBoostPresentation {
     private readonly combo?: DispatchComboManager,
     private readonly renderCombo?: (status: DispatchComboStatus, shownRate: EffectiveSpeedMultiplier, visualDeltaMs: number) => void,
     private readonly onBoostStart?: () => void,
-    private readonly onInterruptRushSound?: () => void) {
+    private readonly onInterruptRushSound?: () => void,
+    private readonly onFreeFinish?: () => void) {
     this.boost = new SpeedBoostSession(context.progress!);
     const generation = context.generation, page = context.StateMachine.current, roundId = context.round?.id;
     this.ownsRound = () => !this.disposed && !context.destroyed && !context.navigating
@@ -53,9 +54,10 @@ export class SpeedBoostPresentation {
   public startFreeFinish(): void {
     this.cancelExhaustion();
     this.fractionMs = 0;
-    const wasAtFullSpeed = this.boost.multiplier === 3;
+    const sourceBefore = this.boost.source, wasAtFullSpeed = this.boost.multiplier === 3;
     try { this.boost.startFreeFinish(); } catch { this.context.hudView?.setFeedback('未用加速时间待保存，将自动重试'); }
     this.render();
+    if (sourceBefore !== 'freeFinish' && !this.finished && this.boost.source === 'freeFinish' && this.ownsRound()) this.onFreeFinish?.();
     if (!wasAtFullSpeed && this.boost.multiplier === 3) this.cueBoostStart();
   }
   public get evidence(): { multiplier: number; source: string; remainingMs: number } {
