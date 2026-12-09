@@ -21,14 +21,14 @@ function setup() {
   return { motion, motions, node, opacity };
 }
 
-test('0.5-second modal entrance overshoots an authored scale; exit fades/shrinks and stays hidden until pooling', async () => {
+test('0.24-second modal entrance overshoots an authored scale; exit fades/shrinks and stays hidden until pooling', async () => {
   const { motion, motions, node, opacity } = setup();
   motion.appear(); const enter = motions.at(-1);
-  assert.equal(enter.duration,.5); assert.ok(node.scale.x<.78); assert.equal(opacity.opacity,0);
+  assert.equal(enter.duration,.24); assert.ok(node.scale.x<.78); assert.equal(opacity.opacity,0);
   enter.sample(.52); assert.ok(node.scale.x>.78); assert.ok(opacity.opacity>120&&opacity.opacity<238);
   enter.sample(1); assert.equal(node.scale.x,.78); assert.equal(opacity.opacity,238);
   const exited = motion.leave(); assert.equal(motion.leave(),exited);
-  const exit = motions.at(-1); assert.equal(exit.duration,.5); assert.equal(motion.exiting,true);
+  const exit = motions.at(-1); assert.equal(exit.duration,.24); assert.equal(motion.exiting,true);
   exit.sample(.65); assert.ok(node.scale.x<.78&&opacity.opacity<238);
   exit.sample(1); await exited; assert.equal(opacity.opacity,0);
   motion.onDisable(); assert.equal(opacity.opacity,238); assert.equal(node.scale.x,.78); assert.equal(motion.exiting,false);

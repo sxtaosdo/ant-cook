@@ -52,6 +52,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   private readonly transportTasks = new Set<Promise<void>>();
   private readonly workersByGroup = new Map<string, number>();
   private aimingTool: TrialTool | null = null;
+  private toolInputBusy = false;
   private lampShowing = false;
   private firstSwapTarget: string | null = null;
   private resultControl: ResultControl | null = null;
@@ -242,10 +243,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     this.speedBoost = new SpeedBoostPresentation(session, this.transport, this.combo,
       (status, rate, delta) => this.comboView?.render(status, rate, delta),
       () => { void this.playSound('speed-start', 0.38).catch(cause => console.warn('Speed sound failed', cause)); });
-    toolBarView.bind(tool => {
-      if (tool === 'trowel') void this.tapTool(tool);
-      else this.beginTrialTool(tool);
-    });
+    toolBarView.bind((tool, details) => { void this.tapTool(tool, details); });
     const transport = this.transport;
     const generation = session.generation;
     const current = (): boolean => !session.destroyed && session.generation === generation && this.board === board && this.transport === transport;
@@ -487,8 +485,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       session.toast.show('本局已使用，下局恢复 1 次', 'round-feedback', `${tool}-used`);
       return;
     }
-    const available = tool === 'recall' || tool === 'tray' ? this.idleTargets(tool).length > 0 : play.canUseTool(tool);
-    if (!available) {
+    if (!this.canUseToolbarTool(tool)) {
       const copy = { swap: '需要两个已揭晓、可单取的列头', recall: '没有停工且无在途蚂蚁的单组', clip: '需要空槽和列头后方的已知单块', lamp: '当前没有可搬的同色方块', rake: '当前没有可耙的外沿货格', tray: '没有可暂放的停工单组' };
       session.toast.show(copy[tool], 'round-feedback', `${tool}-unavailable`); return;
     }
@@ -577,51 +574,73 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     if (session.round) session.dailyActivity?.tool(session.round.id, tool);
   }
 
-  /** Read the current round inventory at the click boundary; the command checks it again. */
-  public async tapTool(tool: SupplyTool): Promise<void> {
+  public toolCount(tool: SupplyTool | TrialTool): number {
     const session = this.context;
-    if (session.destroyed || session.inputLocked || !session.play) return;
+    if (!session.play) return 0;
+    const free = session.play.usedToolList().includes(tool) ? 0 : 1;
+    if (tool !== 'trowel' && tool !== 'compass') return free;
+    const supply = session.progress?.readToolSupply(session.round?.id);
+    return free + (supply?.extraAvailable && supply.inventory[tool] > 0 ? 1 : 0);
+  }
+
+  /** Target legality also feeds the detail sheet, which may own the input lock. */
+  public canUseToolbarTool(tool: SupplyTool | TrialTool): boolean {
+    const play = this.context.play;
+    if (!play) return false;
+    if (tool === 'tray' && play.snapshot().parked) return play.snapshot().slots.includes(null);
+    if (play.usedToolList().includes(tool)) return false;
+    return tool === 'recall' || tool === 'tray' ? this.idleTargets(tool).length > 0 : play.canUseTool(tool);
+  }
+
+  public async useFreeToolbarTool(tool: SupplyTool | TrialTool): Promise<void> {
+    const session = this.context;
+    if (this.toolInputBusy || !this.canAimTrialTool() || session.ads?.hasPendingReward()) return;
+    if (tool !== 'trowel' && tool !== 'compass') { this.beginTrialTool(tool); return; }
     this.cancelTrialTool();
-    if (!PlayState.read(session).usedTools.includes(tool)) {
-      const generation = session.generation, play = session.play, roundId = session.round?.id;
-      try {
-        await ProgressPresentation.open(session, `confirm-tool-${tool}`, undefined, () => !session.destroyed && !session.navigating
-          && session.generation === generation && session.play === play && session.round?.id === roundId
-          && PlayState.current(session) === this && !session.inputLocked && !session.progressPopup
-          && play.snapshot().result === 'PLAYING' && !play.usedToolList().includes(tool));
-      } catch (cause) {
-        if (!session.destroyed && session.generation === generation && session.play === play) {
-          session.app.setError({ code: 'INVALID_OPERATION', message: String(cause) });
-          session.hudView?.setFeedback('道具确认未打开，未使用道具，请重试');
-        }
-      }
-    }
-    else if (session.round && (session.progress?.readToolSupply(session.round.id).inventory[tool] ?? 0) > 0
-      && session.progress?.readToolSupply(session.round.id).extraAvailable) {
-      try { this.commitStoredSupply(tool); }
-      catch (cause) {
-        this.storedSupplyError = String(cause);
-        session.app.setError({ code: 'INVALID_OPERATION', message: String(cause) });
-        session.hudView?.setFeedback('库存未消耗，请在道具页重试');
-        await ProgressPresentation.open(session, `tool-${tool}`);
+    if (!this.canUseToolbarTool(tool)) { session.toast.show('当前没有可用目标，未扣次数', 'round-feedback', tool); return; }
+    this.toolInputBusy = true;
+    try { session.dailyActivity?.flush(); await this.usePowerUp(tool); }
+    finally { this.toolInputBusy = false; }
+  }
+
+  /** Count badges always show the same sheet; the icon is a shortcut only while there are uses left. */
+  public async tapTool(tool: SupplyTool | TrialTool, details = false): Promise<void> {
+    const session = this.context, play = session.play, generation = session.generation, roundId = session.round?.id;
+    if (!play || this.toolInputBusy || !this.canAimTrialTool()) return;
+    const open = async (): Promise<void> => {
+      await ProgressPresentation.open(session, `tool-${tool}`, undefined, () => !this.toolInputBusy && this.canAimTrialTool()
+        && session.generation === generation && session.play === play && session.round?.id === roundId && PlayState.current(session) === this);
+    };
+    try {
+      if (session.ads?.hasPendingReward()) {
+        if (session.ads.pendingRequestKey('supply') === tool) await open();
+        else session.toast.show('奖励待保存，请先重试原奖励', 'round-feedback', tool);
         return;
       }
-      try { await this.finishStoredSupplyPresentation(); }
+      if (details || this.toolCount(tool) === 0) { await open(); return; }
+      if ((tool !== 'trowel' && tool !== 'compass') || !play.usedToolList().includes(tool)) {
+        await this.useFreeToolbarTool(tool); return;
+      }
+      this.cancelTrialTool();
+      this.toolInputBusy = true;
+      let committed = false;
+      try { committed = this.commitStoredSupply(tool); await this.finishStoredSupplyPresentation(); }
       catch (cause) {
         this.storedSupplyError = String(cause);
         session.app.setError({ code: 'INVALID_OPERATION', message: String(cause) });
-        session.hudView?.setFeedback('库存已使用，显示待恢复；请重试关闭道具页');
-        await ProgressPresentation.open(session, `tool-${tool}`);
+        session.hudView?.setFeedback(committed ? '库存已使用，显示待恢复；请重试关闭道具页' : '库存未消耗，请在道具页重试');
+      } finally { this.toolInputBusy = false; }
+      if (!committed || this.pendingStoredPresentation) await open();
+    } catch (cause) {
+      if (!session.destroyed && session.generation === generation && session.play === play) {
+        session.app.setError({ code: 'INVALID_OPERATION', message: String(cause) });
+        session.hudView?.setFeedback('道具操作未完成，请查看剩余次数后重试');
       }
-    } else await ProgressPresentation.open(session, `tool-${tool}`);
+    }
   }
   public refreshToolCounts(): void {
     const session = this.context, read = PlayState.read(session);
-    const supply = session.progress?.readToolSupply(session.round?.id);
-    const available = supply ? {
-      trowel: (read.usedTools.includes('trowel') ? 0 : 1) + (supply.extraAvailable && supply.inventory.trowel > 0 ? 1 : 0),
-    } : undefined;
-    session.toolBarView?.setUsed(read.usedTools, read.snapshot.slots.length, available, read.snapshot.parked);
+    session.toolBarView?.setUsed(read.usedTools, read.snapshot.slots.length, { trowel: this.toolCount('trowel') }, read.snapshot.parked);
   }
   /** Final target validation, save and Model effect run without an await boundary. */
   public commitStoredSupply(tool: SupplyTool): boolean {

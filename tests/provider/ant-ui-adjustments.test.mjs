@@ -15,17 +15,19 @@ function subject(path, globals) {
   return vm.runInNewContext(code, { ccclass: () => v => v, property: () => () => {}, Promise, Error, console, ...globals });
 }
 
-test('tool count and icon share one route after rebinds without firing the legacy slot or compass action', () => {
+test('all seven tools send separate badge and icon taps once after rebind', () => {
   class Button { static EventType = { CLICK: 'click' }; }
   const Subject = subject('assets/Colony/scripts/views/toolBarView.ts', { Button, Label: class {}, mk: { StaticViewBase: class {} } });
   const view = new Subject(), events = [];
   const node = () => ({ isValid: true, handlers: [], targetOff() { this.handlers = []; }, on(_, fn) { this.handlers.push(fn); }, click() { this.handlers.forEach(fn => fn()); } });
   for (const tool of ['trowel', 'slot', 'compass']) { view[tool + 'Button'] = { node: node() }; view[tool + 'Count'] = { node: node() }; }
-  const bind = () => view.bind(tool => events.push('use:' + tool));
+  for (const tool of ['clip', 'lamp', 'rake', 'tray']) { view.extra.set(tool, { node: node() }); view.extraCounts.set(tool, { node: node() }); }
+  const bind = () => view.bind((tool, details) => events.push([tool, details]));
   bind(); bind();
-  for (const tool of ['trowel', 'slot', 'compass']) { view[tool + 'Count'].node.click(); view[tool + 'Button'].node.click(); }
-  assert.deepEqual(events, ['use:trowel', 'use:trowel', 'use:swap', 'use:swap', 'use:recall', 'use:recall']);
-  view.onDestroy(); view.trowelCount.node.click(); assert.equal(events.length, 6);
+  const tools = ['trowel', 'swap', 'recall', 'clip', 'lamp', 'rake', 'tray'];
+  for (const tool of tools) { view.count(tool).node.click(); view.button(tool).node.click(); }
+  assert.deepEqual(events, tools.flatMap(tool => [[tool, true], [tool, false]]));
+  view.onDestroy(); view.trowelCount.node.click(); view.extraCounts.get('tray').node.click(); assert.equal(events.length, 14);
 });
 
 test('actual currency animations start only on visibility edges and switch holds defer retraction', () => {
@@ -35,7 +37,7 @@ test('actual currency animations start only on visibility edges and switch holds
   class Widget {} class UITransform {}
   const Subject = subject('assets/Colony/scripts/views/currencyOverlayView.ts', { Node: class {}, Label: class {}, Button, Vec3,
     Widget, UITransform, sys: { getSafeAreaRect: () => ({ y: 0, height: 1334 }) }, view: { on() {}, off() {} },
-    mk: { StaticViewBase: class {} }, MARKET_WALLET_TOP: 38, MARKET_PROFILE_TOP: 4, RollingNumber, fitPopupWallet() {}, Tween: { stopAllByTarget() { stopped++; } },
+    mk: { StaticViewBase: class {} }, MARKET_WALLET_TOP: 38, MARKET_PROFILE_TOP: 4, POPUP_MOTION_SECONDS: 0.24, RollingNumber, fitPopupWallet() {}, Tween: { stopAllByTarget() { stopped++; } },
     tween: target => ({ to(duration, props) { animation = { target, duration, props }; return this; },
       call(complete) { animation.complete = complete; return this; }, start() { started++; } }) });
   const view = new Subject();

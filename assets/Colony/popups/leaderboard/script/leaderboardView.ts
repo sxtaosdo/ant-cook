@@ -2,7 +2,7 @@ import { _decorator, Button, Color, Label, Node, UITransform, view, Widget } fro
 import type { ProgressPage } from '../../progress/script/progressModel';
 import { ColonyPopupView } from '../../progress/script/popupView';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
-import { PLAY_DAY_LIMIT, type DailyBoard } from '../../../scripts/application/leaderboard/dailyLeaderboard';
+import type { DailyBoard } from '../../../scripts/application/leaderboard/dailyLeaderboard';
 import type { LeaderboardEntry } from '../../../scripts/application/leaderboard/leaderboard';
 import { MARKET_CREAM, MARKET_INK, skinMarketNode } from '../../../scripts/presentation/marketSkin';
 import { ColonyLeaderboardRow } from './leaderboardRow';
@@ -22,7 +22,6 @@ export class ColonyLeaderboardView extends ColonyPopupView {
   @property public embeddedMode = false;
   protected get animateModal(): boolean { return !this.embeddedMode; }
   private choices: [Label, Label] | null = null;
-  private dates: Label[] = [];
   private status: Label | null = null;
   private headers: Label[] = [];
   private empty: Label | null = null;
@@ -50,14 +49,8 @@ export class ColonyLeaderboardView extends ColonyPopupView {
     const key = day ? `day:${day.day}` : 'total';
     const reset = this.lastKey !== key; this.lastKey = key;
     this.choices!.forEach((label, i) => {
-      this.styleChoice(label, Boolean(day) === Boolean(i), true);
-      this.bind(label.node.parent!, true, () => this.event.emit('action', `board-mode:${i ? 'day' : 'total'}`));
-    });
-    this.dates.forEach((label, i) => {
-      label.node.parent!.active = Boolean(day);
-      const enabled = i < (day?.count ?? 0);
-      this.styleChoice(label, day?.day === i + 1 && enabled, enabled);
-      this.bind(label.node.parent!, enabled, () => this.event.emit('action', `board-day:${i + 1}`));
+      this.styleChoice(label, Boolean(day) === (i === 0));
+      this.bind(label.node.parent!, true, () => this.event.emit('action', `board-mode:${i === 0 ? 'day' : 'total'}`));
     });
     if (day) this.daily(day, reset);
     else {
@@ -107,8 +100,7 @@ export class ColonyLeaderboardView extends ColonyPopupView {
 
   private constructHeader(): void {
     if (this.choices) return;
-    this.choices = [this.choice('TotalBoard', '累计榜', 281, 57), this.choice('DailyBoard', '每日榜', 281, 57)];
-    this.dates = Array.from({ length: PLAY_DAY_LIMIT }, (_, i) => this.choice(`PlayDay${i + 1}`, String(i + 1), 72, 53));
+    this.choices = [this.choice('DailyBoard', '日榜', 281, 57), this.choice('TotalBoard', '总榜', 281, 57)];
     this.headers = [this.text(this.panel!, 'RankColumn', '名次', 82, 30), this.text(this.panel!, 'PlayerColumn', '玩家', 220, 30), this.text(this.panel!, 'ScoreColumn', '', 168, 30)];
     this.status = this.text(this.panel!, 'DayStatus', '', 578, 36);
     this.empty = this.text(this.panel!, 'NoScores', '', 590, 44);
@@ -118,15 +110,14 @@ export class ColonyLeaderboardView extends ColonyPopupView {
     const height = this.lastHeight = this.panel!.getComponent(UITransform)!.height, origin = height / 2;
     const inset = this.embeddedMode ? 0 : 94;
     this.choices!.forEach((label, i) => label.node.parent!.setPosition((i * 2 - 1) * 148, origin - inset - 34));
-    this.dates.forEach((label, i) => label.node.parent!.setPosition((i - 3) * 83, origin - inset - 139));
-    this.status!.node.active = daily; this.status!.node.setPosition(0, origin - inset - 91);
+    this.status!.node.active = daily; this.status!.node.setPosition(0, origin - inset - 87);
     this.headers.forEach((label, i) => {
-      label.node.setPosition([-248, -72, 204][i]!, origin - inset - (daily ? 191 : 84));
+      label.node.setPosition([-248, -72, 204][i]!, origin - inset - (daily ? 125 : 84));
       if (i === 2) label.string = daily ? '当日主线首通' : '累计主线首通';
     });
-    this.empty!.node.setPosition(0, origin - inset - 262);
+    this.empty!.node.setPosition(0, origin - inset - 193);
     const listWidget = this.leaderboardList!.node.getComponent(Widget)!;
-    listWidget.top = inset + (daily ? 214 : 107); listWidget.bottom = 152; listWidget.updateAlignment();
+    listWidget.top = inset + (daily ? 147 : 107); listWidget.bottom = 152; listWidget.updateAlignment();
     const self = this.leaderboardSelf!.node.getComponent(Widget)!; self.bottom = 31; self.updateAlignment();
     const footer = this.hint!.getComponent(Widget)!; footer.bottom = 0; footer.updateAlignment();
   }
@@ -144,8 +135,8 @@ export class ColonyLeaderboardView extends ColonyPopupView {
     label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;
     return label;
   }
-  private styleChoice(label: Label, selected: boolean, enabled: boolean): void {
-    skinMarketNode(label.node.parent!, selected ? 'primary' : enabled ? 'secondary' : 'paper', 13);
-    label.color = new Color(selected ? MARKET_CREAM : enabled ? MARKET_INK : '#AE9B83');
+  private styleChoice(label: Label, selected: boolean): void {
+    skinMarketNode(label.node.parent!, selected ? 'primary' : 'secondary', 13);
+    label.color = new Color(selected ? MARKET_CREAM : MARKET_INK);
   }
 }

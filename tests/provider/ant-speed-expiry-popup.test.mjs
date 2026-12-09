@@ -76,9 +76,10 @@ test('the shared button shows earned speed through a streak break and returns to
   const f = fixture(180000, true);
   f.dispatch(1, 100);
   assert.equal(f.state.multiplier, 1.5); assert.equal(f.state.order.remainingMs, 8000);
-  assert.deepEqual(f.state.draws.at(-1), [1.5, 180000, 'manual']);
+  assert.deepEqual(f.state.draws.at(-1), [1.5, 8000, 'rush']);
   f.state.activeWorkers = 0; f.frame(2499); assert.equal(f.state.order.count, 100);
   f.frame(1); assert.equal(f.state.order.count, 0); assert.equal(f.state.order.remainingMs, 5500);
+  assert.deepEqual(f.state.draws.at(-1), [1.5, 5500, 'rush']);
   f.frame(5499, 16.67); assert.equal(f.state.multiplier, 1.5, 'combo uses actual time even when engine delta is capped');
   f.frame(1); assert.equal(f.state.multiplier, 1); assert.equal(f.state.order.remainingMs, 0);
   assert.deepEqual(f.state.draws.at(-1), [1, 180000, 'manual']);
@@ -107,11 +108,11 @@ test('the next hundred refreshes the visible rush at once and real failure clear
   f.dispatch(1, 100);
   for (let i = 101; i < 200; i++) { f.frame(70); f.dispatch(i, i); }
   assert.equal(f.state.order.remainingMs, 1070);
-  assert.deepEqual(f.state.draws.at(-1), [1.5, 180000, 'manual']);
+  assert.deepEqual(f.state.draws.at(-1), [1.5, 1070, 'rush']);
   f.dispatch(200, 200);
   assert.equal(f.state.order.count, 200);
   assert.equal(f.state.order.remainingMs, 8000);
-  assert.deepEqual(f.state.draws.at(-1), [1.5, 180000, 'manual']);
+  assert.deepEqual(f.state.draws.at(-1), [1.5, 8000, 'rush']);
   f.state.result = 'FAIL'; f.presentation.finishRound(true);
   assert.equal(f.state.order.count, 0); assert.equal(f.state.multiplier, 1);
   assert.deepEqual(f.state.draws.at(-1), [1, 180000, 'manual']);

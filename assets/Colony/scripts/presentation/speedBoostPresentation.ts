@@ -161,12 +161,14 @@ export class SpeedBoostPresentation {
   }
   private renderTransportRate(visualDeltaMs = 0): void {
     if (this.boost.multiplier !== 1) this.combo?.endRush();
+    const status = this.combo?.snapshot();
     const rate = this.combo?.active ? DISPATCH_RUSH_MULTIPLIER : this.boost.multiplier;
     this.transport.setSpeedMultiplier(rate);
     const visible = !this.finished && !this.suspended;
-    // Use one rate readout, without giving earned speed access to the timed manual balance.
-    this.context.hudView!.setSpeedBoost(visible ? rate : this.boost.multiplier, this.shownBalanceMs, this.boost.source);
-    if (this.combo && this.renderCombo) this.renderCombo(this.combo.snapshot(), visible ? rate : 1, visualDeltaMs);
+    if (visible && rate === DISPATCH_RUSH_MULTIPLIER && status) {
+      this.context.hudView!.setSpeedBoost(rate, status.remainingMs, 'rush');
+    } else this.context.hudView!.setSpeedBoost(this.boost.multiplier, this.shownBalanceMs, this.boost.source);
+    if (status) this.renderCombo?.(status, visible ? rate : 1, visualDeltaMs);
   }
   private render(visualDeltaMs = 0): void {
     this.shownBalanceMs = this.boost.read().remainingMs;

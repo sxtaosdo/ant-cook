@@ -30,6 +30,7 @@ function fixture() {
     : name.includes('speedView') ? { ColonySpeedView: Speed }
     : name.includes('marketSkin') ? { MARKET_WALLET_TOP: 38, MARKET_PROFILE_TOP: 4 }
     : name.includes('marketWallet') ? { fitPopupWallet() {} }
+    : name.includes('popupMotion') ? { POPUP_MOTION_SECONDS: 0.24 }
     : name.includes('result') ? { ColonyResultSuccessView: Result, ColonyResultFailView: Result }
     : Object.fromEntries(['ColonyCommunityView','ColonySettingsView','ColonyConfirmView','ColonyShopView','ColonyToolView'].map(key => [key, Business])) });
   const owner = { isValid: true }, overlay = new exports.ColonyCurrencyOverlayView();
@@ -68,7 +69,7 @@ test('actual manager stack excludes Toast, GM and foreign owners, including a hi
   f.stack.pop(); f.overlay.lateUpdate(); assert.equal(f.overlay.bars.active, true);
   f.stack.pop(); f.overlay.lateUpdate(); assert.equal(f.overlay.bars.active, true);
   assert.equal(f.overlay.plusButton.interactable, false);
-  assert.deepEqual(f.animations.map(a => [a.duration, a.options.easing]), [[0.5, 'quadOut'], [0.5, 'quadOut']]);
+  assert.deepEqual(f.animations.map(a => [a.duration, a.options.easing]), [[0.24, 'quadOut'], [0.24, 'quadOut']]);
   f.finish(); assert.equal(f.overlay.bars.active, false);
 });
 

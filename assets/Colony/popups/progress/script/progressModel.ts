@@ -4,6 +4,7 @@ import type { LeaderboardEntry } from '../../../scripts/application/leaderboard/
 import type { SocialPage } from '../../../scripts/presentation/social/socialPresentation';
 import type { PlayerProfileSnapshot } from '../../../scripts/application/playerProfile';
 import type { ProductAccountProjection } from '../../../../shell/contracts';
+import type { TrialTool } from '../../../scripts/gameModel';
 
 export interface ProgressRow {
   readonly title: string;
@@ -31,9 +32,10 @@ export const DELIVERY_HANDBOOK_TABS = [
 export type DeliveryHandbookTab = typeof DELIVERY_HANDBOOK_TABS[number]['section'];
 
 export interface ToolPanelDetail {
-  readonly kind: 'trowel' | 'compass' | 'slot';
+  readonly kind: 'trowel' | 'compass' | 'slot' | TrialTool;
   readonly description: string;
   readonly status: string;
+  readonly returning?: boolean;
 }
 
 export interface ProgressPage {

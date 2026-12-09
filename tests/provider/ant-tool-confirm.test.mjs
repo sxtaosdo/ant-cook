@@ -8,7 +8,7 @@ function fixture(){
  const state={used:[],effects:0,coins:77,inventory:{trowel:3,compass:2},controls:[],feedback:[],flushes:0,recorded:0,result:'PLAYING',target:true};
  const snapshot=()=>({level:1,result:state.result,slots:state.slots,stacks:[],transported:0});state.slots=Array(5).fill(null);
  const apply=tool=>{if(state.used.includes(tool)||!state.target)throw Error('not available');state.effects++;state.used.push(tool);if(tool==='slot')state.slots.push(null);};
- const play={snapshot,usedToolList:()=>state.used.slice(),canUseTool:tool=>state.result==='PLAYING'&&state.target&&!state.used.includes(tool)&&(tool!=='slot'||state.slots.length<6),
+ const play={snapshot,get planningResult(){return state.result;},usedToolList:()=>state.used.slice(),canUseTool:tool=>state.result==='PLAYING'&&state.target&&!state.used.includes(tool)&&(tool!=='slot'||state.slots.length<6),
  canUseExtraSupply:()=>state.result==='PLAYING'&&state.target,
  unlockRewardedSlot:()=>{apply('slot');return true;},useTrowel:()=>apply('trowel'),useCompass:()=>apply('compass'),lastEventList:()=>[],lastDispatchRoundList:()=>[],suggestedStack:()=>null,selectableQueueExhausted:false,
  feedback:()=>({emptySlots:state.slots.filter(x=>x===null).length,totalSlots:state.slots.length,transportColors:[],pendingDeliveries:0,failureReason:null})};
@@ -18,43 +18,43 @@ function fixture(){
  guide:{async cancel(){if(state.guideWait)await state.guideWait;}},
  progress:{snapshot:()=>({coins:state.coins,diamonds:11,clearedLevels:[],streak:0,toolInventory:{...state.inventory},supplyTokens:0,rounds:{'round-1':{extraSupply:false}}}),availability:()=>({}),readToolSupply:()=>({inventory:{...state.inventory},extraAvailable:true})}};
  const progressHolder={};const {PlayState}=load('assets/Colony/scripts/presentation/pageStates/playState.ts',id=>id.endsWith('/hardLevelNotice')?{HardLevelNotice:class{}}:id.endsWith('/progressPresentation')?progressHolder:id.endsWith('/gameplayFeedback')?{GameplayFeedbackText:{status:()=>''}}:{});
- const page=new PlayState();page.context=context;context.StateMachine={current:page};page.board={addExtraSlot(){},applyCounts(){return new Map();}};page.playSound=async()=>{};
+ const page=new PlayState();page.context=context;context.StateMachine={current:page};page.board={addExtraSlot(){},applyCounts(){return new Map();}};page.playSound=async()=>{};page.runTransportLoop=async()=>{};
  class ConfirmView{}class ToolView{}
  class Control{constructor(_root,nav,viewType){this.nav=nav;this.viewType=viewType;this.isClosing=false;this.busy=false;state.controls.push(this);}async whenOpened(){this.projection=this.nav.read();if(state.openWait)await state.openWait;}async close(){this.isClosing=true;if(state.closeWait)await state.closeWait;if(state.failClose)throw Error('isolated close failed');}async forceClose(){this.nav.closing?.();await this.close();this.nav.closed();}async click(action){if(this.isClosing||this.busy)return;this.busy=true;try{return await this.nav.act(action);}finally{this.busy=false;}}}
- class ToolControl extends Control{}
+ class ToolControl extends Control{offerCleanupRetry(){return true;}}
  const {ProgressPresentation}=load('assets/Colony/scripts/presentation/progressPresentation.ts',id=>id.endsWith('/playState')?{PlayState}:id.endsWith('/progressControl')?{ProgressControl:Control}:id.endsWith('/toolControl')?{ToolControl}:id.endsWith('/confirmView')?{ColonyConfirmView:ConfirmView}:id.endsWith('/toolView')?{ColonyToolView:ToolView}:id.endsWith('/resultPopupNav')?{swallowMkInterrupt:p=>p}:{});progressHolder.ProgressPresentation=ProgressPresentation;
  return {state,context,page,ProgressPresentation,ConfirmView,ToolControl,hold(which){state[which+'Wait']=new Promise(resolve=>state['release'+which]=()=>{state[which+'Wait']=null;resolve();});}};
 }
-for(const tool of ['trowel','compass'])test(`${tool}: toolbar opens existing confirmation, cancel is free, confirm applies exactly once`,async()=>{
- const f=fixture();await f.page.tapTool(tool);assert.equal(f.state.effects,0);assert.equal(f.state.controls.length,1);
- const first=f.state.controls[0];assert.equal(first.viewType,f.ConfirmView);assert.equal(first.projection.layout,'confirm');
+for(const tool of ['trowel','compass'])test(`${tool}: badge opens details without consuming, using from the sheet applies exactly once`,async()=>{
+ const f=fixture();await f.page.tapTool(tool,true);assert.equal(f.state.effects,0);assert.equal(f.state.controls.length,1);
+ const first=f.state.controls[0];assert.ok(first instanceof f.ToolControl);
  assert.equal(first.projection.title,tool==='trowel'?'小铲子':'指南针');
  assert.equal(first.projection.tool.kind,tool);
  assert.match(first.projection.tool.description,tool==='trowel'?/外露货物/:/数字块/);
  assert.doesNotMatch(first.projection.tool.description,/库存|金币|\n/);
- assert.match(first.projection.tool.status,/免费.*不扣库存/);
- await first.click('cancel-tool');assert.equal(f.state.effects,0);assert.deepEqual(f.state.inventory,{trowel:3,compass:2});assert.equal(f.state.coins,77);
- await f.page.tapTool(tool);const confirm=f.state.controls.at(-1);await Promise.all([confirm.click(`confirm-free-tool:${tool}`),confirm.click(`confirm-free-tool:${tool}`)]);
+ assert.match(first.projection.tool.status,/免费/);
+ await first.forceClose();assert.equal(f.state.effects,0);assert.deepEqual(f.state.inventory,{trowel:3,compass:2});assert.equal(f.state.coins,77);
+ await f.page.tapTool(tool,true);const sheet=f.state.controls.at(-1);await Promise.all([sheet.click(`free-tool:${tool}`),sheet.click(`free-tool:${tool}`)]);
  assert.equal(f.state.effects,1);assert.deepEqual(f.state.used,[tool]);assert.equal(f.state.coins,77);assert.deepEqual(f.state.inventory,{trowel:3,compass:2});
 });
-test('rapid taps awaiting guide cleanup open one confirmation and zero effects',async()=>{
- const f=fixture();f.hold('guide');const a=f.page.tapTool('trowel'),b=f.page.tapTool('trowel');f.state.releaseguide();await Promise.all([a,b]);assert.equal(f.state.controls.length,1);assert.equal(f.state.effects,0);
+test('rapid badge taps awaiting guide cleanup open one sheet and zero effects',async()=>{
+ const f=fixture();f.hold('guide');const a=f.page.tapTool('trowel',true),b=f.page.tapTool('trowel',true);f.state.releaseguide();await Promise.all([a,b]);assert.equal(f.state.controls.length,1);assert.equal(f.state.effects,0);
 });
-for(const change of ['generation','round','play','page','terminal','destroyed'])test(`${change} invalidates a shown confirmation without consuming`,async()=>{
- const f=fixture();await f.page.tapTool('trowel');const control=f.state.controls[0];
+for(const change of ['generation','round','play','page','terminal','destroyed'])test(`${change} invalidates a shown sheet without consuming`,async()=>{
+ const f=fixture();await f.page.tapTool('trowel',true);const control=f.state.controls[0];
  if(change==='generation')f.context.generation++;if(change==='round')f.context.round={id:'round-2'};if(change==='play')f.context.play={...f.context.play};if(change==='page')f.context.StateMachine.current={};if(change==='terminal')f.state.result='FAIL';if(change==='destroyed')f.context.destroyed=true;
- await control.click('confirm-free-tool:trowel');assert.equal(f.state.effects,0);assert.equal(f.state.coins,77);
+ await control.click('free-tool:trowel');assert.equal(f.state.effects,0);assert.equal(f.state.coins,77);
 });
-test('a target disappearing before confirmation is rejected and no other tool can be forged',async()=>{
- const f=fixture();await f.page.tapTool('trowel');const control=f.state.controls[0];await control.click('confirm-free-tool:slot');assert.equal(f.state.effects,0);f.state.target=false;await control.click('confirm-free-tool:trowel');assert.equal(f.state.effects,0);
+test('a target disappearing before using through the sheet is rejected and no other tool can be forged',async()=>{
+ const f=fixture();await f.page.tapTool('trowel',true);const control=f.state.controls[0];await control.click('free-tool:compass');await control.click('free-tool:slot');assert.equal(f.state.effects,0);f.state.target=false;await control.click('free-tool:trowel');assert.equal(f.state.effects,0);
 });
 test('late close completion cannot apply to another round and a failed close never applies',async()=>{
- const f=fixture();await f.page.tapTool('trowel');f.hold('close');const wait=f.state.controls[0].click('confirm-free-tool:trowel');f.context.generation++;f.context.round={id:'round-2'};f.state.releaseclose();await wait;assert.equal(f.state.effects,0);assert.equal(f.context.inputLocked,true);
- const bad=fixture();await bad.page.tapTool('trowel');bad.state.failClose=true;await assert.rejects(bad.state.controls[0].click('confirm-free-tool:trowel'),/close failed/);assert.equal(bad.state.effects,0);
+ const f=fixture();await f.page.tapTool('trowel',true);f.hold('close');const wait=f.state.controls[0].click('free-tool:trowel');f.context.generation++;f.context.round={id:'round-2'};f.state.releaseclose();await wait;assert.equal(f.state.effects,0);assert.equal(f.context.inputLocked,true);
+ const bad=fixture();await bad.page.tapTool('trowel',true);bad.state.failClose=true;await assert.rejects(bad.state.controls[0].click('free-tool:trowel'),/close failed/);assert.equal(bad.state.effects,0);
 });
-test('save failure before opening leaves tools untouched; post-effect recording failure never replays the effect',async()=>{
+test('save failure before direct use leaves tools untouched; post-effect recording failure never replays the effect',async()=>{
  const f=fixture();f.state.failFlush=true;await f.page.tapTool('trowel');assert.equal(f.state.effects,0);assert.equal(f.state.controls.length,0);assert.ok(f.state.feedback.length>0);
- f.state.failFlush=false;await f.page.tapTool('trowel');f.state.failRecord=true;const control=f.state.controls[0];await assert.rejects(control.click('confirm-free-tool:trowel'),/record save failed/);await control.click('confirm-free-tool:trowel');assert.equal(f.state.effects,1);assert.deepEqual(f.state.used,['trowel']);
+ f.state.failFlush=false;await f.page.tapTool('trowel',true);f.state.failRecord=true;const control=f.state.controls[0];await assert.rejects(control.click('free-tool:trowel'),/record save failed/);await control.click('free-tool:trowel');assert.equal(f.state.effects,1);assert.deepEqual(f.state.used,['trowel']);
 });
 test('used-tool acquisition keeps the original tool popup',async()=>{
  const used=fixture();used.state.used.push('trowel');used.state.inventory.trowel=0;await used.page.tapTool('trowel');
@@ -94,8 +94,25 @@ test('shovel projects its count before the animation and restarts idle transport
  finish();await use;assert.deepEqual(order,['clear:edge','counts','dispatch']);
 });
 
-test('the existing free offer also routes to confirmation while a pending video reward keeps its original gate',async()=>{
- const f=fixture();await f.ProgressPresentation.open(f.context,'tool-trowel');const offer=f.state.controls[0];await offer.click('free-tool:trowel');
- const confirm=f.state.controls.at(-1);assert.equal(confirm.viewType,f.ConfirmView);assert.equal(f.state.effects,0);await confirm.click('cancel-tool');assert.equal(f.state.effects,0);
- await f.page.tapTool('compass');f.context.ads={hasPendingReward:()=>true};await f.state.controls.at(-1).click('confirm-free-tool:compass');assert.equal(f.state.effects,0);assert.ok(f.context.progressPopup);
+test('an icon with a free use applies immediately; a rapid double tap does not also spend stock',async()=>{
+ const f=fixture();await Promise.all([f.page.tapTool('trowel'),f.page.tapTool('trowel')]);
+ assert.equal(f.state.effects,1);assert.equal(f.state.controls.length,0);assert.equal(f.state.inventory.trowel,3);
+});
+
+test('zero-count trial tools open the same sheet from both hit areas and never offer new inventory',async()=>{
+ for (const tool of ['swap','recall','clip','lamp','rake','tray']) {
+  const f=fixture();f.state.used.push(tool);
+  for(const details of [false,true]) {
+   await f.page.tapTool(tool,details);const offer=f.state.controls.at(-1);
+   assert.ok(offer instanceof f.ToolControl);assert.equal(offer.projection.tool.kind,tool);
+   assert.match(offer.projection.tool.status,/下局恢复/);assert.deepEqual(Array.from(offer.projection.rows,r=>r.action),['close-tool']);
+   await offer.click('close-tool');assert.equal(f.context.progressPopup,null);assert.equal(f.state.effects,0);
+  }
+ }
+});
+
+test('pending ad reward stops the badge and the shortcut from opening unrelated tools',async()=>{
+ const f=fixture();f.context.ads={hasPendingReward:()=>true,pendingRequestKey:()=> 'trowel'};
+ await f.page.tapTool('compass',true);await f.page.tapTool('compass');assert.equal(f.state.controls.length,0);
+ await f.page.tapTool('trowel');assert.equal(f.state.controls.length,1);assert.equal(f.state.effects,0);
 });

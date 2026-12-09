@@ -1,6 +1,6 @@
 import { _decorator, Component, Node, tween, UIOpacity } from 'cc';
 
-export const POPUP_MOTION_SECONDS = 0.5;
+export const POPUP_MOTION_SECONDS = 0.24;
 const { ccclass } = _decorator;
 
 /** A modal owns one tween clock. Cancellation restores authored scale/alpha and settles all waiters. */

@@ -101,8 +101,8 @@ export class SettingsLayout {
     this.musicSwitch = this.audioRow(bindings.musicButton!, -145, true);
     this.soundSwitch = this.audioRow(bindings.soundButton!, 145, false);
     this.round = this.group('RoundGroup', '本局操作');
-    this.command(this.round, bindings.homeButton!, -57, -84);
-    this.command(this.round, bindings.restartButton!, 57, -84);
+    this.command(this.round, bindings.homeButton!, -145, -84, '返回首页');
+    this.command(this.round, bindings.restartButton!, 145, -84, '重新开始');
     this.help = this.group('HelpGroup', '帮助');
     this.link(this.help, rule, -84);
     this.link(this.help, bindings.feedbackButton!, -173);
@@ -230,10 +230,11 @@ export class SettingsLayout {
     g.stroke();
   }
 
-  private command(parent: Node, node: Node, x: number, y: number): void {
-    this.adopt(parent, node, x, y, 96, 82); skinMarketNode(node, 'secondary', 18);
-    place(node.getChildByName('Icon'), 0, 0, 58, 58);
+  private command(parent: Node, node: Node, x: number, y: number, caption: string): void {
+    this.adopt(parent, node, x, y, 276, 82); skinMarketNode(node, 'secondary', 18);
+    place(node.getChildByName('Icon'), -81, 0, 50, 50);
     const legacyText = node.getChildByName('Text'); if (legacyText) legacyText.active = false;
+    text(node, 'RoundActionCaption', caption, 23, 0, 159, 57, 27);
   }
 
   private link(parent: Node, node: Node, y: number): void {

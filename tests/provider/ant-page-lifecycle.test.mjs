@@ -135,7 +135,7 @@ test('dynamic HUD and toolbar teardown tolerates child components already destro
   const rail = Object.create(LevelRailView.prototype);
   let destroyed = 0;
   Object.assign(rail, { scroll: { node: null }, viewport: { isValid: false, targetOff() { throw Error('Destroyed viewport'); } },
-    node: { destroying: true, destroy() { destroyed++; } }, backgrounds: new Map(), fillState: {}, centerTimer: null, finishProgress: null });
+    node: { destroying: true, destroy() { destroyed++; } }, backgrounds: new Map(), fillState: {}, returnTimer: null, finishProgress: null });
   const { ColonyHudView } = load('../views/hudView', { cc, mk, './levelRailView': { LevelRailView } });
   const hud = Object.create(ColonyHudView.prototype);
   Object.assign(hud, { railRequest: 0, railView: rail, speedButton: { node: null }, boundNodes: new Set() });
@@ -145,6 +145,7 @@ test('dynamic HUD and toolbar teardown tolerates child components already destro
   rail.dispose(); assert.equal(destroyed, 1, 'a separately disposed rail still destroys its own root');
   const { ColonyToolBarView } = load('../views/toolBarView', { cc, mk });
   const toolbar = Object.create(ColonyToolBarView.prototype);
-  for (const key of ['trowelButton', 'slotButton', 'compassButton']) toolbar[key] = { node: null };
+  toolbar.extra = new Map(); toolbar.extraCounts = new Map();
+  for (const key of ['trowelButton', 'slotButton', 'compassButton', 'trowelCount', 'slotCount', 'compassCount']) toolbar[key] = { node: null };
   assert.doesNotThrow(() => toolbar.onDestroy());
 });

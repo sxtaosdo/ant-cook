@@ -20,6 +20,7 @@ export class ColonyToolBarView extends mk.StaticViewBase {
   @property(Button) private slotCount: Button | null = null;
   @property(Button) private compassCount: Button | null = null;
   private readonly extra = new Map<BarTool, Button>();
+  private readonly extraCounts = new Map<BarTool, Button>();
   private targetHint: Label | null = null;
 
   protected onLoad(): void {
@@ -29,7 +30,9 @@ export class ColonyToolBarView extends mk.StaticViewBase {
         const node = this.box(this.node, `${tool}Button`, 96, 108);
         button = node.addComponent(Button); button.transition = Button.Transition.SCALE;
         this.extra.set(tool, button);
-        this.label(node, 'Status', '1', 25, 3, 36, 30, 21);
+        const status = this.label(node, 'Status', '1', 25, 3, 40, 38, 21).node;
+        const count = status.addComponent(Button); count.transition = Button.Transition.SCALE;
+        this.extraCounts.set(tool, count);
       }
       const node = button.node, widget = node.getComponent(Widget);
       if (widget) widget.enabled = false;
@@ -43,7 +46,7 @@ export class ColonyToolBarView extends mk.StaticViewBase {
         for (const old of ['slotIcon', 'compassIcon']) { const icon = node.getChildByName(old); if (icon) icon.active = false; }
         const icon = this.box(node, 'TrialIcon', 70, 66);
         icon.setPosition(0, 27); icon.setSiblingIndex(0); icon.addComponent(UIOpacity);
-        this.paintTrialIcon(icon.addComponent(Graphics), tool);
+        ColonyToolBarView.paintTrialIcon(icon.addComponent(Graphics), tool);
       }
       const legacyBadge = node.getChildByName('CountBadge');
       if (legacyBadge) legacyBadge.active = false;
@@ -51,6 +54,9 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       badge.setPosition(25, 3);
       const art = badge.addComponent(Graphics); art.fillColor = new Color('#87CB59'); art.circle(0, 0, 14); art.fill();
       const status = node.getChildByName('Status'); status?.setPosition(25, 3);
+      // The authored badges used a 4/3 scale; normalize before sizing their separate hit areas.
+      status?.setScale(1, 1, 1);
+      status?.getComponent(UITransform)?.setContentSize(40, 38);
       status?.setSiblingIndex(node.children.length - 1);
       const amount = status?.getComponent(Label); if (amount) { amount.fontSize = 19; amount.lineHeight = 24; }
       const focus = this.box(node, 'TrialToolFocus', 92, 104);
@@ -90,11 +96,11 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       ...BAR_TOOLS.flatMap(tool => {
         if (tool === 'trowel') return [];
         const source = this.button(tool)?.node.getChildByName('TrialIcon');
-        return source ? [{ source, paint: (art: Graphics) => this.paintTrialIcon(art, tool) }] : [];
+        return source ? [{ source, paint: (art: Graphics) => ColonyToolBarView.paintTrialIcon(art, tool) }] : [];
       })];
   }
 
-  private paintTrialIcon(g: Graphics, tool: TrialTool): void {
+  public static paintTrialIcon(g: Graphics, tool: TrialTool): void {
     const block = (x: number, y: number, w: number, h: number, r: number, c: string): void => {
       g.fillColor = new Color(c); g.roundRect(x, y, w, h, r); g.fill();
     };
@@ -135,9 +141,11 @@ export class ColonyToolBarView extends mk.StaticViewBase {
     }
   }
 
-  public bind(onUse: (tool: BarTool) => void): void {
-    for (const tool of BAR_TOOLS) for (const button of [this.button(tool), this.count(tool)]) if (button) {
-      button.node.targetOff(this); button.node.on(Button.EventType.CLICK, () => onUse(tool), this);
+  public bind(onTap: (tool: BarTool, details: boolean) => void): void {
+    for (const tool of BAR_TOOLS) for (const details of [false, true]) {
+      const button = details ? this.count(tool) : this.button(tool);
+      if (!button) continue;
+      button.node.targetOff(this); button.node.on(Button.EventType.CLICK, () => onTap(tool, details), this);
     }
   }
 
@@ -148,8 +156,7 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       node.active = true;
       const amount = available?.[tool] ?? (used.includes(tool) ? 0 : 1);
       const status = node.getChildByName('Status')?.getComponent(Label);
-      if (status) RollingNumber.write(status, tool === 'tray' && parked ? parked.remaining : amount,
-        { format: n => n > 0 || tool !== 'trowel' ? String(n) : '＋', duration: 0.16 });
+      if (status) RollingNumber.write(status, amount, { format: n => n > 0 ? String(n) : '＋', duration: 0.16 });
       const opacity = node.getChildByName('TrialIcon')?.getComponent(UIOpacity);
       if (opacity) opacity.opacity = amount || (tool === 'tray' && parked) ? 255 : 125;
       if (tool === 'tray') {
@@ -163,7 +170,7 @@ export class ColonyToolBarView extends mk.StaticViewBase {
     for (const tool of BAR_TOOLS) for (const button of [this.button(tool), this.count(tool)]) if (button?.node?.isValid) button.node.targetOff(this);
   }
   private count(tool: BarTool): Button | null {
-    return tool === 'trowel' ? this.trowelCount : tool === 'swap' ? this.slotCount : tool === 'recall' ? this.compassCount : null;
+    return tool === 'trowel' ? this.trowelCount : tool === 'swap' ? this.slotCount : tool === 'recall' ? this.compassCount : this.extraCounts.get(tool) ?? null;
   }
   private button(tool: BarTool): Button | null {
     return tool === 'trowel' ? this.trowelButton : tool === 'swap' ? this.slotButton : tool === 'recall' ? this.compassButton : this.extra?.get(tool) ?? null;

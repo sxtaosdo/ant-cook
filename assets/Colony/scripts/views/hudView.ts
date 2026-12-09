@@ -99,10 +99,10 @@ export class ColonyHudView extends mk.StaticViewBase {
     }
   }
   public get speedBoltTarget(): Node | null { return this.speedButton?.node.getChildByName('SpeedBolt') ?? null; }
-  public setSpeedBoost(multiplier: 1 | 1.5 | 2 | 3, remainingMs: number, source: 'manual' | 'freeFinish' = 'manual'): void {
+  public setSpeedBoost(multiplier: 1 | 1.5 | 2 | 3, remainingMs: number, source: 'manual' | 'freeFinish' | 'rush' = 'manual'): void {
     const text = this.speedText!;
     const time = this.speedTime!;
-    const timed = multiplier >= 2 && source === 'manual';
+    const timed = (multiplier >= 2 && source === 'manual') || (multiplier === 1.5 && source === 'rush');
     const seconds = Math.ceil(Math.max(0, remainingMs) / 1000);
     if (this.shownRate !== multiplier) {
       this.shownRate = multiplier;

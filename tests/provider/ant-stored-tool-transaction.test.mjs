@@ -5,7 +5,7 @@ import {createOperationalCatalog} from '../../assets/Colony/scripts/application/
 import {leaderboardTestConfig,socialTestConfig} from '../ant/support/leaderboardTestConfig.ts';
 function playMethods(){
  const path='assets/Colony/scripts/presentation/pageStates/playState.ts',s=ts.createSourceFile(path,readFileSync(new URL('../../'+path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true);
- const c=s.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='PlayState'),names=['current','read','refreshToolCounts','commitStoredSupply','finishStoredSupplyPresentation'];
+ const c=s.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='PlayState'),names=['current','read','toolCount','refreshToolCounts','commitStoredSupply','finishStoredSupplyPresentation'];
  const members=c.members.filter(n=>n.name&&names.includes(n.name.getText(s)));assert.equal(members.length,names.length);const p=ts.createPrinter();
  return vm.runInNewContext(ts.transpileModule(`class PlayState {${members.map(n=>p.printNode(ts.EmitHint.Unspecified,n,s)).join('\n')}};PlayState`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,{Error});
 }

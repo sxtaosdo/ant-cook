@@ -25,12 +25,19 @@ import { PlayState } from './pageStates/playState';
 import { ConstructionState } from './pageStates/constructionState';
 import { SocialPresentation } from './social/socialPresentation';
 
-export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'collection' | 'achievements' | 'events' | 'weekend' | 'season' | 'return' | 'decorations' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | 'confirm-slot-ad' | `tool-${SupplyTool}` | `confirm-tool-${SupplyTool}`;
+export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'collection' | 'achievements' | 'events' | 'weekend' | 'season' | 'return' | 'decorations' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | 'confirm-slot-ad' | `tool-${ToolbarTool}`;
 const row = <Action extends string>(title: string, detail: string, action: Action, button: string, enabled = true): ProgressRow & { readonly action: Action } => ({ title, detail, action, button, enabled });
 const TOOL_COPY = {
   trowel: { name: '小铲子', description: '清除一格外露货物，工蚁继续搬运。' },
   compass: { name: '指南针', description: '自动选取一块能搬货的数字块。' },
+  swap: { name: '调度旗', description: '交换两个可单取的列头方块。' },
+  recall: { name: '召回哨', description: '把一组停工方块退回原列，腾出槽位。' },
+  clip: { name: '取货夹', description: '越过列头，取出后方第二块。' },
+  lamp: { name: '探照灯', description: '照亮一块能搬货的方块和对应货物。' },
+  rake: { name: '小耙子', description: '清掉最多三格相连的同色外露货物。' },
+  tray: { name: '备用托盘', description: '暂放一组停工方块，腾出一个槽位。' },
 } as const;
+type ToolbarTool = keyof typeof TOOL_COPY;
 const date = (time: number): string => new Date(time + 8 * 3600000).toISOString().slice(0, 10);
 const normalizeSection = (section: ProgressSection): ProgressSection => section === 'tasks' ? 'daily'
   : section === 'task-achievements' ? 'achievements' : section;
@@ -49,11 +56,9 @@ export class ProgressPresentation {
   private social: SocialPresentation | null = null;
   private pendingGm: { action: string; level: number } | null = null;
   private cancelled = false;
-  private boardMode: 'total' | 'day' = 'total';
-  private boardDay = 0;
+  private boardMode: 'total' | 'day' = 'day';
   private readonly accountGeneration: number;
   private readonly toolOrigin: { page: unknown; play: ColonySceneBootstrap['play']; roundId: string | null };
-  private toolConfirmationCommitted = false;
   private readonly toolPurchaseIds = new Map<SupplyTool, string>();
   private purchaseId(tool: SupplyTool): string {
     let id = this.toolPurchaseIds.get(tool);
@@ -164,7 +169,7 @@ export class ProgressPresentation {
         this.context.progressPopup = null;
         if (this.control === owner) this.control = null;
         if (this.context.destroyed) { this.context.inputLocked = true; return; }
-        if ((this.section?.startsWith('confirm-tool-') || this.section === 'confirm-slot-ad') && !this.toolOwner()) return;
+        if ((this.section?.startsWith('tool-') || this.section === 'confirm-slot-ad') && !this.toolOwner()) return;
         this.context.inputLocked = this.context.play?.snapshot().result !== 'PLAYING';
         void PlayState.current(this.context)?.finishStoredSupplyPresentation().catch(cause => {
           this.context.app.setError({ code: 'INVALID_OPERATION', message: String(cause) });
@@ -221,10 +226,9 @@ export class ProgressPresentation {
     if (this.section === 'leaderboard') {
       const entries = this.context.profile?.leaderboard(p.readLeaderboard(), this.context.leaderboardConfig!.avatarColors) ?? p.readLeaderboard();
       const self = entries.find(entry => entry.isSelf)!;
-      const selected = this.boardDay;
       return { title: '排行榜', summary: '', rows: [], layout: 'leaderboard', showBack: false,
         leaderboard: { entries, self, canVisit: p.socialAvailable(), mode: this.boardMode,
-          readDay: () => p.readDailyLeaderboard(selected, self) } };
+          readDay: () => p.readDailyLeaderboard(0, self) } };
     }
     const s = p.snapshot();
     const unlock = p.availability();
@@ -470,35 +474,38 @@ export class ProgressPresentation {
         rows = [row(title, toolPanel.description, 'unlock-ad-slot', available && ready ? '看广告解锁' : '暂不可用', ready && available), row('继续本局', '', 'cancel-ad-slot', '取消')];
         break;
       }
-      case 'confirm-tool-trowel':
-      case 'confirm-tool-compass': {
-        const tool = this.section.slice('confirm-tool-'.length) as SupplyTool;
-        const { name, description } = TOOL_COPY[tool];
-        const used = Boolean(this.context.play?.usedToolList().includes(tool));
-        const available = Boolean(!this.cancelled && !this.toolConfirmationCommitted && this.toolOwner() && !used && this.context.play?.canUseTool(tool));
-        title = name; summary = '';
-        toolPanel = { kind: tool, description, status: available ? '本局免费使用 1 次 · 不扣库存' : '当前不可用 · 不扣次数或库存' };
-        rows = [row(name, description, `confirm-free-tool:${tool}`, '确认使用', available), row('继续本局', '', 'cancel-tool', '取消')];
-        break;
-      }
       case 'tool-trowel':
-      case 'tool-compass': {
-        const tool = this.section.slice(5) as SupplyTool;
+      case 'tool-compass':
+      case 'tool-swap':
+      case 'tool-recall':
+      case 'tool-clip':
+      case 'tool-lamp':
+      case 'tool-rake':
+      case 'tool-tray': {
+        const tool = this.section.slice(5) as ToolbarTool;
         const used = Boolean(this.context.play?.usedToolList().includes(tool));
         const { name, description } = TOOL_COPY[tool];
+        const owner = this.toolOwner();
+        const canUse = Boolean(owner?.canUseToolbarTool(tool));
+        const parked = tool === 'tray' && this.context.play?.snapshot().parked;
         title = name;
-        if (!used) {
-          const can = Boolean(this.context.play?.canUseTool(tool));
-          toolPanel = { kind: tool, description, status: can ? '本局免费使用 1 次 · 不扣库存' : '当前没有可用目标 · 不扣次数' };
-          rows.push(row('本局免费次数', '', `free-tool:${tool}`, can ? '免费使用' : '当前不可用', can));
-        } else {
+        if (parked) {
+          toolPanel = { kind: tool, returning: true, description: '有空槽时可放回暂放的方块。', status: canUse ? `托盘里还有 ${parked.remaining} 件待搬` : '请先腾出一个暂存槽' };
+          rows.push(row(name, '', `free-tool:${tool}`, '放回方块', canUse));
+        } else if (!used) {
+          toolPanel = { kind: tool, description, status: canUse ? '本局免费使用 1 次' : '当前没有可用目标 · 不扣次数' };
+          rows.push(row(name, '', `free-tool:${tool}`, canUse ? '使用' : '当前不可用', canUse));
+        } else if (tool === 'trowel' || tool === 'compass') {
           const extraUsed = Boolean(this.context.round && s.rounds[this.context.round.id]?.extraSupply);
-          const can = Boolean(this.context.play?.canUseExtraSupply(tool) && this.context.round && !extraUsed);
+          const can = Boolean(owner && this.context.play?.canUseExtraSupply(tool) && !extraUsed);
           toolPanel = { kind: tool, description, status: extraUsed ? '本局额外补给已用完' : can ? '免费次数已用完 · 本局可额外补给 1 次' : '当前不能额外补给' };
           rows.push(row('永久库存', `持有 ${s.toolInventory[tool]} 个`, `stored-supply:${tool}`, '库存使用', can && s.toolInventory[tool] > 0));
           if (s.supplyTokens > 0) rows.push(row('补给券', `持有 ${s.supplyTokens} 张`, `supply:${tool}`, '补给券使用', can));
           rows.push(row('自愿观看视频', this.context.hasAds ? '完整观看 · 每日最多 3 次' : '未配置广告', `ad-supply:${tool}`, this.context.hasAds ? '看广告使用' : '广告不可用', can && this.context.hasAds));
           rows.push(row('钻石使用', `${s.diamonds < 10 ? '需 10 钻 · ' : ''}当前 ${s.diamonds} 钻`, `diamond-supply:${tool}`, s.diamonds >= 10 ? '10 钻石使用' : '去商城', can));
+        } else {
+          toolPanel = { kind: tool, description, status: '本局次数已用完 · 下局恢复 1 次' };
+          rows.push(row(name, '', 'close-tool', '知道了'));
         }
         break;
       }
@@ -579,18 +586,14 @@ export class ProgressPresentation {
       return status === 'unavailable' || status === 'failed' ? '广告暂不可用，槽位未解锁'
         : status === 'completed' || status === 'stale' ? '本局已结束，槽位未解锁' : '未完整观看广告，槽位仍锁定';
     }
-    if (kind === 'cancel-tool' && this.section.startsWith('confirm-tool-')) { await this.close(); return ''; }
-    if (kind === 'confirm-free-tool') {
-      if (this.cancelled || this.toolConfirmationCommitted || this.section !== `confirm-tool-${value}`
-        || (value !== 'trowel' && value !== 'compass') || this.context.progressPopup !== this.control
-        || !this.toolOwner()) return '道具确认已过期，请重新打开';
-      const tool = value;
-      if (!this.context.play?.canUseTool(tool)) return '当前没有可生效的目标，未使用道具';
-      // Closing may await resources. Bind this confirmation once, then recheck the same round before applying.
-      this.toolConfirmationCommitted = true;
+    if (kind === 'close-tool' && this.section.startsWith('tool-')) { await this.close(); return ''; }
+    if (kind === 'free-tool') {
+      if (this.cancelled || !Object.hasOwn(TOOL_COPY, value) || this.section !== `tool-${value}`
+        || !this.control || this.context.progressPopup !== this.control) return '道具页已过期，请重新打开';
+      const tool = value as ToolbarTool, owner = this.toolOwner();
+      if (!owner?.canUseToolbarTool(tool)) return '当前没有可用目标，未扣次数';
       await this.close();
-      const owner = this.toolOwner();
-      if (owner && !this.context.progressPopup && !this.context.inputLocked) await owner.usePowerUp(tool);
+      if (this.toolOwner() === owner && !this.context.progressPopup && !this.context.inputLocked) await owner.useFreeToolbarTool(tool);
       return '';
     }
     if (kind === 'profile-save' && this.section === 'settings') {
@@ -708,11 +711,6 @@ export class ProgressPresentation {
     if (this.section === 'leaderboard' && kind === 'board-mode' && (value === 'total' || value === 'day')) {
       this.boardMode = value; return '';
     }
-    if (this.section === 'leaderboard' && this.boardMode === 'day' && kind === 'board-day') {
-      const day = Number(value);
-      if (Number.isInteger(day) && day >= 1 && day <= p.readDailyLeaderboard(0).count) this.boardDay = day;
-      return '';
-    }
     if (kind === 'community-tab') {
       if (value !== 'leaderboard' && value !== 'social') throw new Error('社区页面不存在');
       if (value === 'social' && !p.socialAvailable()) { this.context.toast.show(p.socialUnlockHint(), 'feature-locked', 'social'); return ''; }
@@ -821,12 +819,7 @@ export class ProgressPresentation {
       await page.finishStoredSupplyPresentation();
       return '';
     }
-    else if (kind === 'free-tool') {
-      const tool = value;
-      if ((tool !== 'trowel' && tool !== 'compass') || !this.context.play?.canUseTool(tool)) throw new Error('当前没有可生效的目标，未消耗道具');
-      this.section = `confirm-tool-${tool}`;
-      return '';
-    } else if (kind === 'diamond-supply') {
+    else if (kind === 'diamond-supply') {
       const tool = value as SupplyTool;
       const round = this.context.round;
       if (!round || !this.context.play?.canUseExtraSupply(tool)) throw new Error('当前没有可生效的目标，未消耗钻石');
@@ -895,6 +888,6 @@ export class ProgressPresentation {
     if (this.context.progressPopup !== control) return;
     this.context.progressPopup = null;
     if (this.control === control) this.control = null;
-    if (!(this.section?.startsWith('confirm-tool-') || this.section === 'confirm-slot-ad') || this.toolOwner()) this.context.inputLocked = false;
+    if (!(this.section?.startsWith('tool-') || this.section === 'confirm-slot-ad') || this.toolOwner()) this.context.inputLocked = false;
   }
 }

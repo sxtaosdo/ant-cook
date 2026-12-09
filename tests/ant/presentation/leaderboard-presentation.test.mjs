@@ -22,10 +22,11 @@ test('opening the leaderboard projection across midnight or clock rollback never
   const saved = [...memory.entries()]; const previousWrites = writes;
   const presentation = new ProgressPresentation({progress}, 'leaderboard');
   const originalEntries = presentation.read().leaderboard.entries;
+  assert.equal(presentation.read().leaderboard.readDay().day, progress.readDailyLeaderboard(0).day);
   for (const offset of [2 * 60000, -86400000]) {
     now += offset;
     const page = presentation.read();
-    assert.equal(page.layout, 'leaderboard'); assert.equal(page.leaderboard.entries.length, 51);
+    assert.equal(page.layout, 'leaderboard'); assert.equal(page.leaderboard.mode, 'day'); assert.equal(page.leaderboard.entries.length, 51);
     assert.equal(page.summary, '');
     assert.equal(page.leaderboard.self.cleared, 3);
     assert.deepEqual(page.leaderboard.entries, originalEntries);

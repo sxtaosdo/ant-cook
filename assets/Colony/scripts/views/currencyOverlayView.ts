@@ -11,7 +11,7 @@ import { ColonyResultSuccessView } from '../../popups/resultSuccess/script/resul
 import { ColonyResultFailView } from '../../popups/resultFail/script/resultFailView';
 import { RollingNumber } from '../presentation/rollingNumber';
 import { MARKET_PROFILE_TOP, MARKET_WALLET_TOP } from '../presentation/marketSkin';
-import { ColonyPopupMotion } from '../presentation/popupMotion';
+import { ColonyPopupMotion, POPUP_MOTION_SECONDS } from '../presentation/popupMotion';
 import { fitPopupWallet } from '../presentation/marketWallet';
 
 const { ccclass, property } = _decorator;
@@ -182,10 +182,10 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
         if (wasActive) this.bars.setPosition(drawnPosition);
         else this.bars.setPosition(outside);
         this.bars.active = true;
-        tween(this.bars).to(0.5, { position: end.clone() }, { easing: 'quadOut' })
+        tween(this.bars).to(POPUP_MOTION_SECONDS, { position: end.clone() }, { easing: 'quadOut' })
           .call(() => { if (epoch === this.animationEpoch && barsWidget.isValid) this.alignHeader(); }).start();
       } else {
-        tween(this.bars).to(0.5, { position: outside.clone() }, { easing: 'quadOut' })
+        tween(this.bars).to(POPUP_MOTION_SECONDS, { position: outside.clone() }, { easing: 'quadOut' })
           .call(() => {
             if (epoch !== this.animationEpoch || !this.bars?.isValid) return;
             this.bars.active = false; this.bars.setPosition(end);

@@ -2,6 +2,7 @@ import { Color, Graphics, Label, Node, Sprite, SpriteFrame, UITransform } from '
 import mk from 'mk';
 import type { ToolPanelDetail } from '../../progress/script/progressModel';
 import { MARKET_INK, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { ColonyToolBarView } from '../../../scripts/views/toolBarView';
 
 export const TOOL_PANEL_WIDTH = 620;
 export const TOOL_ACTION_Y = 504;
@@ -36,8 +37,10 @@ export class ToolPanelHeader {
   private readonly notice: Label;
   private readonly diagram: Graphics;
   private readonly icon: Sprite;
+  private readonly trialIcon: Graphics;
   private readonly compassCounts: Label[] = [];
   private kind: ToolPanelDetail['kind'] | null = null;
+  private returning = false;
   private imageRequest = 0;
 
   public constructor(panel: Node) {
@@ -49,6 +52,9 @@ export class ToolPanelHeader {
     icon.getComponent(UITransform)!.setContentSize(100, 100);
     this.icon = icon.addComponent(Sprite);
     this.icon.sizeMode = Sprite.SizeMode.CUSTOM;
+    this.trialIcon = child(this.diagram.node, 'TrialArt').addComponent(Graphics);
+    this.trialIcon.node.setPosition(0, 41);
+    this.trialIcon.node.setScale(1.35, 1.35, 1);
     this.description = child(this.root, 'ToolDescription').addComponent(Label);
     this.notice = child(this.root, 'ToolStatus').addComponent(Label);
   }
@@ -61,12 +67,19 @@ export class ToolPanelHeader {
     layoutToolLabel(this.description, detail.description, W, 63, 26, top - 363);
     layoutToolLabel(this.notice, '', W, 53, 22, top - 425);
     this.showStatus(feedback || detail.status);
-    if (this.kind === detail.kind) return;
+    const returning = detail.returning === true;
+    if (this.kind === detail.kind && this.returning === returning) return;
     this.kind = detail.kind;
+    this.returning = returning;
     this.paint(detail.kind);
     this.showCompassCounts(detail.kind === 'compass');
     this.icon.spriteFrame = null;
     const request = ++this.imageRequest;
+    this.trialIcon.clear();
+    if (detail.kind !== 'trowel' && detail.kind !== 'compass' && detail.kind !== 'slot') {
+      ColonyToolBarView.paintTrialIcon(this.trialIcon, detail.kind);
+      return;
+    }
     void mk.asset.get(`db://assets/Colony/art/toy-market/ui/r03/tool-${detail.kind}.png`, SpriteFrame, owner)
       .then(frame => {
         if (request === this.imageRequest && this.icon?.isValid && frame) this.icon.spriteFrame = frame;
@@ -127,15 +140,16 @@ export class ToolPanelHeader {
         }
       }
       line('#438463', 4, [188, 7], [188, 21]); line('#438463', 4, [181, 14], [195, 14]);
-    } else if (kind === 'trowel') {
+    } else if (kind === 'trowel' || kind === 'rake') {
       const tones = ['#D77755', '#E9AC50', '#E9AC50', '#8EAE67', '#8EAE67', '#D77755'];
       for (const x of [-158, 158]) for (let i = 0; i < tones.length; i++) {
         const px = x + (i % 3 - 1) * 30, py = i < 3 ? -8 : -38;
-        const removed = x > 0 && i === 2;
+        const target = kind === 'rake' ? i === 1 || i === 2 || i === 5 : i === 2;
+        const removed = x > 0 && target;
         if (!removed) {
-          const selected = x < 0 && i === 2;
+          const selected = x < 0 && target;
           if (selected) plate(px, py, 34, 34, 6, '#9C6330');
-          plate(px, py, 26, 26, 5, tones[i]!);
+          plate(px, py, 26, 26, 5, kind === 'rake' && target ? '#E9AC50' : tones[i]!);
           plate(px, py + 8, 20, 3, 1, '#F7DB94');
         } else {
           plate(px, py, 28, 28, 5, '#C7DCC0');
@@ -143,11 +157,29 @@ export class ToolPanelHeader {
           line('#4D8768', 3, [px - 6, py], [px - 1, py - 5], [px + 8, py + 6]);
         }
       }
+    } else if (kind === 'recall' || kind === 'tray') {
+      for (const x of [-158, 158]) {
+        plate(x, -42, 116, 30, 9, '#A27041');
+        plate(x, -41, 101, 20, 6, '#82A18D');
+        if (this.returning ? x > 0 : x < 0) plate(x, -20, 35, 35, 7, '#E9AC50');
+      }
+      if (kind === 'tray') {
+        const trayX = this.returning ? -123 : 193;
+        plate(trayX, -9, 54, 22, 7, '#D5A062');
+        plate(trayX, 1, 29, 29, 7, '#E9AC50');
+      } else {
+        for (const x of [128, 158, 188]) plate(x, -9, 27, 23, 5, x === 158 ? '#E9AC50' : '#C8D9BD');
+      }
     } else {
       for (const x of [-158, 158]) for (const [i, color] of ['#D77755', '#80AA65', '#E9AC50'].entries()) {
         const px = x + (i - 1) * 36;
-        if (x > 0 && i === 1) plate(px, -11, 39, 39, 8, '#3C805D');
-        plate(px, x > 0 && i === 1 ? -11 : -29, 30, 30, 6, color);
+        const selected = x > 0 && i === 1;
+        const lifted = selected && (kind === 'clip' || kind === 'compass');
+        const fill = x > 0 && kind === 'swap' && i !== 1 ? (i === 0 ? '#E9AC50' : '#D77755') : color;
+        const y = lifted ? -11 : -29;
+        if (selected && kind !== 'swap') plate(px, y, 39, 39, 8, '#3C805D');
+        if (x > 0 && kind === 'swap' && i !== 1) plate(px, y, 39, 39, 8, '#3C805D');
+        plate(px, y, 30, 30, 6, fill);
       }
     }
   }

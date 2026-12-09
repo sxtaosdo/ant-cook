@@ -24,8 +24,9 @@ test('free and normal speed remove timed text after a timed boost; expiration cl
   const hud = new ColonyHudView();
   hud.speedText = { string: '' }; hud.speedTime = { string: '' }; hud.speedTimePlate = { active: false };
   hud.setSpeedBoost(2, 65000); assert.equal(hud.speedTime.string, '1:05'); assert.equal(hud.speedTimePlate.active, true);
-  hud.setSpeedBoost(1.5, 65000); assert.equal(hud.speedText.string, '1.5×');
-  assert.equal(hud.speedTime.string, ''); assert.equal(hud.speedTimePlate.active, false);
+  hud.setSpeedBoost(1.5, 8000, 'rush'); assert.equal(hud.speedText.string, '1.5×');
+  assert.equal(hud.speedTime.string, '0:08'); assert.equal(hud.speedTimePlate.active, true);
+  hud.setSpeedBoost(1.5, 2001, 'rush'); assert.equal(hud.speedTime.string, '0:03');
   hud.setSpeedBoost(3, 65000, 'freeFinish'); assert.equal(hud.speedText.string, '3×');
   assert.equal(hud.speedTime.string, ''); assert.equal(hud.speedTimePlate.active, false);
   hud.setSpeedBoost(2, -100); assert.equal(hud.speedTime.string, '0:00');
@@ -66,7 +67,8 @@ function playFixture() {
   const state = new PlayState();
   const snapshot = { slots: [{ stackId: 'a' }], stacks: [], level: 1, result: 'PLAYING' };
   state.context = { destroyed: false, inputLocked: false, generation: 1, app: { error: null },
-    play: { snapshot: () => snapshot, usedToolList: () => used, lastEventList: () => [],
+    StateMachine: { current: state },
+    play: { snapshot: () => snapshot, planningResult: 'PLAYING', usedToolList: () => used, lastEventList: () => [],
       feedback: () => ({ totalSlots: snapshot.slots.length, emptySlots: snapshot.slots.filter(slot => slot === null).length,
         transportColors: [], pendingDeliveries: 0, failureReason: null,
         selection: { reason: snapshot.slots.includes(null) ? null : 'slots', requiredSlots: 1 } }),
@@ -89,12 +91,12 @@ test('full slots reject repeated clicks before selecting, moving or settling', a
   assert.deepEqual(f.selections, ['third']); assert.deepEqual(f.shakes, ['first', 'second', 'fourth']);
 });
 
-test('remaining round tool asks confirmation once, used tool retains acquisition popup, locked page ignores clicks', async () => {
+test('with stock, the badge uses the detail route once; used tools open details even from the icon', async () => {
   const f = playFixture();
-  await Promise.all([f.state.tapTool('trowel'), f.state.tapTool('trowel')]);
-  assert.deepEqual(f.used, []); assert.deepEqual(f.popups, ['confirm-tool-trowel']);
+  await Promise.all([f.state.tapTool('trowel', true), f.state.tapTool('trowel', true)]);
+  assert.deepEqual(f.used, []); assert.deepEqual(f.popups, ['tool-trowel']);
   f.used.push('trowel'); f.state.context.inputLocked = false; await f.state.tapTool('trowel');
-  assert.deepEqual(f.popups, ['confirm-tool-trowel', 'tool-trowel']);
+  assert.deepEqual(f.popups, ['tool-trowel', 'tool-trowel']);
   f.state.context.inputLocked = true; await f.state.tapTool('trowel'); assert.equal(f.popups.length, 2);
   f.state.context.inputLocked = false; f.state.context.destroyed = true;
   await f.state.tapTool('trowel'); assert.deepEqual(f.used, ['trowel']);
