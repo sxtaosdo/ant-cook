@@ -4,8 +4,9 @@ import { ColonyToolBarView, TOOL_NAMES } from '../views/toolBarView';
 import { ColonyUtil } from '../colonyUtil';
 import { ColonyHardLevelNoticeView } from '../views/hardLevelNoticeView';
 
-const QUEEN_START = 1.16, REEL_START = 2.53;
-const REVEAL = REEL_START + 0.86, FLY = REVEAL + 0.38, END = FLY + 0.40;
+const HOLD = 1.50, WARNING_SETTLE = .43, QUEEN_SETTLE = .45, CAST_EXIT = .20;
+const QUEEN_START = WARNING_SETTLE + HOLD, REEL_START = QUEEN_START + QUEEN_SETTLE + HOLD;
+const REVEAL = REEL_START + .86, FLY = REVEAL + .38, END = FLY + .40;
 const REEL_STEPS = [0, .072, .144, .217, .296, .387, .493, .631, .795];
 
 export interface HardSupplyCue {
@@ -17,7 +18,7 @@ export interface HardSupplyCue {
 const clamp = (n: number): number => Math.max(0, Math.min(1, n));
 const out = (n: number): number => 1 - (1 - n) ** 3;
 
-/** One introduction clock, one shared shade, and never two visible acts. */
+/** One clock and shade for the warning, the face-off, and the supply delivery. */
 export class HardLevelNotice {
   private finish: (() => void) | null = null;
 
@@ -38,16 +39,16 @@ export class HardLevelNotice {
     node.getComponent(Widget)?.updateAlignment();
     const warningIcon = node.getChildByName('WarningIcon');
     const warningOpacity = warningIcon && (warningIcon.getComponent(UIOpacity) ?? warningIcon.addComponent(UIOpacity));
-    const rest = ribbon.position.clone();
+    const iconLift = warningIcon ? warningIcon.position.y - ribbon.position.y : 0;
+    const screen = node.getComponent(UITransform);
     const dim = shade.color.clone();
     const opacity = ribbon.getComponent(UIOpacity) ?? ribbon.addComponent(UIOpacity);
     const energy = this.layer(node, 'HardLevelEnergy');
     energy.node.setSiblingIndex(ribbon.getSiblingIndex());
-    energy.node.setPosition(rest);
     const shine = this.layer(ribbon, 'HardLevelSweep');
     shine.node.setSiblingIndex(0);
     const clock = { time: 0 };
-    const duration = reward ? END : REEL_START;
+    const duration = reward ? END : REEL_START + CAST_EXIT;
     const queen = this.makeQueen(node, queenFrame);
     // The moving token is a sibling of the notice so the fading shade never fades it.
     const token = reward && this.layer(parent, 'HardSupplyFlight');
@@ -69,31 +70,49 @@ export class HardLevelNotice {
       const render = (): void => {
         if (!current() || !node.isValid) { finish(); return; }
         const t = clock.time;
-        const warning = t < QUEEN_START, cheering = !warning && t < REEL_START;
+        const exit = clamp((t - REEL_START) / CAST_EXIT), alpha = 1 - exit * exit;
+        const warning = exit < 1, cheering = warning && t >= QUEEN_START;
         const spinning = t >= REEL_START && t < FLY;
-        ribbon.active = energy.node.active = warning;
+        const width = screen?.width || 750, height = screen?.height || 1334;
+        const topThird = height / 6, castScale = Math.min(1, width / 750);
+        ribbon.active = warning;
+        energy.node.active = warning && t < .94;
         if (warningIcon) warningIcon.active = warning;
         queen.node.active = cheering;
         if (reel) reel.root.active = spinning;
-        const shadeEnd = reward ? FLY : REEL_START;
+        const shadeEnd = reward ? FLY : duration;
         shade.color = new Color(dim.r, dim.g, dim.b, Math.round(dim.a * (1 - clamp((t - shadeEnd + .14) / .14))));
         if (warning) {
-          const enter = out(clamp(t / .26)), exit = clamp((t - QUEEN_START + .20) / .20);
+          const enter = out(clamp(t / .26));
           const rebound = Math.sin(Math.PI * clamp((t - .09) / .34));
-          const alpha = 1 - exit * exit;
+          const x = width * .17 + width * .72 * (1 - enter) + 40 * exit;
+          const y = topThird + 24 * (1 - enter);
+          const scale = .62 * castScale;
           opacity.opacity = Math.round(255 * alpha);
-          if (warningOpacity) warningOpacity.opacity = opacity.opacity;
-          ribbon.setPosition(rest.x - 104 * (1 - enter) + 40 * exit, rest.y + 24 * (1 - enter), rest.z);
-          ribbon.setScale(.84 + .16 * enter + .045 * rebound, .76 + .24 * enter + .055 * rebound, 1);
+          ribbon.setPosition(x, y, 0);
+          ribbon.setScale(scale * (.84 + .16 * enter + .045 * rebound), scale * (.76 + .24 * enter + .055 * rebound), 1);
           title.node.setScale(.92 + .08 * enter + .032 * rebound, .92 + .08 * enter + .032 * rebound, 1);
-          this.drawEnergy(energy, t, alpha);
-          this.drawSweep(shine, t, alpha);
-        } else if (cheering) {
+          if (warningIcon && warningOpacity) {
+            warningOpacity.opacity = opacity.opacity;
+            warningIcon.setPosition(x, y + iconLift * scale, 0);
+            warningIcon.setScale(scale, scale, 1);
+          }
+          if (energy.node.active) {
+            energy.node.setPosition(x, y, 0);
+            energy.node.setScale(scale, scale, 1);
+            this.drawEnergy(energy, t, alpha);
+          }
+          if (t <= .70 || shine.node.active) {
+            this.drawSweep(shine, t, alpha);
+            shine.node.active = t < .70;
+          }
+        }
+        if (cheering) {
           const elapsed = t - QUEEN_START;
-          const enter = out(clamp(elapsed / .28)), exit = clamp((t - REEL_START + .17) / .17);
-          queen.opacity = Math.round(255 * enter * (1 - exit * exit));
-          queen.node.setPosition(-92 * (1 - enter) + 34 * exit, -28 * (1 - enter), 0);
-          const scale = .84 + .16 * enter + .045 * Math.sin(Math.PI * clamp((elapsed - .11) / .34));
+          const enter = out(clamp(elapsed / .28));
+          queen.opacity = Math.round(255 * enter * alpha);
+          queen.node.setPosition(-width * .17 - width * .72 * (1 - enter) - 34 * exit, -topThird - 28 * (1 - enter), 0);
+          const scale = .76 * castScale * (.84 + .16 * enter + .045 * Math.sin(Math.PI * clamp((elapsed - .11) / .34)));
           queen.node.setScale(scale, scale, 1);
         }
         if (!reward || !reel || !token) return;

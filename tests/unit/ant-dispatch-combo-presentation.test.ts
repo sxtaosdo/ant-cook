@@ -178,8 +178,10 @@ test('one complete cue at landing; natural completion survives a streak break or
     assert.deepEqual(f.audio, sounds.slice(0, step));
     assert.match(f.caption(), /Combo!/);
     f.render(step * 100 + 2, 2250, 7550, 1.5, 0, step);
-    if (calls[step - 3]) assert.ok(f.caption().endsWith(calls[step - 3]));
-    f.render(0, 0, 7500, 1.5, 0, step);
+    if (calls[step - 3]) assert.ok(!f.caption().endsWith(calls[step - 3]), 'the longer note plays alone');
+    f.render(step * 100 + 2, 2200, 7330, 1.5, 0, step);
+    if (calls[step - 3]) assert.ok(f.caption().endsWith(calls[step - 3]), 'caption follows the recorded voice onset');
+    f.render(0, 0, 7260, 1.5, 0, step);
     f.render(0, 0, 0, 2, 0, step);
     assert.deepEqual(f.audio, sounds.slice(0, step), 'clear graphics without cutting the tail');
   }

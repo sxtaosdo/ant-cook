@@ -24,8 +24,17 @@ export async function checkHardNotice(load) {
   class Label { static HorizontalAlign = { CENTER: 0 }; static VerticalAlign = { CENTER: 0 }; }
   class View { ribbon=new Node();title={node:new Node()}; }
   const cc={ Color, Graphics, Label, Node, Sprite, Vec3, UIOpacity:class {},
-    UITransform:class { setContentSize() {} convertToNodeSpaceAR(p,out) { Object.assign(out,p); } }, Widget:class {},
-    instantiate() { const root=new Node();roots.push(root);root.addComponent(View);root.addComponent(Sprite);return root; },
+    UITransform:class {
+      width = 750; height = 1334;
+      setContentSize(width, height) { Object.assign(this,{width,height}); }
+      convertToNodeSpaceAR(p,out) { Object.assign(out,p); }
+    }, Widget:class {},
+    instantiate() {
+      const root=new Node();roots.push(root);root.addComponent(View);root.addComponent(Sprite);
+      root.addComponent(cc.UITransform);
+      const icon=new Node('WarningIcon');icon.parent=root;icon.setPosition(0,45,0);
+      return root;
+    },
     Tween:{stopAllByTarget(target) { const tween=animations.find(a=>a.target===target);if(tween)tween.stopped=true; } },
     tween:target=>({target,to(duration,_values,options){this.duration=duration;this.update=options.onUpdate;return this;},
       call(callback) { this.done=callback;return this; },start() { animations.push(this); },
@@ -42,12 +51,20 @@ export async function checkHardNotice(load) {
   assert.equal(first.parent,parent);assert.equal(first.active,true,'visible synchronously from a boot-loaded prefab');
   assert.equal(warning.active,true);assert.equal(queen.active,false);
   assert.equal(first.getComponent(Sprite).color.a,175);assert.ok(warning.scale.x<1);
-  firstFx.step(.24);assert.ok(warning.scale.x>1);
+  const icon=first.getChildByName('WarningIcon');
+  assert.ok(warning.position.x>375,'warning begins beyond the right edge');
+  assert.equal(icon.position.x,warning.position.x);
+  firstFx.step(.24);assert.ok(warning.scale.x>.62);
   assert.ok(sweeps[0].getComponent(Graphics).points.length > 0);
-  firstFx.step(1.15);assert.equal(warning.active,true);assert.equal(queen.active,false);
-  firstFx.step(1.40);assert.equal(warning.active,false);assert.equal(queen.active,true);
+  firstFx.step(.43);const settled=warning.position.clone();
+  assert.ok(settled.x>0);assert.equal(settled.y,1334/6);
+  firstFx.step(1.92);assert.equal(warning.active,true);assert.equal(queen.active,false);
+  assert.deepEqual(warning.position,settled);
+  firstFx.step(1.94);assert.equal(queen.active,true);assert.ok(queen.position.x < -375,'queen begins beyond the left edge');
+  firstFx.step(2.39);assert.equal(warning.active,true);assert.equal(queen.active,true);
+  assert.ok(queen.position.x<0);assert.equal(queen.position.y,-1334/6);
   assert.equal(queen.getChildByName('QueenEncouragement').getComponent(Label).string,'别急，我们一起搬！');
-  assert.equal(first.getComponent(Sprite).color.a,175,'there is no shade flash between acts');
+  assert.equal(first.getComponent(Sprite).color.a,175,'one shade covers the entire face-off');
   firstFx.step(firstFx.duration);firstFx.done();assert.equal(await task,false);
   assert.equal(first.isValid,false);assert.equal(firstFx.stopped,true);
   let current=true;
@@ -62,13 +79,19 @@ export async function checkHardNotice(load) {
   const spin=animations.at(-1), art=reel.children.find(n=>n.name==='ReelTool').getComponent(Graphics);
   const face=root.getChildByName('HardLevelQueen'), ribbon=root.getComponent(View).ribbon;
   assert.equal(reel.active,false); assert.equal(flight.active,false);
-  spin.step(1.76);assert.equal(face.active,true);assert.equal(reel.active,false);assert.equal(ribbon.active,false);
-  spin.step(2.62);assert.equal(reel.active,true);assert.equal(face.active,false);assert.equal(art.tool,'recall');
-  spin.step(3.45);assert.equal(art.tool,'lamp');assert.equal(flight.active,false);
-  spin.step(3.80);assert.equal(root.active,false);assert.equal(flight.active,true);assert.equal(flight.getComponent(Graphics).tool,'lamp');
+  root.getComponent(cc.UITransform).setContentSize(750,1000);
+  spin.step(3.87);assert.equal(face.active,true);assert.equal(reel.active,false);assert.equal(ribbon.active,true);
+  assert.equal(face.position.y,-1000/6);assert.equal(ribbon.position.y,1000/6);
+  assert.equal(root.getComponent(Sprite).color.a,175);
+  spin.step(3.98);assert.equal(reel.active,true);assert.equal(art.tool,'recall');
+  spin.step(4.09);assert.equal(face.active,false);assert.equal(ribbon.active,false);assert.equal(reel.active,true);
+  spin.step(4.79);assert.equal(art.tool,'lamp');assert.equal(flight.active,false);
+  spin.step(5.22);assert.equal(root.active,false);assert.equal(flight.active,true);assert.equal(flight.getComponent(Graphics).tool,'lamp');
   target.setPosition(176,-560,0); spin.step(spin.duration);assert.deepEqual(flight.position,target.position);
   spin.done();assert.equal(await supply,true);assert.equal(flight.isValid,false);assert.equal(root.isValid,false);
   const interrupted=notice.show({},parent,()=>true,{tool:'lamp',pool:['lamp'],shovel:null,target:()=>target});
-  const late=animations.at(-1);late.step(3.80);notice.dispose();late.done();
+  const late=animations.at(-1);late.step(5.22);notice.dispose();late.done();
   assert.equal(await interrupted,false,'cancelling an in-flight award never delivers it');
+  assert.equal(await notice.show(null,parent,()=>true,{tool:'lamp',pool:['lamp'],shovel:null,target:()=>target}),true,
+    'missing optional visual never revokes a valid supply');
 }

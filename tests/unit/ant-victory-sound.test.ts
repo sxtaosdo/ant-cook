@@ -40,15 +40,17 @@ test('successive rush cues have audible Do–Re–Mi–Fa–Sol–La fundamental
       return Math.hypot(x, y);
     };
     assert.ok(power(midi) > Math.max(power(midi - 1), power(midi + 1)) * 2);
+    assert.equal(samples.length / format.readUInt16LE(12) / rate, .360);
+    assert.ok(samples.subarray(Math.round(rate * .24) * 2).some(n => n !== 0), 'the note still rings after the former cue would have ended');
   }
 });
 
 for (const [i, name] of ['great', 'amazing', 'incredible', 'unbelievable'].entries()) {
-  test(`rush tier ${i + 3} includes its intact chirp and ${name} in one clip`, () => {
+  test(`rush tier ${i + 3} includes its longer note and recorded ${name} in one clip`, () => {
     const tone = wave(`rush-step-${i + 3}`), call = wave(`rush-${name}`);
     assert.deepEqual(call.format, tone.format);
     assert.deepEqual(call.samples.subarray(0, tone.samples.length), tone.samples);
-    const onset = Math.round(call.format.readUInt32LE(4) * .145) * call.format.readUInt16LE(12);
+    const onset = Math.round(call.format.readUInt32LE(4) * .405) * call.format.readUInt16LE(12);
     assert.ok(call.samples.subarray(tone.samples.length, onset).every(n => n === 0));
     assert.ok(call.samples.subarray(onset).some(n => n !== 0));
   });

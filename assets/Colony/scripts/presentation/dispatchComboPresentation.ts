@@ -13,7 +13,8 @@ const ICON_GAP = 7;
 const TEXT_GAP = 5;
 const RUSH_FLIGHT_MS = 260;
 const PRAISE = ['Great!', 'Amazing!', 'Incredible!', 'Unbelievable!'] as const;
-const PRAISE_DELAY_MS = 145; // Same lead-in encoded in the combined speech clips.
+const PRAISE_DELAY_MS = 405; // Match the recorded note + gap baked into the combined clips.
+const PRAISE_HOLD_MS = 1200;
 const RUSH_BREATH_MS = 1120;
 const RUSH_POP_PEAK_MS = 90;
 const RUSH_POP_END_MS = 315;
@@ -146,7 +147,7 @@ export class DispatchComboPresentation {
         this.praise = PRAISE[index];
       }
     }
-    if (elapsed >= impact + 950) this.praise = '';
+    if (elapsed >= impact + PRAISE_DELAY_MS + PRAISE_HOLD_MS) this.praise = '';
   }
 
   private clearCue(): void { this.cue = null; this.praise = ''; }

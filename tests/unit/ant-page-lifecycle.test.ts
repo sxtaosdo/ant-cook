@@ -3,10 +3,12 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
-import { checkHardNotice } from '../support/hardNoticeFixture.mjs';
+import { checkHardNotice } from '../ant/support/hardNoticeFixture.ts';
 
+// Exercise the current production classes; resource IO and node destruction are
+// fixtures. Lease assertions verify calls/ownership, not Cocos deferred destruction.
 function load(file, modules, extra = {}) {
-  const source = readFileSync(new URL(`../../../assets/Colony/scripts/presentation/${file}.ts`, import.meta.url), 'utf8');
+  const source = readFileSync(new URL(`../../assets/Colony/scripts/presentation/${file}.ts`, import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
   runInNewContext(compiled, { exports, require: name => modules[name] ?? {}, ...extra });
@@ -22,40 +24,55 @@ function pageFixture() {
     modules[`../views/${name}`] = { [key]: type };
   }
   let finishLoad, created = 0, missing = false;
-  const roots = [];
+  const roots = [], released = [], leases = new Map();
+  const prefab = {};
   modules.mk = { default: {
-    asset: { get: () => new Promise(resolve => { finishLoad = resolve; }) },
-    Release: { release: async () => {}, followRelease() {} },
+    asset: { get: (_path, _type, owner) => { assert.equal(owner, null); return new Promise(resolve => { finishLoad = resolve; }); } },
+    Release: {
+      release: async value => { released.push(value); },
+      followRelease: (owner, value) => { assert.equal(value, prefab); leases.set(owner, value); },
+    },
   } };
   modules['../colonyUtil'] = { ColonyUtil: { applyUiLayer() {} } };
   modules.cc = { instantiate: () => {
     created++;
-    const node = { isValid: true, destroy() { this.isValid = false; }, setSiblingIndex() {},
+    const node = { isValid: true, destroy() {
+      this.isValid = false;
+      if (leases.has(this)) { released.push(leases.get(this)); leases.delete(this); }
+    }, setSiblingIndex() {},
       getComponentInChildren: type => missing ? null : { node, type }, getComponent: type => missing ? null : { node, type },
       getChildByName: name => ({ name }),
     };
     roots.push(node); return node;
   } };
   const session = { node: { isValid: true }, destroyed: false, popupRoot: { getSiblingIndex: () => 1 } };
-  return { ...load('pageNodes', modules), session, roots, release: () => finishLoad({}), get created() { return created; }, breakBindings: () => { missing = true; } };
+  return { ...load('pageNodes', modules), session, roots, released, leases, prefab,
+    release: () => finishLoad(prefab), get created() { return created; }, breakBindings: () => { missing = true; } };
 }
 
 test('page mount rejects stale navigation and destroyed owners before creating nodes', async () => {
   const fixture = pageFixture(); let current = true;
   const pending = fixture.mountPage(fixture.session, 'playRoot', () => current);
   current = false; fixture.release(); assert.equal(await pending, null); assert.equal(fixture.created, 0);
+  assert.deepEqual(fixture.released, [fixture.prefab]); assert.equal(fixture.leases.size, 0);
   const destroyed = fixture.mountPage(fixture.session, 'loading', () => true);
   fixture.session.destroyed = true; fixture.release(); assert.equal(await destroyed, null); assert.equal(fixture.created, 0);
+  assert.deepEqual(fixture.released, [fixture.prefab, fixture.prefab]); assert.equal(fixture.leases.size, 0);
 });
 
 test('play page remount uses fresh nodes and unmount clears every dynamic binding', async () => {
   const fixture = pageFixture();
   const first = fixture.mountPage(fixture.session, 'playRoot', () => true); fixture.release();
   const old = await first; assert.ok(fixture.session.boardView);
+  assert.equal(fixture.leases.get(old), fixture.prefab);
   fixture.unmountPlay(fixture.session); assert.equal(old.isValid, false);
+  assert.deepEqual(fixture.released, [fixture.prefab]); assert.equal(fixture.leases.size, 0);
   for (const key of ['playRoot', 'boardView', 'slotView', 'hudView', 'toolBarView', 'stackRoot', 'transportRoot']) assert.equal(fixture.session[key], null);
   const second = fixture.mountPage(fixture.session, 'playRoot', () => true); fixture.release();
   assert.notEqual(await second, old); assert.equal(fixture.created, 2);
+  fixture.unmountPlay(fixture.session); fixture.unmountPlay(fixture.session);
+  assert.equal(fixture.roots.filter(node => node.isValid).length, 0);
+  assert.equal(fixture.leases.size, 0); assert.equal(fixture.released.length, 2);
 });
 
 test('missing dynamic page bindings destroy the orphan instead of leaving a blank mounted root', async () => {
@@ -63,6 +80,7 @@ test('missing dynamic page bindings destroy the orphan instead of leaving a blan
     const fixture = pageFixture(); fixture.breakBindings();
     const pending = fixture.mountPage(fixture.session, page, () => true); fixture.release();
     await assert.rejects(pending, /缺少页面绑定/); assert.equal(fixture.roots[0].isValid, false);
+    assert.equal(fixture.leases.size, 0); assert.deepEqual(fixture.released, [fixture.prefab]);
   }
 });
 
@@ -109,8 +127,7 @@ test('slot arrival keeps the two feedback beats without a dead wait; pool cancel
 });
 
 test('dynamic HUD and toolbar teardown tolerates child components already destroyed', () => {
-  const cc = { Button: class {}, Label: class {}, Tween: { stopAllByTarget() {} }, view: { off() {} },
-    isValid: (node, strict) => Boolean(node && node.isValid !== false && (!strict || !node.destroying)),
+  const cc = { Button: class {}, Label: class {}, isValid: (node, strict) => !strict || !node.destroying, Tween: { stopAllByTarget() {} }, view: { off() {} },
     _decorator: { ccclass: () => type => type, property: () => () => {} } };
   const mk = { default: { StaticViewBase: class {} } };
   const { LevelRailView } = load('../views/levelRailView', { cc });
@@ -122,9 +139,9 @@ test('dynamic HUD and toolbar teardown tolerates child components already destro
   const hud = Object.create(ColonyHudView.prototype);
   Object.assign(hud, { railRequest: 0, railView: rail, speedButton: { node: null }, boundNodes: new Set() });
   assert.doesNotThrow(() => hud.onDestroy());
-  assert.equal(hud.railView, null); assert.equal(destroyed, 0);
+  assert.equal(hud.railView, null); assert.equal(destroyed, 0, 'HUD parent already owns the child destroy');
   rail.disposed = false; rail.node.destroying = false;
-  rail.dispose(); assert.equal(destroyed, 1);
+  rail.dispose(); assert.equal(destroyed, 1, 'a separately disposed rail still destroys its own root');
   const { ColonyToolBarView } = load('../views/toolBarView', { cc, mk });
   const toolbar = Object.create(ColonyToolBarView.prototype);
   toolbar.extra = new Map(); toolbar.extraCounts = new Map();

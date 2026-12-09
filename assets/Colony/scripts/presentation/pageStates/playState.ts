@@ -880,7 +880,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     };
     const nav = {
       coinFlight,
-      onVictoryStamp: (): void => playResultSound('victory-sequence', .82),
+      onVictoryStamp: (): void => playResultSound('victory-sequence', .41),
       onFailureShown: (): void => playResultSound('fail'),
       onCollectionSound: (phase: CollectionSoundPhase): void => {
         const volume = phase === 'lift' ? 0.30 : phase === 'flight' ? 0.27 : 0.42;
