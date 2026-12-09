@@ -39,6 +39,7 @@ export class ToolPanelHeader {
   private readonly icon: Sprite;
   private readonly trialIcon: Graphics;
   private readonly compassCounts: Label[] = [];
+  private readonly transferLabels: Label[] = [];
   private kind: ToolPanelDetail['kind'] | null = null;
   private returning = false;
   private imageRequest = 0;
@@ -116,17 +117,58 @@ export class ToolPanelHeader {
       g.strokeColor = new Color(color); g.lineWidth = width; g.lineCap = Graphics.LineCap.ROUND; g.lineJoin = Graphics.LineJoin.ROUND;
       g.moveTo(...points[0]!); for (const p of points.slice(1)) g.lineTo(...p); g.stroke();
     };
+    let labelIndex = 0;
+    const text = (name: string, x: number, y: number, width: number, color = MARKET_INK): void => {
+      const i = labelIndex++;
+      const label = this.transferLabels[i] ?? (this.transferLabels[i] = child(g.node, `TransferLabel${i}`).addComponent(Label));
+      layoutToolLabel(label, name, width, 28, 21, y, true);
+      label.node.setPosition(x, y);
+      label.color = new Color(color);
+      label.node.active = true;
+    };
+    for (const label of this.transferLabels) label.node.active = false;
+    const transfer = kind === 'clip' || kind === 'recall';
+    const width = transfer ? 198 : 156;
     g.clear();
     plate(0, 0, W, H, 25, '#DEBB89');
     plate(0, 0, W - 4, H - 4, 23, '#F8EAD3');
     plate(0, 41, 112, 108, 52, '#FFF8E9');
     for (const x of [-158, 158]) {
-      plate(x, -24, 156, 118, 18, x < 0 ? '#E8D3B1' : '#C9DFBD');
-      plate(x, -24, 152, 114, 16, x < 0 ? '#FFF7E7' : '#F3FAE9');
+      plate(x, -24, width, 118, 18, x < 0 ? '#E8D3B1' : '#C9DFBD');
+      plate(x, -24, width - 4, 114, 16, x < 0 ? '#FFF7E7' : '#F3FAE9');
     }
     line('#508268', 6, [-38, -41], [35, -41]);
     line('#508268', 6, [23, -53], [35, -41], [23, -29]);
-    if (kind === 'slot') {
+    if (transfer) {
+      const clip = kind === 'clip';
+      const cargo = (x: number, y: number, targeted: boolean): void => {
+        if (targeted) plate(x, y, 46, 39, 8, '#275B53');
+        plate(x, y, 39, 32, 6, targeted ? '#42917D' : '#BD7A35');
+        plate(x, y + 12, 31, 3, 1, targeted ? '#91CABB' : '#E5AC5F');
+        text(targeted ? '18' : '24', x, y - 1, 38, '#FFF7E7');
+      };
+      for (const x of [-158, 158]) {
+        const queue = x - 46, slot = x + 45, after = x > 0;
+        text('队列', queue, 17, 76);
+        text('槽位', slot, 17, 72);
+        // Front is at the top, as it is in the real waiting queue.
+        plate(queue, -37, 55, 77, 10, '#E8D4B5');
+        plate(slot, -36, 68, 49, 10, '#BD8C61');
+        plate(slot, -36, 57, 38, 8, '#72877D');
+        plate(slot, -35, 49, 30, 6, '#A7B5A0');
+        if (clip) {
+          cargo(queue, -16, false);
+          if (after) cargo(slot, -36, true);
+          else cargo(queue, -55, true);
+        } else if (after) {
+          cargo(queue, -16, true);
+          cargo(queue, -55, false);
+        } else {
+          cargo(queue, -16, false);
+          cargo(slot, -36, true);
+        }
+      }
+    } else if (kind === 'slot') {
       for (const x of [-158, 158]) {
         plate(x, -28, 128, 52, 10, '#A27041');
         plate(x, -24, 124, 50, 9, '#DFC091');
@@ -157,24 +199,20 @@ export class ToolPanelHeader {
           line('#4D8768', 3, [px - 6, py], [px - 1, py - 5], [px + 8, py + 6]);
         }
       }
-    } else if (kind === 'recall' || kind === 'tray') {
+    } else if (kind === 'tray') {
       for (const x of [-158, 158]) {
         plate(x, -42, 116, 30, 9, '#A27041');
         plate(x, -41, 101, 20, 6, '#82A18D');
         if (this.returning ? x > 0 : x < 0) plate(x, -20, 35, 35, 7, '#E9AC50');
       }
-      if (kind === 'tray') {
-        const trayX = this.returning ? -123 : 193;
-        plate(trayX, -9, 54, 22, 7, '#D5A062');
-        plate(trayX, 1, 29, 29, 7, '#E9AC50');
-      } else {
-        for (const x of [128, 158, 188]) plate(x, -9, 27, 23, 5, x === 158 ? '#E9AC50' : '#C8D9BD');
-      }
+      const trayX = this.returning ? -192 : 124;
+      plate(trayX, -9, 42, 16, 6, '#D5A062');
+      plate(trayX, 3, 25, 25, 6, '#E9AC50');
     } else {
       for (const x of [-158, 158]) for (const [i, color] of ['#D77755', '#80AA65', '#E9AC50'].entries()) {
         const px = x + (i - 1) * 36;
         const selected = x > 0 && i === 1;
-        const lifted = selected && (kind === 'clip' || kind === 'compass');
+        const lifted = selected && kind === 'compass';
         const fill = x > 0 && kind === 'swap' && i !== 1 ? (i === 0 ? '#E9AC50' : '#D77755') : color;
         const y = lifted ? -11 : -29;
         if (selected && kind !== 'swap') plate(px, y, 39, 39, 8, '#3C805D');

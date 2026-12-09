@@ -101,6 +101,35 @@ test('failed new-page enter recovers home even after mount, while failed save pr
 
 test('hard-level notice starts synchronously, animates and cleans up on finish or exit', () => checkHardNotice(load));
 
+test('GM play badge stops only on a completed badge tap; the GM body and drag still work', () => {
+  class Vec2 { constructor(x, y) { Object.assign(this, { x, y }); } static distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); } }
+  class Vec3 { constructor(x, y, z) { Object.assign(this, { x, y, z }); } set(v) { Object.assign(this, v); } }
+  const events = { TOUCH_START: 'start', TOUCH_MOVE: 'move', TOUCH_END: 'end', TOUCH_CANCEL: 'cancel' };
+  const { ColonyGmButtonView } = load('../views/gmButtonView', { cc: {
+    Component: class {}, Node: { EventType: events }, Vec2, Vec3, UITransform: class {},
+    _decorator: { ccclass: () => type => type }, sys: { getSafeAreaRect: () => ({ x: -375, y: -667, width: 750, height: 1334 }) },
+    view: { getVisibleSize: () => ({ height: 1334 }) },
+  } });
+  const view = new ColonyGmButtonView(), listeners = new Map();
+  const transform = { width: 92, height: 78, convertToNodeSpaceAR: p => p };
+  const node = { active: true, get activeInHierarchy() { return this.active; }, getComponent: () => transform,
+    parent: { getComponent: () => transform }, position: new Vec3(0, 0, 0), scale: new Vec3(1, 1, 1),
+    on: (kind, fn) => listeners.set(kind, fn), targetOff: () => listeners.clear(),
+    setPosition(x, y, z) { this.position = new Vec3(x, y, z); }, isValid: true };
+  view.node = node;
+  view.autoBadge = { active: true, get activeInHierarchy() { return this.active; },
+    getComponent: () => ({ width: 44, height: 40, convertToNodeSpaceAR: p => new Vec3(p.x - node.position.x + 30, p.y - node.position.y - 25, 0) }) };
+  let opens = 0, stops = 0, writes = 0;
+  view.bind(true, () => opens++, { getItem: () => null, setItem: () => writes++ }, () => { stops++; view.setAutoEnabled(false); });
+  const touch = (type, x, y) => listeners.get(type)({ getID: () => 1, getUILocation: () => new Vec2(x, y) });
+  const tap = (x, y) => { touch('start', x, y); touch('end', x, y); };
+  tap(0, 0); assert.equal(opens, 1); assert.equal(stops, 0);
+  touch('start', -30, 25); touch('move', -10, 45); touch('end', -10, 45);
+  assert.equal(stops, 0); assert.equal(writes, 1);
+  tap(node.position.x - 30, node.position.y + 25); assert.equal(stops, 1); assert.equal(opens, 1);
+  tap(node.position.x - 30, node.position.y + 25); assert.equal(opens, 2, 'unarmed former badge area is regular GM');
+});
+
 test('the dock slides once per automatic finish, not for manual 3×, and cancels on teardown', () => {
   const motions = [], widget = { isAlignVerticalCenter: true, verticalCenter: -535 };
   const cc = { Button: class {}, view: { getVisibleSize: () => ({ height: 1334 }) }, director: { on() {} }, Director: {}, game: { on() {} }, Game: {},
@@ -159,6 +188,48 @@ test('slot arrival keeps the two feedback beats without a dead wait; pool cancel
   const cell = { parent: {}, isValid: true }; board.cellNodes.set('cell', cell);
   const clearing = board.clearCell('cell'); animations.at(-1).complete(); await clearing;
   assert.ok(pooled.includes(cell)); assert.equal(board.animationWaits.size, 0);
+});
+
+test('the reserve tray mirrors the remaining count above a free slot without adding a slot token', () => {
+  class Node {
+    constructor(name) { this.name = name; }
+    active = true; isValid = true; position = { x: 0, y: 0, z: 0 }; children = [];
+    addComponent(Type) { return new Type(); }
+    setPosition(x, y, z) { this.position = { x, y, z }; }
+    setScale(x, y, z) { this.scale = { x, y, z }; }
+    destroy() { this.isValid = false; }
+  }
+  const { BoardPresentation } = load('boardPresentation', {
+    cc: { Node, Color: class { static WHITE = '#fff'; }, UITransform: class { setContentSize() {} },
+      Graphics: class { roundRect() {} fill() {} } },
+    './nodeFactory': { NodeFactory: class {
+      pool() {} token() {} label(_text, parent) { return { node: Object.assign(new Node('Count'), { parent }), string: '' }; }
+    } }, './rollingNumber': { RollingNumber: { write(label, value) { label.string = String(value); } } },
+    './colonyColors': { colonyColor: color => color },
+  });
+  const slotRoot = new Node('SlotContent'), left = new Node('HoldingSlot1'), anchor = new Node('HoldingSlot2');
+  left.setPosition(-280, 10, 0); anchor.setPosition(-168, 10, 0);
+  const board = new BoardPresentation({}, slotRoot, [left, anchor], {}, {}, {}, () => {});
+  const occupant = { stackId: 'order', color: 'red', remaining: 27 };
+  const busy = { stackId: 'other', color: 'gold', remaining: 9 };
+  board.slotNodes = [left, anchor]; board.displaySlots = [busy, null];
+  board.slotTokens = [{ node: { active: true, isValid: true, parent: left }, label: { isValid: true }, ...busy }, null];
+  board.renderStacks = board.renderExposure = () => {};
+  board.applyQueueTool({ snapshot: { parked: occupant } });
+  const shown = board.parkedStack;
+  assert.equal(shown.root.parent, slotRoot); assert.equal(shown.token.parent, shown.root);
+  assert.deepEqual(shown.token.scale, { x: .7, y: .7, z: 1 });
+  assert.ok(left.position.x < shown.root.position.x && shown.root.position.x < anchor.position.x && shown.root.position.y > anchor.position.y);
+  assert.equal(shown.label.string, '27'); assert.equal(board.displaySlots[1], null);
+  const reduced = { ...occupant, remaining: 26 };
+  board.displaySlots[0] = null;
+  board.applyCounts([], { snapshot: { parked: reduced } });
+  assert.equal(board.parkedStack, shown); assert.equal(shown.label.string, '26');
+  assert.ok(shown.root.position.x < left.position.x);
+  board.renderSlots = () => {};
+  board.restoreParkedSlot({ snapshot: { slots: [reduced, null] } }, 0);
+  assert.equal(shown.root.active, false); assert.equal(shown.root.isValid, false);
+  assert.equal(board.parkedStack, null); assert.equal(board.displaySlots[0], reduced);
 });
 
 test('dynamic HUD and toolbar teardown tolerates child components already destroyed', () => {

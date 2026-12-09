@@ -211,7 +211,11 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
       this.gmShortcut.bind(true, () => {
         if (this.destroyed || this.navigating || this.inputLocked || this.progressPopup) return;
         void ProgressPresentation.open(this, 'gm');
-      }, this.developerStorage);
+      }, this.developerStorage, () => {
+        if (this.destroyed || !this.gm?.autoEnabled) return;
+        this.gm.toggleAuto();
+        PlayState.current(this)?.stopGmAutoSelection();
+      });
     }
     const shortcut = this.gmShortcut.node;
     const popupIndex = popups.getSiblingIndex();

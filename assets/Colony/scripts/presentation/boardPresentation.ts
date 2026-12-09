@@ -48,6 +48,7 @@ export class BoardPresentation {
   private slotNodes: Node[] = [];
   private displaySlots: Array<SlotStackState | null> = [];
   private slotTokens: Array<{ node: Node; label: Label; stackId: string; color: SlotStackState['color']; remaining: number; frame: SpriteFrame } | null> = [];
+  private parkedStack: { root: Node; token: Node; label: Label; color: GameColor | null; remaining: number } | null = null;
   private readonly zeroExits = new Map<Node, number>();
   private readonly dispatchPulses = new Set<Node>();
   private visualGeneration = 0;
@@ -171,6 +172,7 @@ export class BoardPresentation {
   private finishBoard(read: ColonyReadModel): void {
     this.renderExposure(read);
     this.createSlots(read.snapshot.slots.length);
+    this.renderParkedStack(read.snapshot.parked);
     this.createStacks(read);
   }
 
@@ -265,6 +267,7 @@ export class BoardPresentation {
     this.cancelEntrance?.();
     this.stopQueueReflow();
     ++this.visualGeneration;
+    this.renderParkedStack();
     for (const token of this.zeroExits.keys()) this.slotTokenPool.put(token);
     this.zeroExits.clear();
     this.dispatchPulses.clear();
@@ -368,12 +371,14 @@ export class BoardPresentation {
       this.displaySlots[recalledIndex] = null;
       this.renderSlots();
     }
+    this.renderParkedStack(read.snapshot.parked);
     this.renderStacks(read, true);
   }
 
   public restoreParkedSlot(read: ColonyReadModel, index: number): void {
     this.displaySlots[index] = read.snapshot.slots[index] ?? null;
     this.renderSlots();
+    this.renderParkedStack(read.snapshot.parked);
   }
 
   public setCargoTargets(ids: readonly string[], onPick?: (id: string) => void): void {
@@ -459,6 +464,7 @@ export class BoardPresentation {
       }
     }
     this.renderSlots();
+    if (this.parkedStack) this.renderParkedStack(readModel.snapshot.parked);
     this.renderStacks(readModel);
     this.renderExposure(readModel);
     return handoffs;
@@ -836,6 +842,58 @@ export class BoardPresentation {
       RollingNumber.write(label, occupant.remaining, { snap: true });
       this.slotTokens[index] = { node: token, label, stackId: occupant.stackId, color: occupant.color, remaining: occupant.remaining, frame };
     });
+    if (this.parkedStack) this.positionParkedStack(this.parkedStack.root);
+  }
+
+  /** A read-only shelf above the rack, never a slot child or a dispatch origin. */
+  private renderParkedStack(occupant?: SlotStackState): void {
+    if (!occupant || occupant.remaining <= 0) {
+      if (this.parkedStack?.root.isValid) {
+        this.parkedStack.root.active = false;
+        this.parkedStack.root.destroy();
+      }
+      this.parkedStack = null;
+      return;
+    }
+    if (!this.parkedStack) {
+      if (!this.slotNodes.length) return;
+      const root = new Node('ReserveTrayStack');
+      root.layer = this.slotRoot.layer;
+      root.parent = this.slotRoot;
+      root.addComponent(UITransform);
+      const shelf = root.addComponent(Graphics);
+      shelf.fillColor = new Color('#765541'); shelf.roundRect(-33, -33, 66, 16, 6); shelf.fill();
+      shelf.fillColor = new Color('#E5B473'); shelf.roundRect(-31, -28, 62, 10, 4); shelf.fill();
+      const token = new Node('ParkedToken'); token.layer = root.layer; token.parent = root;
+      token.addComponent(UITransform).setContentSize(SLOT_TOKEN_DIAMETER, SLOT_TOKEN_DIAMETER);
+      token.setScale(.7, .7, 1);
+      const label = this.factory.label('', token, 76, 34, 28, Color.WHITE);
+      label.node.name = 'ParkedCount';
+      label.node.setPosition(this.stackTile ? -2 : 0, this.stackTile ? 4 : 0);
+      this.parkedStack = { root, token, label, color: null, remaining: -1 };
+      this.positionParkedStack(root);
+    }
+    const display = this.parkedStack;
+    if (display.color !== occupant.color) {
+      this.factory.token(display.token, colonyColor(occupant.color), this.stackTile ?? this.stackFrame);
+      this.styleCount(display.label, occupant.color, 30);
+      display.color = occupant.color;
+    }
+    if (display.remaining !== occupant.remaining) {
+      RollingNumber.write(display.label, occupant.remaining, { snap: true });
+      display.remaining = occupant.remaining;
+    }
+  }
+
+  private positionParkedStack(root: Node): void {
+    // If the rack is full, keep showing the cargo at its last position until a slot opens.
+    const index = this.slotNodes.findIndex((_, i) => this.displaySlots[i] === null);
+    const anchor = this.slotNodes[index];
+    if (!anchor) return;
+    const { x, y, z } = anchor.position;
+    if (root.position.x !== x - 26 || root.position.y !== y + 84 || root.position.z !== z) {
+      root.setPosition(x - 26, y + 84, z);
+    }
   }
 
   private styleCount(label: Label, color: GameColor | null, size: number): void {

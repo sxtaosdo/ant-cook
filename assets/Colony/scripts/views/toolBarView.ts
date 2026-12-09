@@ -2,7 +2,6 @@ import { _decorator, Button, Color, Graphics, Label, Node, Sprite, tween, Tween,
 import mk from 'mk';
 import type { TrialTool, ColonyTool, SlotStackState } from '../gameModel';
 import { RollingNumber } from '../presentation/rollingNumber';
-import { colonyColor } from '../presentation/colonyColors';
 import type { RestockGraphics } from '../presentation/restockBridge';
 
 const { ccclass, property } = _decorator;
@@ -64,12 +63,6 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       focus.setSiblingIndex(0); focus.active = false;
       const g = focus.addComponent(Graphics); g.fillColor = new Color('#CCEDD3'); g.roundRect(-44, -52, 88, 104, 18); g.fill();
       g.strokeColor = new Color('#488459'); g.lineWidth = 3; g.roundRect(-44, -52, 88, 104, 18); g.stroke();
-      if (tool === 'tray') {
-        const cargo = this.box(node, 'ParkedCargoMark', 22, 22);
-        cargo.setPosition(-23, -12);
-        cargo.addComponent(Graphics);
-        cargo.active = false;
-      }
     }
     const hint = this.box(this.node, 'TrialTargetHint', 300, 38);
     hint.setPosition(0, 67);
@@ -192,15 +185,6 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       if (status) RollingNumber.write(status, amount, { format: n => n > 0 ? String(n) : '＋', duration: 0.16 });
       const opacity = node.getChildByName('TrialIcon')?.getComponent(UIOpacity);
       if (opacity) opacity.opacity = amount || (tool === 'tray' && parked) ? 255 : 125;
-      const mark = tool === 'tray' ? node.getChildByName('ParkedCargoMark')?.getComponent(Graphics) : null;
-      if (mark) {
-        mark.node.active = Boolean(parked);
-        if (parked) {
-          mark.clear();
-          mark.fillColor = new Color('#68482E'); mark.roundRect(-11, -11, 22, 22, 5); mark.fill();
-          mark.fillColor = colonyColor(parked.color); mark.roundRect(-8, -8, 16, 16, 4); mark.fill();
-        }
-      }
     }
   }
 

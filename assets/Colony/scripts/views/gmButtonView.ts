@@ -10,7 +10,9 @@ type Bounds = { readonly left: number; readonly right: number; readonly bottom: 
 @ccclass('ColonyGmButtonView')
 export class ColonyGmButtonView extends Component {
   private open: (() => void) | null = null;
+  private stopAuto: (() => void) | null = null;
   private autoBadge: Node | null = null;
+  private startedOnBadge = false;
   private layoutHost: Node | null = null;
   private touchId: number | null = null;
   private touchStart = new Vec2();
@@ -45,7 +47,8 @@ export class ColonyGmButtonView extends Component {
     label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;
     label.color = new Color('#573925');
     const badge = new Node('GmAutoPlay'); badge.layer = layer; badge.parent = node;
-    badge.setPosition(30, 25, 0);
+    badge.setPosition(-30, 25, 0);
+    badge.addComponent(UITransform).setContentSize(44, 40);
     const mark = badge.addComponent(Graphics);
     mark.fillColor = new Color('#FFF4D8'); mark.circle(0, 0, 16); mark.fill();
     mark.fillColor = new Color('#286D54'); mark.circle(0, 0, 13); mark.fill();
@@ -64,9 +67,10 @@ export class ColonyGmButtonView extends Component {
     this.fit();
   }
 
-  public bind(available: boolean, open: () => void, storage?: LocalStoragePort): void {
+  public bind(available: boolean, open: () => void, storage?: LocalStoragePort, stopAuto?: () => void): void {
     this.unlisten();
     this.open = available ? open : null;
+    this.stopAuto = available ? stopAuto ?? null : null;
     this.storage = available ? storage : undefined;
     this.node.active = available;
     if (!available) return;
@@ -130,7 +134,15 @@ export class ColonyGmButtonView extends Component {
     this.localStart = parent.convertToNodeSpaceAR(new Vec3(this.touchStart.x, this.touchStart.y, 0));
     this.origin.set(this.node.position);
     this.dragged = false;
+    this.startedOnBadge = this.isBadgeHit(this.touchStart);
   };
+
+  private isBadgeHit(point: Vec2): boolean {
+    if (!this.stopAuto || !this.autoBadge?.activeInHierarchy) return false;
+    const bounds = this.autoBadge.getComponent(UITransform)!;
+    const local = bounds.convertToNodeSpaceAR(new Vec3(point.x, point.y, 0));
+    return Math.abs(local.x) <= bounds.width / 2 && Math.abs(local.y) <= bounds.height / 2;
+  }
 
   private readonly moveTouch = (event: EventTouch): void => {
     if (event.getID() !== this.touchId) return;
@@ -146,15 +158,18 @@ export class ColonyGmButtonView extends Component {
 
   private readonly endTouch = (event: EventTouch): void => {
     if (event.getID() !== this.touchId) return;
-    const click = !this.dragged && Vec2.distance(event.getUILocation(), this.touchStart) <= 10;
+    const end = event.getUILocation(), onBadge = this.startedOnBadge;
+    const click = !this.dragged && Vec2.distance(end, this.touchStart) <= 10;
     if (this.dragged) { this.moveTouch(event); this.savePosition(); }
-    this.touchId = null; this.dragged = false;
-    if (click && this.node.activeInHierarchy) this.open?.();
+    this.touchId = null; this.dragged = false; this.startedOnBadge = false;
+    if (!click || !this.node.activeInHierarchy) return;
+    if (onBadge) { if (this.isBadgeHit(end)) this.stopAuto?.(); }
+    else this.open?.();
   };
   private readonly cancelTouch = (event: EventTouch): void => { if (event.getID() === this.touchId) this.abortTouch(); };
   private readonly abortTouch = (): void => {
     if (this.touchId !== null && this.dragged && this.node?.isValid) this.node.setPosition(this.origin.x, this.origin.y, this.origin.z);
-    this.touchId = null; this.dragged = false;
+    this.touchId = null; this.dragged = false; this.startedOnBadge = false;
   };
   private readonly layoutAfterResize = (): void => {
     // Resize can be emitted before the parent Canvas and its Widget have their final transforms.
@@ -192,6 +207,6 @@ export class ColonyGmButtonView extends Component {
     view.off('canvas-resize', this.layoutAfterResize, this);
     this.layoutHost?.targetOff(this);
     this.layoutHost = null;
-    this.unlisten(); this.open = null; this.storage = undefined;
+    this.unlisten(); this.open = null; this.stopAuto = null; this.storage = undefined;
   }
 }
