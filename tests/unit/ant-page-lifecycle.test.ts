@@ -101,7 +101,7 @@ test('failed new-page enter recovers home even after mount, while failed save pr
 
 test('hard-level notice starts synchronously, animates and cleans up on finish or exit', () => checkHardNotice(load));
 
-test('mosaic faces cover the full cell pitch without moving the centers or swelling', () => {
+function checkMosaicGap() {
   const geometry = load('boardGeometry', {});
   const { BoardPresentation } = load('boardPresentation', {
     './boardGeometry': geometry, './colonyColors': { colonyColor: color => color },
@@ -118,18 +118,20 @@ test('mosaic faces cover the full cell pitch without moving the centers or swell
     const cells = [0, 1, span - 1].map(column => ({ id: `cell-${column}`, color: 'leaf', row: 0, column }));
     const view = new BoardPresentation({}, {}, [], {}, {}, {}, () => {});
     const tileSpan = 504;
-    view.squareTile = {}; view.squareSpan = tileSpan;
+    const pixelSize = 2.5;
+    view.setSquareTile({}, tileSpan, pixelSize);
     for (const _ of view.buildCells({ snapshot: { board: cells } })) { /* drain the builder */ }
     const expected = geometry.deriveBoardGeometry(cells, tileSpan);
     const first = view.cellNodes.get('cell-0'), next = view.cellNodes.get('cell-1');
     assert.equal(view.geometry.cellSize, expected.cellSize);
     assert.equal(first.x, expected.toPosition(0, 0).x); assert.equal(next.x, expected.toPosition(0, 1).x);
     assert.equal(first.width, first.height);
-    assert.ok(first.width > expected.cellSize && first.width - expected.cellSize < 1.21, 'only a small edge bleed');
+    assert.equal(first.width, expected.cellSize - Math.min(pixelSize, expected.cellSize / 4));
     view.renderExposure({ snapshot: { exposedCellIds: [first.id] } });
     assert.equal(first.scale.x, 1); assert.equal(first.scale.y, 1);
   }
-});
+}
+test('mosaic faces leave a pixel of space without moving centers or swelling, capped on tiny tiles', checkMosaicGap);
 
 test('GM play badge stops only on a completed badge tap; the GM body and drag still work', () => {
   class Vec2 { constructor(x, y) { Object.assign(this, { x, y }); } static distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); } }

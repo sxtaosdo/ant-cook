@@ -10,3 +10,7 @@
 - **Unbelievable!** — [Unbelieveable higher.mp3](https://freesound.org/people/Anzbot/sounds/563882/) by Anzbot, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Trimmed the public audio preview, downmixed, pitched up and level-matched.
 
 Each praise recording follows its matching note in one WAV. See [the preparation script](scripts/prepareAntRushAudio.py) for source filenames, cuts and gains.
+
+## Ant hard-level voices
+
+- `hard-warning.wav` (「困难关！」) and `hard-queen.wav` (「别急，我们一起搬！」): Mandarin speech synthesized locally with [MyShell MeloTTS-Chinese](https://huggingface.co/myshell-ai/MeloTTS-Chinese) (MIT), using the [sherpa-onnx Chinese/English conversion](https://huggingface.co/csukuangfj/vits-melo-tts-zh_en). Used its Chinese female speaker, trimmed the outer silence, added short edge fades and level-matched. These are synthesized lines, not actor recordings.

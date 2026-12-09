@@ -63,6 +63,7 @@ export class BoardPresentation {
   private produce: PuzzleFrames | null = null;
   private squareTile: SpriteFrame | null = null;
   private squareSpan = 560;
+  private squarePixel = 1;
   private stackTile: SpriteFrame | null = null;
   private stackChain: SpriteFrame | null = null;
   private countFont: BitmapFont | null = null;
@@ -113,13 +114,14 @@ export class BoardPresentation {
     }
   }
 
-  public setSquareTile(frame: SpriteFrame, span = 560): void {
+  public setSquareTile(frame: SpriteFrame, span = 560, pixelSize = 1): void {
     this.puzzle?.dispose(); this.produce?.dispose();
     this.puzzle = null;
     this.produce = null;
     this.puzzleCells.clear();
     this.squareTile = frame;
     this.squareSpan = span;
+    this.squarePixel = pixelSize;
   }
 
   /** Return the exact cell image even after its board node has been cleared. */
@@ -662,8 +664,8 @@ export class BoardPresentation {
     const geometry = deriveBoardGeometry(readModel.snapshot.board, this.squareTile ? this.squareSpan : undefined);
     this.geometryValue = geometry;
     const cellSize = geometry.cellSize;
-    // A small bleed on each side covers subpixel AA seams between adjacent sprite quads.
-    const faceSize = cellSize + (this.squareTile ? 1.2 : 0);
+    // Leave one display pixel between the faces, but don't hollow out very small cells.
+    const faceSize = cellSize - (this.squareTile ? Math.min(this.squarePixel, cellSize / 4) : 0);
     for (const cell of readModel.snapshot.board) {
       const { x, y } = geometry.toPosition(cell.row, cell.column);
       const node = this.factory.acquire(this.cellPool, cell.id, x, y, faceSize, faceSize, this.boardRoot);

@@ -1,4 +1,4 @@
-import { instantiate, Prefab } from 'cc';
+import { instantiate, Prefab, Sprite, SpriteFrame } from 'cc';
 import mk from 'mk';
 import type { ColonySceneBootstrap } from '../bootstrap/colonySceneBootstrap';
 import { ColonyUtil } from '../colonyUtil';
@@ -22,6 +22,10 @@ export async function mountCurrencyOverlay(session: ColonySceneBootstrap): Promi
     if (!canvas?.isValid) throw new Error('货币栏 Canvas 未就绪');
     node.parent = canvas;
     node.setPosition(0, 0, 0);
+    if (overlay.coins) {
+      await prepareReceiptCoinArt(overlay);
+      if (session.destroyed || !node.isValid) { if (node.isValid) node.destroy(); return; }
+    }
     overlay.bind(session.popupRoot!, () => {
       const progress = session.progress;
       return !session.destroyed && progress ? { owner: progress, ...progress.wallet() } : null;
@@ -38,4 +42,24 @@ export async function mountCurrencyOverlay(session: ColonySceneBootstrap): Promi
     if (profile) overlay.setProfile(profile.nickname, COLONY_BUILD_VERSION);
     session.currencyView = overlay;
   } catch (cause) { node.destroy(); throw cause; }
+}
+
+/** Recombine the original capsule as two sprites so only the receiving coin can move. */
+async function prepareReceiptCoinArt(overlay: ColonyCurrencyOverlayView): Promise<void> {
+  const capsule = overlay.coins?.node.parent?.getComponent(Sprite);
+  const icon = capsule && overlay.coinFlightTarget();
+  if (!capsule || !icon) return;
+  try {
+    const [plateFrame, coinFrame] = await Promise.all(['plate', 'coin'].map(part =>
+      mk.asset.get(`db://assets/Colony/art/toy-market/home/wallet-receipt-${part}.png`, SpriteFrame, overlay.node)));
+    if (!plateFrame || !coinFrame || !capsule.isValid || !icon.isValid || !overlay.node?.isValid) return;
+    capsule.spriteFrame = plateFrame;
+    icon.sizeMode = Sprite.SizeMode.CUSTOM;
+    icon.trim = false;
+    icon.spriteFrame = coinFrame;
+    icon.enabled = true;
+  } catch (cause) {
+    // Keep the serialized wallet intact and use its original flight anchor.
+    if (overlay.node?.isValid) console.warn('Receipt coin art unavailable', cause);
+  }
 }

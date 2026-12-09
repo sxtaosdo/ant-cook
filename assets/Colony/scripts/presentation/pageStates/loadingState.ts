@@ -19,7 +19,7 @@ import { ColonySpeedView } from '../../../popups/speed/script/speedView';
 import { ColonyToolView } from '../../../popups/tool/script/toolView';
 import type { ColonySceneBootstrap } from '../../bootstrap/colonySceneBootstrap';
 import { ColonyFlowModel } from '../../gameModel';
-import { RUSH_TONE_NAMES, RUSH_VOICE_NAMES, type ColonySoundName } from '../colonyViews';
+import { HARD_VOICE_NAMES, RUSH_TONE_NAMES, RUSH_VOICE_NAMES, type ColonySoundName } from '../colonyViews';
 import { HomeState } from './homeState';
 import { mountPage } from '../pageNodes';
 import { mountCurrencyOverlay } from '../currencyOverlay';
@@ -114,7 +114,7 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
 
   /** 预加载对局音效。 */
   private async preloadAudio(session: ColonySceneBootstrap): Promise<void> {
-    const names: ColonySoundName[] = ['click', 'victory-sequence', 'fail', 'pickup', 'speed-start', 'slot-clear', 'collection-catch', 'collection-lift', 'collection-flight', 'wallet-change', 'receipt-coin-shower', ...RUSH_TONE_NAMES, ...RUSH_VOICE_NAMES];
+    const names: ColonySoundName[] = ['click', 'victory-sequence', 'fail', 'pickup', 'speed-start', 'slot-clear', 'collection-catch', 'collection-lift', 'collection-flight', 'wallet-change', 'receipt-coin-shower', ...RUSH_TONE_NAMES, ...RUSH_VOICE_NAMES, ...HARD_VOICE_NAMES];
     await Promise.all(names.map(async (name) => {
       const unit = await mk.audio.add(
         `audio/${name}`,

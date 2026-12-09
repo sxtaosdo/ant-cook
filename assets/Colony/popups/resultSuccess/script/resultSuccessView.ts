@@ -192,9 +192,8 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
         const layer = coinFlight.layer?.();
         // The wallet already lives above the popup tree. Fly on the Canvas above both.
         const landed = await this.rewardCoins.play(layer?.isValid ? layer : this.node, start, target.node,
-          this._model.coins, current, coinFlight.startSound);
-        coinFlight.release();
-        if (landed && current()) await ColonyUtil.delay(0.28);
+          this._model.coins, current, coinFlight.startSound, coinFlight.release);
+        if (landed && current()) await ColonyUtil.delay(0.21);
       }
     } finally {
       coinFlight?.release();

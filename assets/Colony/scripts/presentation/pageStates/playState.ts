@@ -18,7 +18,7 @@ import { swallowMkInterrupt, type CollectionSoundPhase, type ResultPopupNav } fr
 import { ResultSuccessControl } from '../../../popups/resultSuccess/script/resultSuccessControl';
 import { ColonyResultSuccessView } from '../../../popups/resultSuccess/script/resultSuccessView';
 import { BoardPresentation } from '../boardPresentation';
-import type { ColonySoundName, RushSoundName } from '../colonyViews';
+import type { ColonySoundName, HardVoiceName, RushSoundName } from '../colonyViews';
 import { CollectionFlightPresentation } from '../collectionFlightPresentation';
 import { TransportPresentation } from '../transportPresentation';
 import { SpeedBoostPresentation } from '../speedBoostPresentation';
@@ -269,10 +269,19 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     for (const char of seed) roll = Math.imul(roll ^ char.charCodeAt(0), 16777619);
     const tool = pool[(roll >>> 0) % pool.length];
     let supplyGranted = false;
+    const hardVoice = (name: HardVoiceName): (() => void) | undefined => {
+      const unit = session.audioUnits.get(name);
+      if (!unit || !current() || session.settings?.snapshot().soundEnabled === false) return;
+      let stopped = false;
+      void mk.audio.play(unit, { volumeNum: .62 }).then(playing => {
+        if (playing && (stopped || !current())) mk.audio.stop(playing);
+      }).catch(cause => console.warn('Hard-level voice unavailable', cause));
+      return () => { stopped = true; mk.audio.stop(unit); };
+    };
     const warning = hard ? this.hardNotice.show(session.hardLevelNoticePrefab, session.popupRoot!, current, tool ? {
       tool, pool, shovel: toolBarView.supplyShovel, target: () => toolBarView.supplyTarget(tool),
       onLanding: () => { supplyGranted = current() && session.play === hardPlay && (hardPlay?.grantHardSupply(tool) ?? false); },
-    } : undefined, session.hardLevelQueenFrame).then(complete => {
+    } : undefined, session.hardLevelQueenFrame, hardVoice).then(complete => {
       // The old count stays visible while the receiving icon pulses.
       if (complete && supplyGranted && current() && session.play === hardPlay) this.refreshToolCounts();
     }) : undefined;

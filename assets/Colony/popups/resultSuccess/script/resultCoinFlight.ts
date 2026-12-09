@@ -2,7 +2,8 @@ import { Color, Game, game, Graphics, Node, tween, UITransform, Vec3 } from 'cc'
 
 const BURST = 0.128;
 const FAST_TRIP = 0.53;
-const LAND_SPAN = 0.27;
+const MIN_LAND_SPAN = 0.27;
+const PULSE_SECONDS = 0.074;
 const BODY = new Color('#9D4819');
 const RIM = new Color('#E79A25');
 const GOLD = new Color('#FFCD58');
@@ -32,7 +33,7 @@ export class ResultCoinFlight {
   private cancelRun: (() => void) | null = null;
 
   public play(root: Node, originWorld: Readonly<Vec3>, wallet: Node, amount: number,
-    current: () => boolean, startSound?: () => (() => void) | undefined): Promise<boolean> {
+    current: () => boolean, startSound?: () => (() => void) | undefined, onAllLanded?: () => void): Promise<boolean> {
     this.dispose();
     const count = receiptCoinCount(amount);
     if (!count || !wallet.activeInHierarchy || !current()) return Promise.resolve(false);
@@ -41,35 +42,41 @@ export class ResultCoinFlight {
     overlay.parent = root;
     const space = overlay.addComponent(UITransform);
     const origin = space.convertToNodeSpaceAR(originWorld);
-    const target = new Vec3();
+    const target = new Vec3(), rest = wallet.scale.clone();
+    // Even a large receipt leaves time to reset between individual impacts.
+    const landSpan = Math.max(MIN_LAND_SPAN, PULSE_SECONDS * (count - 1));
     const pieces = Array.from({ length: count }, (_, i) => {
       // Alternate high and low in the fan so the stream doesn't read as a single spinning pile.
       const x = (i / (count - 1) * 2 - 1) * Math.min(115, 30 * (count - 1));
       const y = (i % 2 ? -27 : 25) + (1 - Math.abs(x) / 120) * 17;
-      const trip = FAST_TRIP + LAND_SPAN * i / (count - 1);
+      const trip = FAST_TRIP + landSpan * i / (count - 1);
       const node = coin(overlay);
       node.setPosition(origin);
       node.active = i === 0;
       return { node, x, y, trip, landed: false };
     });
-    const clock = { t: 0 }, end = BURST + FAST_TRIP + LAND_SPAN;
-    let stopSound: (() => void) | undefined, sounded = false, remaining = count, hidden = false;
-    const hush = (): void => { hidden = true; stopSound?.(); stopSound = undefined; };
+    const clock = { t: 0 }, end = BURST + FAST_TRIP + landSpan + PULSE_SECONDS;
+    let stopSound: (() => void) | undefined, sounded = false, remaining = count, hidden = false, lastImpact = -Infinity;
+    const hush = (): void => { stopSound?.(); stopSound = undefined; };
+    const restore = (): void => { if (wallet.isValid) wallet.setScale(rest); };
+    const hide = (): void => { hidden = true; hush(); restore(); };
     return new Promise(resolve => {
       const finish = (complete: boolean): void => {
         if (this.cancelRun !== cancel) return;
         this.cancelRun = null;
-        game.off(Game.EVENT_HIDE, hush);
-        hush();
+        game.off(Game.EVENT_HIDE, hide);
+        hide();
         motion.stop();
         if (overlay.isValid) { overlay.active = false; overlay.destroy(); }
         resolve(complete);
       };
       const draw = (): void => {
+        if (this.cancelRun !== cancel) return;
         if (!current() || !overlay.isValid || !wallet.isValid || !wallet.activeInHierarchy) { finish(false); return; }
         const last = root.children.length - 1;
         if (overlay.getSiblingIndex() !== last) overlay.setSiblingIndex(last);
         space.convertToNodeSpaceAR(wallet.worldPosition, target);
+        const before = remaining;
         for (const piece of pieces) {
           if (piece.landed) continue;
           const { node, x, y, trip } = piece;
@@ -84,13 +91,22 @@ export class ResultCoinFlight {
           node.active = clock.t > 0 && t < 1;
           if (t >= 1) { piece.landed = true; remaining--; }
         }
-        if (!remaining) { finish(true); return; }
-        if (remaining < count && !sounded && !hidden) { sounded = true; stopSound = startSound?.(); }
+        if (before !== remaining) {
+          lastImpact = clock.t;
+          if (!remaining) { hush(); onAllLanded?.(); }
+          else if (!sounded && !hidden) { sounded = true; stopSound = startSound?.(); }
+        }
+        if (!hidden && lastImpact > -Infinity) {
+          const settle = clamp(1 - (clock.t - lastImpact) / PULSE_SECONDS);
+          const punch = 1 + .23 * settle ** 2;
+          wallet.setScale(rest.x * punch, rest.y * punch, rest.z);
+        }
+        if (!remaining && clock.t >= lastImpact + PULSE_SECONDS) finish(true);
       };
       const motion = tween(clock).to(end, { t: end }, { onUpdate: draw }).call(() => finish(true));
       const cancel = (): void => finish(false);
       this.cancelRun = cancel;
-      game.on(Game.EVENT_HIDE, hush);
+      game.on(Game.EVENT_HIDE, hide);
       motion.start();
     });
   }

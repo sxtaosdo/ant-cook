@@ -58,6 +58,8 @@ export function fitPopupWallet(row: Node, coins: Label, diamonds: Label, shopMar
   fitWalletCapsule(diamonds, unit, shopMark);
   coins.node.parent!.setPosition(-WALLET_PITCH * unit / 2, 0, 0);
   diamonds.node.parent!.setPosition(WALLET_PITCH * unit / 2, 0, 0);
-  // Home art already contains the visible coin. This invisible anchor follows its center for the receipt flight.
-  coins.node.parent!.getChildByName('WalletCoinIcon')!.setPosition(COIN_ICON_CENTER * unit, 0, 0);
+  // The receiving coin is a 64 px cutout of the 273 × 105 capsule, centered on the old mark.
+  const icon = coins.node.parent!.getChildByName('WalletCoinIcon')!;
+  icon.setPosition(COIN_ICON_CENTER * unit, (WALLET_HEIGHT / 210) * unit, 0);
+  icon.getComponent(UITransform)!.setContentSize(64 / 3 * unit, 64 / 3 * unit);
 }

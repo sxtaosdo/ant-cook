@@ -23,7 +23,9 @@ export async function checkHardNotice(load) {
   }
   class Label { static HorizontalAlign = { CENTER: 0 }; static VerticalAlign = { CENTER: 0 }; }
   class View { ribbon=new Node();title={node:new Node()}; }
-  const cc={ Color, Graphics, Label, Node, Sprite, Vec3, UIOpacity:class {},
+  const hideListeners = new Set<() => void>();
+  const cc={ Color, Graphics, Label, Node, Sprite, Vec3, UIOpacity:class {}, Game:{EVENT_HIDE:'hide'},
+    game:{on(_name,fn){hideListeners.add(fn);},off(_name,fn){hideListeners.delete(fn);}},
     UITransform:class {
       width = 750; height = 1334;
       setContentSize(width, height) { Object.assign(this,{width,height}); }
@@ -119,4 +121,24 @@ export async function checkHardNotice(load) {
   assert.equal(await pulsing,false);assert.deepEqual(target.scale,originalScale);assert.equal(grants,2);
   assert.equal(await notice.show(null,parent,()=>true,cue),true,'missing optional visual never revokes a valid supply');
   assert.equal(grants,3);
+
+  const spoken: string[] = [];
+  const voice = (name: string) => { spoken.push(name); return () => spoken.push(`stop:${name}`); };
+  const voiced = notice.show({},parent,()=>true,undefined,portrait,voice), duet=animations.at(-1);
+  duet.step(.04);assert.deepEqual(spoken,[]);
+  duet.step(.08);duet.step(.13);duet.step(1.414);assert.deepEqual(spoken,['hard-warning']);
+  duet.step(1.42);duet.step(1.50);
+  assert.deepEqual(spoken,['hard-warning','stop:hard-warning','hard-queen']);
+  assert.equal(hideListeners.size,1);
+  for (const hide of hideListeners) hide();
+  assert.deepEqual(spoken,['hard-warning','stop:hard-warning','hard-queen','stop:hard-queen']);
+  notice.dispose();await voiced;assert.equal(hideListeners.size,0);assert.equal(spoken.length,4);
+  const hidden = notice.show({},parent,()=>true,undefined,portrait,voice), hiddenClock=animations.at(-1);
+  for (const hide of hideListeners) hide();
+  hiddenClock.step(.08);hiddenClock.step(1.42);notice.dispose();await hidden;
+  assert.equal(spoken.length,4,'no queued voice is played after backgrounding');
+  const skipped = notice.show({},parent,()=>true,undefined,portrait,voice), skippedClock=animations.at(-1);
+  skippedClock.step(2.42);notice.dispose();await skipped;
+  assert.equal(spoken.length,4,'do not catch up voice from an already elapsed beat');
+  assert.equal(hideListeners.size,0);
 }

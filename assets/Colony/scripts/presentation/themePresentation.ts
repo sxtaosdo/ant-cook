@@ -51,7 +51,7 @@ async function showThemeLevel(
       art?.stack ?? loadFrame('assets/Colony/art/toy-market/ui/r07/number-card-neutral.png'),
     ]);
     if (!isCurrent()) return;
-    board.setSquareTile(mosaicFrame ?? cellFrame, span);
+    board.setSquareTile(mosaicFrame ?? cellFrame, span, boardView.mosaicPixelSize);
     transport.setSquareTile(cellFrame);
     boardView.setFirstLevelSkin(backgroundFrame.frame, backgroundFrame.cover);
     session.toolBarView!.setFirstLevelSkin(true);
@@ -60,7 +60,7 @@ async function showThemeLevel(
   } catch (error) {
     if (!isCurrent()) return;
     console.error('Failed to load gameplay art; using serialized cell visuals', error);
-    board.setSquareTile(session.cellFrame!, span);
+    board.setSquareTile(session.cellFrame!, span, boardView.mosaicPixelSize);
     transport.setSquareTile(session.cellFrame!);
     boardView.setThemeLayers(null);
   }

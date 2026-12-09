@@ -1,4 +1,4 @@
-import { _decorator, instantiate, Node, Prefab, Sprite, SpriteFrame, UITransform, Vec3, view, Widget } from 'cc';
+import { _decorator, instantiate, Node, Prefab, screen, Sprite, SpriteFrame, UITransform, Vec3, view, Widget } from 'cc';
 import mk from 'mk';
 
 const { ccclass, property } = _decorator;
@@ -46,6 +46,12 @@ export class ColonyBoardView extends mk.StaticViewBase {
     const hole = this.node.getChildByName('AntHole');
     hole?.setPosition(0, receiverY, 0);
     hole?.setScale(0.85, receiverScale, 1);
+  }
+
+  /** One logical display pixel expressed in the scaled grid's local units. */
+  public get mosaicPixelSize(): number {
+    const pixelsPerUnit = view.getScaleX() * Math.abs(this.content.worldScale.x);
+    return pixelsPerUnit > 0 ? screen.devicePixelRatio / pixelsPerUnit : 1;
   }
 
   /** 棋盘内容挂载点。 */

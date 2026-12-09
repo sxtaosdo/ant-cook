@@ -190,7 +190,7 @@ test('success ticket shows only granted rewards and gives daily, replay and stal
   view.close();
 });
 
-test('success departure waits for both the last paper and the catch before flying coins; cancellation is silent', async()=>{
+async function checkSuccessDeparture() {
   const f=fixture(), view=f.view('resultSuccess');
   Object.assign(view._model,{coins:40,collection:{iconPath:'mango',count:1,target:2,collected:1,total:12,earned:false}});
   const canvas=new f.Node('Canvas');view.node.parent=canvas;
@@ -226,10 +226,16 @@ test('success departure waits for both the last paper and the catch before flyin
   shower.sample(.10);assert.equal(canvas.children.at(-1),overlay);
   assert.equal(visible().length,8);assert.ok(visible()[7].position.x-visible()[0].position.x>150);
   shower.sample(.64);assert.deepEqual(coinAudio,[]);
-  shower.sample(.67);assert.equal(visible().length,7);assert.deepEqual(coinAudio,['start']);assert.equal(walletHeld,true);
-  shower.sample(.90);assert.equal(visible().length,1);assert.deepEqual(coinAudio,['start']);assert.equal(done,false);
+  for (let i=0; i<8; i++) {
+    const impact=.660+.074*i;
+    shower.sample(impact);
+    assert.equal(visible().length,7-i);assert.ok(wallet.node.scale.x>1.2,'each individual landing enlarges the original wallet coin');
+    assert.equal(walletHeld,i<7,'the real amount is shown only when the last coin lands');
+    shower.sample(impact+.063);assert.ok(wallet.node.scale.x<1.01,'the pulse nearly settles before the next coin');
+    assert.equal(done,false);
+  }
   shower.finish();await task;assert.deepEqual(coinAudio,['start','stop']);assert.equal(visible().length,0);
-  assert.equal(walletHeld,false);assert.equal(done,true);
+  assert.deepEqual(wallet.node.scale,new f.Vec3());assert.equal(walletHeld,false);assert.equal(done,true);
   view.open();walletHeld=true;view.setCoinFlight(coinFlight);
   const interrupted=view.playDeparture(true,coinFlight,phase=>cues.push(phase));
   f.assets.at(-1).resolve(mango);await tick();f.animations.at(-1).sample(.61);await tick();
@@ -241,7 +247,8 @@ test('success departure waits for both the last paper and the catch before flyin
   f.flights.at(-1).args[6].onWindupStart();f.flights.at(-1).land.resolve('completed');await tick();
   const pulse2=f.animations.at(-1);pulse2.step(0);view.close();await duringPulse;
   assert.deepEqual(cues,['lift','flight','catch','lift','lift','catch']);assert.equal(pulse2.stopped,true);assert.equal(pulse2.target.scale.x,1);
-});
+}
+test('success departure waits for the catch, then each coin pulses the wallet icon before navigation', checkSuccessDeparture);
 
 test('coin shower is tied to actual arrival; cancellation, hide, and a skipped frame cannot leak sound', async()=>{
   const f=fixture(),{ResultCoinFlight,receiptCoinCount}=f.load(popup('resultSuccess').replace(/resultSuccess$/, 'resultCoinFlight.ts'));
@@ -249,10 +256,13 @@ test('coin shower is tied to actual arrival; cancellation, hide, and a skipped f
   const root=new f.Node(),wallet=new f.Node();wallet.setPosition(4,300,0);
   const coins=new ResultCoinFlight(), events=[];
   const play=()=>coins.play(root,new f.Vec3(0,0,0),wallet,40,()=>true,()=>{events.push('start');return ()=>events.push('stop');});
-  const cancelled=play();let motion=f.animations.at(-1);motion.sample(.67);coins.dispose();motion.finish();
-  assert.equal(await cancelled,false);assert.deepEqual(events,['start','stop']);
+  wallet.setScale(.86,.93,1);const rest=wallet.scale.clone();
+  const cancelled=play();let motion=f.animations.at(-1);motion.sample(.67);assert.ok(wallet.scale.x>rest.x);
+  coins.dispose();motion.finish();
+  assert.equal(await cancelled,false);assert.deepEqual(wallet.scale,rest);assert.deepEqual(events,['start','stop']);
   const hidden=play();motion=f.animations.at(-1);motion.sample(.67);await f.game.emit('hide');
-  assert.deepEqual(events,['start','stop','start','stop']);motion.finish();assert.equal(await hidden,true);
+  assert.deepEqual(wallet.scale,rest);assert.deepEqual(events,['start','stop','start','stop']);
+  motion.sample(.76);assert.deepEqual(wallet.scale,rest);motion.finish();assert.equal(await hidden,true);
   const skipped=play();f.animations.at(-1).finish();assert.equal(await skipped,true);
   assert.deepEqual(events,['start','stop','start','stop']);
   assert.ok(f.coinNodes.every(n=>!n.isValid));assert.equal(f.game.handlers.get('hide').length,0);
