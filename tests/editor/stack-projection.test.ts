@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { stackPileHeads, stackPilePosition } from '../../assets/Colony/scripts/presentation/boardGeometry.ts';
 
-/** Execute the actual two projection methods with native-node IO doubles; this is not a Creator playtest. */
+/** Execute the actual queue projection methods with native-node IO doubles; this is not a Creator playtest. */
 test('repeated projection and pool reuse keep the count label separate from link/lock badges and mystery contents', () => {
   const source = readFileSync('assets/Colony/scripts/presentation/boardPresentation.ts','utf8');
   const syntax = ts.createSourceFile('boardPresentation.ts',source,ts.ScriptTarget.Latest,true);
   const owner = syntax.statements.find(node=>ts.isClassDeclaration(node)&&node.name?.text==='BoardPresentation') as ts.ClassDeclaration;
-  const methods = owner.members.filter(node=>ts.isMethodDeclaration(node)&&['createStacks','renderStacks'].includes(node.name.getText(syntax))).map(node=>node.getText(syntax)).join('\n');
+  const methods = owner.members.filter(node=>ts.isMethodDeclaration(node)&&['createStacks','mountStack','renderStacks'].includes(node.name.getText(syntax))).map(node=>node.getText(syntax)).join('\n');
   const compiled=ts.transpileModule(`class Projection {${methods}}`,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
   class Label {static Overflow={SHRINK:1};node!:NativeNode;string='';color:unknown;overflow=0;}
   class Button {static Transition={SCALE:1,NONE:0};interactable=true;transition=0;}
@@ -33,7 +33,7 @@ test('repeated projection and pool reuse keep the count label separate from link
   }
   const Projection=new Function('Node','Label','Color','Vec3','Sprite','Button','UITransform','Graphics','stackPileHeads','stackPilePosition','colonyColor',`${compiled};return Projection;`)(NativeNode,Label,Color,Vec3,Sprite,Button,UITransform,Graphics,stackPileHeads,stackPilePosition,(value:string)=>new Color(value));
   const projected=new Projection(), node=new NativeNode(); node.addComponent(Sprite);node.addComponent(Button);
-  Object.assign(projected,{stackNodes:new Map(),moving:new Set(),linkedStacks:new Map(),drawLinks:()=>{},queueOffset:0,stackTile:{},stackChain:{},stackPool:{},stackRoot:new NativeNode(),bindQueueScroll:()=>{},suppressQueueClickUntil:0,
+  Object.assign(projected,{stackNodes:new Map(),moving:new Set(),linkedStacks:new Map(),drawLinks:()=>{},drawSwapTargets:()=>{},queueOffset:0,stackTile:{},stackChain:{},stackPool:{},stackRoot:new NativeNode(),bindQueueScroll:()=>{},suppressQueueClickUntil:0,
     factory:{acquire:()=>node,token:()=>{},bindButton:()=>{},label:(text:string,parent:NativeNode)=>{const child=new NativeNode('unnamed-label');child.parent=parent;const label=child.addComponent(Label);label.string=text;return label;}}});
   const stack={id:'special',color:'berry',count:78,pile:0,depth:0,selected:false,accessible:false,mystery:true,linkId:'pair',lockId:'door',locked:true, revealed:false};
   const read={snapshot:{stacks:[stack],queueColumns:3}};projected.createStacks(read);

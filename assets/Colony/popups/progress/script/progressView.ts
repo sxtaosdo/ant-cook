@@ -214,16 +214,22 @@ export class ColonyProgressView extends ColonyPopupView {
     const basket = card.getChildByName('Basket');
     if (basket) basket.active = false;
     const produceItems = row.basketItems?.filter(item => item.kind === 'produce');
-    for (let i = 0; i < 4; i += 1) {
-      const icon = card.getChildByName(`Produce${i}`);
-      if (!icon) continue;
+    for (let i = 0; i < 8; i += 1) {
       const item = produceItems?.[i];
+      let icon = card.getChildByName(`Produce${i}`);
+      const template = card.getChildByName('Produce0');
+      if (!icon && template && item) { icon = instantiate(template); icon.name = `Produce${i}`; icon.parent = card; }
+      if (!icon) continue;
       icon.active = Boolean(item);
       if (!item) continue;
+      icon.setPosition((i - 3.5) * 68, -24, 0);
       const sprite = icon.getComponent(Sprite)!;
+      sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+      icon.getComponent(UITransform)!.setContentSize(54, 54);
+      icon.getChildByName('Count')!.setPosition(0, -42, 0);
       sprite.spriteFrame = null;
       sprite.grayscale = item.count === 0;
-      icon.getChildByName('Count')!.getComponent(Label)!.string = `${item.count}/${item.target}`;
+      icon.getChildByName('Count')!.getComponent(Label)!.string = item.count > item.target ? `×${item.count}` : `${item.count}/${item.target}`;
       void mk.asset.get(`db://${item.iconPath}`, SpriteFrame, this.node)
         .then(frame => { if (revision === this.revision && this.isAvailable() && frame && icon.isValid && this.renderedRows.get(card) === row) sprite.spriteFrame = frame; })
         .catch(cause => { if (revision === this.revision && this.isAvailable()) console.error('Failed to load basket icon', cause); });

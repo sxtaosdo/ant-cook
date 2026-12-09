@@ -12,7 +12,7 @@ const screenCode = compile('speedBoostScreen');
 const boltCode = compile('speedBolt');
 
 function fixture() {
-  const animations = [];
+  const animations = [], audio = [];
   class Vec3 {
     static ONE = new Vec3(1, 1, 1);
     constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); }
@@ -76,7 +76,9 @@ function fixture() {
   runInNewContext(boltCode, { exports: boltExports });
   runInNewContext(compiled, { exports, require: name => name === 'cc' ? cc
     : name === './speedBoostScreen' ? screenExports : name === './speedBolt' ? boltExports
-    : name === './rollingNumber' ? { RollingNumber } : { DISPATCH_RUSH_MULTIPLIER: 1.5 } });
+    : name === './rollingNumber' ? { RollingNumber }
+    : name === './colonyViews' ? { RUSH_TONE_NAMES: Array.from({ length: 6 }, (_, n) => `rush-step-${n + 1}`), RUSH_VOICE_NAMES: ['rush-great', 'rush-amazing', 'rush-incredible', 'rush-unbelievable'] }
+    : { DISPATCH_RUSH_MULTIPLIER: 1.5 } });
   const play = new Node('Play'), hud = new Node('Hud'), board = new Node('Board'), scenery = new Node('BackgroundArt'), frame = new Node('BoardFrame');
   play.addComponent(UITransform);
   play.setPosition(375, 750);
@@ -89,7 +91,7 @@ function fixture() {
   hud.setPosition(0, 640);
   const button = new Node('SpeedButton'); button.parent = hud; button.setPosition(-304, 32);
   const bolt = new Node('SpeedBolt'); bolt.parent = button; bolt.setPosition(-26, 0);
-  const view = new exports.DispatchComboPresentation(hud, scenery, play, bolt);
+  const view = new exports.DispatchComboPresentation(hud, scenery, play, bolt, { play: name => audio.push(name), stop: () => audio.push('stop') });
   const root = hud.getChildByName('DispatchCombo'), badge = root.getChildByName('ComboBadge');
   const icon = badge.getChildByName('ComboIcon');
   return {
@@ -97,9 +99,9 @@ function fixture() {
     caption: () => `${badge.getChildByName('ComboCaption').getComponent(Label).string} ${badge.getChildByName('ComboSuffix').getComponent(Label).string}`,
     buttonGlow: button.getChildByName('RushButtonGlow').getComponent(UIOpacity),
     digits: badge.getChildByName('ComboCaption'), suffix: badge.getChildByName('ComboSuffix'), UITransform, Graphics,
-    play, frame, scenery,
-    render: (count, continuityMs, remainingMs = 0, rate = remainingMs > 0 ? 1.5 : 1, visualDeltaMs = 0) =>
-      view.render({ count, target: 100, windowMs: 2500, continuityMs, remainingMs, durationMs: 8000 }, rate, visualDeltaMs),
+    play, frame, scenery, audio,
+    render: (count, continuityMs, remainingMs = 0, rate = remainingMs > 0 ? 1.5 : 1, visualDeltaMs = 0, awards = 0) =>
+      view.render({ count, target: 100, windowMs: 2500, continuityMs, remainingMs, durationMs: 8000, awards }, rate, visualDeltaMs),
     badgeAnimation: () => animations.findLast(a => a.target === badge.getChildByName('ComboCaption')), animations, viewport,
     drift: () => scenery.getChildByName('SpeedBackgroundGlow')?.children.map(node => ({ node, sprite: node.getComponent(Sprite), size: node.getComponent(UITransform) })),
     screen: kind => {
@@ -163,6 +165,25 @@ test('milestone pops once, while the shared bolt and glow survive the streak', (
   f.render(1, 900, 0);
   assert.equal(f.buttonGlow.node.active, false);
   assert.equal(f.badge.active, true);
+});
+
+test('earned arcade chirps land once; praise starts at actual award three, caps without repeats and cancels on takeover', () => {
+  const f = fixture();
+  for (let step = 1; step <= 7; step++) {
+    if (step > 1) f.audio.length = 0;
+    f.render(step * 100, 2500, 8000, 1.5, 0, step);
+    assert.ok(!f.audio.some(name => name.startsWith('rush-')), 'silent takeoff');
+    f.render(step * 100 + 1, 2450, 7735, 1.5, 0, step);
+    assert.equal(f.audio.at(-1), `rush-step-${Math.min(6, step)}`);
+    const voices = ['rush-great', 'rush-amazing', 'rush-incredible', 'rush-unbelievable'];
+    f.render(step * 100 + 2, 2250, 7550, 1.5, 0, step);
+    f.render(step * 100 + 3, 2200, 7500, 1.5, 0, step);
+    assert.deepEqual(f.audio.filter(name => voices.includes(name)), step >= 3 && step <= 6 ? [voices[step - 3]] : []);
+  }
+  f.render(800, 2500, 8000, 1.5, 0, 3);
+  f.render(800, 2300, 7700, 2, 0, 3);
+  f.render(800, 2100, 7500, 1.5, 0, 3);
+  assert.equal(f.audio.includes('rush-great'), false);
 });
 
 test('badge fits digit count and visible suffix without reserving room for earned speed', () => {

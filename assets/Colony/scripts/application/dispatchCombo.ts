@@ -10,6 +10,7 @@ export interface DispatchComboStatus {
   readonly windowMs: number;
   readonly remainingMs: number;
   readonly durationMs: number;
+  readonly awards?: number;
 }
 
 /** One attempt only. Receives worker launches, not taps, colour batches or pickups. */
@@ -18,6 +19,7 @@ export class DispatchComboManager {
   private count = 0;
   private continuityMs = 0;
   private rushMs = 0;
+  private awards = 0;
   private failed = false;
 
   /** True on each new hundred; legacy boosts can own the speed for that milestone. */
@@ -26,7 +28,7 @@ export class DispatchComboManager {
     this.dispatched.add(cellId);
     this.continuityMs = DISPATCH_COMBO_WINDOW_MS;
     if (++this.count % DISPATCH_COMBO_TARGET !== 0) return false;
-    if (legacyMultiplier === 1) this.rushMs = DISPATCH_RUSH_MS;
+    if (legacyMultiplier === 1) { this.rushMs = DISPATCH_RUSH_MS; this.awards++; }
     return true;
   }
 
@@ -45,13 +47,13 @@ export class DispatchComboManager {
     this.rushMs = Math.max(0, this.rushMs - ms);
   }
 
-  public breakStreak(): void { this.count = 0; this.continuityMs = 0; }
+  public breakStreak(): void { this.count = 0; this.continuityMs = 0; this.awards = 0; }
 
   /** Existing manual speed or auto-finish takes over immediately; never suspend and resume a rush. */
   public endRush(): void { this.rushMs = 0; }
   public get active(): boolean { return this.rushMs > 0; }
   public snapshot(): DispatchComboStatus {
     return { count: this.count, target: DISPATCH_COMBO_TARGET, continuityMs: this.continuityMs, windowMs: DISPATCH_COMBO_WINDOW_MS,
-      remainingMs: this.rushMs, durationMs: DISPATCH_RUSH_MS };
+      remainingMs: this.rushMs, durationMs: DISPATCH_RUSH_MS, ...(this.awards ? { awards: this.awards } : {}) };
   }
 }

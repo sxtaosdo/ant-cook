@@ -8,22 +8,23 @@ import type { DevelopmentLevelCatalog, DevelopmentLevelGroup, GameColor } from '
 const main = createOperationalCatalog();
 const challenges = createChallengePool();
 
-test('main catalog assigns five stall collections with produce twice and decorations once; daily boards remain separate', () => {
+test('main catalog assigns twelve unique objects per station; daily boards remain separate', () => {
   assert.equal(THEME_BASKETS.length, 5);
-  const itemOrder = [0, 1, 2, 3, 4, 5, 1, 2, 3, 4, 6, 7];
   for (const theme of THEME_BASKETS) {
-    assert.equal(theme.items.length, 8);
-    assert.deepEqual(theme.items.map(item => item.kind), ['stall', 'produce', 'produce', 'produce', 'produce', 'decoration', 'decoration', 'decoration']);
-    assert.deepEqual(theme.items.map(item => item.target), [1, 2, 2, 2, 2, 1, 1, 1]);
+    assert.equal(theme.items.length, 12);
+    assert.equal(theme.items.filter(item => item.kind === 'stall').length, 1);
+    assert.equal(theme.items.filter(item => item.kind === 'produce').length, 8);
+    assert.equal(theme.items.filter(item => item.kind === 'decoration').length, 3);
+    assert.ok(theme.items.every(item => item.target === 1));
   }
+  assert.equal(new Set(main.levels.map(level => level.targetItemId)).size, 60);
   for (let index = 0; index < 60; index += 1) {
     const target = themeForLevel(index + 1)!;
     const level = main.levels[index]!;
     assert.equal(level.themeId, target.theme.id);
     assert.equal(level.targetItemId, target.item.id);
     assert.equal(target.themeIndex, Math.floor(index / 12));
-    const localIndex = index % 12;
-    assert.equal(target.itemIndex, index < 12 && localIndex < 2 ? 1 - localIndex : itemOrder[localIndex]);
+    assert.equal(target.theme.items[target.itemIndex]?.id, target.item.id);
   }
   assert.ok(challenges.levels.every(level => level.themeId === undefined && level.targetItemId === undefined));
   assert.equal(themeForLevel(61), null);
@@ -253,6 +254,8 @@ for (const [mode, catalog] of [['main', main], ['challenge', challenges]] as con
       };
       assert.deepEqual(counts(level.cells), counts(level.groups));
       for (const group of level.groups) {
+        // Selecting either linked member already seats the whole atomic order.
+        if (model.snapshot().stacks.find(stack => stack.id === group.id)?.selected) continue;
         model.selectStack(group.id);
         for (let step = 0; step <= level.cells.length; step += 1) {
           const moves = model.dispatchReady().flat().filter((event) => event.phase === 'MOVE');

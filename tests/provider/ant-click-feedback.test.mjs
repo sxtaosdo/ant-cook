@@ -68,7 +68,7 @@ function playFixture() {
   const snapshot = { slots: [{ stackId: 'a' }], stacks: [], level: 1, result: 'PLAYING' };
   state.context = { destroyed: false, inputLocked: false, generation: 1, app: { error: null },
     StateMachine: { current: state },
-    play: { snapshot: () => snapshot, planningResult: 'PLAYING', usedToolList: () => used, lastEventList: () => [],
+    play: { snapshot: () => snapshot, planningResult: 'PLAYING', usedToolList: () => used, freeToolCount: tool => Number(!used.includes(tool)), lastEventList: () => [],
       feedback: () => ({ totalSlots: snapshot.slots.length, emptySlots: snapshot.slots.filter(slot => slot === null).length,
         transportColors: [], pendingDeliveries: 0, failureReason: null,
         selection: { reason: snapshot.slots.includes(null) ? null : 'slots', requiredSlots: 1 } }),

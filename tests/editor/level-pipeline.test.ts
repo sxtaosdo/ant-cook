@@ -26,7 +26,7 @@ test('migrated compiler reproduces the authoritative60-level TS byte-for-byte an
   assert.equal(renderThemeData(data), readFileSync(generated, 'utf8'));
   const catalog = parseDevelopmentLevelCatalog({ schema: 'food-hunt-development-level-catalog-v1', levels: data.levels });
   assert.equal(catalog.levels.length, 60); assert.equal(data.themes.length, 5);
-  assert.equal(data.themes.flatMap(theme => theme.items).length, 40);
+  assert.equal(new Set(data.themes.flatMap(theme => theme.items.map(item => item.id))).size, 60);
   assert.equal(catalog.levels[6]?.shape, 'NIGHT_MARKET');
 });
 

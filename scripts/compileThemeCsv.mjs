@@ -11,7 +11,6 @@ export const themeIds = ['tropical-fruit', 'tropical-vegetable', 'orchard-fruit'
 const colors = [...GAME_COLORS];
 export const columns = ['themeId', 'themeName', 'level', 'sourceId', 'itemId', 'itemName', 'itemKind', 'targetCount', 'iconPath', 'boardPath', 'farPath', 'farX', 'farY', 'midPath', 'midX', 'midY', 'nearPath', 'nearX', 'nearY', 'rows', 'columns', 'boardCells', 'cellOrder', 'groups', 'boardRender'];
 export const ruleColumns = [...columns, 'queueColumns', 'groupRules', 'cellKeys'];
-const itemOrder = [0, 1, 2, 3, 4, 5, 1, 2, 3, 4, 6, 7];
 
 function fail(message) { throw new Error(message); }
 
@@ -92,7 +91,7 @@ export function compileThemeCsv({ checkAssets = false, inputRoot = configRoot, a
       const expectedKind = localIndex === stallIndex ? 'stall' : [5, 10, 11].includes(localIndex) ? 'decoration' : 'produce';
       const expectedAsset = localIndex === stallIndex ? 'stall' : localIndex === 5 ? 'lantern' : localIndex === 10 ? 'sign' : localIndex === 11 ? 'planter' : record.itemId;
       const target = number(record.targetCount, `Level ${level} targetCount`, 1);
-      if (record.itemKind !== expectedKind || target !== (expectedKind === 'produce' ? 2 : 1)) fail(`Level ${level}: invalid collection kind or target`);
+      if (record.itemKind !== expectedKind || target !== 1) fail(`Level ${level}: invalid collection kind or target`);
       if (expectedKind !== 'produce' && record.itemId !== `${themeId}-${expectedAsset}`) fail(`Level ${level}: invalid theme collection item`);
       const prefix = expectedKind === 'produce' ? 'items' : 'collection';
       const iconPath = assetPath(record.iconPath, `Level ${level} icon`, `${prefix}/${expectedAsset}-256.png`);
@@ -166,15 +165,11 @@ export function compileThemeCsv({ checkAssets = false, inputRoot = configRoot, a
       }
       levels.push({ level, sourceId: record.sourceId, shape: 'NIGHT_MARKET', themeId, targetItemId: record.itemId, iconPath, boardPath, boardRender: record.boardRender, background, rows, columns: cols, cells, groups, ...(queues === 5 ? {} : {queueColumns: queues}) });
     }
-    if (items.size !== 8 || [...items.values()].some((item) => item.count !== item.target)) fail(`${themeId}: expected one stall, four produce twice, and three decorations`);
+    if (items.size !== 12 || [...items.values()].some(item => item.count !== 1)) fail(`${themeId}: expected one stall, eight unique produce items, and three decorations`);
     const orderedItems = ['stall', 'produce', 'decoration'].flatMap(kind => [...items.values()].filter(item => item.kind === kind));
-    const sequence = themeIndex === 0 ? [1, 0, ...itemOrder.slice(2)] : itemOrder;
-    for (const [localIndex, level] of levels.slice(-12).entries()) {
-      if (orderedItems[sequence[localIndex]]?.id !== level.targetItemId) fail(`Level ${level.level}: collection sequence mismatch`);
-    }
     themes.push({ id: themeId, name: themeName, items: orderedItems.map(({ count: _count, ...item }) => item) });
   }
-  if (levels.length !== 60 || allItems.size !== 40) fail('Expected 60 levels and 40 distinct items');
+  if (levels.length !== 60 || allItems.size !== 60) fail('Expected 60 levels and 60 distinct items');
   return { themes, levels };
 }
 
@@ -187,7 +182,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (process.argv.slice(2).some(value => !['--check', '--assets'].includes(value))) fail('Use --check/--assets; candidate output belongs to board-editor/compile-level.ts');
     const output = renderThemeData(compileThemeCsv({ checkAssets: process.argv.includes('--assets') }));
     if (!existsSync(outputPath) || readFileSync(outputPath, 'utf8') !== output) fail('operationalThemeData.ts is stale; preview a candidate, do not edit the generated file');
-    console.log(`Theme CSV checked without writing: 5 themes, 60 levels, 40 items${process.argv.includes('--assets') ? ', assets checked' : ''}`);
+    console.log(`Theme CSV checked without writing: 5 themes, 60 levels, 60 items${process.argv.includes('--assets') ? ', assets checked' : ''}`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

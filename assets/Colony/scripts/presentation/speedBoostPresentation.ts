@@ -67,10 +67,8 @@ export class SpeedBoostPresentation {
     const active = this.combo.active;
     this.tickCombo();
     if (active !== this.combo.active || (hadStreak && this.combo.snapshot().count === 0)) this.syncCombo();
-    if (this.combo.recordDispatch(cellId, this.boost.multiplier)) {
-      this.syncCombo();
-      if (this.combo.active) this.cueBoostStart();
-    }
+    // Earned feedback belongs to the bolt landing, not the shared manual/finish cue.
+    if (this.combo.recordDispatch(cellId, this.boost.multiplier)) this.syncCombo();
   }
   public stopForNavigation(): void {
     this.combo?.breakStreak();

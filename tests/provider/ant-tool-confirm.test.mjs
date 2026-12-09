@@ -8,7 +8,7 @@ function fixture(){
  const state={used:[],effects:0,coins:77,inventory:{trowel:3,compass:2},controls:[],feedback:[],flushes:0,recorded:0,result:'PLAYING',target:true};
  const snapshot=()=>({level:1,result:state.result,slots:state.slots,stacks:[],transported:0});state.slots=Array(5).fill(null);
  const apply=tool=>{if(state.used.includes(tool)||!state.target)throw Error('not available');state.effects++;state.used.push(tool);if(tool==='slot')state.slots.push(null);};
- const play={snapshot,get planningResult(){return state.result;},usedToolList:()=>state.used.slice(),canUseTool:tool=>state.result==='PLAYING'&&state.target&&!state.used.includes(tool)&&(tool!=='slot'||state.slots.length<6),
+ const play={snapshot,get planningResult(){return state.result;},usedToolList:()=>state.used.slice(),freeToolCount:tool=>Number(!state.used.includes(tool)),canUseTool:tool=>state.result==='PLAYING'&&state.target&&!state.used.includes(tool)&&(tool!=='slot'||state.slots.length<6),
  canUseExtraSupply:()=>state.result==='PLAYING'&&state.target,
  unlockRewardedSlot:()=>{apply('slot');return true;},useTrowel:()=>apply('trowel'),useCompass:()=>apply('compass'),lastEventList:()=>[],lastDispatchRoundList:()=>[],suggestedStack:()=>null,selectableQueueExhausted:false,
  feedback:()=>({emptySlots:state.slots.filter(x=>x===null).length,totalSlots:state.slots.length,transportColors:[],pendingDeliveries:0,failureReason:null})};

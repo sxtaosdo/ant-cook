@@ -131,14 +131,15 @@ test('manual and free-finish speeds take over without combining, and used rush n
   assert.equal(finish.state.remainingMs, 180000);
 });
 
-test('one shared cue plays for actual accelerations, not failed taps, masked milestones or resumed frames', () => {
+test('manual and auto acceleration keep their original cue; earned rush goes to the bolt presenter', () => {
   const f = fixture(180000, true);
   f.dispatch(1, 100); f.frame(100); f.dispatch(101, 200);
-  assert.deepEqual(f.cues, [1.5, 1.5], 'refreshing earned rush also cues once');
+  assert.deepEqual(f.cues, [], 'earned rush never uses the old manual cue');
+  assert.equal(f.state.order.awards, 2);
   f.state.cycle(); f.dispatch(201, 300); f.state.cycle();
-  assert.deepEqual(f.cues, [1.5, 1.5, 2, 3]);
+  assert.deepEqual(f.cues, [2, 3]);
   f.hide(); f.show(); f.frame(); f.presentation.startFreeFinish(); f.presentation.startFreeFinish(); f.state.cycle();
-  assert.deepEqual(f.cues, [1.5, 1.5, 2, 3], 'already at 3×, including after foreground resume');
+  assert.deepEqual(f.cues, [2, 3], 'already at 3×, including after foreground resume');
   const empty = fixture(0, true); empty.state.cycle(); empty.frame(); assert.deepEqual(empty.cues, []);
   empty.presentation.startFreeFinish(); assert.deepEqual(empty.cues, [3]);
 });

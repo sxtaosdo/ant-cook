@@ -24,18 +24,18 @@ test('dialogue binds one selected existing system partner and keeps their saved 
   assert.match(page.read().title, new RegExp(chosen.name)); assert.match(page.read().summary, /系统伙伴.*固定/);
 });
 test('fixed dialogue enforces order and atomically saves the shared target before advancing', () => {
-  const f = setup(); f.p.trackObject('mango'); f.p.beginPartnerDialogue(f.p.readSocial().partners[0]!.id);
+  const f = setup(); f.p.trackObject('restaurant-papaya'); f.p.beginPartnerDialogue(f.p.readSocial().partners[0]!.id);
   assert.throws(() => f.p.advancePartnerDialogue('track'), /顺序/); f.p.advancePartnerDialogue('ask'); f.p.advancePartnerDialogue('source');
   f.p.trackObject('banana'); const before = f.p.snapshot(); f.fail(true);
   assert.throws(() => f.p.advancePartnerDialogue('track'), /disk full/); assert.deepEqual(f.p.snapshot(), before);
-  f.fail(false); f.p.advancePartnerDialogue('track'); assert.equal(f.restart().snapshot().trackedObjectId, 'mango'); assert.equal(f.p.readPartnerDialogue()?.step, 3);
+  f.fail(false); f.p.advancePartnerDialogue('track'); assert.equal(f.restart().snapshot().trackedObjectId, 'restaurant-papaya'); assert.equal(f.p.readPartnerDialogue()?.step, 3);
   assert.equal(f.p.advancePartnerDialogue('track'), false); assert.throws(() => f.p.advancePartnerDialogue('complete'), /尚未完成/);
 });
 test('completion reads the player collection, saves once and grants no extra coins or simulated message', () => {
-  const f = setup(); f.p.trackObject('mango'); const actor = f.p.readSocial().partners.find(p => p.cleared >= 12)!; f.p.beginPartnerDialogue(actor.id);
+  const f = setup(); f.p.trackObject('restaurant-papaya'); const actor = f.p.readSocial().partners.find(p => p.cleared >= 12)!; f.p.beginPartnerDialogue(actor.id);
   for (const action of ['ask', 'source', 'track'] as const) f.p.advancePartnerDialogue(action);
   assert.throws(() => f.p.advancePartnerDialogue('complete'), /尚未完成/);
-  const end = readCollectionObject([], 'mango')!.sourceLevels.at(-1)!;
+  const end = readCollectionObject([], 'restaurant-papaya')!.sourceLevels.at(-1)!;
   for (let level = 4; level <= end; level++) f.p.settleRound(f.p.startRound(level).id, 'SUCCESS', 1);
   const before = f.p.snapshot(); f.fail(true); assert.throws(() => f.p.advancePartnerDialogue('complete'), /disk full/); assert.deepEqual(f.p.snapshot(), before);
   f.fail(false); assert.equal(f.p.advancePartnerDialogue('complete'), true); assert.equal(f.p.advancePartnerDialogue('complete'), false);
@@ -45,8 +45,8 @@ test('existing six messages remain available and a separate fixed-flow card uses
   const f = setup(), page = new SocialPresentation(f.p, socialTestConfig, leaderboardTestConfig), actor = f.p.readSocial().partners[0]!;
   f.p.trackObject('mango'); page.openPartner(actor.id); page.act('messages');
   const cards = page.read().social!.cards; assert.equal(cards.filter(card => card.action.startsWith('message:')).length, 6); assert.equal(cards[0]!.action, `dialogue-begin:${actor.id}`);
-  page.act(cards[0]!.action); page.act('dialogue:ask'); assert.match(page.read().social!.cards[0]!.detail, /第 1、7 关/);
-  page.act('dialogue:source'); page.act('dialogue:track'); assert.equal(f.p.snapshot().trackedObjectId, 'mango'); assert.equal(page.read().social!.cards[0]!.enabled, false);
+  page.act(cards[0]!.action); page.act('dialogue:ask'); assert.match(page.read().social!.cards[0]!.detail, /新版第 1 关/);
+  page.act('dialogue:source'); page.act('dialogue:track'); assert.equal(f.p.snapshot().trackedObjectId, 'mango'); assert.equal(page.read().social!.cards[0]!.enabled, true);
   f.p.trackObject('banana'); assert.equal(page.read().social!.cards[0]!.action, 'dialogue-retrack'); page.act('dialogue-retrack'); assert.equal(f.p.snapshot().trackedObjectId, 'mango');
 });
 test('old saves default to no dialogue and corrupt actor or object references retain raw data', () => {

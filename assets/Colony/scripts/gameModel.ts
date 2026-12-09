@@ -8,6 +8,7 @@ export type GameResult = "PLAYING" | "SUCCESS" | "FAIL";
 /** 指南针仍保留为旧库存／指令；新试用道具独立计次。 */
 export type TrialTool = 'swap' | 'recall' | 'clip' | 'lamp' | 'rake' | 'tray';
 export type ColonyTool = 'trowel' | 'slot' | 'compass' | TrialTool;
+export type HardSupplyTool = 'trowel' | TrialTool;
 
 export type BoardCellState = { id: string; row: number; column: number; color: GameColor; cleared: boolean; keyId?: string };
 export type StackState = { id: string; color: GameColor; count: number; pile: number; depth: number; selected: boolean; accessible: boolean; mystery?: true; revealed?: boolean; linkId?: string; lockId?: string; locked?: boolean };
@@ -133,6 +134,8 @@ export class ColonyFlowModel {
   /** 已派出蚂蚁、尚未清除的棋盘格预约。 */
   private reservations = new Map<string, { slotIndex: number; color: GameColor; stackId: string }>();
   private readonly usedTools = new Set<ColonyTool>();
+  private hardSupply: HardSupplyTool | null = null;
+  private hardSupplySpent = false;
   private extraSupplyUsed = false;
   private lastEvents: ObservableEvent[] = [];
   private lastDispatchRound: ObservableEvent[][] = [];
@@ -175,6 +178,8 @@ export class ColonyFlowModel {
     this.parked = null;
     this.reservations.clear();
     this.usedTools.clear();
+    this.hardSupply = null;
+    this.hardSupplySpent = false;
     this.extraSupplyUsed = false;
     this.clearTransient();
     this.refreshQueue([]);
@@ -545,7 +550,7 @@ export class ColonyFlowModel {
 
   /** Only independently accessible, known heads may move between columns. */
   public swapTargets(): string[] {
-    if (this.result !== 'PLAYING' || this.usedTools.has('swap')) return [];
+    if (this.result !== 'PLAYING' || !this.freeToolCount('swap')) return [];
     return this.stacks.filter(stack => stack.accessible && !stack.selected && stack.count > 0
       && !stack.linkId && !stack.locked && (!stack.mystery || stack.revealed)).map(stack => stack.id);
   }
@@ -566,7 +571,7 @@ export class ColonyFlowModel {
 
   /** Outstanding pickup reservations or a dispatchable slot make it ineligible. */
   public canRecallSlot(index: number): boolean {
-    return !this.usedTools.has('recall') && this.canMoveIdleSlot(index);
+    return this.freeToolCount('recall') > 0 && this.canMoveIdleSlot(index);
   }
 
   private canMoveIdleSlot(index: number): boolean {
@@ -596,7 +601,7 @@ export class ColonyFlowModel {
   }
 
   public clipTargets(): string[] {
-    if (this.result !== 'PLAYING' || this.usedTools.has('clip') || !this.slots.includes(null)) return [];
+    if (this.result !== 'PLAYING' || !this.freeToolCount('clip') || !this.slots.includes(null)) return [];
     const byPile = new Map<number, StackState[]>();
     for (const group of this.stacks) if (!group.selected && group.count > 0) {
       const pile = byPile.get(group.pile) ?? [];
@@ -617,7 +622,7 @@ export class ColonyFlowModel {
   }
 
   public lampHint(): { stackId: string; cells: string[] } | null {
-    if (this.result !== 'PLAYING' || this.usedTools.has('lamp')) return null;
+    if (this.result !== 'PLAYING' || !this.freeToolCount('lamp')) return null;
     const exposed = this.exposedCells(), free = this.slots.filter(slot => !slot).length;
     for (const group of this.stacks) if (group.accessible && (!group.mystery || group.revealed) && this.members(group).length <= free) {
       const cells = exposed.filter(cell => cell.color === group.color).map(cell => cell.id);
@@ -633,7 +638,7 @@ export class ColonyFlowModel {
   }
 
   public rakeTargets(): string[] {
-    return this.result === 'PLAYING' && !this.usedTools.has('rake') ? this.exposedCells().filter(cell => !cell.keyId).map(cell => cell.id) : [];
+    return this.result === 'PLAYING' && this.freeToolCount('rake') > 0 ? this.exposedCells().filter(cell => !cell.keyId).map(cell => cell.id) : [];
   }
 
   public rakeCargo(id: string): boolean {
@@ -655,11 +660,11 @@ export class ColonyFlowModel {
   }
 
   public trayTargets(isBusy: (stackId: string) => boolean = () => false): number[] {
-    return this.usedTools.has('tray') ? [] : this.slots.flatMap((slot, index) => slot && !isBusy(slot.stackId) && this.canMoveIdleSlot(index) ? [index] : []);
+    return this.parked || !this.freeToolCount('tray') ? [] : this.slots.flatMap((slot, index) => slot && !isBusy(slot.stackId) && this.canMoveIdleSlot(index) ? [index] : []);
   }
 
   public parkSlot(index: number): boolean {
-    if (this.usedTools.has('tray') || !this.canMoveIdleSlot(index)) return false;
+    if (this.parked || !this.freeToolCount('tray') || !this.canMoveIdleSlot(index)) return false;
     this.clearTransient(); this.consumeTool('tray');
     this.parked = this.slots[index]!;
     this.slots[index] = null;
@@ -676,8 +681,27 @@ export class ColonyFlowModel {
     return true;
   }
 
+  public freeToolCount(tool: ColonyTool): number {
+    return Number(!this.usedTools.has(tool)) + Number(this.hardSupply === tool && !this.hardSupplySpent);
+  }
+
+  /** Candidates come from the fresh board, not spin frames or the tool inventory. */
+  public hardSupplyPool(): HardSupplyTool[] {
+    const pool: HardSupplyTool[] = ['trowel', 'swap', 'clip', 'lamp', 'rake'];
+    const ready = pool.filter(tool => this.canUseTool(tool));
+    // Recall and tray apply later, only if this board has independent groups that can park.
+    if (this.result === 'PLAYING' && this.stacks.some(group => !group.linkId && !group.locked && group.count > 1)) ready.push('recall', 'tray');
+    return ready;
+  }
+
+  public grantHardSupply(tool: HardSupplyTool): boolean {
+    if (this.hardSupply !== null || this.usedTools.size || !this.hardSupplyPool().includes(tool)) return false;
+    this.hardSupply = tool;
+    return true;
+  }
+
   public canUseTool(tool: ColonyTool): boolean {
-    if (this.result !== 'PLAYING' || this.usedTools.has(tool)) return false;
+    if (this.result !== 'PLAYING' || !this.freeToolCount(tool)) return false;
     if (tool === 'slot') return this.slots.length < 6;
     if (tool === 'trowel') return this.exposedCells().length > 0;
     if (tool === 'swap') return this.swapTargets().length >= 2;
@@ -691,7 +715,7 @@ export class ColonyFlowModel {
 
   /** 额外补给只补充已用的非扩槽道具；资产由长期进度先完成事务。 */
   canUseExtraSupply(tool: 'trowel' | 'compass'): boolean {
-    return this.result === 'PLAYING' && !this.extraSupplyUsed && this.usedTools.has(tool)
+    return this.result === 'PLAYING' && !this.extraSupplyUsed && this.freeToolCount(tool) === 0
       && (tool === 'trowel' ? this.exposedCells().length > 0 : this.autoSelectableStackId() !== null);
   }
 
@@ -706,8 +730,9 @@ export class ColonyFlowModel {
   /** 消耗指定道具；重复使用或非 PLAYING 时抛错。 */
   private consumeTool(tool: ColonyTool): void {
     if (this.result !== "PLAYING") throw new Error('Gameplay requires PLAYING result');
-    if (this.usedTools.has(tool)) throw new Error(`${tool} was already used`);
-    this.usedTools.add(tool);
+    if (!this.usedTools.has(tool)) this.usedTools.add(tool);
+    else if (this.hardSupply === tool && !this.hardSupplySpent) this.hardSupplySpent = true;
+    else throw new Error(`${tool} was already used`);
   }
 
   /** 清除不得跨输入残留的上一指令投影。 */

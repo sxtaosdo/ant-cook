@@ -3,6 +3,7 @@ import { DISPATCH_RUSH_MULTIPLIER, type DispatchComboStatus } from '../applicati
 import { SpeedBoostScreen } from './speedBoostScreen';
 import { drawSpeedBolt } from './speedBolt';
 import { RollingNumber } from './rollingNumber';
+import { RUSH_TONE_NAMES, RUSH_VOICE_NAMES, type RushSoundName } from './colonyViews';
 import type { EffectiveSpeedMultiplier } from './speedBoostPresentation';
 
 const BADGE_HEIGHT = 38;
@@ -11,6 +12,8 @@ const ICON_SIZE = 32;
 const ICON_GAP = 7;
 const TEXT_GAP = 5;
 const RUSH_FLIGHT_MS = 260;
+const PRAISE = ['Great!', 'Amazing!', 'Incredible!', 'Unbelievable!'] as const;
+const PRAISE_DELAY_MS = 105;
 const RUSH_BREATH_MS = 1120;
 const RUSH_POP_PEAK_MS = 90;
 const RUSH_POP_END_MS = 315;
@@ -48,8 +51,11 @@ export class DispatchComboPresentation {
   private lastMilestone = 0;
   private announced = 0;
   private drawnRingStep = -1;
+  private cue: { award: number; landed: boolean; spoken: boolean } | null = null;
+  private praise = '';
 
-  public constructor(parent: Node, scenery: Node | null, playRoot: Node, private readonly speedBolt: Node | null) {
+  public constructor(parent: Node, scenery: Node | null, playRoot: Node, private readonly speedBolt: Node | null,
+    private readonly sound?: { play(name: RushSoundName): void; stop(): void }) {
     this.root = this.node(parent, 'DispatchCombo', 0, 0);
     this.root.setPosition(0, -36);
     this.badge = this.node(this.root, 'ComboBadge', 0, BADGE_HEIGHT);
@@ -109,16 +115,44 @@ export class DispatchComboPresentation {
       if (active) {
         this.flightSpace.convertToNodeSpaceAR(this.icon.worldPosition, this.flightFrom);
         this.speedScreen.startRush(this.speedBolt ? RUSH_FLIGHT_MS : 0);
+        this.cancelCue();
+        if (combo.awards) this.cue = { award: combo.awards, landed: false, spoken: false };
       }
     }
     this.speedScreen.render(rate, combo.remainingMs, combo.durationMs, visualDeltaMs);
-    this.showRush(active, combo.durationMs - combo.remainingMs);
+    const age = combo.durationMs - combo.remainingMs;
+    this.showRush(active, age);
+    this.renderCue(active && combo.count > 0, age);
     if (combo.count > 0) {
       // The arc measures the time to keep the streak, never the earned boost.
       const step = Math.ceil(RING_STEPS * combo.continuityMs / combo.windowMs);
       if (step !== this.drawnRingStep) this.drawRing(step);
       this.drawCaption();
     }
+  }
+
+  private renderCue(current: boolean, elapsed: number): void {
+    if (!current) { this.cancelCue(); return; }
+    const cue = this.cue, impact = this.speedBolt ? RUSH_FLIGHT_MS : 0;
+    if (!cue || elapsed < impact) return;
+    if (!cue.landed) {
+      cue.landed = true;
+      if (elapsed <= impact + 275) this.sound?.play(RUSH_TONE_NAMES[Math.min(cue.award, 6) - 1]!);
+    }
+    const index = cue.award - 3;
+    if (!cue.spoken && PRAISE[index] && elapsed >= impact + PRAISE_DELAY_MS) {
+      cue.spoken = true;
+      if (elapsed <= impact + PRAISE_DELAY_MS + 275) {
+        this.praise = PRAISE[index];
+        this.sound?.play(RUSH_VOICE_NAMES[index]!);
+      }
+    }
+    if (elapsed >= impact + 950) this.praise = '';
+  }
+
+  private cancelCue(): void {
+    if (this.cue?.landed) this.sound?.stop();
+    this.cue = null; this.praise = '';
   }
 
   private showRush(active: boolean, elapsed: number): void {
@@ -160,6 +194,7 @@ export class DispatchComboPresentation {
   }
 
   public dispose(): void {
+    this.cancelCue();
     this.clearRush();
     if (this.rushFlight.isValid) this.rushFlight.destroy();
     if (this.rushGlow?.node.isValid) this.rushGlow.node.destroy();
@@ -189,7 +224,7 @@ export class DispatchComboPresentation {
 
   private drawCaption(): void {
     const value = this.announced || this.count;
-    const suffix = this.announced ? 'Combo!' : 'Combo';
+    const suffix = this.praise || (this.announced ? 'Combo!' : 'Combo');
     const digits = '8'.repeat(String(value).length);
     const layout = digits + suffix;
     if (layout !== this.badgeLayout) {

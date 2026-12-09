@@ -14,7 +14,7 @@ test('only unique actual worker launches count; the hundredth starts an automati
   assert.equal(combo.snapshot().count, 99);
   assert.equal(combo.active, false);
   dispatch(combo, 100, 105);
-  assert.deepEqual(combo.snapshot(), { count: 105, target: 100, continuityMs: 2500, windowMs: 2500, durationMs: 8000, remainingMs: 8000 });
+  assert.deepEqual(combo.snapshot(), { count: 105, target: 100, continuityMs: 2500, windowMs: 2500, durationMs: 8000, remainingMs: 8000, awards: 1 });
 });
 
 test('valid launches inside the window keep the streak; duplicates do not refresh it', () => {
@@ -69,6 +69,16 @@ test('crossing 100 during either existing speed mode is visible but never deferr
     dispatch(combo, 200, 200);
     assert.equal(combo.active, true);
   }
+});
+
+test('the sound ladder counts only actual awards and resets on the first true streak break', () => {
+  const combo = new DispatchComboManager(); dispatch(combo, 1, 100);
+  assert.equal(combo.snapshot().awards, 1);
+  dispatch(combo, 101, 200, 2); assert.equal(combo.snapshot().awards, 1);
+  dispatch(combo, 201, 300); assert.equal(combo.snapshot().awards, 2);
+  dispatch(combo, 301, 400); assert.equal(combo.snapshot().awards, 3);
+  combo.advance(2500); assert.equal(combo.snapshot().awards ?? 0, 0); assert.ok(combo.active);
+  dispatch(combo, 401, 500); assert.equal(combo.snapshot().awards, 1);
 });
 
 test('takeover ends only the current rush, while failure clears and fences the whole attempt', () => {

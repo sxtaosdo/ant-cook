@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Graphics, Label, Node, Sprite, SpriteFrame, sys, UITransform, view, Widget } from 'cc';
+import { _decorator, Button, Color, Graphics, instantiate, Label, Node, Sprite, SpriteFrame, sys, UITransform, view, Widget } from 'cc';
 import mk from 'mk';
 import { THEME_BASKETS, themeForLevel } from '../application/operationalLevels';
 import type { ConstructionItem, ConstructionModel } from '../presentation/constructionPresentation';
@@ -57,7 +57,7 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     this.label(header, 'Title', -39, 0, 247, 54, 31, theme.name);
     const total = model.items.reduce((sum, item) => sum + item.target, 0);
     const stars = this.label(header, 'Stars', 130, 0, 93, 46, 25, undefined, MUTED);
-    RollingNumber.write(stars, model.items.reduce((sum, item) => sum + item.count, 0), { format: n => `${n}/${total}`, snap: newTheme });
+    RollingNumber.write(stars, model.items.filter(item => item.count >= item.target).length, { format: n => `${n}/${total}`, snap: newTheme });
     const social = header.getChildByName('Social')!;
     social.active = model.socialAvailable;
     social.getChildByName('Text')!.active = false;
@@ -103,20 +103,22 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     this.label(selection, 'Detail', 0, -118 * compact, 632, 34, 23, detail, MUTED);
     selection.getChildByName('Feedback')!.active = false;
     for (const item of model.items) {
-      const card = selection.getChildByName(`Item${item.index}`)!;
-      const position = item.kind === 'produce' ? item.index - 1 : item.kind === 'stall' ? 4 : item.index;
-      this.place(card, (position % 4 - 1.5) * 158, (position < 4 ? 75 : -35) * compact, 146, 101 * compact);
+      const name = `Item${item.index}`;
+      let card = selection.getChildByName(name);
+      if (!card) { card = instantiate(selection.getChildByName('Item0')!); card.name = name; card.parent = selection; }
+      card.active = true;
+      this.place(card, (item.index % 6 - 2.5) * 106, (item.index < 6 ? 75 : -35) * compact, 100, 101 * compact);
       skinMarketNode(card, item.selected ? 'active' : 'secondary', 16);
       card.getChildByName('Name')!.active = false;
-      const count = this.label(card, 'Count', 0, -32 * compact, 110, 30, 23, undefined, item.count ? MARKET_INK : MUTED);
-      RollingNumber.write(count, item.count, { format: n => `${n}/${item.target}`, snap: newTheme });
+      const count = this.label(card, 'Count', 0, -32 * compact, 94, 30, 21, undefined, item.count ? MARKET_INK : MUTED);
+      RollingNumber.write(count, item.count, { format: n => n > item.target ? `×${n}` : `${n}/${item.target}`, snap: newTheme });
       this.button(card, `select:${item.index}`, true);
       const icon = card.getChildByName('Icon')!.getComponent(Sprite)!;
       if (newTheme) icon.spriteFrame = null;
       icon.grayscale = !item.count;
       icon.color = new Color(255, 255, 255, item.count ? 255 : 171);
       icon.node.setPosition(0, 13 * compact, 0);
-      void this.projectFrame(item.iconPath, revision, frame => this.fit(icon, frame, 81, 64 * compact));
+      void this.projectFrame(item.iconPath, revision, frame => this.fit(icon, frame, 70, 64 * compact));
     }
     this.setStage(model, revision, Math.max(bottom + 471 * compact, -height * 0.157), top - 205, newTheme);
   }
@@ -170,11 +172,11 @@ export class ColonyConstructionView extends mk.StaticViewBase {
       const counter = model.stallPath ? 0.42 : STALL_COUNTER[i] ?? 0.3;
       frame.node.setPosition(0, size.height / 2 + lift, 0);
       const produce = model.items.filter(i => i.kind === 'produce');
-      produce.forEach((item, column) => {
-        for (const [j, letter] of ['a', 'b'].entries()) {
-          this.stageItem(stage, `Produce${column}${letter}`, item, j, size.width * (-0.286 + 0.168 * column + 0.058 * j),
-            lift + size.height * (counter + 0.014 * j) + 23, size.width * 0.114, size.height * 0.162, revision, newTheme);
-        }
+      produce.forEach((item, index) => {
+        const column = index % 4, rear = index >= 4;
+        this.stageItem(stage, `Produce${column}${rear ? 'b' : 'a'}`, item, 0,
+          size.width * (-.289 + .167 * column + (rear ? .063 : 0)),
+          lift + size.height * (counter + (rear ? .089 : 0)) + 23, size.width * .112, size.height * .15, revision, newTheme);
       });
       const decor: Array<[string, string, number, number, number]> = [
         ['Lantern', '-lantern', 0.33, model.stallPath ? 0.645 : STALL_HANG[i] ?? 0.58, 0.135],

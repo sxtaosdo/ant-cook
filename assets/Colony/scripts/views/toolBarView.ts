@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Graphics, Label, Node, UIOpacity, UITransform, Widget } from 'cc';
+import { _decorator, Button, Color, Graphics, Label, Node, Sprite, tween, Tween, UIOpacity, UITransform, Vec3, Widget } from 'cc';
 import mk from 'mk';
 import type { TrialTool, ColonyTool, SlotStackState } from '../gameModel';
 import { RollingNumber } from '../presentation/rollingNumber';
@@ -8,7 +8,7 @@ import type { RestockGraphics } from '../presentation/restockBridge';
 const { ccclass, property } = _decorator;
 const BAR_TOOLS = ['trowel', 'swap', 'recall', 'clip', 'lamp', 'rake', 'tray'] as const;
 type BarTool = typeof BAR_TOOLS[number];
-const NAMES = { trowel: '小铲子', swap: '调度旗', recall: '召回哨', clip: '取货夹', lamp: '探照灯', rake: '小耙子', tray: '备用托盘' } as const;
+export const TOOL_NAMES = { trowel: '小铲子', swap: '调度旗', recall: '召回哨', clip: '取货夹', lamp: '探照灯', rake: '小耙子', tray: '备用托盘' } as const;
 const HINT = { swap: '选两个亮框列头', recall: '选一个亮框槽位', clip: '取亮框内的第二块', lamp: '选亮框方块搬运', rake: '点外沿亮框货格', tray: '选一个停住的槽位' } as const;
 
 @ccclass('ColonyToolBarView')
@@ -63,7 +63,7 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       focus.setSiblingIndex(0); focus.active = false;
       const g = focus.addComponent(Graphics); g.fillColor = new Color('#CCEDD3'); g.roundRect(-44, -52, 88, 104, 18); g.fill();
       g.strokeColor = new Color('#488459'); g.lineWidth = 3; g.roundRect(-44, -52, 88, 104, 18); g.stroke();
-      this.label(node, 'ToolCaption', NAMES[tool], 0, -27, 94, 26, 19);
+      this.label(node, 'ToolCaption', TOOL_NAMES[tool], 0, -27, 94, 26, 19);
     }
     const hint = this.box(this.node, 'TrialTargetHint', 300, 38);
     hint.setPosition(0, 67);
@@ -89,6 +89,17 @@ export class ColonyToolBarView extends mk.StaticViewBase {
     const dock = this.node.getChildByName('ToolDock');
     if (!dock) throw new Error('ToolBar Prefab is missing ToolDock');
     dock.active = enabled; dock.setSiblingIndex(0);
+  }
+
+  public supplyTarget(tool: BarTool): Node | null { return this.count(tool)?.node ?? null; }
+  public get supplyShovel() { return this.button('trowel')?.node.getChildByName('trowelIcon')?.getComponent(Sprite)?.spriteFrame ?? null; }
+
+  public pulseSupply(tool: BarTool): void {
+    const art = this.button(tool)?.node.getChildByName('BadgeArt');
+    if (!art?.isValid) return;
+    Tween.stopAllByTarget(art);
+    art.setScale(1.28, 1.28, 1);
+    tween(art).to(.23, { scale: Vec3.ONE }, { easing: 'quadOut' }).start();
   }
 
   public get restockArt(): (Node | RestockGraphics | null)[] {
@@ -161,7 +172,7 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       if (opacity) opacity.opacity = amount || (tool === 'tray' && parked) ? 255 : 125;
       if (tool === 'tray') {
         const label = node.getChildByName('ToolCaption')?.getComponent(Label);
-        if (label) { label.string = parked ? '放回托盘组' : NAMES.tray; label.color = parked ? colonyColor(parked.color) : new Color('#563B2B'); }
+        if (label) { label.string = parked ? '托盘有货' : TOOL_NAMES.tray; label.color = parked ? colonyColor(parked.color) : new Color('#563B2B'); }
       }
     }
   }

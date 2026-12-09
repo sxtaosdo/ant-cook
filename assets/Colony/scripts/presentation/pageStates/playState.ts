@@ -1,5 +1,8 @@
 import type { IState } from 'db://shidai3/index';
 import mk from 'mk';
+import { JsonAsset } from 'cc';
+import { LEGACY_COLLECTION_TARGETS } from '../../application/collectionObject';
+import { RuntimeLevelCatalog } from '../../application/runtimeLevelCatalog';
 import type { ColonyTool, ColonyReadModel } from '../../application/contracts';
 import type { ColonySceneBootstrap } from '../../bootstrap/colonySceneBootstrap';
 import { ColonyUtil } from '../../colonyUtil';
@@ -15,7 +18,7 @@ import { swallowMkInterrupt, type CollectionSoundPhase, type ResultPopupNav } fr
 import { ResultSuccessControl } from '../../../popups/resultSuccess/script/resultSuccessControl';
 import { ColonyResultSuccessView } from '../../../popups/resultSuccess/script/resultSuccessView';
 import { BoardPresentation } from '../boardPresentation';
-import type { ColonySoundName } from '../colonyViews';
+import type { ColonySoundName, RushSoundName } from '../colonyViews';
 import { CollectionFlightPresentation } from '../collectionFlightPresentation';
 import { TransportPresentation } from '../transportPresentation';
 import { SpeedBoostPresentation } from '../speedBoostPresentation';
@@ -92,23 +95,30 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     };
   }
   /** 重置指定关卡并进入 PlayState。 */
-  public static async enterLevel(context: ColonySceneBootstrap, level: number, developer?: DeveloperLevelEntry, restock = false): Promise<void> {
+  public static async enterLevel(context: ColonySceneBootstrap, level: number, developer?: DeveloperLevelEntry, restock = false, legacy = false): Promise<void> {
     if (context.destroyed || !context.play || context.navigating || (developer && !context.gm?.available)) return;
     context.navigating = true; let entered = false;
     let bridge: RestockBridge | undefined;
     try {
       if (!context.catalog || !context.progress) return;
+      let catalog = context.catalog;
+      if (legacy) {
+        if (!context.progress.snapshot().legacyCollectionLevels?.includes(level)) throw new Error('没有此关的旧版收货记录');
+        const archive = await mk.asset.get('db://assets/Colony/config/collection-archive-v1.json', JsonAsset, context.node);
+        if (context.destroyed || !context.progress) return;
+        catalog = RuntimeLevelCatalog.legacyReplay(archive?.json, catalog, level);
+      }
       PlayState.settleCurrent(context);
       PlayState.current(context)?.prepareNavigation();
       context.ads?.cancel();
       // Only switch owners after settlement, boost refund and ad cancellation on the outgoing round.
       const fromLevel = context.round?.mode === 'main' && context.round.levelId + 1 === level ? context.round.levelId : null;
       const owner = context.progress;
-      context.round = developer?.kind === 'isolated' ? developer.startRound(level)
+      context.round = legacy ? owner.startRound(level, 'main', true) : developer?.kind === 'isolated' ? developer.startRound(level)
         : context.gm?.startArmedIsolatedRound?.(level, 'main')
           ?? (developer?.kind === 'live' ? owner.startDeveloperRound(level) : owner.startRound(level, 'main'));
       if (developer?.kind === 'live' && context.progress === owner) PlayState.liveDeveloperRounds.set(context.round, owner);
-      context.play = new ColonyFlowModel(context.catalog, 'animation');
+      context.play = new ColonyFlowModel(catalog, 'animation');
       context.play.reset(level);
       if (restock && context.playRoot && context.popupRoot) {
         const board = context.boardView?.node;
@@ -201,7 +211,9 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     // Keep serialized placeholders behind the old stall until the next art and entrance are ready.
     if (bridge?.node.isValid) session.playRoot!.setSiblingIndex(bridge.node.getSiblingIndex());
     const read = PlayState.read(session);
-    const themeTarget = session.round?.mode === 'main' ? themeForLevel(read.currentLevel) : null;
+    const target = session.round?.mode === 'main' ? themeForLevel(read.currentLevel) : null;
+    const legacyItem = target && session.round?.legacyCollection && target.theme.items.find(item => item.id === LEGACY_COLLECTION_TARGETS[read.currentLevel]);
+    const themeTarget = legacyItem ? { ...target!, item: legacyItem } : target;
     const presentation = resolveLevelPresentation(session.catalog?.presentation, read.currentLevel, themeTarget?.theme.id);
     this.lastSelectedStackIds = [];
     const boardView = session.boardView!;
@@ -248,7 +260,20 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const generation = session.generation;
     const current = (): boolean => !session.destroyed && session.generation === generation && this.board === board && this.transport === transport;
     const hard = session.round?.mode === 'main' && session.difficultyKinds.get(read.currentLevel) === 'H';
-    const warning = hard ? this.hardNotice.show(session.hardLevelNoticePrefab, session.popupRoot!, current) : undefined;
+    const hardPlay = hard ? session.play : null;
+    const pool = hardPlay?.hardSupplyPool() ?? [];
+    // Stable across retries, different per local player and level. Reel frames never choose the reward.
+    const seed = `${session.profile?.snapshot().playerId ?? 'local'}:hard:${read.currentLevel}`;
+    let roll = 2166136261;
+    for (const char of seed) roll = Math.imul(roll ^ char.charCodeAt(0), 16777619);
+    const tool = pool[(roll >>> 0) % pool.length];
+    const warning = hard ? this.hardNotice.show(session.hardLevelNoticePrefab, session.popupRoot!, current, tool ? {
+      tool, pool, shovel: toolBarView.supplyShovel, target: () => toolBarView.supplyTarget(tool),
+    } : undefined).then(() => {
+      if (tool && current() && session.play === hardPlay && hardPlay?.grantHardSupply(tool)) {
+        this.refreshToolCounts(); toolBarView.pulseSupply(tool);
+      }
+    }) : undefined;
     await prepareThemePresentation(session, board, transport, read, themeTarget, current, bridge && (() => {
       if (bridge.fromLevel !== null) hudView.playRailAdvance(bridge.fromLevel);
       bridge.release();
@@ -264,7 +289,25 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     });
     if (!current()) return;
     const scenery = boardView.node.getChildByName('BackgroundArt');
-    this.comboView = new DispatchComboPresentation(hudView.node, scenery, session.playRoot!, hudView.speedBoltTarget);
+    let playing: mk.Audio_.Unit | undefined;
+    let cueGeneration = 0;
+    const stopCue = (): void => {
+      cueGeneration++;
+      if (playing) mk.audio.stop(playing);
+      playing = undefined;
+    };
+    this.comboView = new DispatchComboPresentation(hudView.node, scenery, session.playRoot!, hudView.speedBoltTarget, {
+      play: (name: RushSoundName) => {
+        stopCue();
+        if (!current() || session.settings?.snapshot().soundEnabled === false) return;
+        const unit = session.audioUnits.get(name);
+        if (!unit) return;
+        const id = cueGeneration; playing = unit;
+        void mk.audio.play(unit, { volumeNum: name.startsWith('rush-step-') ? .40 : .42 }).then(() => {
+          if (cueGeneration !== id && playing !== unit) mk.audio.stop(unit);
+        }).catch(cause => console.warn('Rush sound unavailable', cause));
+      }, stop: stopCue,
+    });
     this.speedBoost.syncCombo();
     if (session.gm?.levelInfoVisible) this.refreshLevelInfo();
     if (warning) await warning;
@@ -481,7 +524,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       this.board!.restoreParkedSlot(PlayState.read(session), index);
       this.refreshToolCounts(); void this.playSound('click'); void this.runTransportLoop(); return;
     }
-    if (play.usedToolList().includes(tool)) {
+    if (!this.freeToolCount(tool)) {
       session.toast.show('本局已使用，下局恢复 1 次', 'round-feedback', `${tool}-used`);
       return;
     }
@@ -574,10 +617,12 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     if (session.round) session.dailyActivity?.tool(session.round.id, tool);
   }
 
+  public freeToolCount(tool: SupplyTool | TrialTool | 'slot'): number { return this.context.play?.freeToolCount(tool) ?? 0; }
+
   public toolCount(tool: SupplyTool | TrialTool): number {
     const session = this.context;
     if (!session.play) return 0;
-    const free = session.play.usedToolList().includes(tool) ? 0 : 1;
+    const free = this.freeToolCount(tool);
     if (tool !== 'trowel' && tool !== 'compass') return free;
     const supply = session.progress?.readToolSupply(session.round?.id);
     return free + (supply?.extraAvailable && supply.inventory[tool] > 0 ? 1 : 0);
@@ -588,7 +633,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const play = this.context.play;
     if (!play) return false;
     if (tool === 'tray' && play.snapshot().parked) return play.snapshot().slots.includes(null);
-    if (play.usedToolList().includes(tool)) return false;
+    if (!this.freeToolCount(tool)) return false;
     return tool === 'recall' || tool === 'tray' ? this.idleTargets(tool).length > 0 : play.canUseTool(tool);
   }
 
@@ -618,7 +663,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         return;
       }
       if (details || this.toolCount(tool) === 0) { await open(); return; }
-      if ((tool !== 'trowel' && tool !== 'compass') || !play.usedToolList().includes(tool)) {
+      if ((tool !== 'trowel' && tool !== 'compass') || this.freeToolCount(tool) > 0) {
         await this.useFreeToolbarTool(tool); return;
       }
       this.cancelTrialTool();
@@ -640,7 +685,9 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   }
   public refreshToolCounts(): void {
     const session = this.context, read = PlayState.read(session);
-    session.toolBarView?.setUsed(read.usedTools, read.snapshot.slots.length, { trowel: this.toolCount('trowel') }, read.snapshot.parked);
+    session.toolBarView?.setUsed(read.usedTools, read.snapshot.slots.length, { trowel: this.toolCount('trowel'),
+      swap: this.toolCount('swap'), recall: this.toolCount('recall'), clip: this.toolCount('clip'), lamp: this.toolCount('lamp'),
+      rake: this.toolCount('rake'), tray: this.toolCount('tray') }, read.snapshot.parked);
   }
   /** Final target validation, save and Model effect run without an await boundary. */
   public commitStoredSupply(tool: SupplyTool): boolean {
@@ -684,7 +731,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const board = this.board;
     const play = session.play;
     let read = PlayState.read(session);
-    if (!board || !play || session.destroyed || session.inputLocked || read.usedTools.includes(tool)) {
+    if (!board || !play || session.destroyed || session.inputLocked || !this.freeToolCount(tool)) {
       return;
     }
     try {
@@ -765,7 +812,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       try {
         reward = PlayState.settleCurrent(session);
         if (success) {
-          collection = readReceiptItem(session.progress.snapshot(), read.currentLevel, Boolean(reward?.firstClear), session.round.mode === 'daily', session.catalog?.presentation);
+          collection = readReceiptItem(session.progress.snapshot(), read.currentLevel, Boolean(reward?.firstClear), session.round.mode === 'daily', session.catalog?.presentation,
+            session.round.legacyCollection, reward?.collectedReplacement);
           const wallet = session.currencyView;
           if (wallet && reward && reward.coins > 0) {
             this.releaseResultCoins?.();
@@ -855,7 +903,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         const round = session.round;
         const continueGm = round && session.progress && session.gm?.available && PlayState.liveDeveloperRounds.get(round) === session.progress;
         const target = success ? Math.min(seed.level + 1, read.maxLevel) : seed.level;
-        await PlayState.enterLevel(session, target, continueGm ? { kind: 'live' } : undefined, success && !preview);
+        await PlayState.enterLevel(session, target, continueGm ? { kind: 'live' } : undefined, success && !preview, !success && session.round?.legacyCollection);
       },
       onHome: async () => {
         release();

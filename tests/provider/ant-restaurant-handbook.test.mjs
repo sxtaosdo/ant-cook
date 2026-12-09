@@ -82,7 +82,7 @@ test('the collection tab keeps existing tracked objects reachable without a Home
   const before = writes();
   const tracked = menu.read().rows[0];
   assert.equal(tracked.action, 'object:mango');
-  assert.match(tracked.detail, /1\/2/);
+  assert.match(tracked.detail, /1 件 · 已集齐/);
   await menu.act(tracked.action);
   assert.ok(menu.read().rows.some(row => row.action === 'untrack-object'));
   await menu.act('section:shop');
@@ -148,10 +148,11 @@ test('inline growth and canonical stage claims pay once, without leaving the ach
   assert.equal(progress.wallet().coins, gold + 70);
 });
 
-test('the candidate changes only Lv7–10 and does not replace the live collection identities', () => {
+test('the isolated harbor candidate keeps its own boards without overwriting the live difficulty-tuned boards', () => {
   const { candidate } = buildRestaurantChapterPreview();
   const live = JSON.parse(readFileSync(new URL('../../assets/Colony/config/runtime-levels.json', import.meta.url), 'utf8'));
   assert.deepEqual(candidate.levels.filter(row => ![7, 8, 9, 10].includes(row.level)), live.levels.filter(row => ![7, 8, 9, 10].includes(row.level)));
-  assert.equal(levels.themeForLevel(10).item.id, 'coconut');
+  assert.equal(levels.themeForLevel(10).item.id, 'restaurant-guava');
   assert.equal(candidate.levels[9].targetItemId, 'restaurant-guava');
+  assert.notDeepEqual(candidate.levels[9].groups, live.levels[9].groups);
 });

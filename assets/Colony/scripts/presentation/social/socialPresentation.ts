@@ -53,14 +53,14 @@ export class SocialPresentation {
     } else if (this.tab === 'dialogue') {
       const dialogue = this.progress.readPartnerDialogue();
       if (!dialogue) throw new Error('固定对话尚未开始');
-      const detail = readCollectionObject(this.progress.snapshot().clearedLevels, dialogue.objectId)!;
+      const detail = readCollectionObject(this.progress.snapshot(), dialogue.objectId)!;
       const actor = dialogue.partner;
       title = `${actor.name} · 一起收集`; summary = '系统伙伴 · 固定台词与本地流程';
       social.footer = `${detail.item.name} ${detail.count}/${detail.item.target} · 对话记录永久保存`;
       const tracked = this.progress.snapshot().trackedObjectId === dialogue.objectId;
       const steps = [
         card(actor.name, actor.avatar, '问来源', `我：${detail.item.name}从哪里来？`, 'dialogue:ask', '问来源'),
-        card(actor.name, actor.avatar, '查看真实来源', `首次通关第 ${detail.sourceLevels.join('、')} 关，各收集1件\n${PARTNER_DIALOGUE_LINES[1]}`, 'dialogue-source', '看来源'),
+        card(actor.name, actor.avatar, '查看真实来源', `新版第 ${detail.currentSources.join('、')} 关可收集 1 件${detail.legacySources.length ? `；另有旧版第 ${detail.legacySources.join('、')} 关收货` : ''}\n${PARTNER_DIALOGUE_LINES[1]}`, 'dialogue-source', '看来源'),
         card(actor.name, actor.avatar, '一起关注目标', `${PARTNER_DIALOGUE_LINES[2]}\n目标：${detail.item.name}`, 'dialogue:track', '一起关注'),
         card(actor.name, actor.avatar, '完成反馈', tracked ? `${PARTNER_DIALOGUE_LINES[3]}\n已收集 ${detail.count}/${detail.item.target}` : '当前正在追踪其他物件，可以恢复这个共同目标', tracked ? 'dialogue:complete' : 'dialogue-retrack', tracked ? detail.complete ? '查看完成' : '等待收集' : '恢复关注', !tracked || detail.complete),
         card(actor.name, actor.avatar, '收集已完成', `${PARTNER_DIALOGUE_LINES[4]}\n${detail.item.name} ${detail.count}/${detail.item.target}`, 'noop', '已完成', false),

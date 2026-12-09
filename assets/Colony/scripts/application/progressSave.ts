@@ -4,7 +4,7 @@ import { createSocial, isSocialState, type SocialConfig } from './social/social'
 import type { PlayerProgressSnapshot, DailyOrder } from './playerProgress';
 import { AD_BOOST_MS, FREE_BOOST_MS } from './speedBoost';
 import { freshDailyTasks, isDailyTasks } from './dailyTasks';
-import { collectionObject } from './collectionObject';
+import { collectionObject, LEGACY_COLLECTION_TARGETS } from './collectionObject';
 import { isPartnerDialogue } from './partnerDialogue';
 import { isGuideProgress } from './guideProgress';
 
@@ -18,7 +18,7 @@ export function ordersFor(day: string, challenge: boolean): DailyOrder[] {
     { kind: challenge ? 'challenge' : 'wins', target: challenge ? 1 : 2, progress: 0 }];
 }
 export function fresh(now: number, config: LeaderboardConfig): PlayerProgressSnapshot {
-  return { version: 6, coins: 0, diamonds: 0, starterDiamondsClaimed: false, stars: 0, stamps: 0, vouchers: 0, supplyTokens: 0, clearedLevels: [], stalls: Array<number>(12).fill(0),
+  return { version: 6, coins: 0, diamonds: 0, starterDiamondsClaimed: false, stars: 0, stamps: 0, vouchers: 0, supplyTokens: 0, clearedLevels: [], legacyCollectionLevels: [], replacementCollectionLevels: [], stalls: Array<number>(12).fill(0),
     districts: [], decorations: [], collections: [], signInCount: 0, signInDays: [], newcomer: [], achievements: [], streak: 0,
     equippedDecorations: Array<string>(12).fill('base'), adDays: {},
     createdAt: now, activeDays: [], sessionCount: 0, firstBuildAt: null,
@@ -54,6 +54,14 @@ export function parseSave(raw: string | null, config: LeaderboardConfig, socialC
         : r.kind === 'use' && r.coins === 0 && r.roundId === key.slice(4)))) return null;
     if (typeof s.starterDiamondsClaimed !== 'boolean' || !['coins', 'diamonds', 'stars', 'stamps', 'vouchers', 'supplyTokens', 'signInCount', 'streak', 'nextRound', 'lastSeen', 'maxTime'].every(key => integer((s as unknown as Record<string, unknown>)[key])) || s.nextRound < 1) return null;
     if (!numbers(s.clearedLevels, 60) || s.clearedLevels.some((n, index) => n !== index + 1) || !numbers(s.stalls, 3) || s.stalls.length !== 12 || !numbers(s.districts, 2) || !numbers(s.newcomer, 6)) return null;
+    if (s.legacyCollectionLevels === undefined && s.replacementCollectionLevels === undefined) {
+      s.legacyCollectionLevels = s.clearedLevels.filter(level => Boolean(LEGACY_COLLECTION_TARGETS[level]));
+      s.replacementCollectionLevels = [];
+    }
+    const legacy = s.legacyCollectionLevels, replacements = s.replacementCollectionLevels;
+    if (!legacy || !replacements || !numbers(legacy, 60) || !numbers(replacements, 60)
+      || legacy.some((level, i) => !LEGACY_COLLECTION_TARGETS[level] || !s.clearedLevels.includes(level) || (i > 0 && legacy[i - 1]! >= level))
+      || replacements.some((level, i) => !legacy.includes(level) || (i > 0 && replacements[i - 1]! >= level))) return null;
     if (![s.decorations, s.collections, s.signInDays, s.achievements, s.dailyCompleted, s.rewardLedger, s.pendingMessages].every(strings)) return null;
     if (!record(s.totals) || !['wins', 'validWins', 'failures', 'transported', 'challenges', 'builds', 'orders', 'events'].every(key => integer(s.totals[key as keyof typeof s.totals]))) return null;
     if (![s.createdAt, s.lastSeen, s.maxTime].every(validTime) || (s.firstBuildAt !== null && !validTime(s.firstBuildAt)) || !strings(s.activeDays) || !s.activeDays.every(dateKey) || !integer(s.sessionCount)) return null;
@@ -62,6 +70,7 @@ export function parseSave(raw: string | null, config: LeaderboardConfig, socialC
     if (![s.weekends, s.seasons].every(table => record(table) && Object.entries(table).every(([key, p]) => dateKey(key) && record(p) && integer(p.points) && numbers(p.claimed, 30)))) return null;
     if (!record(s.rounds) || !Object.entries(s.rounds).every(([key, r]) => record(r) && key === r.id && /^round-[1-9]\d*$/.test(key) && Number(key.slice(6)) < s.nextRound && integer(r.levelId) && r.levelId >= 1 && r.levelId <= (r.mode === 'main' ? 60 : 30) && ['main', 'daily'].includes(r.mode) && typeof r.contentVersion === 'string' && r.contentVersion.length > 0 && dateKey(r.day) && (r.weekend === '' || dateKey(r.weekend)) && (r.season === '' || dateKey(r.season)) && integer(r.startedAt) && typeof r.settled === 'boolean' && (r.settled ? ['SUCCESS', 'FAIL'].includes(r.result ?? '') : r.result === undefined) && typeof r.firstClear === 'boolean' && typeof r.extraSupply === 'boolean' && strings(r.toolsUsed))) return null;
     if (!Object.values(s.rounds).every(r => (r.rankingDayEligible === undefined || r.rankingDayEligible === true)
+      && (r.legacyCollection === undefined || (r.legacyCollection === true && r.mode === 'main' && !r.firstClear && legacy.includes(r.levelId)))
       && validTime(r.startedAt) && (r.settled ? validTime(r.completedAt) : r.completedAt === undefined))) return null;
     if (!strings(s.equippedDecorations) || s.equippedDecorations.length !== 12 || !s.equippedDecorations.every(v => ['base', 'lantern', 'season'].includes(v)) || !record(s.adDays) || !Object.entries(s.adDays).every(([key, v]) => dateKey(key) && record(v) && integer(v.clears) && v.clears <= 5 && integer(v.supplies) && v.supplies <= 3)) return null;
     if (s.returnVisit !== null && (!s.returnVisit || typeof s.returnVisit.id !== 'string' || !integer(s.returnVisit.baseline) || !numbers(s.returnVisit.claimed, 2))) return null;

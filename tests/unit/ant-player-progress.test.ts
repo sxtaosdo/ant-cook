@@ -203,11 +203,11 @@ test('theme baskets derive from first main clears across replay, daily challenge
   assert.equal(first[0]!.unlocked, true);
   assert.equal(first[1]!.unlocked, false);
   clearThrough(env.progress, 12);
-  assert.deepEqual(env.progress.themeBasketProgress()[0]!.items.map(item => item.count), [1, 2, 2, 2, 2, 1, 1, 1]);
+  assert.deepEqual(env.progress.themeBasketProgress()[0]!.items.map(item => item.count), Array(12).fill(1));
   assert.equal(env.progress.themeBasketProgress()[1]!.unlocked, true);
   clear(env.progress, 1);
   challenge(env.progress);
-  assert.deepEqual(env.restart().themeBasketProgress()[0]!.items.map(item => item.count), [1, 2, 2, 2, 2, 1, 1, 1]);
+  assert.deepEqual(env.restart().themeBasketProgress()[0]!.items.map(item => item.count), Array(12).fill(1));
   clearThrough(env.progress, 60);
   assert.ok(env.progress.themeBasketProgress().every(theme => theme.cleared === 12 && theme.items.every(item => item.count === item.target)));
 });

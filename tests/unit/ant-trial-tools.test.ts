@@ -127,3 +127,29 @@ test('the reserve tray parks a stopped singleton exactly once and cannot dispatc
   assert.deepEqual(play.snapshot().slots[0], before.slots[0]); assert.equal(play.parkSlot(0), false);
   play.reset(); assert.equal(play.snapshot().parked, undefined); assert.deepEqual(play.usedToolList(), []);
 });
+
+test('hard bonus grants one free use only and preserves the shovel inventory path', () => {
+  const play = rules();
+  assert.ok(!play.hardSupplyPool().includes('clip'), 'cannot roll a structurally unavailable clip');
+  assert.ok(play.hardSupplyPool().includes('recall'), 'whistle can apply later even though slots start empty');
+  assert.equal(play.grantHardSupply('trowel'), true);
+  assert.equal(play.grantHardSupply('swap'), false);
+  assert.equal(play.freeToolCount('trowel'), 2);
+  assert.equal(play.freeToolCount('swap'), 1);
+  play.useTrowel(); assert.equal(play.freeToolCount('trowel'), 1); assert.equal(play.canUseExtraSupply('trowel'), false);
+  play.useTrowel(); assert.equal(play.freeToolCount('trowel'), 0); assert.throws(() => play.useTrowel());
+  assert.equal(play.canUseExtraSupply('trowel'), true); play.useExtraSupply('trowel');
+  assert.equal(play.freeToolCount('trowel'), 0); assert.equal(play.canUseExtraSupply('trowel'), false);
+  assert.equal(play.snapshot().transported, 3); assert.deepEqual(play.usedToolList(), ['trowel']);
+  play.reset(); assert.equal(play.freeToolCount('trowel'), 1);
+});
+
+test('a bonus tray never replaces a parked order; returning it is not another use', () => {
+  const play = rules(); assert.equal(play.grantHardSupply('tray'), true);
+  play.selectStack('blue'); play.completeTransport(play.dispatchOne().find(e => e.phase === 'SPAWN')!.cellId!);
+  assert.equal(play.parkSlot(0), true);
+  assert.equal(play.parkSlot(0), false); assert.deepEqual(play.trayTargets(), []); assert.equal(play.freeToolCount('tray'), 1);
+  assert.equal(play.returnParkedSlot(), true); assert.equal(play.freeToolCount('tray'), 1);
+  assert.equal(play.parkSlot(0), true); assert.equal(play.returnParkedSlot(), true); assert.equal(play.freeToolCount('tray'), 0);
+  assert.equal(play.parkSlot(0), false);
+});

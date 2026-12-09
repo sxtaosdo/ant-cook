@@ -242,7 +242,7 @@ export class ProgressPresentation {
         title = '配送收集';
         summary = '蚂蚁给兔子餐厅运送食材、器具和陈设\n主线首通获得，永久展示';
         rows = p.themeBasketProgress().map((basket, index) => {
-          const collected = basket.items.reduce((total, item) => total + item.count, 0);
+          const collected = basket.items.filter(item => item.count >= item.target).length;
           const target = basket.items.reduce((total, item) => total + item.target, 0);
           const stall = basket.items.find(item => item.kind === 'stall')!;
           return { ...row(basket.name, basket.unlocked ? `已收集 ${collected}/${target} 件${collected === target ? ' · 已集齐' : ''}` : '集齐前一主题后开放', `theme:${index}`, basket.unlocked ? '查看摊位' : '预览'), basketItems: basket.items, itemId: stall.id, iconPath: stall.iconPath, kind: stall.kind, count: stall.count, target: stall.target };
@@ -252,29 +252,30 @@ export class ProgressPresentation {
       case 'theme-detail': {
         const basket = p.themeBasketProgress()[this.themeIndex];
         title = `${basket.name} · 收集清单`;
-        summary = basket.unlocked ? `已收集 ${basket.cleared}/${basket.items.reduce((sum, item) => sum + item.target, 0)} 件 · 通关自动展示\n重玩不重复增加` : '集齐前一主题后开放\n现在可以预览本主题的收集物';
-        rows = basket.items.map(item => ({ ...row(item.name, `${item.count}/${item.target}${item.count >= item.target ? ' · 已集齐' : ''}${s.trackedObjectId === item.id ? ' · 正在追踪' : ''}`, `object:${item.id}`, '详情'), itemId: item.id, count: item.count, target: item.target, kind: item.kind, iconPath: item.iconPath }));
+        summary = basket.unlocked ? `已收集 ${basket.items.filter(item => item.count >= item.target).length}/${basket.items.length} 种 · 通关自动展示\n历史收货保留；新版补收不重复发金币` : '集齐前一主题后开放\n现在可以预览本主题的收集物';
+        rows = basket.items.map(item => ({ ...row(item.name, `${item.count >= item.target ? `已收集 ${item.count} 件` : '待收集'}${s.trackedObjectId === item.id ? ' · 正在追踪' : ''}`, `object:${item.id}`, '详情'), itemId: item.id, count: item.count, target: item.target, kind: item.kind, iconPath: item.iconPath }));
         rows.push(row('主题摊位', '查看已经摆上摊位的收集成果', `stall:${this.themeIndex}`, '查看摊位'));
 
         break;
       }
       case 'object-detail': {
-        const detail = readCollectionObject(s.clearedLevels, this.objectId);
+        const detail = readCollectionObject(s, this.objectId);
         if (!detail) throw new Error('收集对象不存在');
         this.themeIndex = detail.themeIndex;
         title = `${detail.item.name} · 对象详情`;
-        summary = `${detail.theme.name} · ${detail.count}/${detail.item.target} 件\n${detail.complete ? '已集齐，永久展示' : '主线首次通关收集'}`;
+        summary = `${detail.theme.name} · 已收集 ${detail.count} 件\n${detail.complete ? '已集齐，永久展示' : '通关对应新版关卡收集'}`;
         const kinds = { stall: '主题摊位', produce: '果蔬收集物', decoration: '主题装饰' };
         rows = [{ ...row('这是什么', kinds[detail.item.kind], 'noop', '', false), itemId: detail.item.id, iconPath: detail.item.iconPath, kind: detail.item.kind, count: detail.count, target: detail.item.target },
-          row('如何获得', `首次通关第 ${detail.sourceLevels.join('、')} 关，各收集1件\n确定获得，重玩和每日挑战不重复增加`, 'noop', '', false),
+          row('如何获得', `新版第 ${detail.currentSources.join('、')} 关 · 可收集 1 件${detail.legacySources.length ? `\n旧版第 ${detail.legacySources.join('、')} 关的收货已保留` : ''}`, 'noop', '', false),
           row('真实用途', `${detail.purpose}\n不作为货币或可消耗道具`, `stall:${detail.themeIndex}`, '看摊位'),
-          row('当前数量', `${detail.count}/${detail.item.target} 件 · 来自保存的首通记录`, 'noop', '', false),
+          row('当前数量', `${detail.count} 件 · 来自保存的收货记录`, 'noop', '', false),
           row('追踪目标', s.trackedObjectId === detail.item.id ? '配送清单正在关注此对象，可随时取消' : '一次关注一个对象，完成仅提示，不增发奖励', s.trackedObjectId === detail.item.id ? 'untrack-object' : `track-object:${detail.item.id}`, s.trackedObjectId === detail.item.id ? '取消追踪' : '追踪')];
-        if (detail.nextLevel !== null) rows.push(row('下一步', detail.nextSource === detail.nextLevel ? `首次通关第 ${detail.nextLevel} 关收集下一件` : `先完成第 ${detail.nextLevel} 关，逐步解锁来源第 ${detail.nextSource} 关`, `level:${detail.nextLevel}`, '去收集'));
+        if (detail.nextLevel !== null) rows.push(row('下一步', detail.nextSource === detail.nextLevel ? `完成新版第 ${detail.nextLevel} 关即可收集` : `先完成第 ${detail.nextLevel} 关，逐步解锁来源第 ${detail.nextSource} 关`, `level:${detail.nextLevel}`, '去收集'));
         else rows.push(row('下一步', '此对象已经集齐，可返回清单关注其他对象', `theme:${detail.themeIndex}`, '看清单'));
         // Keep replay at the collected object's source, without recreating a chapter list.
-        for (const level of detail.sourceLevels) if (s.clearedLevels.includes(level)) {
-          rows.push(row(`重玩第 ${level} 关`, '已收集 · 重玩不重复获得', `level:${level}`, '重玩'));
+        for (const level of detail.earnedSources) {
+          const legacy = detail.legacySources.includes(level);
+          rows.push(row(`重玩${legacy ? '旧版' : ''}第 ${level} 关`, '已收集 · 重玩不重复获得', `${legacy ? 'legacy-level' : 'level'}:${level}`, '重玩'));
         }
         break;
       }
@@ -313,8 +314,8 @@ export class ProgressPresentation {
         activeTab = this.section;
         summary = `收藏 · 持有 ${s.stamps} 枚印章\n配送收集与印章纪念品分开记录`;
         rows = [row('配送收集', '查看主线首通的食材、器具和陈设', 'section:themes', '打开清单')];
-        const tracked = s.trackedObjectId ? readCollectionObject(s.clearedLevels, s.trackedObjectId) : null;
-        if (tracked) rows.unshift(row(`追踪中 · ${tracked.item.name}`, `${tracked.theme.name} · ${tracked.count}/${tracked.item.target} 件${tracked.complete ? ' · 已集齐' : ''}`, `object:${tracked.item.id}`, '详情'));
+        const tracked = s.trackedObjectId ? readCollectionObject(s, s.trackedObjectId) : null;
+        if (tracked) rows.unshift(row(`追踪中 · ${tracked.item.name}`, `${tracked.theme.name} · ${tracked.count} 件${tracked.complete ? ' · 已集齐' : ''}`, `object:${tracked.item.id}`, '详情'));
         if (unlock.collection) rows.push(...COLLECTIONS.map(item => row(item.name, `印章纪念品 · ${item.cost}枚印章`, `collection:${item.id}`, s.collections.includes(item.id) ? '已收藏' : '兑换', !s.collections.includes(item.id) && s.stamps >= item.cost)));
         else rows.push(row('印章纪念品', '完成第15关后可兑换', 'noop', '未开放', false));
         break;
@@ -483,17 +484,17 @@ export class ProgressPresentation {
       case 'tool-rake':
       case 'tool-tray': {
         const tool = this.section.slice(5) as ToolbarTool;
-        const used = Boolean(this.context.play?.usedToolList().includes(tool));
         const { name, description } = TOOL_COPY[tool];
         const owner = this.toolOwner();
+        const free = owner?.freeToolCount(tool) ?? 0;
         const canUse = Boolean(owner?.canUseToolbarTool(tool));
         const parked = tool === 'tray' && this.context.play?.snapshot().parked;
         title = name;
         if (parked) {
           toolPanel = { kind: tool, returning: true, description: '有空槽时可放回暂放的方块。', status: canUse ? `托盘里还有 ${parked.remaining} 件待搬` : '请先腾出一个暂存槽' };
           rows.push(row(name, '', `free-tool:${tool}`, '放回方块', canUse));
-        } else if (!used) {
-          toolPanel = { kind: tool, description, status: canUse ? '本局免费使用 1 次' : '当前没有可用目标 · 不扣次数' };
+        } else if (free > 0) {
+          toolPanel = { kind: tool, description, status: canUse ? `本局免费剩余 ${free} 次` : '当前没有可用目标 · 不扣次数' };
           rows.push(row(name, '', `free-tool:${tool}`, canUse ? '使用' : '当前不可用', canUse));
         } else if (tool === 'trowel' || tool === 'compass') {
           const extraUsed = Boolean(this.context.round && s.rounds[this.context.round.id]?.extraSupply);
@@ -617,7 +618,7 @@ export class ProgressPresentation {
       // Use normal entry to tear down the live board before switching owners. Never run automation on the wrong save.
       if (gm.autoNeedsIsolation) {
         if (round.mode === 'daily') await PlayState.enterDaily(context);
-        else await PlayState.enterLevel(context, round.levelId);
+        else await PlayState.enterLevel(context, round.levelId, undefined, false, round.legacyCollection);
       } else page.resumeArmedGmAuto();
       return '';
     }
@@ -740,7 +741,7 @@ export class ProgressPresentation {
     }
     if (kind === 'theme') { this.themeIndex = Number(value); this.section = 'theme-detail'; return ''; }
     if (kind === 'object') {
-      if (!readCollectionObject(p.snapshot().clearedLevels, value)) throw new Error('收集对象不存在');
+      if (!readCollectionObject(p.snapshot(), value)) throw new Error('收集对象不存在');
       if (this.section === 'collection') this.returnSection = 'collection';
       this.objectId = value; this.section = 'object-detail'; return '';
     }
@@ -835,14 +836,17 @@ export class ProgressPresentation {
       const round = this.context.round;
       await this.close();
       if (round?.mode === 'daily') await PlayState.enterDaily(this.context);
-      else await PlayState.enterLevel(this.context, round?.levelId ?? this.context.play?.snapshot().level ?? 1);
+      else await PlayState.enterLevel(this.context, round?.levelId ?? this.context.play?.snapshot().level ?? 1, undefined, false, round?.legacyCollection);
       return '';
     }
     else if (kind === 'messages') p.acknowledgeMessages();
     else if (kind === 'challenge') {
       await this.close(); await PlayState.enterDaily(this.context); return '';
-    } else if (kind === 'level') {
-      await this.close(); await PlayState.enterLevel(this.context, Number(value)); return '';
+    } else if (kind === 'level' || kind === 'legacy-level') {
+      const legacy = kind === 'legacy-level';
+      const sources = legacy && this.section === 'object-detail' ? readCollectionObject(p.snapshot(), this.objectId)?.legacySources : undefined;
+      if (legacy && !sources?.includes(Number(value))) return '没有此关的旧版收货记录';
+      await this.close(); await PlayState.enterLevel(this.context, Number(value), undefined, false, legacy); return '';
     } else if (kind === 'supply' || kind === 'ad-supply') {
       const tool = value as SupplyTool;
       const round = this.context.round;

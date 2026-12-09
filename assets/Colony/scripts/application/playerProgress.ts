@@ -1,5 +1,5 @@
 import { THEME_BASKETS, themeForLevel } from './operationalLevels';
-import { collectionObject, readCollectionObject } from './collectionObject';
+import { collectionObject, LEGACY_COLLECTION_TARGETS, ownsCurrentCollection, readCollectionObject, type CollectionHistory } from './collectionObject';
 import type { PartnerDialogue } from './partnerDialogue';
 import type { GuideProgress } from './guideProgress';
 import { markPlayDayClear, projectDailyBoard, touchPlayDay, type PlayDay } from './leaderboard/dailyLeaderboard';
@@ -23,7 +23,7 @@ export interface ProgressRound {
   id: string; levelId: number; mode: ProgressMode; contentVersion: string;
   day: string; weekend: string; season: string; startedAt: number; completedAt?: number;
   settled: boolean; result?: 'SUCCESS' | 'FAIL'; firstClear: boolean;
-  extraSupply: boolean; toolsUsed: string[]; rankingDayEligible?: true;
+  extraSupply: boolean; toolsUsed: string[]; rankingDayEligible?: true; legacyCollection?: true;
 }
 export interface DailyOrder { kind: 'wins' | 'transport' | 'challenge' | 'build'; target: number; progress: number }
 export interface ProgressReward { coins?: number; diamonds?: number; stamps?: number; vouchers?: number; supplyTokens?: number; decoration?: string }
@@ -31,6 +31,7 @@ export interface ProgressPeriod { points: number; claimed: number[] }
 export interface PlayerProgressSnapshot {
   version: 6; coins: number; diamonds: number; starterDiamondsClaimed: boolean; stars: number; stamps: number; vouchers: number; supplyTokens: number;
   clearedLevels: number[]; stalls: number[]; districts: number[]; decorations: string[]; collections: string[];
+  legacyCollectionLevels?: number[]; replacementCollectionLevels?: number[];
   signInCount: number; signInDays: string[]; newcomer: number[]; achievements: string[];
   equippedDecorations: string[]; adDays: Record<string, { clears: number; supplies: number }>;
   createdAt: number; activeDays: string[]; sessionCount: number; firstBuildAt: number | null;
@@ -50,7 +51,7 @@ export interface PlayerProgressSnapshot {
   playDays: PlayDay[];
   social: SocialState;
 }
-export interface Settlement { duplicate: boolean; firstClear: boolean; coins: number; stars: number }
+export interface Settlement { duplicate: boolean; firstClear: boolean; coins: number; stars: number; collectedReplacement?: true }
 export interface ProgressAvailability { construction: boolean; daily: boolean; orders: boolean; challenge: boolean; collection: boolean; events: boolean }
 export interface ThemeCollectionItem { id: string; name: string; kind: 'stall' | 'produce' | 'decoration'; count: number; target: number; iconPath: string; boardPath: string }
 export interface ThemeBasketProgress { themeIndex: number; themeId: string; name: string; unlocked: boolean; cleared: number; items: ThemeCollectionItem[] }
@@ -106,20 +107,13 @@ function periods(time: number): { day: string; weekend: string; season: string; 
   return { day, weekend, season: seasonIndex < 0 ? '' : dayOf(PROGRESS_CALENDAR_START + seasonIndex * 28 * DAY),
     weekendEnd: monday + 7 * DAY, seasonEnd: PROGRESS_CALENDAR_START + (seasonIndex + 1) * 28 * DAY };
 }
-/** Collection display is derived from first clears; no second inventory or save migration is needed. */
-export function readThemeCollections(cleared: readonly number[]): ThemeBasketProgress[] {
-  return THEME_BASKETS.map((theme, themeIndex) => {
-    const counts = theme.items.map(() => 0);
-    let completed = 0;
-    for (const levelId of cleared) {
-      const target = themeForLevel(levelId);
-      if (target?.themeIndex !== themeIndex) continue;
-      counts[target.itemIndex]++;
-      completed++;
-    }
-    return { themeIndex, themeId: theme.id, name: theme.name, unlocked: cleared.length >= themeIndex * 12,
-      cleared: completed, items: theme.items.map((item, itemIndex) => ({ ...item, count: counts[itemIndex]! })) };
-  });
+/** Historical quantities and distinct current shelf slots are different measures. */
+export function readThemeCollections(input: CollectionHistory | readonly number[]): ThemeBasketProgress[] {
+  const history = Array.isArray(input) ? { clearedLevels: input } : input as CollectionHistory;
+  return THEME_BASKETS.map((theme, themeIndex) => ({ themeIndex, themeId: theme.id, name: theme.name,
+    unlocked: history.clearedLevels.length >= themeIndex * 12,
+    cleared: history.clearedLevels.filter(level => themeForLevel(level)?.themeIndex === themeIndex).length,
+    items: theme.items.map(item => ({ ...item, count: readCollectionObject(history, item.id)!.count })) }));
 }
 
 export class PlayerProgress {
@@ -334,10 +328,10 @@ export class PlayerProgress {
     if (this.socialCanInteract() && this.readSocial().unread) this.change(s => { this.socialAllowed(s); markSocialRead(s.social); });
   }
   /** Derived from permanent first clears, so legacy saves and replayed rounds share one source of truth. */
-  public themeBasketProgress(): ThemeBasketProgress[] { return readThemeCollections(this.snapshot().clearedLevels); }
+  public themeBasketProgress(): ThemeBasketProgress[] { return readThemeCollections(this.data); }
   public trackedObject() {
     const state = this.snapshot();
-    return state.trackedObjectId ? readCollectionObject(state.clearedLevels, state.trackedObjectId) : null;
+    return state.trackedObjectId ? readCollectionObject(state, state.trackedObjectId) : null;
   }
   public readPartnerDialogue(): PartnerDialogue | null { return clone(this.data.partnerDialogue); }
   public readGuide(): GuideProgress { return clone(this.data.guide); }
@@ -375,14 +369,14 @@ export class PlayerProgress {
     return this.change(s => {
       const dialogue = s.partnerDialogue!;
       if (action === 'track') this.trackObjectIn(s, dialogue.objectId);
-      if (action === 'complete' && (s.trackedObjectId !== dialogue.objectId || !readCollectionObject(s.clearedLevels, dialogue.objectId)?.complete)) throw new Error('共同关注的目标尚未完成');
+      if (action === 'complete' && (s.trackedObjectId !== dialogue.objectId || !readCollectionObject(s, dialogue.objectId)?.complete)) throw new Error('共同关注的目标尚未完成');
       dialogue.step = (expected + 1) as PartnerDialogue['step'];
       return true;
     });
   }
   private trackObjectIn(s: PlayerProgressSnapshot, itemId: string | null): void {
     s.trackedObjectId = itemId;
-    const detail = itemId ? readCollectionObject(s.clearedLevels, itemId) : null;
+    const detail = itemId ? readCollectionObject(s, itemId) : null;
     const notice = `notice:tracked-object:${itemId}`;
     if (detail?.complete && !s.rewardLedger.includes(notice)) s.rewardLedger.push(notice);
   }
@@ -402,16 +396,17 @@ export class PlayerProgress {
   }
   public dailyChallengeIndex(): number { return challengeIndex(this.snapshot().daily.day); }
   public calendar(): { day: string; weekend: string; season: string; weekendEnd: number; seasonEnd: number } { return periods(Math.max(this.now(), this.data.maxTime)); }
-  public startRound(levelId: number, mode: ProgressMode = 'main'): ProgressRound {
-    return this.createRound(levelId, mode, this.save.testOnly === true, true);
+  public startRound(levelId: number, mode: ProgressMode = 'main', legacyCollection = false): ProgressRound {
+    return this.createRound(levelId, mode, this.save.testOnly === true, true, legacyCollection);
   }
   public startDeveloperRound(levelId: number): ProgressRound {
     this.requireDeveloperWrites();
     return this.createRound(levelId, 'main', true, false);
   }
-  private createRound(levelId: number, mode: ProgressMode, allowJump: boolean, countsPlayDay: boolean): ProgressRound {
+  private createRound(levelId: number, mode: ProgressMode, allowJump: boolean, countsPlayDay: boolean, legacyCollection = false): ProgressRound {
     return this.change(s => {
       if (!integer(levelId) || levelId < 1 || levelId > (mode === 'main' ? MAIN_LEVEL_COUNT : DAILY_CHALLENGE_COUNT)) throw new Error('关卡不存在');
+      if (legacyCollection && (mode !== 'main' || !s.legacyCollectionLevels?.includes(levelId))) throw new Error('没有此关的旧版收货记录');
       if (mode === 'main' && levelId > s.clearedLevels.length + 1 && !allowJump) throw new Error('请先完成前一关');
       if (mode === 'daily' && s.clearedLevels.length < 10) throw new Error('第10关后开放每日挑战');
       const p = periods(Math.max(this.now(), s.maxTime));
@@ -419,7 +414,7 @@ export class PlayerProgress {
       const id = `round-${s.nextRound++}`;
       const round: ProgressRound = { id, levelId, mode, contentVersion: PROGRESS_CONTENT_VERSION, day: p.day,
         weekend: s.clearedLevels.length >= 20 && !s.clockRolledBack ? p.weekend : '', season: s.clearedLevels.length >= 20 && !s.clockRolledBack ? p.season : '',
-        startedAt: this.now(), settled: false, firstClear: false, extraSupply: false, toolsUsed: [] };
+        startedAt: this.now(), settled: false, firstClear: false, extraSupply: false, toolsUsed: [], ...(legacyCollection ? { legacyCollection: true } : {}) };
       s.rounds[id] = round;
       if (countsPlayDay && this.save.testOnly !== true) {
         round.rankingDayEligible = true;
@@ -450,7 +445,16 @@ export class PlayerProgress {
       // Replays can fulfill ordinary orders even when all main content is complete.
       if (round.day === s.daily.day && !s.clockRolledBack) this.orderProgress(s, 'wins', 1);
       const eligible = round.mode === 'main' ? !s.clearedLevels.includes(round.levelId) : !s.dailyCompleted.includes(round.day) && !s.clockRolledBack;
-      if (!eligible) return { duplicate: false, firstClear: false, coins: 0, stars: 0 };
+      if (!eligible) {
+        const replacement = round.mode === 'main' && !round.legacyCollection && Boolean(LEGACY_COLLECTION_TARGETS[round.levelId])
+          && !ownsCurrentCollection(s, round.levelId);
+        if (replacement) {
+          (s.replacementCollectionLevels ??= []).push(round.levelId);
+          s.replacementCollectionLevels.sort((a, b) => a - b);
+          this.notifyTrackedCollection(s);
+        }
+        return { duplicate: false, firstClear: false, coins: 0, stars: 0, ...(replacement ? { collectedReplacement: true } : {}) };
+      }
       round.firstClear = true;
       let coins = 40;
       const stars = 0;
@@ -462,12 +466,7 @@ export class PlayerProgress {
           markPlayDayClear(this.touchRankingDay(s, at), round.levelId, at);
         }
         s.clearedLevels.push(round.levelId); s.clearedLevels.sort((a, b) => a - b); s.totals.wins++;
-        const tracked = s.trackedObjectId ? readCollectionObject(s.clearedLevels, s.trackedObjectId) : null;
-        const trackedNotice = `notice:tracked-object:${s.trackedObjectId}`;
-        if (tracked?.complete && !s.rewardLedger.includes(trackedNotice)) {
-          s.rewardLedger.push(trackedNotice);
-          s.pendingMessages.push(`收集目标已完成：${tracked.theme.name}·${tracked.item.name}`);
-        }
+        this.notifyTrackedCollection(s);
         if (!wasUnlocked && this.hasSocialUnlock(s) && !s.rewardLedger.includes(PARTNER_UNLOCK_FACT)) {
           s.rewardLedger.push(PARTNER_UNLOCK_FACT);
           s.pendingMessages.push(PARTNER_UNLOCK_MESSAGE);
@@ -485,6 +484,14 @@ export class PlayerProgress {
       this.collectExpired(s, Math.max(this.now(), s.maxTime));
       return { duplicate: false, firstClear: true, coins, stars };
     });
+  }
+  private notifyTrackedCollection(s: PlayerProgressSnapshot): void {
+    const tracked = s.trackedObjectId ? readCollectionObject(s, s.trackedObjectId) : null;
+    const notice = `notice:tracked-object:${s.trackedObjectId}`;
+    if (tracked?.complete && !s.rewardLedger.includes(notice)) {
+      s.rewardLedger.push(notice);
+      s.pendingMessages.push(`收集目标已完成：${tracked.theme.name}·${tracked.item.name}`);
+    }
   }
   private orderProgress(s: PlayerProgressSnapshot, kind: DailyOrder['kind'], amount: number): void {
     if (s.clearedLevels.length < 5) return;
