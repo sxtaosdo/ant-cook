@@ -70,11 +70,11 @@ export function layoutPlay(session: ColonySceneBootstrap): void {
   const slotCompact = Math.min(70, Math.max(0, 1600 - height) * 0.82);
   const short = Math.max(0, Math.min(1, (1180 - height) / 180));
   const tall = Math.min(1, extra / 125);
-  const queueScale = 1 - 0.30 * short;
+  const queueScale = 1 - 0.04 * (1 - tall) - 0.33 * short;
   // Fit from the safe bottom up: dock, three resting queue rows, then the rack.
   const dockY = Math.max(-575 - extra, bottom + 77);
-  const queueY = Math.max(-220 - extra - compact + 14 * tall + 10 * short, dockY + 50 + 258 * queueScale);
-  const slotY = Math.max(-92 - extra - slotCompact + 26 * tall, queueY + 50 * queueScale + 55);
+  const queueY = Math.max(-270 - extra - compact + 14 * tall + 10 * short, dockY + 50 + 258 * queueScale);
+  const slotY = Math.max(-147 - extra - slotCompact + 26 * tall, queueY + 50 * queueScale + 55);
   move(session.toolBarView!.node, dockY);
   move(session.stackRoot!, queueY);
   session.stackRoot!.setScale(queueScale, queueScale, 1);
@@ -88,11 +88,12 @@ export function layoutPlay(session: ColonySceneBootstrap): void {
   const receiverHalfHeight = 32 * receiverScale;
   const closestMouth = slotY + 50 + receiverHalfHeight;
   const boardBottom = closestMouth + receiverHalfHeight + 5;
-  const boardTop = top - 101;
+  // Keep the combo badge and speed clock in the header lane, never on the rim.
+  const boardTop = top - 178;
   const horizontalRoom = width - 2 * Math.max(leftInset, rightInset) - 32;
   const scale = Math.max(0, Math.min(1.055, horizontalRoom / frame.width, (boardTop - boardBottom) / frame.height));
   const halfHeight = frame.height * scale / 2;
-  const center = Math.max(boardBottom + halfHeight, Math.min(176 + extra, boardTop - halfHeight));
+  const center = Math.max(boardBottom + halfHeight, Math.min(116 + extra, boardTop - halfHeight));
   const mouthY = Math.max(closestMouth, center - halfHeight - 46);
   move(board.node, center - 30);
   board.setBoardVerticalOffset(30, scale);

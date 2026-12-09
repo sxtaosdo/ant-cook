@@ -306,7 +306,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       for (const unit of started) mk.audio.stop(unit);
       started.clear();
     };
-    this.comboView = new DispatchComboPresentation(hudView.node, scenery, session.playRoot!, hudView.speedBoltTarget, {
+    this.comboView = new DispatchComboPresentation(hudView.comboAnchor, scenery, session.playRoot!, hudView.speedBoltTarget, {
       play: (name: RushSoundName) => {
         if (!current() || session.settings?.snapshot().soundEnabled === false) return;
         const unit = session.audioUnits.get(name);

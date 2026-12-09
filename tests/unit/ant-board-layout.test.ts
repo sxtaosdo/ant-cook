@@ -66,7 +66,7 @@ function verifyPlayLanes(height: number, bottomInset = 0, leftInset = 0) {
   const halfFrame = f.frame.scale.y * f.frame.box.height / 2;
   const holeY = f.boardNode.position.y + f.hole.position.y, holeHalf = 32 * f.hole.scale.y;
   const slotY = f.slotView.node.position.y, queueY = f.stackRoot.position.y, dockY = f.toolBarView.node.position.y;
-  assert.ok(frameCenter + halfFrame <= height / 2 - 100, 'the rim leaves room for the header');
+  assert.ok(frameCenter + halfFrame <= height / 2 - 178 + 1e-6, 'the rim leaves room for the combo and speed clock');
   assert.ok(frameCenter - halfFrame > holeY + holeHalf, 'receiver stays below the rim');
   assert.ok(holeY - holeHalf > slotY + 43, 'receiver stays above the rack');
   assert.ok(slotY - 47 > queueY + 50 * f.stackRoot.scale.y, 'rack clears the queue heads');
@@ -87,15 +87,22 @@ for (const height of [1000, 1180, 1334, 1600, 1800]) test(`board, receiver and c
 });
 test('play layout respects a bottom and side safe inset', () => { verifyPlayLanes(1110, 22, 36); });
 
-test('on tall screens the board fills more width and the entire lower group moves down', () => {
-  const f = verifyPlayLanes(1625), extra = (1625 - 1334) / 2;
-  assert.ok(f.frame.scale.x > 1.04);
-  assert.ok(f.boardNode.position.y + f.hole.position.y < 146 + extra - 340);
-  assert.ok(f.slotView.node.position.y < -15 - extra);
-  assert.ok(f.stackRoot.position.y < -160 - extra);
-  assert.ok(f.toolBarView.node.position.y < -535 - extra);
-  assert.equal(f.hudView.node.position.y, 555 + extra);
-});
+function verifyLoweredPlayGroup() {
+  const cases = [
+    { height: 1625, boardTop: 683.365, mouth: -86.365, slot: -211.5, queue: -351.5, dock: -720.5 },
+    { height: 1000, boardTop: 399, mouth: -31.92, slot: -102.4, queue: -192.4, dock: -423 },
+  ];
+  for (const prior of cases) {
+    const f = verifyPlayLanes(prior.height);
+    assert.ok(f.boardNode.position.y + f.frame.position.y + f.frame.box.height * f.frame.scale.y / 2 < prior.boardTop - 40);
+    assert.ok(f.boardNode.position.y + f.hole.position.y < prior.mouth);
+    assert.ok(f.slotView.node.position.y < prior.slot);
+    assert.ok(f.stackRoot.position.y < prior.queue);
+    assert.equal(f.toolBarView.node.position.y, prior.dock, 'dock is stationary');
+    if (prior.height > 1600) assert.ok(f.frame.scale.x > 1.04, 'a tall screen retains the board width');
+  }
+}
+test('the board, receiver, rack and queue move down on tall and short screens without shifting the dock', verifyLoweredPlayGroup);
 
 function verifyBoardCoordinateProjection() {
   const f = fixture(1625), point = new Vec3(31, -14, 0);

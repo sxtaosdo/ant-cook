@@ -108,7 +108,7 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
       mk.uiManage.regis(ColonyShopView, 'popups/shop/prefab/shop', session.popupRoot!, colonyLoad),
       mk.uiManage.regis(ColonySpeedView, 'popups/speed/prefab/speed', session.popupRoot!, colonyLoad),
       mk.uiManage.regis(ColonyToolView, 'popups/tool/tool', session.popupRoot!, colonyLoad),
-      mk.uiManage.regis(ColonyToastView, 'popups/toast/prefab/toast', session.popupRoot!, colonyLoad),
+      mk.uiManage.regis(ColonyToastView, 'popups/toast/prefab/toast', session.popupRoot!, { ...colonyLoad, isRepeat: true }),
     ]);
   }
 

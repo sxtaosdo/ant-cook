@@ -608,17 +608,11 @@ export class ProgressPresentation {
       const context = this.context, gm = context.gm, round = context.round;
       if (!gm?.available || context.destroyed || context.navigating || this.cancelled || context.generation !== this.accountGeneration) return '';
       gm.toggleAuto();
-      const page = PlayState.current(context);
-      if (!gm.autoEnabled) { page?.stopGmAutoSelection(); return ''; }
-      if (!page || !round || context.play?.snapshot().result !== 'PLAYING') return '';
+      if (!gm.autoEnabled || !PlayState.current(context) || !round || context.play?.snapshot().result !== 'PLAYING') return '';
       await this.close();
       if (context.destroyed || context.navigating || context.generation !== this.accountGeneration || context.round !== round
         || context.progress !== p || context.progressPopup || !gm.autoEnabled) return '';
-      // Use normal entry to tear down the live board before switching owners. Never run automation on the wrong save.
-      if (gm.autoNeedsIsolation) {
-        if (round.mode === 'daily') await PlayState.enterDaily(context);
-        else await PlayState.enterLevel(context, round.levelId, undefined, false, round.legacyCollection);
-      } else page.resumeArmedGmAuto();
+      await gm.startEnabledAuto();
       return '';
     }
     if (kind === 'gm-level-info' && this.section === 'gm') {

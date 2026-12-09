@@ -133,7 +133,7 @@ function checkMosaicGap() {
 }
 test('mosaic faces leave a pixel of space without moving centers or swelling, capped on tiny tiles', checkMosaicGap);
 
-test('GM play badge stops only on a completed badge tap; the GM body and drag still work', () => {
+function verifyGmBadgeGesture() {
   class Vec2 { constructor(x, y) { Object.assign(this, { x, y }); } static distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); } }
   class Vec3 { constructor(x, y, z) { Object.assign(this, { x, y, z }); } set(v) { Object.assign(this, v); } }
   const events = { TOUCH_START: 'start', TOUCH_MOVE: 'move', TOUCH_END: 'end', TOUCH_CANCEL: 'cancel' };
@@ -151,16 +151,24 @@ test('GM play badge stops only on a completed badge tap; the GM body and drag st
   view.node = node;
   view.autoBadge = { active: true, get activeInHierarchy() { return this.active; },
     getComponent: () => ({ width: 44, height: 40, convertToNodeSpaceAR: p => new Vec3(p.x - node.position.x + 30, p.y - node.position.y - 25, 0) }) };
-  let opens = 0, stops = 0, writes = 0;
-  view.bind(true, () => opens++, { getItem: () => null, setItem: () => writes++ }, () => { stops++; view.setAutoEnabled(false); });
+  let opens = 0, toggles = 0, writes = 0;
+  view.playGlyph = { active: false }; view.pauseGlyph = { active: false };
+  view.setAutoEnabled(false);
+  assert.equal(view.playGlyph.active, true); assert.equal(view.pauseGlyph.active, false);
+  view.bind(true, () => opens++, { getItem: () => null, setItem: () => writes++ }, () => view.setAutoEnabled(++toggles % 2 === 1));
   const touch = (type, x, y) => listeners.get(type)({ getID: () => 1, getUILocation: () => new Vec2(x, y) });
   const tap = (x, y) => { touch('start', x, y); touch('end', x, y); };
-  tap(0, 0); assert.equal(opens, 1); assert.equal(stops, 0);
+  tap(0, 0); assert.equal(opens, 1); assert.equal(toggles, 0);
   touch('start', -30, 25); touch('move', -10, 45); touch('end', -10, 45);
-  assert.equal(stops, 0); assert.equal(writes, 1);
-  tap(node.position.x - 30, node.position.y + 25); assert.equal(stops, 1); assert.equal(opens, 1);
-  tap(node.position.x - 30, node.position.y + 25); assert.equal(opens, 2, 'unarmed former badge area is regular GM');
-});
+  assert.equal(toggles, 0); assert.equal(writes, 1);
+  tap(node.position.x - 30, node.position.y + 25);
+  assert.equal(toggles, 1); assert.equal(opens, 1);
+  assert.equal(view.playGlyph.active, false); assert.equal(view.pauseGlyph.active, true);
+  tap(node.position.x - 30, node.position.y + 25);
+  assert.equal(toggles, 2); assert.equal(opens, 1);
+  assert.equal(view.playGlyph.active, true); assert.equal(view.pauseGlyph.active, false);
+}
+test('GM play and pause share the badge click; the GM body and drag still work', verifyGmBadgeGesture);
 
 test('the dock slides once per automatic finish, not for manual 3×, and cancels on teardown', () => {
   const motions = [], widget = { isAlignVerticalCenter: true, verticalCenter: -535 };

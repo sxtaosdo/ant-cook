@@ -24,6 +24,21 @@ export class GmTestSession {
     this.guard();
     this.automatic = !this.automatic;
     this.context.syncGmShortcut();
+    if (!this.automatic) PlayState.current(this.context)?.stopGmAutoSelection();
+  }
+
+  /** Both the overlay shortcut and the sheet start through the same save-owner check. */
+  public async startEnabledAuto(): Promise<void> {
+    const ctx = this.context, page = PlayState.current(ctx), round = ctx.round;
+    if (!this.autoEnabled || !page || !round || ctx.destroyed || ctx.navigating || ctx.progressPopup
+      || ctx.play?.snapshot().result !== 'PLAYING') return;
+    if (!this.autoNeedsIsolation) { page.resumeArmedGmAuto(); return; }
+    // Legacy collection replay is bound to its owning archive. Arm the next entry instead of restarting it on the live save.
+    if (round.legacyCollection || ctx.ads?.hasPendingReward()) {
+      ctx.toast.show('自动消除已开启，将在下一局启用', 'gm-auto-armed'); return;
+    }
+    if (round.mode === 'daily') await PlayState.enterDaily(ctx);
+    else await PlayState.enterLevel(ctx, round.levelId);
   }
 
   /** Called inside normal round entry, after outgoing-round settlement and ad cancellation. */

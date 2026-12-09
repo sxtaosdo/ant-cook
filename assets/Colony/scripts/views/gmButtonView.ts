@@ -10,8 +10,10 @@ type Bounds = { readonly left: number; readonly right: number; readonly bottom: 
 @ccclass('ColonyGmButtonView')
 export class ColonyGmButtonView extends Component {
   private open: (() => void) | null = null;
-  private stopAuto: (() => void) | null = null;
+  private toggleAuto: (() => void) | null = null;
   private autoBadge: Node | null = null;
+  private playGlyph: Node | null = null;
+  private pauseGlyph: Node | null = null;
   private startedOnBadge = false;
   private layoutHost: Node | null = null;
   private touchId: number | null = null;
@@ -46,20 +48,30 @@ export class ColonyGmButtonView extends Component {
     label.string = 'GM'; label.fontSize = 29; label.lineHeight = 37; label.isBold = true;
     label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;
     label.color = new Color('#573925');
-    const badge = new Node('GmAutoPlay'); badge.layer = layer; badge.parent = node;
-    badge.setPosition(-30, 25, 0);
+    const badge = new Node('GmAutoToggle'); badge.layer = layer; badge.parent = node;
+    badge.setPosition(-30, 24, 0);
     badge.addComponent(UITransform).setContentSize(44, 40);
     const mark = badge.addComponent(Graphics);
-    mark.fillColor = new Color('#FFF4D8'); mark.circle(0, 0, 16); mark.fill();
-    mark.fillColor = new Color('#286D54'); mark.circle(0, 0, 13); mark.fill();
-    mark.fillColor = new Color('#FFF9EA'); mark.moveTo(-3.5, 5.4); mark.lineTo(5.8, 0); mark.lineTo(-3.5, -5.4); mark.close(); mark.fill();
-    badge.active = false;
+    mark.fillColor = new Color('#FFF4D8'); mark.circle(0, 0, 15); mark.fill();
+    mark.fillColor = new Color('#286D54'); mark.circle(0, 0, 12.5); mark.fill();
+    const glyph = (name: string): Graphics => {
+      const art = new Node(name); art.layer = layer; art.parent = badge;
+      const graphic = art.addComponent(Graphics); graphic.fillColor = new Color('#FFF9EA'); return graphic;
+    };
+    const play = glyph('GmAutoPlay');
+    play.moveTo(-3.5, 5.4); play.lineTo(5.8, 0); play.lineTo(-3.5, -5.4); play.close(); play.fill();
+    const pause = glyph('GmAutoPause');
+    pause.roundRect(-5.5, -5.5, 4, 11, 1); pause.roundRect(1.5, -5.5, 4, 11, 1); pause.fill();
     const button = node.addComponent(ColonyGmButtonView);
-    button.autoBadge = badge;
+    button.autoBadge = badge; button.playGlyph = play.node; button.pauseGlyph = pause.node;
+    button.setAutoEnabled(false);
     return button;
   }
 
-  public setAutoEnabled(enabled: boolean): void { if (this.autoBadge) this.autoBadge.active = enabled; }
+  public setAutoEnabled(enabled: boolean): void {
+    if (this.playGlyph) this.playGlyph.active = !enabled;
+    if (this.pauseGlyph) this.pauseGlyph.active = enabled;
+  }
 
   public restorePosition(): void {
     this.abortTouch();
@@ -67,10 +79,10 @@ export class ColonyGmButtonView extends Component {
     this.fit();
   }
 
-  public bind(available: boolean, open: () => void, storage?: LocalStoragePort, stopAuto?: () => void): void {
+  public bind(available: boolean, open: () => void, storage?: LocalStoragePort, toggleAuto?: () => void): void {
     this.unlisten();
     this.open = available ? open : null;
-    this.stopAuto = available ? stopAuto ?? null : null;
+    this.toggleAuto = available ? toggleAuto ?? null : null;
     this.storage = available ? storage : undefined;
     this.node.active = available;
     if (!available) return;
@@ -138,7 +150,7 @@ export class ColonyGmButtonView extends Component {
   };
 
   private isBadgeHit(point: Vec2): boolean {
-    if (!this.stopAuto || !this.autoBadge?.activeInHierarchy) return false;
+    if (!this.toggleAuto || !this.autoBadge?.activeInHierarchy) return false;
     const bounds = this.autoBadge.getComponent(UITransform)!;
     const local = bounds.convertToNodeSpaceAR(new Vec3(point.x, point.y, 0));
     return Math.abs(local.x) <= bounds.width / 2 && Math.abs(local.y) <= bounds.height / 2;
@@ -163,7 +175,7 @@ export class ColonyGmButtonView extends Component {
     if (this.dragged) { this.moveTouch(event); this.savePosition(); }
     this.touchId = null; this.dragged = false; this.startedOnBadge = false;
     if (!click || !this.node.activeInHierarchy) return;
-    if (onBadge) { if (this.isBadgeHit(end)) this.stopAuto?.(); }
+    if (onBadge) { if (this.isBadgeHit(end)) this.toggleAuto?.(); }
     else this.open?.();
   };
   private readonly cancelTouch = (event: EventTouch): void => { if (event.getID() === this.touchId) this.abortTouch(); };
@@ -207,6 +219,6 @@ export class ColonyGmButtonView extends Component {
     view.off('canvas-resize', this.layoutAfterResize, this);
     this.layoutHost?.targetOff(this);
     this.layoutHost = null;
-    this.unlisten(); this.open = null; this.stopAuto = null; this.storage = undefined;
+    this.unlisten(); this.open = null; this.toggleAuto = null; this.storage = undefined;
   }
 }

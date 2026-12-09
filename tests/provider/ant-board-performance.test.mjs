@@ -127,6 +127,10 @@ test('queue visibility never reactivates offscreen stacks and preserves moving/r
   tail.selected = false; head.selected = true; transitions.length = 0;
   board.renderStacks(read, true);
   assert.equal(active, true); assert.deepEqual(transitions, [[false, true]]);
+  assert.equal(node.position.y, 0, 'newly visible tail starts inside the queue, not under the tool dock');
+  assert.equal(animations.length, 0);
+  node.setPosition(new Vec3(0, -104, 0));
+  board.renderStacks(read, true);
   assert.equal(animations.length, 1); assert.equal(animations[0].duration, 0.26);
   const first = animations[0], halfwayY = node.position.y / 2;
   assert.equal(first.options.easing, 'quadOut');

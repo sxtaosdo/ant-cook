@@ -98,6 +98,7 @@ export class ColonyHudView extends mk.StaticViewBase {
       if (action) node.on(Button.EventType.CLICK, action, this);
     }
   }
+  public get comboAnchor(): Node { return this.topBarRoot ?? this.node; }
   public get speedBoltTarget(): Node | null { return this.speedButton?.node.getChildByName('SpeedBolt') ?? null; }
   public setSpeedBoost(multiplier: 1 | 1.5 | 2 | 3, remainingMs: number, source: 'manual' | 'freeFinish' | 'rush' = 'manual'): void {
     const text = this.speedText!;

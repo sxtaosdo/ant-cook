@@ -28,8 +28,8 @@ test('receipt audio plays the complete original check before the celebration, wi
   let squares = 0;
   for (let i = 0; i < cheer.length; i += 2) squares += cheer.readInt16LE(i) ** 2;
   const rms = Math.sqrt(squares / (cheer.length / 2));
-  const previousCheerRms = 7365.16; // PCM before the 50% cheer-only adjustment.
-  assert.ok(Math.abs(rms - previousCheerRms * .5) < 1, `cheer RMS was ${rms}`);
+  const previousCheerRms = 3682.58; // v.175 PCM, before reducing the tail by another third.
+  assert.ok(Math.abs(rms - previousCheerRms * (2 / 3)) < 1, `cheer RMS was ${rms}`);
 });
 
 test('successive rush cues have audible Do–Re–Mi–Fa–Sol–La fundamentals', () => {

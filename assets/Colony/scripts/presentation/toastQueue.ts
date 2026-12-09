@@ -1,32 +1,32 @@
 export interface ToastMessage { type: string; object: string; text: string }
 
-/** One active message plus three waiting messages, owned by one page lifetime. */
+/** Keeps at most four distinct messages in flight, newest at the bottom of the stack. */
 export class ToastQueue {
-  private current: ToastMessage | null = null;
-  private waiting: ToastMessage[] = [];
-  private revision = 0;
+  private readonly visible = new Map<string, ToastMessage>();
   constructor(private readonly start: (message: ToastMessage, complete: () => void) => void,
-    private readonly cancel: () => void) {}
+    private readonly retire: (message: ToastMessage) => void) {}
   public show(message: ToastMessage): void {
     if (!message.text.trim()) return;
-    const key = (item: ToastMessage): string => JSON.stringify([item.type, item.object, item.text]);
-    if ([...(this.current ? [this.current] : []), ...this.waiting].some(item => key(item) === key(message))) return;
-    if (this.current) {
-      if (this.waiting.length === 3) this.waiting.shift();
-      this.waiting.push({ ...message });
-    } else this.begin({ ...message });
+    const key = this.key(message);
+    if (this.visible.has(key)) return;
+    if (this.visible.size === 4) {
+      const oldest: string = this.visible.keys().next().value!;
+      this.finish(oldest, this.visible.get(oldest)!);
+    }
+    const item = { ...message };
+    this.visible.set(key, item);
+    this.start(item, () => this.finish(key, item));
   }
+  public has(message: ToastMessage): boolean { return this.visible.get(this.key(message)) === message; }
   public clear(): void {
-    ++this.revision; this.current = null; this.waiting = []; this.cancel();
+    const items = Array.from(this.visible.values());
+    this.visible.clear();
+    for (const item of items) this.retire(item);
   }
-  private begin(message: ToastMessage): void {
-    this.current = message;
-    const revision = ++this.revision;
-    this.start(message, () => {
-      if (revision !== this.revision || this.current !== message) return;
-      this.current = null;
-      const next = this.waiting.shift();
-      if (next) this.begin(next);
-    });
+  private key(item: ToastMessage): string { return JSON.stringify([item.type, item.object, item.text]); }
+  private finish(key: string, item: ToastMessage): void {
+    if (this.visible.get(key) !== item) return;
+    this.visible.delete(key);
+    this.retire(item);
   }
 }

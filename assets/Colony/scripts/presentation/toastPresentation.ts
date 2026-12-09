@@ -5,14 +5,11 @@ import { ColonyUtil } from '../colonyUtil';
 import { ToastQueue, type ToastMessage } from './toastQueue';
 
 export class ToastPresentation {
-  private revision = 0;
-  private active: ColonyToastView | null = null;
+  private readonly active = new Map<ToastMessage, ColonyToastView>();
   private closing: Promise<void> | null = null;
   private readonly closingOwners = new Set<ColonyToastView>();
   private loading: Promise<void> = Promise.resolve();
-  private readonly queue = new ToastQueue((message, complete) => { void this.open(message, complete); }, () => {
-    ++this.revision; this.release();
-  });
+  private readonly queue = new ToastQueue((message, complete) => { void this.open(message, complete); }, message => this.release(message));
   constructor(private readonly context: ColonySceneBootstrap) {}
   public show(text: string, type = 'feedback', object = ''): void {
     if (!this.context.destroyed && this.context.popupRoot?.isValid) this.queue.show({ text, type, object });
@@ -20,10 +17,17 @@ export class ToastPresentation {
   public clear(): void { this.queue.clear(); }
   /** Module exit must await loads and retained owners before unregistering the view. */
   public async flush(): Promise<void> { await this.loading; await this.drainClosing(); }
-  private release(): void {
-    const active = this.active; this.active = null;
-    if (active) { active.cancel(); this.closingOwners.add(active); }
+  private release(message: ToastMessage): void {
+    const active = this.active.get(message);
+    if (!active) return;
+    this.active.delete(message);
+    active.cancel(); this.closingOwners.add(active);
+    this.restack();
     void this.drainClosing().catch(cause => console.error('Toast close failed; owner retained', cause));
+  }
+  private restack(): void {
+    let row = this.active.size - 1;
+    for (const view of this.active.values()) view.moveToRow(row--);
   }
   private drainClosing(): Promise<void> {
     if (this.closing) return this.closing;
@@ -39,8 +43,9 @@ export class ToastPresentation {
     return task;
   }
   private async open(message: ToastMessage, complete: () => void): Promise<void> {
-    const revision = ++this.revision, generation = this.context.generation;
-    const current = (): boolean => revision === this.revision && generation === this.context.generation && !this.context.destroyed;
+    const generation = this.context.generation;
+    const current = (): boolean => this.queue.has(message) && generation === this.context.generation && !this.context.destroyed;
+    // Serialize pool claims/cleanup, not the individual on-screen lifetimes.
     const previous = this.loading;
     let releaseLoad!: () => void;
     this.loading = new Promise<void>(resolve => { releaseLoad = resolve; });
@@ -53,15 +58,13 @@ export class ToastPresentation {
       if (!current()) {
         opened.cancel(); this.closingOwners.add(opened); await this.drainClosing(); return;
       }
-      this.active = opened;
+      this.active.set(message, opened);
       ColonyUtil.applyUiLayer(opened.node);
-      opened.animate(message.text, () => {
-        if (!current() || this.active !== opened) return;
-        this.release(); complete();
-      });
+      opened.animate(message.text, complete);
+      this.restack();
     } catch (cause) {
       console.error('Toast unavailable; failed close owners retained', cause);
-      if (current()) { this.release(); complete(); }
+      complete();
     }
     finally { releaseLoad(); }
   }

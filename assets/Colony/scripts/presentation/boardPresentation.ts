@@ -939,9 +939,11 @@ export class BoardPresentation {
       const position = stackPilePosition(stack, readModel.snapshot.stacks, heads, readModel.snapshot.queueColumns);
       const y = position.y + this.queueOffset;
       const visible = this.stackTile ? y >= -260 && y <= 64 : y >= -112 && y <= 112;
-      if (node.active !== visible) node.active = visible;
+      const wasVisible = node.active;
+      if (wasVisible !== visible) node.active = visible;
       const target = new Vec3(position.x, y, 0);
-      if (animateReflow && visible && Vec3.distance(node.position, target) > 1) {
+      // Newly revealed rows start inside the lane, not at their offscreen position behind the dock.
+      if (animateReflow && visible && wasVisible && Vec3.distance(node.position, target) > 1) {
         moves.push({ node, from: new Vec3(node.position.x, node.position.y, node.position.z), to: target });
       } else if (!this.queueReflow) {
         node.setPosition(target);
