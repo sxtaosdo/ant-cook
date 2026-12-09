@@ -40,8 +40,9 @@ async function showThemeLevel(
   try {
     const art = session.boardVisualAssets;
     const nightMarket = (): SpriteFrame | Promise<SpriteFrame> => art?.nightMarket ?? loadFrame(presentationBackgroundPath('night-market'));
-    const [cellFrame, backgroundFrame, cardFrame] = await Promise.all([
+    const [cellFrame, mosaicFrame, backgroundFrame, cardFrame] = await Promise.all([
       art?.cell ?? loadFrame('assets/Colony/art/toy-market/ui/r04/gameplay/cargo-cell.png'),
+      art?.mosaic ?? loadFrame('assets/Colony/art/toy-market/ui/r04/gameplay/mosaic-cell.png').catch(() => null),
       background === 'night-market' ? Promise.resolve(nightMarket()).then(frame => ({ frame, cover: false }))
         : loadFrame(presentationBackgroundPath(background)).then(frame => ({ frame, cover: true })).catch(async error => {
           if (!isCurrent()) throw error;
@@ -50,7 +51,7 @@ async function showThemeLevel(
       art?.stack ?? loadFrame('assets/Colony/art/toy-market/ui/r07/number-card-neutral.png'),
     ]);
     if (!isCurrent()) return;
-    board.setSquareTile(cellFrame, span);
+    board.setSquareTile(mosaicFrame ?? cellFrame, span);
     transport.setSquareTile(cellFrame);
     boardView.setFirstLevelSkin(backgroundFrame.frame, backgroundFrame.cover);
     session.toolBarView!.setFirstLevelSkin(true);

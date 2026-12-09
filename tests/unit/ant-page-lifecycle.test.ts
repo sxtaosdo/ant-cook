@@ -101,13 +101,16 @@ test('failed new-page enter recovers home even after mount, while failed save pr
 
 test('hard-level notice starts synchronously, animates and cleans up on finish or exit', () => checkHardNotice(load));
 
-test('cargo tiles leave a thin seam without moving the logical cell centers', () => {
+test('mosaic faces cover the full cell pitch without moving the centers or swelling', () => {
   const geometry = load('boardGeometry', {});
   const { BoardPresentation } = load('boardPresentation', {
     './boardGeometry': geometry, './colonyColors': { colonyColor: color => color },
     './nodeFactory': { NodeFactory: class {
       pool() {}
-      acquire(_pool, id, x, y, width, height) { return { id, x, y, width, height, getChildByName: () => null }; }
+      acquire(_pool, id, x, y, width, height) {
+        return { id, x, y, width, height, scale: { x: 1, y: 1 }, getChildByName: () => null,
+          setScale(a, b) { this.scale = { x: a, y: b }; } };
+      }
       token() {}
     } },
   });
@@ -122,8 +125,9 @@ test('cargo tiles leave a thin seam without moving the logical cell centers', ()
     assert.equal(view.geometry.cellSize, expected.cellSize);
     assert.equal(first.x, expected.toPosition(0, 0).x); assert.equal(next.x, expected.toPosition(0, 1).x);
     assert.equal(first.width, first.height);
-    const seam = expected.cellSize - first.width;
-    assert.ok(seam > 0 && seam <= 1 && seam / expected.cellSize <= .071);
+    assert.ok(first.width > expected.cellSize && first.width - expected.cellSize < 1.21, 'only a small edge bleed');
+    view.renderExposure({ snapshot: { exposedCellIds: [first.id] } });
+    assert.equal(first.scale.x, 1); assert.equal(first.scale.y, 1);
   }
 });
 

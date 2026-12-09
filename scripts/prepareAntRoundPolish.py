@@ -48,6 +48,24 @@ def tile(name, size, inset, depth):
     art.resize(size, Image.Resampling.LANCZOS).save(UI / name, optimize=True)
 
 
+def mosaic_tile():
+    # The grid uses an opaque square, with the 45° cuts inside the tile rather than
+    # through to the board. Muted bevels keep large patches of one color coherent.
+    w, depth, scale = 96, 6, 4
+    # Creator imports RGBA PNGs as sprite frames; the alpha itself stays fully opaque.
+    art = Image.new('RGBA', (w * scale, w * scale), (238, 238, 238, 255))
+    draw = ImageDraw.Draw(art)
+
+    def face(points, light):
+        draw.polygon([(x * scale, y * scale) for x, y in points], fill=(light, light, light, 255))
+
+    face([(w - depth, 0), (w, depth), (w, w), (w - depth, w - depth)], 233)
+    face([(0, w - depth), (w - depth, w - depth), (w, w), (depth, w)], 216)
+    face([(0, 0), (w - depth, 0), (w - depth, w - depth), (0, w - depth)], 247)
+    face([(0, 0), (w - depth, 0), (w - depth - 3, 3), (3, 3), (3, w - depth - 3), (0, w - depth)], 255)
+    art.resize((w, w), Image.Resampling.LANCZOS).save(UI / 'r04/gameplay/mosaic-cell.png', optimize=True)
+
+
 def queen(source):
     im = Image.open(source).convert('RGBA')
     result = []
@@ -127,6 +145,7 @@ if __name__ == '__main__':
     parser.add_argument('--cheer', type=Path)
     args = parser.parse_args()
     tile('r04/gameplay/cargo-cell.png', (96, 93), 0, 10)
+    mosaic_tile()
     tile('r07/number-card-neutral.png', (176, 176), 11, 17)
     if args.cheer:
         victory(args.cheer)

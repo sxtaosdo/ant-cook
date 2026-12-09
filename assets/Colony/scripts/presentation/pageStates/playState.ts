@@ -268,12 +268,13 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     let roll = 2166136261;
     for (const char of seed) roll = Math.imul(roll ^ char.charCodeAt(0), 16777619);
     const tool = pool[(roll >>> 0) % pool.length];
+    let supplyGranted = false;
     const warning = hard ? this.hardNotice.show(session.hardLevelNoticePrefab, session.popupRoot!, current, tool ? {
       tool, pool, shovel: toolBarView.supplyShovel, target: () => toolBarView.supplyTarget(tool),
-    } : undefined, session.hardLevelQueenFrame).then(landed => {
-      if (landed && tool && current() && session.play === hardPlay && hardPlay?.grantHardSupply(tool)) {
-        this.refreshToolCounts(); toolBarView.pulseSupply(tool);
-      }
+      onLanding: () => { supplyGranted = current() && session.play === hardPlay && (hardPlay?.grantHardSupply(tool) ?? false); },
+    } : undefined, session.hardLevelQueenFrame).then(complete => {
+      // The old count stays visible while the receiving icon pulses.
+      if (complete && supplyGranted && current() && session.play === hardPlay) this.refreshToolCounts();
     }) : undefined;
     await prepareThemePresentation(session, board, transport, read, themeTarget, current, bridge && (() => {
       if (bridge.fromLevel !== null) hudView.playRailAdvance(bridge.fromLevel);

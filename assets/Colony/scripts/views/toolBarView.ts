@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Graphics, Label, Node, Sprite, tween, Tween, UIOpacity, UITransform, Vec3, view, Widget } from 'cc';
+import { _decorator, Button, Color, Graphics, Label, Node, Sprite, tween, type Tween, UIOpacity, UITransform, view, Widget } from 'cc';
 import mk from 'mk';
 import type { TrialTool, ColonyTool, SlotStackState } from '../gameModel';
 import { RollingNumber } from '../presentation/rollingNumber';
@@ -90,16 +90,10 @@ export class ColonyToolBarView extends mk.StaticViewBase {
     dock.active = enabled; dock.setSiblingIndex(0);
   }
 
-  public supplyTarget(tool: BarTool): Node | null { return this.count(tool)?.node ?? null; }
-  public get supplyShovel() { return this.button('trowel')?.node.getChildByName('trowelIcon')?.getComponent(Sprite)?.spriteFrame ?? null; }
-
-  public pulseSupply(tool: BarTool): void {
-    const art = this.button(tool)?.node.getChildByName('BadgeArt');
-    if (!art?.isValid) return;
-    Tween.stopAllByTarget(art);
-    art.setScale(1.28, 1.28, 1);
-    tween(art).to(.23, { scale: Vec3.ONE }, { easing: 'quadOut' }).start();
+  public supplyTarget(tool: BarTool): Node | null {
+    return this.button(tool)?.node.getChildByName(tool === 'trowel' ? 'trowelIcon' : 'TrialIcon') ?? null;
   }
+  public get supplyShovel() { return this.supplyTarget('trowel')?.getComponent(Sprite)?.spriteFrame ?? null; }
 
   /** The round is in free finish. Keep other HUD and gameplay nodes in place. */
   public stowForFinish(): void {

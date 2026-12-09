@@ -662,11 +662,11 @@ export class BoardPresentation {
     const geometry = deriveBoardGeometry(readModel.snapshot.board, this.squareTile ? this.squareSpan : undefined);
     this.geometryValue = geometry;
     const cellSize = geometry.cellSize;
-    // Leave a thin seam without letting a fixed pixel inset eat the faces of dense mosaics.
-    const size = this.squareTile ? cellSize - Math.min(1, cellSize * .07) : cellSize;
+    // A small bleed on each side covers subpixel AA seams between adjacent sprite quads.
+    const faceSize = cellSize + (this.squareTile ? 1.2 : 0);
     for (const cell of readModel.snapshot.board) {
       const { x, y } = geometry.toPosition(cell.row, cell.column);
-      const node = this.factory.acquire(this.cellPool, cell.id, x, y, size, size, this.boardRoot);
+      const node = this.factory.acquire(this.cellPool, cell.id, x, y, faceSize, faceSize, this.boardRoot);
       const puzzleFrame = this.pieceForCell(cell.id);
       if (this.puzzle && !puzzleFrame) throw new Error(`Puzzle image has no cell ${cell.id}`);
       const color = colonyColor(cell.color);
@@ -1019,9 +1019,11 @@ export class BoardPresentation {
 
   /** 放大高亮当前暴露格。 */
   private renderExposure(readModel: ColonyReadModel): void {
+    // Mosaic edges already bleed into their neighbors; don't swell the exposed faces.
+    if (this.squareTile) return;
     const exposed = new Set(readModel.snapshot.exposedCellIds);
     for (const [cellId, node] of this.cellNodes) {
-      const scale = exposed.has(cellId) ? (this.squareTile ? 1.03 : 1.08) : 1;
+      const scale = exposed.has(cellId) ? 1.08 : 1;
       if (node.scale.x !== scale || node.scale.y !== scale) node.setScale(scale, scale, 1);
     }
   }
