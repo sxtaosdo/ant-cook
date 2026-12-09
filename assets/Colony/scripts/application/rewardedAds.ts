@@ -1,4 +1,4 @@
-export type AdPlacement = 'clear' | 'supply' | 'speed';
+export type AdPlacement = 'clear' | 'supply' | 'speed' | 'slot';
 export type AdStatus = 'completed' | 'cancelled' | 'failed' | 'pending' | 'unavailable' | 'busy' | 'disposed' | 'stale';
 
 export interface RewardedVideo {
@@ -100,6 +100,7 @@ export class RewardedAds {
   pendingRequestKey(placement: AdPlacement): string | null { return this.pending?.placement === placement ? this.pending.requestKey : null; }
   available(placement: AdPlacement): boolean { return !this.disposed && Boolean(this.platform && this.units[placement]?.trim()); }
   isShowingSpeed(): boolean { return this.active?.placement === 'speed'; }
+  isShowingSlot(): boolean { return this.active?.placement === 'slot'; }
   private owner(placement: AdPlacement): string { return placement === 'speed' ? 'speed' : this.getRoundId(); }
 
   cancel(): void {

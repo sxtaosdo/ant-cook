@@ -24,7 +24,6 @@ export interface ProgressRow {
 
 export const DELIVERY_HANDBOOK_TABS = [
   { section: 'daily', title: '每日', node: 'TabDaily' },
-  { section: 'events', title: '活动', node: 'TabEvents' },
   { section: 'achievements', title: '成就', node: 'TabThemes' },
   { section: 'collection', title: '收藏', node: 'TabMarket' },
 ] as const;

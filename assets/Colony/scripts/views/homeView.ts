@@ -8,7 +8,7 @@ import { fitWalletCapsule, marketViewport, WALLET_HEIGHT, WALLET_PITCH, WALLET_W
 
 const { ccclass } = _decorator;
 const ENTRIES = [
-  ['NightMarketButton', 'market'], ['DailyButton', 'tasks'],
+  ['NightMarketButton', 'market'], ['DailyButton', 'tasks'], ['EventsButton', 'events'],
   ['HomeGem', 'shop'], ['LeaderboardButton', 'leaderboard'], ['SettingsButton', 'settings'],
 ] as const;
 type HomeSection = typeof ENTRIES[number][1];
@@ -39,7 +39,12 @@ export class ColonyHomeView extends mk.StaticViewBase {
   protected onLoad(): void {
     view.on('canvas-resize', this.fit, this);
     view.on('design-resolution-changed', this.fit, this);
-    for (const name of ['EventsButton', 'CollectionButton', 'HomeTrackedObject']) this.child(name).active = false;
+    for (const name of ['CollectionButton', 'HomeTrackedObject']) this.child(name).active = false;
+    const events = this.child('EventsButton');
+    events.active = true;
+    const caption = new Node('EventsCaption'); caption.layer = events.layer; caption.parent = events;
+    const label = caption.addComponent(Label);
+    label.string = '活动'; label.isBold = true; label.color = new Color('#62412D');
     this.fit();
   }
 
@@ -160,9 +165,16 @@ export class ColonyHomeView extends mk.StaticViewBase {
     dot.fillColor = new Color('#BC624F'); dot.circle(0, 0, 4.5 * unit); dot.fill();
 
     const dock = bottom + 62 * unit;
-    place('HomeDock', 0, dock, 213, 85);
-    place('NightMarketButton', -52, dock, 62, 68);
-    place('DailyButton', 52, dock, 62, 68);
+    place('HomeDock', 0, dock, 290, 85);
+    place('NightMarketButton', -83, dock, 62, 68);
+    place('DailyButton', 0, dock, 62, 68);
+    const event = place('EventsButton', 83, dock, 62, 68);
+    const caption = event.getChildByName('EventsCaption');
+    if (caption) {
+      const label = caption.getComponent(Label)!;
+      set(caption, 0, -20 * unit, 56, 16);
+      label.fontSize = 11 * unit; label.lineHeight = 14 * unit;
+    }
     place('StartButton', 0, bottom + 166 * unit, 134, 80);
     const extra = Math.max(0, (top - bottom) / unit - 720);
     const ground = bottom + (281 + Math.min(39, extra * 0.39)) * unit;

@@ -243,9 +243,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     this.speedBoost = new SpeedBoostPresentation(session, this.transport, this.combo,
       (status, rate, delta) => this.comboView?.render(status, rate, delta),
       () => { void this.playSound('speed-start', 0.38).catch(cause => console.warn('Speed sound failed', cause)); });
-    toolBarView.bind(tool => { void this.tapTool(tool); }, tool => {
-      if (!session.destroyed && !session.inputLocked) void ProgressPresentation.open(session, `tool-${tool}`);
-    });
+    toolBarView.bind(tool => { void this.tapTool(tool); });
     const board = this.board;
     const transport = this.transport;
     const generation = session.generation;
@@ -266,6 +264,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       return feedback.enter();
     });
     if (!current()) return;
+    slotView.showRewardedSlot(read.snapshot.slots.length, () => { void this.tapRewardedSlot(); });
     const scenery = boardView.node.getChildByName('BackgroundArt');
     this.comboView = new DispatchComboPresentation(hudView.node, scenery, session.playRoot!);
     this.speedBoost.syncCombo();
@@ -429,8 +428,35 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     }
   }
 
+  public canUnlockRewardedSlot(): boolean {
+    const session = this.context, play = session.play;
+    return Boolean(this.board && session.round && play && !session.destroyed && !session.navigating
+      && PlayState.current(session) === this && play.snapshot().result === 'PLAYING' && !play.usedToolList().includes('slot'));
+  }
+
+  public unlockRewardedSlot(): boolean {
+    if (!this.canUnlockRewardedSlot() || !this.context.play!.unlockRewardedSlot()) return false;
+    this.board!.addExtraSlot(PlayState.read(this.context));
+    this.context.slotView?.hideRewardedSlot();
+    void this.playSound('click');
+    return true;
+  }
+
+  private async tapRewardedSlot(): Promise<void> {
+    const session = this.context, generation = session.generation;
+    try {
+      await ProgressPresentation.open(session, 'confirm-slot-ad', undefined, () => generation === session.generation
+        && !session.inputLocked && !session.progressPopup && this.canUnlockRewardedSlot());
+    } catch (cause) {
+      if (!session.destroyed && generation === session.generation) {
+        session.app.setError({ code: 'INVALID_OPERATION', message: String(cause) });
+        session.toast.show('槽位未解锁，请重试', 'round-feedback', 'rewarded-slot');
+      }
+    }
+  }
+
   /** Read the current round inventory at the click boundary; the command checks it again. */
-  public async tapTool(tool: ColonyTool): Promise<void> {
+  public async tapTool(tool: SupplyTool): Promise<void> {
     const session = this.context;
     if (session.destroyed || session.inputLocked || !session.play) return;
     if (!PlayState.read(session).usedTools.includes(tool)) {
@@ -447,7 +473,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         }
       }
     }
-    else if (tool !== 'slot' && session.round && (session.progress?.readToolSupply(session.round.id).inventory[tool] ?? 0) > 0
+    else if (session.round && (session.progress?.readToolSupply(session.round.id).inventory[tool] ?? 0) > 0
       && session.progress?.readToolSupply(session.round.id).extraAvailable) {
       try { this.commitStoredSupply(tool); }
       catch (cause) {
@@ -540,14 +566,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       if (read.suggestedStackId) await this.tapStack(read.suggestedStackId);
       return;
     }
-    const toolEvents = read.lastEvents;
-    const interaction = toolEvents.find((event) => event.phase === 'INTERACT');
-    if (interaction?.cellId) await board.clearCell(interaction.cellId);
-    if (generation !== session.generation || session.destroyed) return;
-    const afterClear = PlayState.read(session);
-    this.projectCounts(board, toolEvents, afterClear); this.checkFreeFinish();
-    session.hudView?.setFeedback(GameplayFeedbackText.status(play.feedback()));
-    if (afterClear.result !== 'PLAYING') await this.showResult(afterClear.result === 'SUCCESS');
+    await this.presentTrowel(board, read, generation);
   }
 
   public async presentExtraSupply(tool: SupplyTool, capturedRead?: ColonyReadModel): Promise<void> {
@@ -557,14 +576,24 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const generation = session.generation;
     const read = capturedRead ?? PlayState.read(session); if (session.round) session.dailyActivity?.tool(session.round.id, tool);
     if (tool === 'compass' && read.suggestedStackId) await this.tapStack(read.suggestedStackId);
+    else if (tool === 'trowel') await this.presentTrowel(this.board, read, generation);
+  }
+
+  private async presentTrowel(board: BoardPresentation, read: ColonyReadModel, generation: number): Promise<void> {
+    const session = this.context;
+    const cell = read.lastEvents.find(item => item.phase === 'INTERACT');
+    // Capture the clear and project its count before a newer dispatch can lower the same count.
+    const clearing = cell?.cellId ? board.clearCell(cell.cellId) : undefined;
+    this.projectCounts(board, read.lastEvents, PlayState.read(session));
+    await clearing;
+    if (generation !== session.generation || session.destroyed || PlayState.current(session) !== this) return;
+    const latest = PlayState.read(session);
+    this.checkFreeFinish();
+    if (latest.result !== 'PLAYING') await this.showResult(latest.result === 'SUCCESS');
     else {
-      const event = read.lastEvents.find(item => item.phase === 'INTERACT');
-      if (event?.cellId) await this.board.clearCell(event.cellId);
-      if (generation !== session.generation || session.destroyed || PlayState.current(session) !== this) return;
-      this.projectCounts(this.board, read.lastEvents, PlayState.read(session));
-      session.hudView?.setFeedback(GameplayFeedbackText.status(session.play.feedback()));
-      this.checkFreeFinish();
-      if (read.result !== 'PLAYING') await this.showResult(read.result === 'SUCCESS');
+      if (cell) session.toast.show('已铲除 1 格货物', 'round-feedback', 'trowel-cleared');
+      // A new route can wake an already parked slot even if no stack was just selected.
+      void this.runTransportLoop();
     }
   }
 

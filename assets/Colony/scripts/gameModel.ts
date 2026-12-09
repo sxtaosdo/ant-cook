@@ -458,6 +458,15 @@ export class ColonyFlowModel {
     this.addExtraSlot();
   }
 
+  /** One ad slot above the authored starting capacity, never persisted between attempts. */
+  unlockRewardedSlot(): boolean {
+    if (this.result !== 'PLAYING' || this.usedTools.has('slot')) return false;
+    this.clearTransient();
+    this.consumeTool('slot');
+    this.slots.push(null);
+    return true;
+  }
+
   /** 清除首个暴露格（小铲子效果本体）。 */
   clearOneExposedCell(): ObservableEvent[] {
     if (this.result !== "PLAYING") return [];

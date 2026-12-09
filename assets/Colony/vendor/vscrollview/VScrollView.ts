@@ -949,11 +949,7 @@ export class VirtualScrollView extends Component {
     this._releaseNestedTouchOwner();
     input.off(Input.EventType.TOUCH_END, this._onGlobalTouchEnd, this);
     input.off(Input.EventType.TOUCH_CANCEL, this._onGlobalTouchEnd, this);
-    this.node.off(Node.EventType.TOUCH_START, this._onDown, this);
-    this.node.off(Node.EventType.TOUCH_MOVE, this._onMove, this);
-    this.node.off(Node.EventType.TOUCH_END, this._onUp, this);
-    this.node.off(Node.EventType.TOUCH_CANCEL, this._onUp, this);
-    this.node.off(Node.EventType.MOUSE_WHEEL, this._onMouseWheel, this);
+    this._unbindTouch();
     if (this._nodePool) {
       this._nodePool.clear();
       this._nodePool = null;
@@ -978,14 +974,43 @@ export class VirtualScrollView extends Component {
     }
   }
 
+  private captureChildTouches = false;
+  private touchBound = false;
+  private childTouchDragged = false;
+
+  /** Opt in for a standalone list whose child buttons stop Cocos TOUCH_START bubbling. */
+  public captureChildButtonDrags(): void {
+    if (this.captureChildTouches) return;
+    const wasBound = this.touchBound;
+    if (wasBound) this._unbindTouch();
+    this.captureChildTouches = true;
+    if (wasBound) this._bindTouch();
+  }
+
+  public didDragOnChildButton(): boolean { return this.childTouchDragged; }
+
   private _bindTouch() {
-    this.node.on(Node.EventType.TOUCH_START, this._onDown, this);
-    this.node.on(Node.EventType.TOUCH_MOVE, this._onMove, this);
-    this.node.on(Node.EventType.TOUCH_END, this._onUp, this);
-    this.node.on(Node.EventType.TOUCH_CANCEL, this._onUp, this);
+    if (this.touchBound) return;
+    this.touchBound = true;
+    const capture = this.captureChildTouches;
+    this.node.on(Node.EventType.TOUCH_START, this._onDown, this, capture);
+    this.node.on(Node.EventType.TOUCH_MOVE, this._onMove, this, capture);
+    this.node.on(Node.EventType.TOUCH_END, this._onUp, this, capture);
+    this.node.on(Node.EventType.TOUCH_CANCEL, this._onUp, this, capture);
     if (this.enableMouseWheel) {
       this.node.on(Node.EventType.MOUSE_WHEEL, this._onMouseWheel, this);
     }
+  }
+
+  private _unbindTouch(): void {
+    if (!this.touchBound) return;
+    this.touchBound = false;
+    const capture = this.captureChildTouches;
+    this.node.off(Node.EventType.TOUCH_START, this._onDown, this, capture);
+    this.node.off(Node.EventType.TOUCH_MOVE, this._onMove, this, capture);
+    this.node.off(Node.EventType.TOUCH_END, this._onUp, this, capture);
+    this.node.off(Node.EventType.TOUCH_CANCEL, this._onUp, this, capture);
+    this.node.off(Node.EventType.MOUSE_WHEEL, this._onMouseWheel, this);
   }
 
   private _runOrQueueAfterStart(operation: () => void): boolean {
@@ -1906,6 +1931,7 @@ export class VirtualScrollView extends Component {
   }
 
   private _onDown(e: EventTouch) {
+    this.childTouchDragged = false;
     if (this._isTouching) {
       // 防止上一笔触摸异常未结束时，影响新一笔手势
       this._isTouching = false;
@@ -1954,6 +1980,7 @@ export class VirtualScrollView extends Component {
 
       if (totalDelta <= this._scrollDirectionThreshold) return;
 
+      if (this.captureChildTouches) this.childTouchDragged = true;
       this._hasDeterminedScrollDirection = true;
       const isListVertical = this._isVertical();
       let axisMatched = true;

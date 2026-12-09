@@ -26,13 +26,14 @@ function fixture() {
     on(key, fn, owner) { const list=this.handlers.get(key)??[]; list.push({fn,owner}); this.handlers.set(key,list); }
     off(key, fn, owner) { if (!fn) this.handlers.delete(key); else this.handlers.set(key,(this.handlers.get(key)??[]).filter(h=>h.fn!==fn||h.owner!==owner)); }
     targetOff(owner) { for (const [key,list] of this.handlers) this.handlers.set(key,list.filter(h=>h.owner!==owner)); }
-    emit(key) { return Promise.all((this.handlers.get(key)??[]).map(h=>h.fn.call(h.owner))); }
+    emit(key,...args) { return Promise.all((this.handlers.get(key)??[]).map(h=>h.fn.call(h.owner,...args))); }
     owned(owner) { return [...this.handlers.values()].flat().filter(h=>h.owner===owner).length; }
   }
   class Component { isValid=true; node=null; }
   class Label extends Component { static HorizontalAlign={CENTER:0}; static VerticalAlign={CENTER:0}; static Overflow={SHRINK:0}; string=''; }
   class Sprite extends Component { static SizeMode={CUSTOM:0}; spriteFrame=null; }
   class Graphics extends Component {
+    static LineCap={ROUND:0}; static LineJoin={ROUND:0};
     fills=0; paths=[]; current=[];
     clear() {this.fills=0;this.paths=[];this.current=[];} roundRect() {} circle() {} arc() {}
     fill() {this.fills++;this.paths.push(this.current);this.current=[];}
@@ -75,7 +76,8 @@ function fixture() {
       sample(t){if(!this.stopped){target.t=t;this.steps[0].options.onUpdate();}},
       step(i){if(!this.stopped){const step=this.steps[i];Object.assign(target,step.values);step.options?.onUpdate?.();}},
       finish(){if(!this.stopped){this.step(this.steps.length-1);this.callback?.();}}}),
-    view:{getVisibleSize:()=>({width:750,height:1667}),off(){} },
+    view:{getVisibleSize:()=>({width:750,height:1667}),getVisibleOrigin:()=>({x:0,y:0}),on(){},off(){} },
+    sys:{getSafeAreaRect:()=>({x:0,y:0,width:750,height:1667})},
     js:{getSuper:Class=>{const parent=Object.getPrototypeOf(Class);return parent?.prototype?parent:null;}}};
   const ui={async open(Class,{init}){const view=new Class();view.node=new Node();view._model=init;return view;},
     async close(view){view.available=false;view.event=null;view.node=null;}};
@@ -429,7 +431,7 @@ test('actual toolbar refresh maps existing free-use state to count/plus through 
     view[name+'Button']=new f.Node(name).getComponent(f.Button);
     view[name+'Count']=new f.Node(name+'Count').getComponent(f.Button);
   }
-  view.bind(tool=>clicked.push(tool),()=>assert.fail('icon must retain its original route'));
+  view.bind(tool=>clicked.push(tool));
   for(const used of [['trowel'],[],['trowel'],['trowel']]) {
     view.setUsed(used);
     const node=view.trowelButton.node;
@@ -437,21 +439,33 @@ test('actual toolbar refresh maps existing free-use state to count/plus through 
     assert.equal(label.string,used.includes('trowel')?'＋':'1');assert.equal(view.trowelButton.interactable,true);
     await node.emit('click');
   }
-  assert.deepEqual(clicked,['trowel','trowel','trowel','trowel']);
+  await view.trowelCount.node.emit('click');
+  await view.slotButton.node.emit('click');
+  assert.equal(view.slotButton.node.active,false);
+  assert.deepEqual(clicked,['trowel','trowel','trowel','trowel','trowel']);
 });
 
 
-test('actual shop list callback ignores Closing/model-reset and an older open while children remain active',()=>{
+test('actual shop layout fills the viewport, ignores stale callbacks and does not buy when dragging over a button',async()=>{
   const f=fixture(), Class=f.load('assets/Colony/popups/shop/script/shopView.ts').ColonyShopView;
   const view=new Class();view.node=new f.Node();
   for(const key of ['titleLabel','summaryLabel','feedbackLabel'])view[key]=new f.Node(key).getComponent(f.Label);
-  view.closeButton=new f.Node('Close');view.backButton=new f.Node('Back');
-  view.list={renderItemFn:null,refreshList(){},scrollToTop(){}};
+  const panelNode=view.node.getChildByName('Panel');
+  view.closeButton=panelNode.getChildByName('Close');view.backButton=panelNode.getChildByName('Back');
+  let optIn=0, dragged=false;
+  view.list={node:panelNode.getChildByName('ShopList'),renderItemFn:null,refreshList(){},scrollToTop(){},captureChildButtonDrags(){optIn++;},didDragOnChildButton:()=>dragged};
   const model={page:{layout:'shop',title:'shop',summary:'',rows:[{action:'starter-diamonds',enabled:true}]},feedback:''};
   view.init(model);view.open();
+  const panel=view.node.getChildByName('Panel').getComponent(f.UITransform), list=view.list.node;
+  assert.deepEqual([panel.width,panel.height],[750,1667]);
+  assert.equal(list.position.y-list.getComponent(f.UITransform).height,-1667/2+22);
   let renders=0;const action=new f.Node('Action');
   const card={getComponent:()=>({actionButton:action,render(){renders++;}})};
   const old=view.list.renderItemFn;old(card,0);assert.equal(renders,1);
+  const actions=[];view.event.on('action',x=>actions.push(x));
+  dragged=true;await action.emit('click');assert.deepEqual(actions,[]);
+  dragged=false;await action.emit('click');assert.deepEqual(actions,['starter-diamonds']);
+  assert.equal(optIn,1);
   assert.equal(view.node.activeInHierarchy,true);view.available=false;
   view._model=new Proxy({}, {get(){throw Error('reset model must not be read');}});
   assert.doesNotThrow(()=>old(card,0));assert.equal(renders,1);

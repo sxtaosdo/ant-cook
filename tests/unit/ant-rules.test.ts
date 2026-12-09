@@ -54,6 +54,22 @@ test('the same interleaved five-slot solution stays legal with six slots and exi
   assert.deepEqual(traces[0], traces[1]);
 });
 
+test('one rewarded slot appends to five or six starting slots and resets with the attempt', () => {
+  for (const base of [5, 6] as const) {
+    const model = new ColonyFlowModel(fixture(base));
+    model.reset(1); model.selectStack('blue');
+    const before = model.snapshot();
+    assert.equal(model.unlockRewardedSlot(), true);
+    const after = model.snapshot();
+    assert.deepEqual(after.slots, [...before.slots, null]);
+    assert.deepEqual(after.board, before.board);
+    assert.equal(model.unlockRewardedSlot(), false);
+    assert.deepEqual(model.usedToolList(), ['slot']);
+    assert.equal(model.reset(1).slots.length, base);
+    assert.deepEqual(model.usedToolList(), []);
+  }
+});
+
 test('slot rules reject unsupported capacity in both JSON and direct model catalogs', () => {
   const raw = fixture(5);
   const invalid = { levels: [{ ...raw.levels[0]!, initialSlots: 7 }] };

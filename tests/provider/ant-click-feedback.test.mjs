@@ -87,11 +87,11 @@ test('full slots reject repeated clicks before selecting, moving or settling', a
 
 test('remaining round tool asks confirmation once, used tool retains acquisition popup, locked page ignores clicks', async () => {
   const f = playFixture();
-  await Promise.all([f.state.tapTool('slot'), f.state.tapTool('slot')]);
-  assert.deepEqual(f.used, []); assert.deepEqual(f.popups, ['confirm-tool-slot']);
-  f.used.push('slot'); f.state.context.inputLocked = false; await f.state.tapTool('slot');
-  assert.deepEqual(f.popups, ['confirm-tool-slot', 'tool-slot']);
-  f.state.context.inputLocked = true; await f.state.tapTool('slot'); assert.equal(f.popups.length, 2);
+  await Promise.all([f.state.tapTool('trowel'), f.state.tapTool('trowel')]);
+  assert.deepEqual(f.used, []); assert.deepEqual(f.popups, ['confirm-tool-trowel']);
+  f.used.push('trowel'); f.state.context.inputLocked = false; await f.state.tapTool('trowel');
+  assert.deepEqual(f.popups, ['confirm-tool-trowel', 'tool-trowel']);
+  f.state.context.inputLocked = true; await f.state.tapTool('trowel'); assert.equal(f.popups.length, 2);
   f.state.context.inputLocked = false; f.state.context.destroyed = true;
-  await f.state.tapTool('trowel'); assert.deepEqual(f.used, ['slot']);
+  await f.state.tapTool('trowel'); assert.deepEqual(f.used, ['trowel']);
 });

@@ -41,8 +41,8 @@ test('the delivery handbook exposes one row set for both former achievements rou
   const menu = open('tasks');
   const before = writes();
   assert.equal(menu.read().activeTab, 'daily');
-  assert.deepEqual(normalize(progressModel.DELIVERY_HANDBOOK_TABS.map(tab => tab.section)), ['daily', 'events', 'achievements', 'collection']);
-  for (const section of ['events', 'achievements', 'collection', 'daily']) {
+  assert.deepEqual(normalize(progressModel.DELIVERY_HANDBOOK_TABS.map(tab => tab.section)), ['daily', 'achievements', 'collection']);
+  for (const section of ['achievements', 'collection', 'daily']) {
     await menu.act(`section:${section}`);
     assert.equal(menu.read().title, '配送手册');
     assert.equal(menu.read().activeTab, section);
@@ -60,8 +60,10 @@ test('early handbook access preserves gates and uses the same collection subpage
   const menu = open('tasks');
   const before = writes();
   assert.ok(menu.read().rows.some(row => row.title === '每日任务尚未开放'));
-  await menu.act('section:events');
-  assert.ok(!menu.read().rows.some(row => row.action === 'section:season'));
+  const events = open('events').read();
+  assert.equal(events.title, '限时活动');
+  assert.equal(events.activeTab, undefined);
+  assert.ok(!events.rows.some(row => row.action === 'section:season'));
   await menu.act('section:collection');
   assert.ok(!menu.read().rows.some(row => row.action.startsWith('collection:')));
   await menu.act('section:themes');
@@ -95,19 +97,26 @@ test('the collection tab keeps existing tracked objects reachable without a Home
   assert.equal(writes(), before);
 });
 
-test('daily and event details retain their tabs and can switch directly to a different top-level page', async () => {
+test('daily details retain their handbook tab; event details and their shop return stay independent', async () => {
   const { open, writes } = fixture(24);
   const menu = open('tasks'), before = writes();
   await menu.act('section:orders');
   assert.equal(menu.read().title, '每日目标');
   assert.equal(menu.read().activeTab, 'daily');
   assert.equal(menu.read().showBack, true);
-  await menu.act('section:events'); await menu.act('section:season');
-  assert.equal(menu.read().title, '免费补给季');
-  assert.equal(menu.read().activeTab, 'events');
-  await menu.act('back');
-  assert.equal(menu.read().activeTab, 'events');
-  assert.equal(menu.read().showBack, false);
+  const events = open('events');
+  await events.act('section:season');
+  assert.equal(events.read().title, '免费补给季');
+  assert.equal(events.read().activeTab, undefined);
+  assert.equal(events.read().showBack, true);
+  await events.act('section:shop');
+  assert.equal(events.read().layout, 'shop');
+  await events.act('back');
+  assert.equal(events.read().title, '免费补给季');
+  await events.act('back');
+  assert.equal(events.read().title, '限时活动');
+  assert.equal(events.read().activeTab, undefined);
+  assert.equal(events.read().showBack, false);
   assert.equal(writes(), before);
 });
 

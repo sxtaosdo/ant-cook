@@ -9,7 +9,7 @@ function fixture(){
  const snapshot=()=>({level:1,result:state.result,slots:state.slots,stacks:[],transported:0});state.slots=Array(5).fill(null);
  const apply=tool=>{if(state.used.includes(tool)||!state.target)throw Error('not available');state.effects++;state.used.push(tool);if(tool==='slot')state.slots.push(null);};
  const play={snapshot,usedToolList:()=>state.used.slice(),canUseTool:tool=>state.result==='PLAYING'&&state.target&&!state.used.includes(tool)&&(tool!=='slot'||state.slots.length<6),
- useExtraSlot:()=>apply('slot'),useTrowel:()=>apply('trowel'),useCompass:()=>apply('compass'),lastEventList:()=>[],lastDispatchRoundList:()=>[],suggestedStack:()=>null,selectableQueueExhausted:false,
+ unlockRewardedSlot:()=>{apply('slot');return true;},useTrowel:()=>apply('trowel'),useCompass:()=>apply('compass'),lastEventList:()=>[],lastDispatchRoundList:()=>[],suggestedStack:()=>null,selectableQueueExhausted:false,
  feedback:()=>({emptySlots:state.slots.filter(x=>x===null).length,totalSlots:state.slots.length,transportColors:[],pendingDeliveries:0,failureReason:null})};
  const context={generation:1,round:{id:'round-1'},play,destroyed:false,navigating:false,inputLocked:false,progressPopup:null,popupRoot:{},
  app:{error:null,setError(error){this.error=error;}},hudView:{hideRailBackground(){},setFeedback:v=>state.feedback.push(v)},toolBarView:{setUsed(){}},toast:{show(){}},
@@ -24,11 +24,11 @@ function fixture(){
  const {ProgressPresentation}=load('assets/Colony/scripts/presentation/progressPresentation.ts',id=>id.endsWith('/playState')?{PlayState}:id.endsWith('/progressControl')?{ProgressControl:Control}:id.endsWith('/toolControl')?{ToolControl}:id.endsWith('/confirmView')?{ColonyConfirmView:ConfirmView}:id.endsWith('/toolView')?{ColonyToolView:ToolView}:id.endsWith('/resultPopupNav')?{swallowMkInterrupt:p=>p}:{});progressHolder.ProgressPresentation=ProgressPresentation;
  return {state,context,page,ProgressPresentation,ConfirmView,ToolControl,hold(which){state[which+'Wait']=new Promise(resolve=>state['release'+which]=()=>{state[which+'Wait']=null;resolve();});}};
 }
-for(const tool of ['slot','trowel','compass'])test(`${tool}: toolbar opens existing confirmation, cancel is free, confirm applies exactly once`,async()=>{
+for(const tool of ['trowel','compass'])test(`${tool}: toolbar opens existing confirmation, cancel is free, confirm applies exactly once`,async()=>{
  const f=fixture();await f.page.tapTool(tool);assert.equal(f.state.effects,0);assert.equal(f.state.controls.length,1);
  const first=f.state.controls[0];assert.equal(first.viewType,f.ConfirmView);assert.equal(first.projection.layout,'confirm');
  assert.match(first.projection.rows[0].detail,/免费|0金币|0 金币/);assert.match(first.projection.rows[0].detail,/77/);
- if(tool!=='slot')assert.match(first.projection.rows[0].detail,new RegExp(String(f.state.inventory[tool])));
+ assert.match(first.projection.rows[0].detail,new RegExp(String(f.state.inventory[tool])));
  await first.click('cancel-tool');assert.equal(f.state.effects,0);assert.deepEqual(f.state.inventory,{trowel:3,compass:2});assert.equal(f.state.coins,77);
  await f.page.tapTool(tool);const confirm=f.state.controls.at(-1);await Promise.all([confirm.click(`confirm-free-tool:${tool}`),confirm.click(`confirm-free-tool:${tool}`)]);
  assert.equal(f.state.effects,1);assert.deepEqual(f.state.used,[tool]);assert.equal(f.state.coins,77);assert.deepEqual(f.state.inventory,{trowel:3,compass:2});
@@ -45,16 +45,42 @@ test('a target disappearing before confirmation is rejected and no other tool ca
  const f=fixture();await f.page.tapTool('trowel');const control=f.state.controls[0];await control.click('confirm-free-tool:slot');assert.equal(f.state.effects,0);f.state.target=false;await control.click('confirm-free-tool:trowel');assert.equal(f.state.effects,0);
 });
 test('late close completion cannot apply to another round and a failed close never applies',async()=>{
- const f=fixture();await f.page.tapTool('slot');f.hold('close');const wait=f.state.controls[0].click('confirm-free-tool:slot');f.context.generation++;f.context.round={id:'round-2'};f.state.releaseclose();await wait;assert.equal(f.state.effects,0);assert.equal(f.context.inputLocked,true);
- const bad=fixture();await bad.page.tapTool('slot');bad.state.failClose=true;await assert.rejects(bad.state.controls[0].click('confirm-free-tool:slot'),/close failed/);assert.equal(bad.state.effects,0);
+ const f=fixture();await f.page.tapTool('trowel');f.hold('close');const wait=f.state.controls[0].click('confirm-free-tool:trowel');f.context.generation++;f.context.round={id:'round-2'};f.state.releaseclose();await wait;assert.equal(f.state.effects,0);assert.equal(f.context.inputLocked,true);
+ const bad=fixture();await bad.page.tapTool('trowel');bad.state.failClose=true;await assert.rejects(bad.state.controls[0].click('confirm-free-tool:trowel'),/close failed/);assert.equal(bad.state.effects,0);
 });
 test('save failure before opening leaves tools untouched; post-effect recording failure never replays the effect',async()=>{
- const f=fixture();f.state.failFlush=true;await f.page.tapTool('slot');assert.equal(f.state.effects,0);assert.equal(f.state.controls.length,0);assert.ok(f.state.feedback.length>0);
- f.state.failFlush=false;await f.page.tapTool('slot');f.state.failRecord=true;const control=f.state.controls[0];await assert.rejects(control.click('confirm-free-tool:slot'),/record save failed/);await control.click('confirm-free-tool:slot');assert.equal(f.state.effects,1);assert.deepEqual(f.state.used,['slot']);
+ const f=fixture();f.state.failFlush=true;await f.page.tapTool('trowel');assert.equal(f.state.effects,0);assert.equal(f.state.controls.length,0);assert.ok(f.state.feedback.length>0);
+ f.state.failFlush=false;await f.page.tapTool('trowel');f.state.failRecord=true;const control=f.state.controls[0];await assert.rejects(control.click('confirm-free-tool:trowel'),/record save failed/);await control.click('confirm-free-tool:trowel');assert.equal(f.state.effects,1);assert.deepEqual(f.state.used,['trowel']);
 });
-test('six-slot relief round disables expansion and used-tool acquisition keeps the original tool popup',async()=>{
- const f=fixture();f.state.slots.push(null);await f.page.tapTool('slot');assert.equal(f.state.controls[0].projection.rows[0].enabled,false);await f.state.controls[0].click('confirm-free-tool:slot');assert.equal(f.state.effects,0);
+test('used-tool acquisition keeps the original tool popup',async()=>{
  const used=fixture();used.state.used.push('trowel');used.state.inventory.trowel=0;await used.page.tapTool('trowel');assert.ok(used.state.controls[0] instanceof used.ToolControl);assert.equal(used.state.effects,0);
+});
+
+for (const outcome of ['completed', 'cancelled', 'unavailable', 'stale-owner']) test(`rewarded slot: ${outcome} never uses the former free command`, async()=>{
+ const f=fixture();f.state.slots.push(null);
+ let ads=0;f.context.ads={hasPendingReward:()=>false,available:id=>id==='slot'&&outcome!=='unavailable',async request(id,complete){
+  assert.equal(id,'slot');ads++;
+  if(outcome==='stale-owner')f.context.generation++;
+  if(outcome==='completed'||outcome==='stale-owner')complete();
+  return outcome==='stale-owner'?'completed':outcome;
+ }};
+ await f.page.tapRewardedSlot();const offer=f.state.controls[0];
+ assert.equal(offer.projection.rows[0].enabled,outcome!=='unavailable');
+ await offer.click('confirm-free-tool:slot');assert.equal(f.state.effects,0);
+ if(outcome!=='unavailable')await Promise.all([offer.click('unlock-ad-slot'),offer.click('unlock-ad-slot')]);
+ assert.equal(ads,outcome==='unavailable'?0:1);
+ assert.equal(f.state.slots.length,outcome==='completed'?7:6);
+ assert.equal(f.state.recorded,0);assert.equal(f.state.coins,77);
+ if(outcome==='completed'){await f.page.tapRewardedSlot();assert.equal(f.state.controls.length,1);}
+});
+
+test('shovel projects its count before the animation and restarts idle transport after a real clear',async()=>{
+ const f=fixture(), order=[];let finish;
+ f.context.play.lastEventList=()=>[{phase:'INTERACT',cellId:'edge'}];
+ f.page.board.clearCell=id=>{order.push('clear:'+id);return new Promise(ok=>{finish=ok;});};
+ f.page.board.applyCounts=()=>{order.push('counts');return new Map();};f.page.runTransportLoop=async()=>{order.push('dispatch');};
+ const use=f.page.usePowerUp('trowel');assert.deepEqual(order,['clear:edge','counts']);
+ finish();await use;assert.deepEqual(order,['clear:edge','counts','dispatch']);
 });
 
 test('the existing free offer also routes to confirmation while a pending video reward keeps its original gate',async()=>{

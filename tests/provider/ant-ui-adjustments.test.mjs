@@ -13,17 +13,18 @@ function subject(path, globals) {
   return vm.runInNewContext(code, { ccclass: () => v => v, property: () => () => {}, Promise, Error, console, ...globals });
 }
 
-test('actual tool count binds a separate popup route, retaining icon use across rebinds', () => {
+test('tool count and icon share one route after rebinds, and the former free slot button is hidden', () => {
   class Button { static EventType = { CLICK: 'click' }; }
   const Subject = subject('assets/Colony/scripts/views/toolBarView.ts', { Button, Label: class {}, mk: { StaticViewBase: class {} } });
   const view = new Subject(), events = [];
   const node = () => ({ handlers: [], targetOff() { this.handlers = []; }, on(_, fn) { this.handlers.push(fn); }, click() { this.handlers.forEach(fn => fn()); } });
   for (const tool of ['trowel', 'slot', 'compass']) { view[tool + 'Button'] = { node: node() }; view[tool + 'Count'] = { node: node() }; }
-  const bind = () => view.bind(tool => events.push('use:' + tool), tool => events.push('popup:' + tool));
+  const bind = () => view.bind(tool => events.push('use:' + tool));
   bind(); bind();
   for (const tool of ['trowel', 'slot', 'compass']) { view[tool + 'Count'].node.click(); view[tool + 'Button'].node.click(); }
-  assert.deepEqual(events, ['popup:trowel', 'use:trowel', 'popup:slot', 'use:slot', 'popup:compass', 'use:compass']);
-  view.onDestroy(); view.trowelCount.node.click(); assert.equal(events.length, 6);
+  assert.equal(view.slotButton.node.active, false);
+  assert.deepEqual(events, ['use:trowel', 'use:trowel', 'use:compass', 'use:compass']);
+  view.onDestroy(); view.trowelCount.node.click(); assert.equal(events.length, 4);
 });
 
 test('actual currency animations start only on visibility edges and switch holds defer retraction', () => {

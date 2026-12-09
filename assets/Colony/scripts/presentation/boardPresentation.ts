@@ -77,6 +77,7 @@ export class BoardPresentation {
     private readonly stackRoot: Node,
     private readonly selectStack: (stackId: string) => void,
   ) { this.originalSlotX = fixedSlots.map(slot => slot.position.x); }
+  private slotLayoutCount = 0;
 
   public setStackTile(frame: SpriteFrame | null): void { this.stackTile = frame; }
   public setStackChain(frame: SpriteFrame | null): void { this.stackChain = frame; }
@@ -242,6 +243,7 @@ export class BoardPresentation {
     if (this.linkArt?.isValid) this.linkArt.node.destroy();
     this.linkArt = null;
     this.slotNodes = [];
+    this.slotLayoutCount = 0;
     this.displaySlots = [];
     this.slotTokens = [];
     this.moving.clear();
@@ -551,15 +553,26 @@ export class BoardPresentation {
 
   /** 激活 Prefab 序列化的固定槽位锚点。 */
   private createSlots(count: number): void {
-    this.fixedSlots.forEach((slot, index) => { slot.active = index < count; });
+    // Keep regular and in-flight slot anchors still when the last outline unlocks.
+    if (this.fixedSlots.length === 7 && !this.slotLayoutCount) this.slotLayoutCount = count + 1;
+    const layout = this.slotLayoutCount;
+    this.fixedSlots.forEach((slot, index) => {
+      slot.active = index < count;
+      if (layout && index < layout) {
+        const pitch = layout === 7 ? 100 : 112;
+        slot.setPosition((index - (layout - 1) / 2) * pitch, slot.position.y, 0);
+      }
+    });
     for (let index = 0; index < count; index += 1) {
       const slot = this.fixedSlots[index];
       if (!slot) throw new Error(`Slot Prefab is missing serialized slot ${index + 1}`);
       slot.name = `HoldingSlot${index + 1}`;
       slot.active = true;
       slot.setParent(this.slotRoot);
-      const squareX = count === 5 ? [-228, -114, 0, 114, 228] : [-280, -168, -56, 56, 168, 280];
-      slot.setPosition(this.stackTile ? squareX[index]! : this.originalSlotX[index]!, slot.position.y, 0);
+      if (!layout) {
+        const squareX = count === 5 ? [-228, -114, 0, 114, 228] : [-280, -168, -56, 56, 168, 280];
+        slot.setPosition(this.stackTile ? squareX[index]! : this.originalSlotX[index]!, slot.position.y, 0);
+      }
       slot.setScale(Vec3.ONE);
       const sprite = slot.getComponent(Sprite);
       if (sprite) sprite.enabled = true;

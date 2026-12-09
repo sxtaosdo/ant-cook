@@ -25,13 +25,13 @@ import { PlayState } from './pageStates/playState';
 import { ConstructionState } from './pageStates/constructionState';
 import { SocialPresentation } from './social/socialPresentation';
 
-export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'collection' | 'achievements' | 'events' | 'weekend' | 'season' | 'return' | 'decorations' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | `tool-${SupplyTool | 'slot'}` | `confirm-tool-${SupplyTool | 'slot'}`;
+export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'collection' | 'achievements' | 'events' | 'weekend' | 'season' | 'return' | 'decorations' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | 'confirm-slot-ad' | `tool-${SupplyTool}` | `confirm-tool-${SupplyTool}`;
 const row = <Action extends string>(title: string, detail: string, action: Action, button: string, enabled = true): ProgressRow & { readonly action: Action } => ({ title, detail, action, button, enabled });
 const date = (time: number): string => new Date(time + 8 * 3600000).toISOString().slice(0, 10);
 const normalizeSection = (section: ProgressSection): ProgressSection => section === 'tasks' ? 'daily'
   : section === 'task-achievements' ? 'achievements' : section;
 const HANDBOOK_DETAIL_TABS: Partial<Record<ProgressSection, DeliveryHandbookTab>> = {
-  orders: 'daily', weekend: 'events', season: 'events', return: 'events',
+  orders: 'daily',
   themes: 'collection', 'theme-detail': 'collection', 'object-detail': 'collection',
 };
 
@@ -157,7 +157,7 @@ export class ProgressPresentation {
         this.context.progressPopup = null;
         if (this.control === owner) this.control = null;
         if (this.context.destroyed) { this.context.inputLocked = true; return; }
-        if (this.section?.startsWith('confirm-tool-') && !this.toolOwner()) return;
+        if ((this.section?.startsWith('confirm-tool-') || this.section === 'confirm-slot-ad') && !this.toolOwner()) return;
         this.context.inputLocked = this.context.play?.snapshot().result !== 'PLAYING';
         void PlayState.current(this.context)?.finishStoredSupplyPresentation().catch(cause => {
           this.context.app.setError({ code: 'INVALID_OPERATION', message: String(cause) });
@@ -322,8 +322,8 @@ export class ProgressPresentation {
         break;
       }
       case 'events': {
-        activeTab = this.section;
-        summary = '活动 · 限时餐厅补给\n每日任务和长期成就不受活动换期影响';
+        title = '限时活动';
+        summary = '';
         if (!unlock.events) {
           rows = [row('活动尚未开放', '完成第20关后开放补给季和周末补给节', 'noop', '未开放', false)];
           break;
@@ -363,7 +363,7 @@ export class ProgressPresentation {
         break;
       case 'shop':
         title = '补给商城';
-        summary = `金币 ${s.coins} · 钻石 ${s.diamonds}\n库存与钻石/广告额外补给本局共享一次`;
+        summary = '库存、钻石与广告额外补给，本局共用一次';
         rows.push(...TOOL_PRODUCTS.map(product => {
           const claimed = p.hasToolPurchase(this.purchaseId(product.tool), product.tool);
           return { ...row(product.name, '永久库存 · 免费优先', `buy-tool:${product.tool}`, claimed ? '已购买' : `${product.coins}金币 ×1`, !claimed && s.coins >= product.coins),
@@ -449,37 +449,39 @@ export class ProgressPresentation {
         summary = '';
         rows = [row('重新生成当前棋盘', '失败不扣资源；本局已使用的道具不会退还', 'confirm-restart', '确认重开'), row('继续本局', '关闭设置并继续搬运', 'section:settings', '取消')];
         break;
+      case 'confirm-slot-ad': {
+        title = '解锁额外槽位？';
+        const available = this.context.ads?.available('slot') === true;
+        const ready = Boolean(this.toolOwner()?.canUnlockRewardedSlot());
+        rows = [row('本局多一个槽位', available ? '完整观看一次视频后立即解锁；重开或下一关恢复上锁。' : '当前广告不可用，原有槽位不受影响。',
+          'unlock-ad-slot', available ? '看广告解锁' : '暂不可用', ready && available), row('继续本局', '不观看，也可以用原有槽位继续。', 'cancel-ad-slot', '取消')];
+        break;
+      }
       case 'confirm-tool-trowel':
-      case 'confirm-tool-compass':
-      case 'confirm-tool-slot': {
-        const tool = this.section.slice('confirm-tool-'.length) as SupplyTool | 'slot';
-        const names = { trowel: '小铲子', compass: '指南针', slot: '扩充槽位' };
-        const effects = { trowel: '清除一个当前暴露的货物格。', compass: '提示并选取一个当前可用、颜色匹配的数字块；不保证必胜。', slot: '本局增加1个槽位，最多6槽；离关后不保留。' };
+      case 'confirm-tool-compass': {
+        const tool = this.section.slice('confirm-tool-'.length) as SupplyTool;
+        const names = { trowel: '小铲子', compass: '指南针' };
+        const effects = { trowel: '清除一个当前暴露的货物格；挖通后工蚁会继续搬运。', compass: '提示并选取一个当前可用、颜色匹配的数字块；不保证必胜。' };
         const used = Boolean(this.context.play?.usedToolList().includes(tool));
         const available = Boolean(!this.cancelled && !this.toolConfirmationCommitted && this.toolOwner() && !used && this.context.play?.canUseTool(tool));
-        const stock = tool === 'slot' ? `当前槽位 ${this.context.play?.snapshot().slots.length ?? 0}/6` : `永久库存 ${s.toolInventory[tool]} 个（本次不消耗）`;
+        const stock = `永久库存 ${s.toolInventory[tool]} 个（本次不消耗）`;
         title = `使用${names[tool]}？`; summary = '';
         rows = [row(names[tool], `${effects[tool]}\n本局免费次数 ${used ? 0 : 1} · 本次0金币 · 余额 ${s.coins}金币\n${stock}${available ? '' : '\n当前不可用，不会消耗次数或资源'}`,
           `confirm-free-tool:${tool}`, '确认使用', available), row('继续本局', '不消耗次数、库存或金币', 'cancel-tool', '取消')];
         break;
       }
       case 'tool-trowel':
-      case 'tool-compass':
-      case 'tool-slot': {
-        const tool = this.section.slice(5) as SupplyTool | 'slot';
+      case 'tool-compass': {
+        const tool = this.section.slice(5) as SupplyTool;
         const used = Boolean(this.context.play?.usedToolList().includes(tool));
-        const startingSupply = tool === 'slot' && !used && this.context.play?.snapshot().slots.length === 6;
-        const names = { trowel: '小铲子', compass: '指南针', slot: '扩充槽位' };
-        const details = { trowel: '清除一个当前暴露的货物格。没有暴露货物时不会消耗。', compass: '提示并选取一个当前可用、颜色匹配的数字块；不保证必胜。', slot: '本局由5个槽位增加到6个，最多只扩充一次。' };
-        if (startingSupply) details.slot = '本局为补给关，开局已有6槽；不会消耗扩槽道具，也不能增加第7槽。';
+        const names = { trowel: '小铲子', compass: '指南针' };
+        const details = { trowel: '清除一个当前暴露的货物格。没有暴露货物时不会消耗。', compass: '提示并选取一个当前可用、颜色匹配的数字块；不保证必胜。' };
         title = names[tool];
         rows.push(row('道具作用', details[tool], 'noop', '说明', false));
-        if (startingSupply) rows.push(row('开局补给', '已获得6槽容量，不需要购买或观看广告', 'noop', '已获得', false));
-        else if (!used) {
+        if (!used) {
           const can = Boolean(this.context.play?.canUseTool(tool));
           rows.push(row('本局免费次数', can ? '确认后才使用，不会因打开弹窗而消耗' : '当前没有可生效的目标，不会消耗免费次数', `free-tool:${tool}`, can ? '免费使用' : '当前不可用', can));
         }
-        else if (tool === 'slot') rows.push(row('本局已使用', '扩槽最多到6槽，不能再次购买或观看广告', 'noop', '已用完', false));
         else {
           const can = Boolean(this.context.play?.canUseExtraSupply(tool) && this.context.round && !s.rounds[this.context.round.id]?.extraSupply);
           rows.push(row('永久库存', `持有 ${s.toolInventory[tool]} 个 · 免费优先，本局额外共享一次`, `stored-supply:${tool}`, '库存使用', can && s.toolInventory[tool] > 0));
@@ -492,7 +494,7 @@ export class ProgressPresentation {
     }
     const detailTab = this.section === 'object-detail' && this.returnSection === 'social' ? undefined : HANDBOOK_DETAIL_TABS[this.section];
     return { title: activeTab ? '配送手册' : title, summary, rows, layout: this.section.startsWith('confirm-') ? 'confirm' : this.section === 'shop' ? 'shop' : this.section === 'themes' || this.section === 'theme-detail' ? 'collection' : undefined,
-      showBack: !activeTab && !this.section.startsWith('tool-') && !(['market', 'settings', 'speed'] as ProgressSection[]).includes(this.section) && (this.section !== 'shop' || Boolean(this.shopReturnSection)),
+      showBack: !activeTab && !this.section.startsWith('tool-') && !(['market', 'events', 'settings', 'speed'] as ProgressSection[]).includes(this.section) && (this.section !== 'shop' || Boolean(this.shopReturnSection)),
       activeTab: activeTab ?? detailTab };
   }
 
@@ -541,12 +543,29 @@ export class ProgressPresentation {
       if (kind === 'profile-save') throw new Error('奖励待保存，请重试原广告领取，无需再看视频');
       return '奖励待保存，请重试原广告领取，无需再看视频';
     }
+    if (this.section === 'confirm-slot-ad') {
+      if (kind === 'cancel-ad-slot') { await this.close(); return ''; }
+      if (kind !== 'unlock-ad-slot') return '';
+      const ads = this.context.ads, control = this.control;
+      const owner = this.toolOwner();
+      if (this.cancelled || !owner?.canUnlockRewardedSlot() || !ads || !control || this.context.progressPopup !== control) return '本局已不能解锁该槽位';
+      let applied = false;
+      const status = await ads.request('slot', () => {
+        if (!this.cancelled && this.control === control && this.context.progressPopup === control && this.toolOwner() === owner) {
+          applied = owner.unlockRewardedSlot();
+        }
+      });
+      if (this.cancelled || this.context.progressPopup !== control) return '';
+      if (applied) { await this.close(); return '额外槽位已解锁'; }
+      return status === 'unavailable' || status === 'failed' ? '广告暂不可用，槽位未解锁'
+        : status === 'completed' || status === 'stale' ? '本局已结束，槽位未解锁' : '未完整观看广告，槽位仍锁定';
+    }
     if (kind === 'cancel-tool' && this.section.startsWith('confirm-tool-')) { await this.close(); return ''; }
     if (kind === 'confirm-free-tool') {
       if (this.cancelled || this.toolConfirmationCommitted || this.section !== `confirm-tool-${value}`
-        || !['slot', 'trowel', 'compass'].includes(value) || this.context.progressPopup !== this.control
+        || (value !== 'trowel' && value !== 'compass') || this.context.progressPopup !== this.control
         || !this.toolOwner()) return '道具确认已过期，请重新打开';
-      const tool = value as SupplyTool | 'slot';
+      const tool = value;
       if (!this.context.play?.canUseTool(tool)) return '当前没有可生效的目标，未使用道具';
       // Closing may await resources. Bind this confirmation once, then recheck the same round before applying.
       this.toolConfirmationCommitted = true;
@@ -776,8 +795,8 @@ export class ProgressPresentation {
       return '';
     }
     else if (kind === 'free-tool') {
-      const tool = value as SupplyTool | 'slot';
-      if (!this.context.play?.canUseTool(tool)) throw new Error('当前没有可生效的目标，未消耗道具');
+      const tool = value;
+      if ((tool !== 'trowel' && tool !== 'compass') || !this.context.play?.canUseTool(tool)) throw new Error('当前没有可生效的目标，未消耗道具');
       this.section = `confirm-tool-${tool}`;
       return '';
     } else if (kind === 'diamond-supply') {
@@ -849,6 +868,6 @@ export class ProgressPresentation {
     if (this.context.progressPopup !== control) return;
     this.context.progressPopup = null;
     if (this.control === control) this.control = null;
-    if (!this.section?.startsWith('confirm-tool-') || this.toolOwner()) this.context.inputLocked = false;
+    if (!(this.section?.startsWith('confirm-tool-') || this.section === 'confirm-slot-ad') || this.toolOwner()) this.context.inputLocked = false;
   }
 }

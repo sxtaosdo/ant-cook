@@ -6,7 +6,7 @@ import { RollingNumber } from '../presentation/rollingNumber';
 const { ccclass, property } = _decorator;
 
 @ccclass('ColonyToolBarView')
-/** 道具栏：铲子 / 扩槽 / 指南针按钮。 */
+/** 道具栏与道具次数；扩槽的旧绑定位不再是玩家入口。 */
 export class ColonyToolBarView extends mk.StaticViewBase {
   @property(Button)
   private trowelButton: Button | null = null;
@@ -34,29 +34,30 @@ export class ColonyToolBarView extends mk.StaticViewBase {
     dock.setSiblingIndex(0);
   }
 
-  /** 绑定道具点击回调。 */
-  public bind(onUse: (tool: ColonyTool) => void, onCount: (tool: ColonyTool) => void): void {
-    for (const tool of ['trowel', 'slot', 'compass'] as const) {
+  /** Same action whether the player taps the icon or its count badge. */
+  public bind(onUse: (tool: Exclude<ColonyTool, 'slot'>) => void): void {
+    this.button('slot').node.active = false;
+    for (const tool of ['trowel', 'compass'] as const) {
       const button = this.button(tool);
       button.node.targetOff(this);
       button.node.on(Button.EventType.CLICK, () => onUse(tool), this);
       const count = this.count(tool);
       count.node.targetOff(this);
-      count.node.on(Button.EventType.CLICK, () => onCount(tool), this);
+      count.node.on(Button.EventType.CLICK, () => onUse(tool), this);
     }
   }
 
   /** 显示本局免费可用次数；耗尽时仍可打开原补给入口。 */
-  public setUsed(used: readonly ColonyTool[], slotCount = 5, available?: Partial<Record<ColonyTool, number>>): void {
-    for (const tool of ['trowel', 'slot', 'compass'] as const) {
+  public setUsed(used: readonly ColonyTool[], _slotCount = 5, available?: Partial<Record<ColonyTool, number>>): void {
+    this.button('slot').node.active = false;
+    for (const tool of ['trowel', 'compass'] as const) {
       const button = this.button(tool);
       button.node.active = true;
       button.interactable = true;
       const status = button.node.getChildByName('Status')?.getComponent(Label);
       if (status) {
-        const full = tool === 'slot' && slotCount >= 6 && !used.includes(tool);
-        const amount = full ? 0 : available?.[tool] ?? (used.includes(tool) ? 0 : 1);
-        RollingNumber.write(status, amount, { format: n => full ? '满' : n > 0 ? String(n) : '＋', duration: 0.16 });
+        const amount = available?.[tool] ?? (used.includes(tool) ? 0 : 1);
+        RollingNumber.write(status, amount, { format: n => n > 0 ? String(n) : '＋', duration: 0.16 });
       }
     }
   }

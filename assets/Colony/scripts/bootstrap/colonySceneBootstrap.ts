@@ -245,7 +245,7 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
     this.dailyActivity = new DailyActivityPresentation(this);
     this.applyAudioSettings();
     const platform = (globalThis as typeof globalThis & { wx?: WeChatAdsPort }).wx ?? null;
-    this.ads = new RewardedAds(platform, { clear: this.clearAdUnitId, supply: this.supplyAdUnitId, speed: this.speedAdUnitId || this.supplyAdUnitId }, () => this.round?.id ?? '');
+    this.ads = new RewardedAds(platform, { clear: this.clearAdUnitId, supply: this.supplyAdUnitId, speed: this.speedAdUnitId || this.supplyAdUnitId, slot: this.supplyAdUnitId }, () => this.round?.id ?? '');
   }
 
   public refreshProfile(): void {
@@ -255,7 +255,7 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
     this.currencyView?.setProfile(profile.nickname, COLONY_BUILD_VERSION);
   }
 
-  private cancelAd(): void { if (!this.ads?.isShowingSpeed()) this.ads?.cancel(); }
+  private cancelAd(): void { if (!this.ads?.isShowingSpeed() && !this.ads?.isShowingSlot()) this.ads?.cancel(); }
   private advanceSocial(): void {
     if (this.destroyed || !this.progress) return;
     try {
