@@ -61,7 +61,8 @@ function fixture() {
     destroy() { this.isValid = false; for (const child of this.children) child.destroy(); }
   }
   const viewport = { width: 750, height: 1500 };
-  const cc = { Node, Color, Graphics, Vec3, Label, UITransform, Sprite, SpriteFrame, Texture2D,
+  class UIOpacity { opacity = 255; }
+  const cc = { Node, Color, Graphics, Vec3, Label, UIOpacity, UITransform, Sprite, SpriteFrame, Texture2D,
     view: { getVisibleSize: () => viewport, getVisibleOrigin: () => ({ x: 0, y: 0 }) },
     Tween: { stopAllByTarget(target) { for (const a of animations) if (a.target === target) a.stopped = true; } },
     tween: target => ({ target, to() { return this; }, delay() { return this; },
@@ -88,7 +89,7 @@ function fixture() {
   return {
     view, root, badge, rush, ring: badge.getChildByName('ComboIcon').getChildByName('ComboRing').getComponent(Graphics),
     caption: () => `${badge.getChildByName('ComboCaption').getComponent(Label).string} ${badge.getChildByName('ComboSuffix').getComponent(Label).string}`,
-    rushBolt: rush.getChildByName('RushBolt'),
+    rushBolt: rush.getChildByName('RushBolt'), rushGlow: rush.getChildByName('RushGlint').getComponent(UIOpacity),
     digits: badge.getChildByName('ComboCaption'), suffix: badge.getChildByName('ComboSuffix'), UITransform, Graphics,
     play, frame, scenery,
     render: (count, continuityMs, remainingMs = 0, rate = remainingMs > 0 ? 1.5 : 1, visualDeltaMs = 0) =>
@@ -125,7 +126,7 @@ test('milestone pops once, while rush has a text-free bolt that survives the str
   const f = fixture();
   f.render(100, 2500, 8000);
   assert.equal(f.caption(), '100 Combo!');
-  assert.deepEqual(f.rush.children.map(c => c.name), ['RushBolt']);
+  assert.deepEqual(f.rush.children.map(c => c.name), ['RushGlint', 'RushBolt']);
   assert.equal(f.rushBolt.getComponent(f.Graphics).points.length, 6);
   assert.equal(f.digits.scale.y, 0.88);
   assert.equal(f.badge.scale.y, 1);
@@ -167,19 +168,28 @@ test('badge fits digit count and visible suffix; rush alone is centered without 
   f.render(0, 0, 5500); assert.equal(f.rush.position.x, 0);
 });
 
-test('the earned bolt alone breathes after the streak ends and resets under manual takeover', () => {
+test('earned activation and a second milestone punch and light the bolt without changing tag size or manual speed', () => {
   const f = fixture();
+  f.render(100, 2500, 8000, 2, 90);
+  assert.equal(f.rush.active, false, 'a manual boost masks the award');
+  f.render(0, 0);
   f.render(100, 2500, 8000);
+  f.render(108, 2500, 7910, 1.5, 90);
   const peak = f.rushBolt.scale.x;
-  f.render(0, 0, 5100, 1.5, 760);
+  assert.ok(peak >= 1.42 && f.rushGlow.opacity >= 170);
+  f.render(0, 0, 6880, 1.5, 1030);
   assert.equal(f.badge.active, false);
   assert.equal(f.rush.active, true);
-  assert.ok(peak - f.rushBolt.scale.x > 0.25);
+  const dim = f.rushBolt.scale.x;
+  f.render(0, 0, 6320, 1.5, 560);
+  assert.ok(f.rushBolt.scale.x - dim >= 0.24, 'local pulse remains visible after the combo ends');
   assert.equal(f.rush.scale.x, 1);
-  f.render(200, 2500, 8000, 1.5, 760);
-  assert.equal(f.rushBolt.scale.x, peak);
-  f.render(200, 2500, 0, 2, 16);
+  f.render(200, 2500, 8000, 1.5, 16);
+  f.render(205, 2500, 7910, 1.5, 90);
+  assert.equal(f.rushBolt.scale.x, peak, 'a newly earned refresh restarts the local impact');
+  f.render(205, 2500, 0, 2, 16);
   assert.equal(f.rush.active, false);
+  assert.equal(f.rushGlow.opacity, 0);
   assert.equal(f.rushBolt.scale.x, 1);
 });
 

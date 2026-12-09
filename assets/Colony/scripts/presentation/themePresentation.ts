@@ -18,8 +18,6 @@ async function showThemeHud(session: ColonySceneBootstrap, read: ColonyReadModel
   hud.setFirstLevelSkin(true, read.currentLevel);
   if (session.round?.mode === 'daily') hud.setDailyChallenge(read.snapshot.board.length, read.snapshot.remainingCells);
   hud.setResources(session.progress?.snapshot().coins ?? 0, session.progress?.snapshot().diamonds ?? 0);
-  hud.setFeedback(session.round?.mode === 'daily' ? '每日挑战 · 免费无限重试'
-    : '');
 }
 
 /** Every main and daily board uses the approved first-level presentation. */

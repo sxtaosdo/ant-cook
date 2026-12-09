@@ -43,17 +43,19 @@ test('every main theme has padded artwork, a separate seam, and a reachable curr
     assert.equal(rail.items.length, 60);
     for (let index = 1; index < rail.items.length; index++) {
       const previous = rail.items[index - 1], current = rail.items[index];
-      assert.equal(current.left - previous.left - previous.width, index % 12 === 0 ? themeGap : 20);
+      assert.equal(current.left - previous.left - previous.width, index % 12 === 0 ? 42 + (themeGap - 28) / 2 : 20);
     }
     const strips = [...rail.backgrounds.values()].map(entry => entry.node);
     for (const [theme, strip] of strips.entries()) {
       const first = rail.items[theme * 12], last = rail.items[theme * 12 + 11];
-      assert.equal(first.left - (strip.position.x - strip.transform.width / 2), 14);
-      assert.equal(strip.position.x + strip.transform.width / 2 - (last.left + last.width), 14);
+      assert.equal(first.left - (strip.position.x - strip.transform.width / 2), 21);
+      assert.equal(strip.position.x + strip.transform.width / 2 - (last.left + last.width), 21);
       const next = strips[theme + 1];
-      if (next) assert.equal(next.position.x - next.transform.width / 2 - (strip.position.x + strip.transform.width / 2), themeGap - 28);
+      if (next) assert.equal(next.position.x - next.transform.width / 2 - (strip.position.x + strip.transform.width / 2), (themeGap - 28) / 2);
     }
-    assert.equal(rail.scroll.offset, rail.items[level - 1].left - 14);
+    const focus = rail.items[level - 1];
+    assert.equal(focus.left + focus.width / 2 - rail.scroll.offset, 170);
+    assert.ok(rail.scroll.offset >= 0);
     assert.equal(rail.railProgress.string, `LV ${level} · 0%`);
     rail.targetRatio = 1;
     rail.drawPercent();
@@ -65,6 +67,7 @@ test('every main theme has padded artwork, a separate seam, and a reachable curr
 test('single-level daily rail retains its one wide progress card', () => {
   const { rail } = layout(1, true);
   assert.equal(rail.items.length, 1); assert.equal(rail.items[0].width, 328); assert.equal(rail.scroll.offset, 0);
+  assert.equal(rail.items[0].left + rail.items[0].width / 2, 170);
   assert.doesNotThrow(() => rail.playAdvance(1));
   assert.equal(rail.railProgress.string, '0%');
 });
@@ -72,10 +75,10 @@ test('single-level daily rail retains its one wide progress card', () => {
 test('the handoff matches the stable clip at both ends without overlapping neighbors', () => {
   const { pose } = layout(2);
   const start = pose(-1), end = pose(2);
-  assert.equal(start.oldLeft, -156); assert.equal(start.width, 218); assert.equal(start.nextWidth, 64);
-  assert.equal(end.nextLeft, -156); assert.equal(end.nextWidth, 218);
-  assert.ok(end.oldLeft + end.width < -170);
-  for (const gap of [20, 82]) {
+  assert.equal(start.oldLeft + start.width / 2, 0); assert.equal(start.width, 218); assert.equal(start.nextWidth, 64);
+  assert.equal(end.nextLeft + end.nextWidth / 2, 0); assert.equal(end.nextWidth, 218);
+  assert.ok(end.oldLeft + end.width < end.nextLeft);
+  for (const gap of [20, 69]) {
     let previous = pose(0, gap).nextLeft;
     for (let i = 0; i <= 120; i++) {
       const frame = pose(i / 120, gap);
@@ -83,6 +86,6 @@ test('the handoff matches the stable clip at both ends without overlapping neigh
       assert.ok(Math.abs(frame.nextLeft - frame.oldLeft - frame.width - gap) < 0.001);
       previous = frame.nextLeft;
     }
-    assert.equal(pose(1, gap).nextLeft, -156);
+    assert.equal(pose(1, gap).nextLeft, -109);
   }
 });

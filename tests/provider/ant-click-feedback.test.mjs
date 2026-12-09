@@ -10,8 +10,8 @@ function load(path, modules) {
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS,
     target: ts.ScriptTarget.ES2022, experimentalDecorators: true, useDefineForClassFields: false } }).outputText;
   const exports = {};
-  runInNewContext(compiled, { exports, require: name => name.endsWith('/rollingNumber') ? { RollingNumber }
-    : name.endsWith('/marketSkin') ? { skinMarketNode() {} } : modules[name] ?? {} });
+  runInNewContext(compiled, { exports, require: name => modules[name] ?? (name.endsWith('/rollingNumber') ? { RollingNumber }
+    : name.endsWith('/marketSkin') ? { skinMarketNode() {} } : {}) });
   return exports;
 }
 
@@ -28,6 +28,28 @@ test('free and normal speed remove timed text after a timed boost; expiration cl
   assert.equal(hud.speedTime.string, ''); assert.equal(hud.speedTimePlate.active, false);
   hud.setSpeedBoost(2, -100); assert.equal(hud.speedTime.string, '0m:00s');
   hud.setSpeedBoost(1, 1000); assert.equal(hud.speedTime.string, ''); assert.equal(hud.speedTimePlate.active, false);
+});
+
+test('all three header buttons share their drawn and touch height in both speed states', () => {
+  const decorator = () => () => {}, plates = [];
+  const { ColonyHudView } = load('views/hudView', {
+    cc: { _decorator: { ccclass: decorator, property: decorator }, UITransform: class {}, view: { on() {} } },
+    mk: { default: { StaticViewBase: class {} } },
+    '../presentation/marketSkin': { skinMarketNode: (node, material, _radius, _w, h) => plates.push([node.name, material, h]) },
+  });
+  const hud = new ColonyHudView();
+  const button = name => {
+    const bounds = { height: 72 };
+    return { node: { name, getComponent: () => bounds, getChildByName() {} }, bounds };
+  };
+  hud.speedButton = button('speed'); hud.settingsButton = button('settings'); hud.leaderboardButton = button('rank');
+  Object.assign(hud, { levelLabel: {}, topBarRoot: {}, levelRailMount: {}, coinLabel: {}, diamondLabel: {},
+    speedText: {}, speedTime: {}, speedTimePlate: { name: 'timer' } });
+  hud.onLoad(); hud.setSpeedBoost(1, 0); hud.setSpeedBoost(2, 120000);
+  assert.deepEqual([hud.speedButton, hud.settingsButton, hud.leaderboardButton].map(b => b.bounds.height), [94, 94, 94]);
+  assert.deepEqual(plates.filter(([name]) => name !== 'timer'), [
+    ['settings', 'secondary', 68], ['rank', 'secondary', 68], ['speed', 'secondary', 68], ['speed', 'active', 68],
+  ]);
 });
 
 function playFixture() {

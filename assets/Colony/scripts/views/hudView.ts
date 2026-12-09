@@ -6,6 +6,8 @@ import { RollingNumber } from '../presentation/rollingNumber';
 import { MARKET_INK, skinMarketNode } from '../presentation/marketSkin';
 
 const { ccclass, property } = _decorator;
+const TOP_BUTTON_HEIGHT = 68;
+const TOP_BUTTON_TOUCH_HEIGHT = 94;
 
 @ccclass('ColonyHudView')
 /** 对局 HUD：关卡文案、反馈与搬运倍速。 */
@@ -45,8 +47,12 @@ export class ColonyHudView extends mk.StaticViewBase {
       || !this.speedText || !this.speedTime || !this.speedTimePlate) {
       throw new Error('HUD Prefab is missing required editor bindings');
     }
+    for (const button of [this.speedButton, this.settingsButton, this.leaderboardButton]) {
+      // Match the tap height without shrinking either icon button's target.
+      button.node.getComponent(UITransform)!.height = TOP_BUTTON_TOUCH_HEIGHT;
+    }
     for (const button of [this.settingsButton, this.leaderboardButton]) {
-      skinMarketNode(button.node, 'secondary', 22, 76, 68);
+      skinMarketNode(button.node, 'secondary', 22, 76, TOP_BUTTON_HEIGHT);
       const icon = button.node.getChildByName(`Glyph-${button.node.name}`);
       icon?.getComponent(UITransform)?.setContentSize(58, 58);
     }
@@ -77,7 +83,7 @@ export class ColonyHudView extends mk.StaticViewBase {
     const seconds = Math.ceil(Math.max(0, remainingMs) / 1000);
     if (this.shownRate !== multiplier) {
       this.shownRate = multiplier;
-      skinMarketNode(this.speedButton?.node, multiplier === 1 ? 'secondary' : 'active', 23, 164, 53);
+      skinMarketNode(this.speedButton?.node, multiplier === 1 ? 'secondary' : 'active', 23, 164, TOP_BUTTON_HEIGHT);
       if (text.node) {
         text.color = new Color(multiplier === 1 ? MARKET_INK : '#235640');
         text.enableOutline = false;

@@ -1,4 +1,4 @@
-import { Color, Graphics, Label, Node, tween, Tween, UITransform, Vec3 } from 'cc';
+import { Color, Graphics, Label, Node, tween, Tween, UIOpacity, UITransform, Vec3 } from 'cc';
 import { DISPATCH_RUSH_MULTIPLIER, type DispatchComboStatus } from '../application/dispatchCombo';
 import { SpeedBoostScreen } from './speedBoostScreen';
 import { drawSpeedBolt } from './speedBolt';
@@ -13,7 +13,9 @@ const TEXT_GAP = 5;
 const RUSH_GAP = 13;
 const RUSH_WIDTH = 38;
 const RUSH_HEIGHT = 35;
-const RUSH_BREATH_MS = 1520;
+const RUSH_BREATH_MS = 1120;
+const RUSH_POP_PEAK_MS = 90;
+const RUSH_POP_END_MS = 315;
 const RING_RADIUS = 13;
 const RING_STEPS = 48;
 const BROWN = new Color('#593421');
@@ -39,8 +41,10 @@ export class DispatchComboPresentation {
   private badgeLayout = '';
   private readonly rushTag: Node;
   private readonly rushBolt: Node;
+  private readonly rushGlow: UIOpacity;
   private readonly speedScreen: SpeedBoostScreen;
   private rushPhaseMs = 0;
+  private rushPopMs = RUSH_POP_END_MS;
   private count = 0;
   private lastMilestone = 0;
   private announced = 0;
@@ -80,6 +84,13 @@ export class DispatchComboPresentation {
     tagArt.fillColor = RUSH_MINT;
     tagArt.roundRect(-RUSH_WIDTH / 2 + 2, -RUSH_HEIGHT / 2 + 2, RUSH_WIDTH - 4, RUSH_HEIGHT - 4, 10);
     tagArt.fill();
+    const glint = this.node(this.rushTag, 'RushGlint', RUSH_WIDTH, RUSH_HEIGHT);
+    const glow = glint.addComponent(Graphics);
+    glow.fillColor = new Color('#F2FFF3');
+    glow.roundRect(2 - RUSH_WIDTH / 2, 2 - RUSH_HEIGHT / 2, RUSH_WIDTH - 4, RUSH_HEIGHT - 4, 10);
+    glow.fill();
+    this.rushGlow = glint.addComponent(UIOpacity);
+    this.rushGlow.opacity = 0;
     this.rushBolt = this.node(this.rushTag, 'RushBolt', RUSH_WIDTH, RUSH_HEIGHT);
     drawSpeedBolt(this.rushBolt.addComponent(Graphics), 0, 0, 1.43, RUSH_DARK);
   }
@@ -99,7 +110,7 @@ export class DispatchComboPresentation {
       if (active) this.speedScreen.startRush();
     }
     this.speedScreen.render(rate, combo.remainingMs, combo.durationMs, visualDeltaMs);
-    this.showRush(active, visualDeltaMs);
+    this.showRush(active, crossed, visualDeltaMs);
     if (combo.count > 0) {
       // The arc measures the time to keep the streak, never the earned boost.
       const step = Math.ceil(RING_STEPS * combo.continuityMs / combo.windowMs);
@@ -115,17 +126,31 @@ export class DispatchComboPresentation {
     if (this.rushTag.position.x !== x) this.rushTag.setPosition(x, 0, 0);
   }
 
-  private showRush(active: boolean, deltaMs: number): void {
+  private showRush(active: boolean, crossed: boolean, deltaMs: number): void {
     const changed = this.rushTag.active !== active;
     if (changed) this.rushTag.active = active;
     if (!active) {
-      if (changed) { this.rushPhaseMs = 0; this.rushBolt.setScale(Vec3.ONE); }
+      if (changed) {
+        this.rushPhaseMs = 0;
+        this.rushPopMs = RUSH_POP_END_MS;
+        this.rushGlow.opacity = 0;
+        this.rushBolt.setScale(Vec3.ONE);
+      }
       return;
     }
-    if (!changed && deltaMs <= 0) return;
-    this.rushPhaseMs = (this.rushPhaseMs + Math.max(0, deltaMs)) % RUSH_BREATH_MS;
-    const scale = 1.02 + 0.14 * Math.cos(2 * Math.PI * this.rushPhaseMs / RUSH_BREATH_MS);
+    if (changed || crossed) this.rushPhaseMs = this.rushPopMs = 0;
+    else if (deltaMs > 0) {
+      this.rushPhaseMs = (this.rushPhaseMs + deltaMs) % RUSH_BREATH_MS;
+      this.rushPopMs = Math.min(RUSH_POP_END_MS, this.rushPopMs + deltaMs);
+    } else return;
+    // A clear impact on activation/refresh, then a visible but local pulse during earned speed.
+    const t = this.rushPopMs;
+    const impact = t < RUSH_POP_PEAK_MS ? 1 - (1 - t / RUSH_POP_PEAK_MS) ** 2
+      : ((RUSH_POP_END_MS - t) / (RUSH_POP_END_MS - RUSH_POP_PEAK_MS)) ** 2;
+    const breath = Math.sin(Math.PI * this.rushPhaseMs / RUSH_BREATH_MS) ** 2;
+    const scale = 0.96 + 0.25 * breath + 0.46 * impact;
     this.rushBolt.setScale(scale, scale, 1);
+    this.rushGlow.opacity = Math.round(25 + 72 * breath + 151 * impact);
   }
 
   public dispose(): void {

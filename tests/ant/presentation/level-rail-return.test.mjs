@@ -13,7 +13,7 @@ function fixture() {
     anchorX = 0.5;
     setContentSize(width, height) { Object.assign(this, { width, height }); }
     convertToWorldSpaceAR(point) { return point; }
-    convertToNodeSpaceAR(point) { return { x: point.x + scroll.offset }; }
+    convertToNodeSpaceAR(point) { return { x: point.x + scroll.offset + viewport.getComponent(UITransform).width / 2 }; }
   }
   class Sprite { static SizeMode = { CUSTOM: 0 }; }
   class UIOpacity {}
@@ -84,16 +84,27 @@ function fixture() {
     now = end;
   }
   function render(level) { rail.render(level, '水果', 'tropical-fruit', 100, 100); advance(0); calls.length = 0; }
-  return { rail, viewport, content, scroll, calls, timers, advance, render, UITransform };
+  return { rail, viewport, content, scroll, calls, timers, advance, render, UITransform, Label };
 }
 
-test('current level starts after the art inset including levels 1, 7 and 60', () => {
+test('current level centers immediately including levels 1, 7 and 60', () => {
   for (const level of [1, 7, 60]) {
     const f = fixture(); f.render(level);
     const card = f.content.getChildByName('Levels')?.getChildByName(`Level${level}`) ?? f.content.getChildByName(`Level${level}`);
-    assert.equal(f.scroll.offset, card.position.x - card.getComponent(f.UITransform).width / 2 - 14);
+    assert.equal(card.position.x - f.scroll.offset, f.viewport.getComponent(f.UITransform).width / 2);
     assert.ok(f.content.getComponent(f.UITransform).width >= f.scroll.offset + f.viewport.getComponent(f.UITransform).width);
   }
+});
+
+test('neighboring cards keep their complete label only while it fits the rail', () => {
+  const f = fixture(); f.render(7);
+  const label = level => f.content.getChildByName('Levels').getChildByName(`Level${level}`).getChildByName('Title');
+  const enabled = node => node.getComponent(f.Label).enabled;
+  assert.equal(enabled(label(8)), false);
+  f.viewport.emit('touch-start'); f.scroll.offset += 40; f.viewport.emit('scrolling');
+  assert.equal(enabled(label(8)), true);
+  f.viewport.emit('touch-end'); f.advance(DEFAULT_RAIL_LOOK.returnDelayMs + DEFAULT_RAIL_LOOK.returnDurationMs);
+  assert.equal(enabled(label(8)), false);
 });
 
 test('release waits the full default delay; holding a stopped drag never returns', () => {

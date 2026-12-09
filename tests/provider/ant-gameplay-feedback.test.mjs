@@ -266,6 +266,34 @@ test('ordinary successful selection never calls the toast queue and keeps its sl
   assert.equal(m.snapshot().slots[0].stackId, 'ordinary');
 });
 
+test('GM selections use the real slot path without player coaching or rejection toasts', async () => {
+  async function run(source) {
+    const m = model([group('head', 0), group('covered', 0, { depth: 1 })], white(2));
+    const { PlayState } = load('assets/Colony/scripts/presentation/pageStates/playState.ts');
+    const { ColonyHudView } = load('assets/Colony/scripts/views/hudView.ts');
+    const page = new PlayState(), hud = new ColonyHudView();
+    const messages = [], animations = [], shake = [], flash = [];
+    hud.mountLevelInfo({}, message => messages.push(message));
+    page.context = { app: { error: null }, generation: 1, play: m, destroyed: false, inputLocked: false, round: { mode: 'main' },
+      hudView: hud, toast: { show: text => messages.push(text) } };
+    page.board = { shakeStack: id => shake.push(id), flashCargoColor: color => flash.push(color), markMoving() {}, applySelection() {},
+      moveStackToSlot: async (id, index) => animations.push([id, index]), pulseSlot: async () => {} };
+    page.playSound = async () => {}; page.runTransportLoop = async () => {}; page.checkFreeFinish = () => {};
+    const before = plain(m.snapshot());
+    await page.tapStack('covered', source);
+    assert.deepEqual(plain(m.snapshot()), before);
+    await page.tapStack('head', source);
+    return { messages, animations, shake, flash, snapshot: plain(m.snapshot()) };
+  }
+  const manual = await run('player'), auto = await run('gm-auto');
+  assert.match(manual.messages[0], /先取走前方/);
+  assert.match(manual.messages[1], /外侧有同色/);
+  assert.deepEqual(manual.shake, ['covered']); assert.deepEqual(manual.flash, ['white']);
+  assert.deepEqual([auto.messages, auto.shake, auto.flash], [[], [], []]);
+  assert.deepEqual(auto.animations, [['head', 0]]);
+  assert.deepEqual(auto.snapshot, manual.snapshot);
+});
+
 test('locked selection still gives its actual failure reason and changes no gameplay state', async () => {
   const cells = white(2).map((cell, index) => index === 0 ? { ...cell, keyId: 'key' } : cell);
   const m = model([group('free', 0), group('locked', 1, { lockId: 'key' })], cells);

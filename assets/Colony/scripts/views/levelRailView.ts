@@ -7,9 +7,11 @@ const THEMES = ['tropical-fruit', 'tropical-vegetable', 'orchard-fruit', 'root-v
 const VIEWPORT_WIDTH = 340;
 const ITEM_HEIGHT = 45;
 const ITEM_GAP = 20;
-const THEME_EDGE_PAD = 14; // Fits both sides even with the editor's minimum 40px theme gap.
+const LEGACY_THEME_EDGE_PAD = 14;
+const THEME_EDGE_PAD = LEGACY_THEME_EDGE_PAD * 1.5;
 const VISIBLE_BUFFER = 64 + ITEM_GAP;
-const CURRENT_WIDTH = 218, SMALL_WIDTH = 64;
+const CURRENT_WIDTH = 218, SMALL_WIDTH = 64, DAILY_WIDTH = 328;
+const FOCUS_INSET = (VIEWPORT_WIDTH - CURRENT_WIDTH) / 2;
 const STAMP_SECS = 0.12, SHIFT_SECS = 0.24;
 
 /** Fixed HUD notation, independent of the application's language. */
@@ -18,14 +20,17 @@ export function levelRailCaption(level: number | null, percent?: number): string
   return percent === undefined ? `LV ${level}` : `LV ${level} · ${percent}%`;
 }
 
-function gapAfter(level: number, themeGap: number): number { return level > 0 && level < 60 && level % 12 === 0 ? themeGap : ITEM_GAP; }
+function gapAfter(level: number, themeGap: number): number {
+  if (level <= 0 || level >= 60 || level % 12 !== 0) return ITEM_GAP;
+  // Saved editor values are the old card-to-card distance. Halve only the visible seam so the wider art never overlaps.
+  return THEME_EDGE_PAD * 2 + (themeGap - LEGACY_THEME_EDGE_PAD * 2) / 2;
+}
 
 export function railHandoffPose(progress: number, gap = ITEM_GAP) {
   const t = Math.max(0, Math.min(1, progress));
   const width = CURRENT_WIDTH + (SMALL_WIDTH - CURRENT_WIDTH) * t;
   const nextWidth = SMALL_WIDTH + (CURRENT_WIDTH - SMALL_WIDTH) * t;
-  const start = -VIEWPORT_WIDTH / 2 + THEME_EDGE_PAD;
-  const oldLeft = start - (SMALL_WIDTH + gap) * t;
+  const oldLeft = -CURRENT_WIDTH / 2 - (SMALL_WIDTH + gap) * t;
   return { oldLeft, width, nextLeft: oldLeft + width + gap, nextWidth };
 }
 
@@ -37,8 +42,9 @@ function createHandoff(parent: Node, from: number, clipped: boolean, themeGap: n
   const surface = new Node('HandoffCards'); surface.layer = node.layer; surface.parent = node;
   surface.setPosition(0, 5, 0);
   const art = surface.addComponent(Graphics);
-  const labels = Array.from({ length: Math.min(3, 61 - from) }, (_, i) => {
-    const child = new Node(`HandoffLevel${from + i}`); child.layer = node.layer; child.parent = surface;
+  const first = Math.max(1, from - 1), last = Math.min(60, from + 2);
+  const labels = Array.from({ length: last - first + 1 }, (_, i) => {
+    const child = new Node(`HandoffLevel${first + i}`); child.layer = node.layer; child.parent = surface;
     child.addComponent(UITransform);
     const label = child.addComponent(Label);
     label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;
@@ -49,7 +55,7 @@ function createHandoff(parent: Node, from: number, clipped: boolean, themeGap: n
   const draw = (progress: number, stamp: number): void => {
     const { oldLeft, width, nextLeft, nextWidth } = railHandoffPose(progress, gapAfter(from, themeGap));
     art.clear();
-    const card = (i: number, x: number, w: number, status: string, bar: 'full' | 'empty' | null): void => {
+    const card = (level: number, x: number, w: number, status: string, bar: 'full' | 'empty' | null): void => {
       const large = w > 112;
       art.fillColor = new Color(large ? '#FFF9E9DB' : '#FFFDF3B8');
       art.roundRect(x, -ITEM_HEIGHT / 2, w, ITEM_HEIGHT, 16); art.fill();
@@ -57,15 +63,18 @@ function createHandoff(parent: Node, from: number, clipped: boolean, themeGap: n
         art.fillColor = new Color(bar === 'full' ? '#FF9A4D' : '#EADFCC');
         art.roundRect(x + 9, -7, w - 18, 14, 7); art.fill();
       }
-      const label = labels[i]!;
-      label.node.setPosition(x + w / 2, 0, 0);
+      const label = labels[level - first]!;
+      const center = x + w / 2;
+      label.node.setPosition(center, 0, 0);
       label.node.getComponent(UITransform)!.setContentSize(w, ITEM_HEIGHT);
+      label.enabled = large || Math.abs(center) + (SMALL_WIDTH - 16) / 2 <= VIEWPORT_WIDTH / 2;
       label.color = new Color(large ? '#543B2F' : '#633E31'); label.fontSize = large ? 15 : 19;
       label.string = status;
     };
-    card(0, oldLeft, width, width > 132 ? levelRailCaption(from, 100) : `✓ ${levelRailCaption(from)}`, width > 132 ? 'full' : null);
-    card(1, nextLeft, nextWidth, levelRailCaption(from + 1, nextWidth > 132 ? 0 : undefined), nextWidth > 132 ? 'empty' : null);
-    if (labels[2]) card(2, nextLeft + nextWidth + gapAfter(from + 1, themeGap), SMALL_WIDTH, levelRailCaption(from + 2), null);
+    if (first < from) card(first, oldLeft - gapAfter(first, themeGap) - SMALL_WIDTH, SMALL_WIDTH, levelRailCaption(first), null);
+    card(from, oldLeft, width, width > 132 ? levelRailCaption(from, 100) : `✓ ${levelRailCaption(from)}`, width > 132 ? 'full' : null);
+    card(from + 1, nextLeft, nextWidth, levelRailCaption(from + 1, nextWidth > 132 ? 0 : undefined), nextWidth > 132 ? 'empty' : null);
+    if (last > from + 1) card(last, nextLeft + nextWidth + gapAfter(from + 1, themeGap), SMALL_WIDTH, levelRailCaption(last), null);
     if (stamp > 0 && progress < 0.30) {
       const r = 6 + 5 * Math.min(1, stamp * 3);
       const x = oldLeft + width - 24;
@@ -168,13 +177,14 @@ export class LevelRailView {
     this.railFill = null;
     this.railProgress = null;
     const edge = single ? 0 : THEME_EDGE_PAD;
-    let cursor = edge;
+    // Leave enough track before LV 1 to center it without scrolling past the boundary.
+    let cursor = single ? (VIEWPORT_WIDTH - DAILY_WIDTH) / 2 : FOCUS_INSET;
     let segmentStart = cursor;
     this.setBackground(false);
     for (let index = 1; index <= (single ? 1 : 60); index += 1) {
       const active = single || index === level;
-      const width = active ? (single ? 328 : CURRENT_WIDTH) : SMALL_WIDTH;
-      if (active) this.currentOffset = cursor - edge;
+      const width = active ? (single ? DAILY_WIDTH : CURRENT_WIDTH) : SMALL_WIDTH;
+      if (active) this.currentOffset = cursor + width / 2 - VIEWPORT_WIDTH / 2;
       const record = { index, left: cursor, width, current: active, node: null as Node | null };
       this.items.push(record);
       const item = active ? this.createCard(record) : null;
@@ -202,7 +212,7 @@ export class LevelRailView {
         const strip = this.backgrounds.get(single ? themeId : THEMES[index / 12 - 1]!)!.node;
         strip.getComponent(UITransform)!.setContentSize(cursor - segmentStart + edge * 2, 80);
         strip.setPosition((segmentStart + cursor) / 2, 0, 0);
-        cursor += single ? ITEM_GAP : gapAfter(index, this.look.themeGap);
+        cursor += single || index === 60 ? edge : gapAfter(index, this.look.themeGap);
         segmentStart = cursor;
       } else cursor += ITEM_GAP;
     }
@@ -214,16 +224,9 @@ export class LevelRailView {
     this.targetRatio = this.fillState.ratio = Math.max(0, Math.min(1, (this.railInitial - remaining) / this.railInitial));
     this.drawProgress();
     this.drawPercent(true);
+    // Content size is already applied to ScrollView; center before the round or handoff can draw a frame.
+    this.scroll.scrollToOffset(new Vec2(this.currentOffset, 0), 0);
     this.refreshVisibleCards();
-    const offset = this.currentOffset;
-    if (this.centerTimer) clearTimeout(this.centerTimer);
-    this.centerTimer = setTimeout(() => {
-      if (!this.disposed && this.scroll.isValid) {
-        this.scroll.scrollToOffset(new Vec2(offset, 0), 0);
-        this.refreshVisibleCards();
-      }
-      this.centerTimer = null;
-    }, 0);
   }
 
   public update(remaining: number): void {
@@ -263,6 +266,10 @@ export class LevelRailView {
     const scrollEnabled = this.scroll.enabled;
     this.cancelReturn();
     this.scroll.stopAutoScroll();
+    this.touching = this.returning = false;
+    this.setBackground(false);
+    this.scroll.scrollToOffset(new Vec2(this.currentOffset, 0), 0);
+    this.cancelReturn();
     this.scroll.enabled = false;
     this.levels.active = false;
     this.stopAdvance = () => {
@@ -389,7 +396,13 @@ export class LevelRailView {
       if (item.current || !item.node || visible(item)) continue;
       this.cardPool.put(item.node); item.node = null;
     }
-    for (const item of this.items) if (!item.node && visible(item)) this.createCard(item);
+    const clipLeft = Math.min(x1, x2), clipRight = Math.max(x1, x2);
+    for (const item of this.items) {
+      if (!item.node && visible(item)) this.createCard(item);
+      if (!item.node || item.current) continue;
+      // Keep neighboring card edges as scroll affordances, without cutting their level text in half.
+      item.node.getComponentInChildren(Label)!.enabled = item.left + 8 >= clipLeft && item.left + item.width - 8 <= clipRight;
+    }
   }
 
   private clearCards(): void {

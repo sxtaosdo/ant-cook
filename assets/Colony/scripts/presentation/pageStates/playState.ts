@@ -59,6 +59,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   private gmAutoStalledAt: string | null = null;
   /** Only current-round selection clues for the retry panel, never persisted. */
   private lastSelectedStackIds: readonly string[] = [];
+  private lastSelectionWasAutomatic = false;
   // Runtime-only permission: a live GM jump can continue on the same save, not unlock boards in it.
   private static readonly restockBridges = new WeakMap<ColonySceneBootstrap, RestockBridge & { fromLevel: number | null }>();
   private static readonly liveDeveloperRounds = new WeakMap<ProgressRound, PlayerProgress>();
@@ -201,6 +202,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const themeTarget = session.round?.mode === 'main' ? themeForLevel(read.currentLevel) : null;
     const presentation = resolveLevelPresentation(session.catalog?.presentation, read.currentLevel, themeTarget?.theme.id);
     this.lastSelectedStackIds = [];
+    this.lastSelectionWasAutomatic = false;
     const boardView = session.boardView!;
     const slotView = session.slotView!;
     const hudView = session.hudView!;
@@ -273,7 +275,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     session.inputLocked = false;
     ProgressPresentation.notifyPartnerUnlock(session);
     session.guide?.open();
-    if (!session.guide?.visible) hudView.setFeedback(themeTarget ? GameplayFeedbackText.mainEntry(read.currentLevel, read.snapshot.stacks.some(stack => stack.linkId))
+    if (!session.gm?.autoEnabled && !session.guide?.visible) hudView.setFeedback(themeTarget ? GameplayFeedbackText.mainEntry(read.currentLevel, read.snapshot.stacks.some(stack => stack.linkId))
       : session.round?.mode === 'daily' ? '每日挑战 · 免费无限重试' : GameplayFeedbackText.status(session.play!.feedback()));
   }
 
@@ -321,7 +323,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         if (next && current()) {
           plan = next.rest;
           // Selection itself is synchronous; the normal animation and launch pipeline can overlap.
-          void this.tapStack(next.stackId).catch(cause => {
+          void this.tapStack(next.stackId, 'gm-auto').catch(cause => {
             if (this.gmAuto === run) { this.stopGmAutoSelection(); console.warn('GM move stopped', cause); }
           });
         }
@@ -363,15 +365,18 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   }
 
   /** 点击数字组：入槽动画后启动搬运循环。 */
-  public async tapStack(stackId: string): Promise<void> {
+  public async tapStack(stackId: string, source: 'player' | 'gm-auto' = 'player'): Promise<void> {
+    const manual = source === 'player';
     const session = this.context;
     const board = this.board;
     const play = session.play;
     if (!board || !play || session.destroyed || session.inputLocked) return;
     const beforeSelection = play.feedback(stackId);
     const isMain = session.round?.mode === 'main';
-    const rejection = GameplayFeedbackText.selection(beforeSelection, isMain && [14, 16].includes(play.currentLevel));
     if (beforeSelection.selection?.reason) {
+      // The automatic driver has no player tap to explain. Real taps still get the original feedback.
+      if (!manual) return;
+      const rejection = GameplayFeedbackText.selection(beforeSelection, isMain && [14, 16].includes(play.currentLevel));
       board.shakeStack(stackId);
       if (beforeSelection.selection.reason === 'covered') {
         const snapshot = play.snapshot();
@@ -386,7 +391,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     try {
       play.selectStack(stackId);
     } catch {
-      session.toast.show('数字组状态已变化，请重试', 'stack-locked', stackId);
+      if (manual) session.toast.show('数字组状态已变化，请重试', 'stack-locked', stackId);
       return;
     }
     const generation = session.generation;
@@ -394,16 +399,21 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const events = read.lastEvents;
     if (read.result === 'FAIL') this.speedBoost?.finishRound(true);
     const slots = events.filter(event => event.phase === 'SLOT' && event.stackId !== undefined && event.slotIndex !== undefined);
-    if (slots.length) this.lastSelectedStackIds = slots.map(slot => slot.stackId!);
-    const feedback = play.feedback();
-    if (!session.guide?.visible) session.hudView?.setFeedback(isMain && read.currentLevel <= 4
-      ? GameplayFeedbackText.earlySelection(feedback, slots.flatMap(slot => slot.color ? [slot.color] : [])) : GameplayFeedbackText.status(feedback));
+    if (slots.length) {
+      this.lastSelectedStackIds = slots.map(slot => slot.stackId!);
+      this.lastSelectionWasAutomatic = !manual;
+    }
+    if (manual && !session.guide?.visible) {
+      const feedback = play.feedback();
+      session.hudView?.setFeedback(isMain && read.currentLevel <= 4
+        ? GameplayFeedbackText.earlySelection(feedback, slots.flatMap(slot => slot.color ? [slot.color] : [])) : GameplayFeedbackText.status(feedback));
+    }
     for (const slot of slots) { board.markMoving(slot.stackId!, true); this.waitingStacks.add(slot.stackId!); }
     this.pendingSelections += 1;
     try {
     void this.playSound('click');
     board.applySelection(events, read);
-    if (slots[0]) session.guide?.selected(slots[0].stackId!, slots[0].slotIndex!);
+    if (manual && slots[0]) session.guide?.selected(slots[0].stackId!, slots[0].slotIndex!);
     await Promise.all(slots.map(async slot => {
       await board.moveStackToSlot(slot.stackId!, slot.slotIndex!);
       await board.pulseSlot(slot.slotIndex!);
@@ -766,7 +776,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       const settled = PlayState.read(session);
       if (settled.result === 'SUCCESS') await this.showResult(true);
       else if (settled.result === 'FAIL') await this.showResult(false);
-      else {
+      else if (!this.lastSelectionWasAutomatic && !session.guide?.visible) {
         const lastColors = settled.snapshot.slots.flatMap(slot => slot && this.lastSelectedStackIds.includes(slot.stackId) ? [slot.color] : []);
         const feedback = play.feedback();
         session.hudView!.setFeedback(session.round?.mode === 'main' && settled.currentLevel <= 4
