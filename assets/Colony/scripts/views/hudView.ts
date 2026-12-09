@@ -9,6 +9,10 @@ const { ccclass, property } = _decorator;
 const TOP_BUTTON_HEIGHT = 68;
 const TOP_BUTTON_TOUCH_HEIGHT = 94;
 const SPEED_BUTTON_WIDTH = 100;
+const RAIL_BUTTON_GAP = 12;
+const SPEED_SCREEN_INSET = 18;
+const SETTINGS_SCREEN_INSET = 9;
+const RIGHT_BUTTON_GAP = 16;
 
 @ccclass('ColonyHudView')
 /** 对局 HUD：关卡文案、反馈与搬运倍速。 */
@@ -76,6 +80,7 @@ export class ColonyHudView extends mk.StaticViewBase {
     const difficulty = this.node?.getChildByName('DifficultyBadge');
     if (difficulty) difficulty.active = false;
     view.on('canvas-resize', this.fitSafeArea, this);
+    view.on('design-resolution-changed', this.fitSafeArea, this);
   }
 
   /** 绑定倍速及功能入口。 */
@@ -191,6 +196,7 @@ export class ColonyHudView extends mk.StaticViewBase {
         this.railView = new LevelRailView(node);
       }
       if (request !== this.railRequest || !this.node.isValid || !isCurrent()) return;
+      this.fitRailWidth();
       this.railView.render(level, itemName, themeId, initial, this.railRemaining, single, look, art);
       this.setRailLayout(true);
       this.levelLabel!.node.active = false;
@@ -266,7 +272,7 @@ export class ColonyHudView extends mk.StaticViewBase {
     }
   }
 
-  /** Fixed Prefab geometry stays intact; only the platform safe top can offset the header. */
+  /** Keep the existing header height, but fit the horizontal lane inside the safe screen. */
   public fitSafeArea(): void {
     if (!this.topBarRoot?.isValid) return;
     const transform = this.topBarRoot.getComponent(UITransform)!;
@@ -278,6 +284,33 @@ export class ColonyHudView extends mk.StaticViewBase {
     const origin = parent.convertToNodeSpaceAR(new Vec3(0, top, 0));
     const safe = parent.convertToNodeSpaceAR(new Vec3(0, top + worldOffset, 0));
     this.topBarRoot.setPosition(safe.x - origin.x, safe.y - origin.y, 0);
+    this.fitRailWidth();
+  }
+
+  private fitRailWidth(): void {
+    if (!this.topBarRoot || !this.levelRailMount || !this.speedButton || !this.leaderboardButton || !this.settingsButton) return;
+    const header = this.topBarRoot.getComponent(UITransform)!;
+    const speed = this.speedButton.node, leaderboard = this.leaderboardButton.node, settings = this.settingsButton.node;
+    const visible = view.getVisibleSize(), origin = view.getVisibleOrigin(), safe = sys.getSafeAreaRect(false);
+    const left = header.convertToNodeSpaceAR(new Vec3(Math.max(origin.x, safe.x), 0, 0)).x;
+    const right = header.convertToNodeSpaceAR(new Vec3(Math.min(origin.x + visible.width, safe.x + safe.width), 0, 0)).x;
+    const align = (node: Node, edge: number, alignLeft: boolean): number => {
+      const bounds = node.getComponent(UITransform)!;
+      const leftSpan = bounds.width * bounds.anchorX, rightSpan = bounds.width - leftSpan;
+      node.setPosition(edge + (alignLeft ? leftSpan : -rightSpan), node.position.y, node.position.z);
+      return edge + (alignLeft ? bounds.width : -bounds.width);
+    };
+    const speedRight = align(speed, left + SPEED_SCREEN_INSET, true);
+    const settingsLeft = align(settings, right - SETTINGS_SCREEN_INSET, false);
+    const rankingLeft = align(leaderboard, settingsLeft - RIGHT_BUTTON_GAP, false);
+    const start = speedRight + RAIL_BUTTON_GAP, end = rankingLeft - RAIL_BUTTON_GAP;
+    const mount = this.levelRailMount;
+    // The authored mount is scaled down; convert the HUD span to its local units before fitting the clip.
+    const width = Math.max(0, end - start) / Math.abs(mount.scale.x);
+    mount.setPosition((start + end) / 2, mount.position.y, mount.position.z);
+    mount.getComponent(UITransform)!.width = width;
+    mount.active = width > 0;
+    if (width > 0) this.railView?.resize(width);
   }
 
   protected onDestroy(): void {
@@ -285,6 +318,7 @@ export class ColonyHudView extends mk.StaticViewBase {
     this.railView?.dispose();
     this.railView = null;
     view.off('canvas-resize', this.fitSafeArea, this);
+    view.off('design-resolution-changed', this.fitSafeArea, this);
     for (const node of this.boundNodes) if (node.isValid) node.targetOff(this);
     this.boundNodes.clear();
   }

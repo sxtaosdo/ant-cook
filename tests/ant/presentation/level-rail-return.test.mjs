@@ -17,7 +17,7 @@ function fixture() {
   }
   class Sprite { static SizeMode = { CUSTOM: 0 }; }
   class UIOpacity {}
-  class Label {}
+  class Label { static Overflow = { SHRINK: 2 }; }
   class Graphics { clear() {} roundRect() {} fill() {} }
   class Node {
     static EventType = { TOUCH_START: 'touch-start', TOUCH_END: 'touch-end', TOUCH_CANCEL: 'touch-cancel' };
@@ -87,24 +87,44 @@ function fixture() {
   return { rail, viewport, content, scroll, calls, timers, advance, render, UITransform, Label };
 }
 
-test('current level centers immediately including levels 1, 7 and 60', () => {
+test('current level left-aligns immediately including levels 1, 7 and 60', () => {
   for (const level of [1, 7, 60]) {
     const f = fixture(); f.render(level);
-    const card = f.content.getChildByName('Levels')?.getChildByName(`Level${level}`) ?? f.content.getChildByName(`Level${level}`);
-    assert.equal(card.position.x - f.scroll.offset, f.viewport.getComponent(f.UITransform).width / 2);
+    const card = f.content.getChildByName('Levels').getChildByName(`Level${level}`);
+    assert.equal(card.position.x - card.getComponent(f.UITransform).width / 2 - f.scroll.offset, 0);
     assert.ok(f.content.getComponent(f.UITransform).width >= f.scroll.offset + f.viewport.getComponent(f.UITransform).width);
   }
+});
+
+test('resizing a browsed window reanchors the same current card and preserves its progress endpoint', () => {
+  const f = fixture(); f.render(60);
+  const card = f.content.getChildByName('Levels').getChildByName('Level60'), endpoint = f.rail.target;
+  f.rail.update(33); assert.equal(f.rail.targetRatio, 0.67);
+  f.scroll.offset -= 100; f.viewport.emit('scroll-ended');
+  for (const width of [170, 510]) {
+    f.rail.resize(width);
+    const cardWidth = card.getComponent(f.UITransform).width;
+    assert.equal(f.viewport.getComponent(f.UITransform).width, width);
+    assert.equal(card.position.x - cardWidth / 2 - f.scroll.offset, 0);
+    assert.equal(cardWidth, Math.min(width, 218));
+    assert.ok(f.content.getComponent(f.UITransform).width >= f.scroll.offset + width);
+    assert.equal(f.rail.target, endpoint); assert.equal(f.rail.targetRatio, 0.67);
+  }
+  const calls = f.calls.length;
+  f.advance(DEFAULT_RAIL_LOOK.returnDelayMs + DEFAULT_RAIL_LOOK.returnDurationMs);
+  assert.equal(f.calls.length, calls);
 });
 
 test('neighboring cards keep their complete label only while it fits the rail', () => {
   const f = fixture(); f.render(7);
   const label = level => f.content.getChildByName('Levels').getChildByName(`Level${level}`).getChildByName('Title');
   const enabled = node => node.getComponent(f.Label).enabled;
-  assert.equal(enabled(label(8)), false);
-  f.viewport.emit('touch-start'); f.scroll.offset += 40; f.viewport.emit('scrolling');
   assert.equal(enabled(label(8)), true);
+  assert.equal(enabled(label(9)), false);
+  f.viewport.emit('touch-start'); f.scroll.offset += 40; f.viewport.emit('scrolling');
+  assert.equal(enabled(label(9)), true);
   f.viewport.emit('touch-end'); f.advance(DEFAULT_RAIL_LOOK.returnDelayMs + DEFAULT_RAIL_LOOK.returnDurationMs);
-  assert.equal(enabled(label(8)), false);
+  assert.equal(enabled(label(9)), false);
 });
 
 test('release waits the full default delay; holding a stopped drag never returns', () => {
