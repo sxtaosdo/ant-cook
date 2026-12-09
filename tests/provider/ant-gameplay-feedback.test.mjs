@@ -84,14 +84,18 @@ test('actual stalled board gives a retry tip about a still-blocked slot and neve
   assert.doesNotMatch(GameplayFeedbackText.retryAdvice(feedback, slots, ['pair-a']), /蓝还在占槽/);
 });
 
-test('early coaching distinguishes a reachable color from one that must wait', () => {
-  const { GameplayFeedbackText } = load('assets/Colony/scripts/presentation/gameplayFeedback.ts');
+test('normal early moves, including a color that must wait, do not emit coaching toasts', async () => {
+  const { PlayState } = load('assets/Colony/scripts/presentation/pageStates/playState.ts');
   const cells = white(9).map(cell => cell.id === 'cell-4' ? { ...cell, color: 'blue' } : cell);
-  const m = model([group('inner', 0, { color: 'blue' }), group('outer', 1, { count: 8 })], cells);
-  m.selectStack('inner');
-  assert.match(GameplayFeedbackText.earlySelection(m.feedback(), ['blue']), /蓝暂时搬不到.*外侧/);
-  m.selectStack('outer');
-  assert.match(GameplayFeedbackText.earlySelection(m.feedback(), ['white']), /外侧有同色.*腾槽/);
+  const play = model([group('inner', 0, { color: 'blue' }), group('outer', 1, { count: 8 })], cells);
+  const page = new PlayState(), spoken = [], accepted = [];
+  page.context = { app: { error: null }, play, generation: 1, round: { mode: 'main' }, hudView: { setFeedback: text => spoken.push(text) },
+    toast: { show: text => spoken.push(text) }, guide: { selected: id => accepted.push(id) } };
+  page.board = { markMoving() {}, applySelection() {}, moveStackToSlot: async () => {}, pulseSlot: async () => {} };
+  page.runTransportLoop = page.playSound = async () => {}; page.checkFreeFinish = () => {};
+  await page.tapStack('inner'); await page.tapStack('outer');
+  assert.deepEqual(accepted, ['inner', 'outer']);
+  assert.deepEqual(spoken, []);
 });
 
 test('terminal failure reports no transport and no legal queue selection', () => {
@@ -287,7 +291,7 @@ test('GM selections use the real slot path without player coaching or rejection 
   }
   const manual = await run('player'), auto = await run('gm-auto');
   assert.match(manual.messages[0], /先取走前方/);
-  assert.match(manual.messages[1], /外侧有同色/);
+  assert.equal(manual.messages.length, 1, 'only the invalid tap, never the accepted move, gets a toast');
   assert.deepEqual(manual.shake, ['covered']); assert.deepEqual(manual.flash, ['white']);
   assert.deepEqual([auto.messages, auto.shake, auto.flash], [[], [], []]);
   assert.deepEqual(auto.animations, [['head', 0]]);

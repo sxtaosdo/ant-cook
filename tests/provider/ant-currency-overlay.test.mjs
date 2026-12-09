@@ -39,7 +39,7 @@ function fixture() {
   overlay.node = { getComponent: type => type === Widget ? screenWidget : transform };
   const barsWidget = { top: 0, enabled: true, isValid: true, updateAlignment() { overlay.bars.setPosition(0, height / 2 - this.top - 32.5, 0); } };
   const profileWidget = { top: 73, updateAlignment() { overlay.profileStrip.position = new Vec3(0, height / 2 - this.top - 14); } };
-  overlay.bars = { isValid: true, active: true, scale: new Vec3(0.65, 0.65, 1), getComponent: type => type === Widget ? barsWidget : { height: 100 },
+  overlay.bars = { isValid: true, active: true, scale: new Vec3(0.65, 0.65, 1), getComponent: type => type === Widget ? barsWidget : { height: 100, anchorY: 0.5 },
     position: new Vec3(0,548), setPosition(x,y,z) { this.position = typeof x === 'object' ? x.clone() : new Vec3(x,y,z); } };
   overlay.profileStrip = { active: true, getComponent: () => profileWidget };
   overlay.coins = { string: '', isValid: true }; overlay.diamonds = { string: '' };
@@ -100,6 +100,20 @@ test('top placement follows the Canvas and safe-area inset instead of the old fi
   assert.equal(f.barsWidget.top, 38);
   f.overlay.onDestroy();
   assert.equal(f.callbacks.size, 0);
+});
+
+test('both wallet directions use the real top edge, with the whole row outside even on an inset display', () => {
+  const f = fixture(); f.resize(1600, 1542);
+  f.stack.push(f.popup()); f.overlay.lateUpdate();
+  const start = f.overlay.bars.position.y, halfHeight = 100 * 0.65 / 2;
+  assert.ok(start - halfHeight > 800, 'the row bottom is beyond the viewport, not just beyond the safe area');
+  f.finish();
+  const rest = f.overlay.bars.position.y;
+  assert.equal(rest, 800 - 58 - 38 - halfHeight);
+  f.stack.length = 0; f.overlay.lateUpdate();
+  assert.equal(f.overlay.bars.position.y, rest);
+  assert.equal(f.animations.at(-1).end.position.y, start);
+  f.finish(); assert.equal(f.overlay.bars.active, false);
 });
 
 test('a new popup aligns the wallet to the live Canvas after page layout, not the previous resting height', () => {

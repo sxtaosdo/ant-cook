@@ -13,7 +13,7 @@ export function layoutMarketTabs(root: Node, width: number, tabs: readonly Marke
     node.setPosition((index - (tabs.length - 1) / 2) * pitch, 0, 0);
     node.getComponent(UITransform)!.setContentSize(pitch - 6, 68);
     const button = node.getComponent(Button);
-    if (button) button.transition = Button.Transition.NONE;
+    if (button) button.transition = Button.Transition.SCALE;
     skinMarketNode(node, selected ? 'primary' : 'paper', 17);
     const text = node.getChildByName('Text')!;
     const iconX = -(title.length * 25 + 12) / 2;

@@ -1123,7 +1123,7 @@
     "_pressedSprite": null,
     "_disabledSprite": null,
     "_duration": 0.1,
-    "_zoomScale": 0.94,
+    "_zoomScale": 1.2,
     "_target": null,
     "_id": ""
   },
@@ -1559,7 +1559,7 @@
     "_pressedSprite": null,
     "_disabledSprite": null,
     "_duration": 0.1,
-    "_zoomScale": 0.94,
+    "_zoomScale": 1.2,
     "_target": null,
     "_id": ""
   },

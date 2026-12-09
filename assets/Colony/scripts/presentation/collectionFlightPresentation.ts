@@ -16,7 +16,7 @@ export class CollectionFlightPresentation {
   private readonly pending = new Set<Promise<void>>();
   private displayed = 0;
   private disposed = false;
-  constructor(private readonly hud: ColonyHudView, private readonly frames: { orb: SpriteFrame }, private readonly total: number, private readonly slot: (index: number) => Node) {
+  constructor(private readonly hud: ColonyHudView, private readonly frames: { orb: SpriteFrame }, private readonly total: number, private readonly slotOrigin: (index: number) => Readonly<Vec3>) {
     this.flight = new IconFlight(hud.node);
   }
   public get releaseOrb(): SpriteFrame | null { return this.hud.progressTarget() ? this.frames.orb : null; }
@@ -41,7 +41,7 @@ export class CollectionFlightPresentation {
     }
     for (const { stackId, slotIndex } of changes.released) {
       if (!this.inProgress.has(stackId) && end) {
-        this.inProgress.set(stackId, this.land(this.slot(slotIndex).worldPosition.clone(), end, this.groupColors.get(stackId)));
+        this.inProgress.set(stackId, this.land(this.slotOrigin(slotIndex).clone(), end, this.groupColors.get(stackId)));
       }
       this.groupColors.delete(stackId);
     }

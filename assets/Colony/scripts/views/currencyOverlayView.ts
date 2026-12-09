@@ -37,6 +37,7 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
   private readonly switchHolds = new Set<object>();
   private heldCoins: { amount: number } | null = null;
   private restingPosition: Vec3 | null = null;
+  private offscreenPosition: Vec3 | null = null;
   private displayWanted = false;
   private animationEpoch = 0;
 
@@ -75,10 +76,12 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     const screenWidget = this.node.getComponent(Widget);
     const transform = this.node.getComponent(UITransform);
     const barsWidget = this.bars?.getComponent(Widget);
+    const barsSize = this.bars?.getComponent(UITransform);
     const profileWidget = this.profileStrip?.getComponent(Widget);
-    if (!screenWidget || !transform || !barsWidget || !profileWidget) throw new Error('Currency overlay layout bindings are missing');
+    if (!screenWidget || !transform || !barsWidget || !barsSize || !profileWidget) throw new Error('Currency overlay layout bindings are missing');
     screenWidget.updateAlignment();
-    const top = transform.convertToWorldSpaceAR(new Vec3(0, transform.height * (1 - transform.anchorY), 0)).y;
+    const canvasTop = transform.height * (1 - transform.anchorY);
+    const top = transform.convertToWorldSpaceAR(new Vec3(0, canvasTop, 0)).y;
     const safeArea = sys.getSafeAreaRect(false);
     const origin = transform.convertToNodeSpaceAR(new Vec3(0, top, 0));
     const safe = transform.convertToNodeSpaceAR(new Vec3(0, Math.min(top, safeArea.y + safeArea.height), 0));
@@ -87,7 +90,9 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     barsWidget.top = safeInset + MARKET_WALLET_TOP;
     barsWidget.enabled = true;
     barsWidget.updateAlignment();
-    this.restingPosition = this.bars!.position.clone();
+    const rest = this.restingPosition = this.bars!.position.clone();
+    // Put the bottom edge above the real viewport, not merely above the resting row or safe area.
+    this.offscreenPosition = new Vec3(rest.x, canvasTop + barsSize.height * barsSize.anchorY * this.bars!.scale.y + 2, rest.z);
     profileWidget.top = safeInset + MARKET_PROFILE_TOP;
     profileWidget.updateAlignment();
   }
@@ -168,18 +173,18 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
       const wasActive = this.bars.active;
       const drawnPosition = this.bars.position.clone();
       if (visible) this.alignHeader();
-      const end = this.restingPosition!;
+      const end = this.restingPosition!, outside = this.offscreenPosition!;
       const barsWidget = this.bars.getComponent(Widget)!;
       // Keep rendering through retraction; stale completion cannot hide a reopened popup.
       barsWidget.enabled = false;
       if (visible) {
         if (wasActive) this.bars.setPosition(drawnPosition);
-        else this.bars.setPosition(end.x, end.y + 16, end.z);
+        else this.bars.setPosition(outside);
         this.bars.active = true;
         tween(this.bars).to(0.8, { position: end.clone() }, { easing: 'quadOut' })
           .call(() => { if (epoch === this.animationEpoch && barsWidget.isValid) this.alignHeader(); }).start();
       } else {
-        tween(this.bars).to(0.8, { position: new Vec3(end.x, end.y + 16, end.z) }, { easing: 'quadOut' })
+        tween(this.bars).to(0.8, { position: outside.clone() }, { easing: 'quadOut' })
           .call(() => {
             if (epoch !== this.animationEpoch || !this.bars?.isValid) return;
             this.bars.active = false; this.bars.setPosition(end);

@@ -39,7 +39,6 @@ export class GmLevelGrid {
       node.addComponent(Graphics);
       const button = node.addComponent(Button);
       button.transition = Button.Transition.SCALE;
-      button.zoomScale = 0.94;
       const text = this.child(node, 'Number', BUTTON_WIDTH, BUTTON_HEIGHT).addComponent(Label);
       text.string = String(level);
       text.fontSize = 32;

@@ -51,7 +51,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
   public bind(onStart: () => void, onOpen?: (section: HomeSection) => void): void {
     const gem = this.child('HomeGem');
     const shop = gem.getComponent(Button) ?? gem.addComponent(Button);
-    shop.transition = Button.Transition.NONE;
+    shop.transition = Button.Transition.SCALE;
     const start = this.child('StartButton');
     start.targetOff(this);
     start.on(Button.EventType.CLICK, onStart, this);

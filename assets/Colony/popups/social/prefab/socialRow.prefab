@@ -1190,8 +1190,8 @@
     "_hoverSprite": null,
     "_pressedSprite": null,
     "_disabledSprite": null,
-    "_duration": 0.12,
-    "_zoomScale": 1.03,
+    "_duration": 0.1,
+    "_zoomScale": 1.2,
     "_target": null,
     "_id": ""
   },

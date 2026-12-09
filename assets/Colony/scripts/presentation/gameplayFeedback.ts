@@ -15,26 +15,6 @@ export class GameplayFeedbackText {
     return `${slots} · ${colors ? `可运 ${colors}` : feedback.pendingDeliveries > 0 ? '搬运中' : '暂无可运输颜色'}`;
   }
 
-  public static mainEntry(level: number, hasLinkedGroups: boolean): string {
-    if (level === 1) return '优先搬外侧同色';
-    if (level === 2) return '本关开摊 · 把芒果摆上摊位';
-    if (level === 6) return '通关后点亮摊位';
-    if (level === 12) return '通关后集齐首摊';
-    if (hasLinkedGroups && level === 14) return '连组一起入槽 · 先留两个空槽';
-    if (hasLinkedGroups && level === 16) return '先腾空槽，再让连组入槽';
-    return '';
-  }
-
-  /** Teach slot pressure only in early rounds; the HUD ignores routine slot-count updates. */
-  public static earlySelection(feedback: GameplayFeedback, colors: readonly GameColor[]): string {
-    if (feedback.failureReason || colors.length === 0) return this.status(feedback);
-    if (colors.every(color => feedback.transportColors.includes(color))) return '外侧有同色 · 数字搬到 0 就会腾槽';
-    if (feedback.pendingDeliveries > 0) return '等蚂蚁搬完，再决定要不要占下一槽';
-    const waiting = colors.filter(color => !feedback.transportColors.includes(color));
-    if (waiting.length) return `${this.colors[waiting[0]!]}暂时搬不到 · 先搬外侧颜色`;
-    return this.status(feedback);
-  }
-
   public static retryAdvice(feedback: GameplayFeedback, slots: readonly (SlotStackState | null)[], lastStackIds: readonly string[]): string {
     if (!feedback.failureReason) return this.status(feedback);
     const recent = slots.find(slot => slot && lastStackIds.includes(slot.stackId));

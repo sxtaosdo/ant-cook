@@ -251,7 +251,6 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     node.targetOff(this);
     const button = node.getComponent(Button)!;
     button.transition = Button.Transition.SCALE;
-    button.zoomScale = 0.95;
     button.interactable = enabled;
     if (enabled) node.on(Button.EventType.CLICK, () => this.onAction?.(action), this);
   }

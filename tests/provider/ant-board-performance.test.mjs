@@ -4,6 +4,7 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { RollingNumber } from '../ant/support/rollingNumberStub.mjs';
+import * as cadence from '../../assets/Colony/scripts/application/transportCadence.ts';
 function load(file, modules) {
   const source = readFileSync(new URL(`../../assets/Colony/scripts/presentation/${file}.ts`, import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -22,13 +23,14 @@ test('slot counters retain tokens through COUNT, replace ownership on RELEASE an
   } };
   const { BoardPresentation } = load('boardPresentation', {
     cc: { Label, Color }, './colonyColors': { colonyColor: color => color },
+    '../application/transportCadence': cadence,
     './nodeFactory': { NodeFactory: class {
       pool() { return pool; }
-      acquire(_pool, name, _x, _y, _w, _h, parent) {
+      acquire(_pool, name, x, y, _w, _h, parent) {
         gets++; const node = free.pop() ?? { isValid: true, label: null, getComponentInChildren() { return this.label; },
           getChildByName(name) { return name === 'SlotCountLabel' ? { getComponent: () => this.label } : null; } };
         if (!node.label?.isValid) node.label = { isValid: true, string: '', node: {} };
-        Object.assign(node, { name, parent, active: true }); parent.children.push(node); return node;
+        Object.assign(node, { name, parent, active: true, position: { x, y } }); parent.children.push(node); return node;
       }
       token(node, _color, frame) { node.frame = frame; }
     } },
@@ -38,6 +40,8 @@ test('slot counters retain tokens through COUNT, replace ownership on RELEASE an
   board.slotNodes = slots.slice(0, 5);
   board.displaySlots = [{ stackId: 'a', color: 'leaf', remaining: 3 }, { stackId: 'b', color: 'leaf', remaining: 3 }, null, null, null];
   board.renderSlots(); const a = slots[0].children[0], b = slots[1].children[0];
+  assert.ok(cadence.SLOT_TOKEN_SEAT_Y > 0 && cadence.SLOT_TOKEN_SEAT_Y <= cadence.SLOT_TOKEN_DIAMETER / 2);
+  assert.equal(a.position.y, cadence.SLOT_TOKEN_SEAT_Y);
   board.renderSlots(); assert.equal(gets, 2); assert.equal(puts, 0);
   board.displaySlots[0].remaining = 2; board.renderSlots();
   assert.equal(slots[0].children[0], a); assert.equal(a.getComponentInChildren(Label).string, '2');
@@ -52,7 +56,10 @@ test('slot counters retain tokens through COUNT, replace ownership on RELEASE an
   slots[0].children[0].getComponentInChildren(Label).isValid = false; board.renderSlots();
   assert.equal(gets, 5); assert.equal(puts, 2); assert.equal(slots[0].children.length, 1);
   const replacement = {}; board.stackTile = replacement; board.renderSlots(); assert.equal(gets, 8); assert.equal(puts, 5);
-  for (const index of [0, 1, 5]) { assert.equal(slots[index].children.length, 1); assert.equal(slots[index].children[0].frame, replacement); }
+  for (const index of [0, 1, 5]) {
+    assert.equal(slots[index].children.length, 1); assert.equal(slots[index].children[0].frame, replacement);
+    assert.equal(slots[index].children[0].position.y, cadence.SLOT_TOKEN_SEAT_Y);
+  }
   assert.equal(a.getComponentInChildren(Label).isValid, true);
 });
 

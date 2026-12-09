@@ -152,7 +152,7 @@ export class ColonyProgressView extends ColonyPopupView {
       node.layer = panel.layer;
       node.addComponent(UITransform).setContentSize(width, 60);
       node.addComponent(Graphics);
-      node.addComponent(Button).transition = Button.Transition.NONE;
+      node.addComponent(Button).transition = Button.Transition.SCALE;
       const text = new Node('Text');
       text.parent = node;
       text.layer = panel.layer;

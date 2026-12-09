@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, EventTouch, Game, game, Graphics, Label, Node, sys, UITransform, Vec2, Vec3, view } from 'cc';
+import { _decorator, Button, Color, Component, EventTouch, Game, game, Graphics, Label, Node, sys, UITransform, Vec2, Vec3, view } from 'cc';
 import type { LocalStoragePort } from '../../../shell/contracts';
 import { GM_BUTTON_POSITION_KEY } from '../application/userSettings';
 
@@ -29,11 +29,16 @@ export class ColonyGmButtonView extends Component {
     node.parent = parent;
     node.setPosition(-314, -440, 0);
     node.addComponent(UITransform).setContentSize(92, 78);
-    const art = node.addComponent(Graphics);
+    // Let Creator scale only the face. The drag gesture and stored safe-area bounds use the stable root.
+    const face = new Node('ButtonFace'); face.layer = layer; face.parent = node;
+    face.addComponent(UITransform).setContentSize(92, 78);
+    const native = node.addComponent(Button);
+    native.target = face; native.transition = Button.Transition.SCALE;
+    const art = face.addComponent(Graphics);
     art.fillColor = new Color('#6C4B3B'); art.roundRect(-46, -37, 92, 74, 23); art.fill();
     art.fillColor = new Color('#FCEDD0'); art.roundRect(-43, -32, 86, 68, 21); art.fill();
     art.strokeColor = new Color('#D1A778'); art.lineWidth = 2; art.roundRect(-37, -26, 74, 56, 17); art.stroke();
-    const title = new Node('Caption'); title.layer = layer; title.parent = node;
+    const title = new Node('Caption'); title.layer = layer; title.parent = face;
     title.addComponent(UITransform).setContentSize(76, 61);
     const label = title.addComponent(Label);
     label.string = 'GM'; label.fontSize = 29; label.lineHeight = 37; label.isBold = true;

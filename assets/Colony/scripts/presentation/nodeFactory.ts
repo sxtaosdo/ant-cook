@@ -106,7 +106,6 @@ export class NodeFactory {
   public bindButton(node: Node, target: object, handler: () => void): void {
     const button = node.getComponent(Button) ?? node.addComponent(Button);
     button.transition = Button.Transition.SCALE;
-    button.zoomScale = 0.94;
     node.targetOff(target);
     node.on(Button.EventType.CLICK, handler, target);
   }

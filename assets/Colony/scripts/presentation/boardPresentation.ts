@@ -1,6 +1,6 @@
 import { Button, Color, director, Director, EventTouch, Graphics, Label, Node, Sprite, SpriteFrame, tween, Tween, UIOpacity, UITransform, Vec3 } from 'cc';
 import type { ColonyReadModel } from '../application/contracts';
-import { SLOT_ORB_TAKEOFF_SCALE, SLOT_TOKEN_DIAMETER, SLOT_ZERO_BLEND, SLOT_ZERO_FOLD_S, SLOT_ZERO_GROW_S,
+import { SLOT_ORB_TAKEOFF_SCALE, SLOT_TOKEN_DIAMETER, SLOT_TOKEN_SEAT_Y, SLOT_ZERO_BLEND, SLOT_ZERO_FOLD_S, SLOT_ZERO_GROW_S,
   SLOT_ZERO_ORB_S, SLOT_ZERO_PEAK, SLOT_ZERO_SWAP, slotContraction } from '../application/transportCadence';
 import type { BoardCellState, GameColor, ObservableEvent, SlotStackState } from '../gameModel';
 import { colonyColor } from './colonyColors';
@@ -443,7 +443,7 @@ export class BoardPresentation {
     this.slotNodes = [];
     while (this.displaySlots.length < readModel.snapshot.slots.length) this.displaySlots.push(null);
     this.createSlots(readModel.snapshot.slots.length);
-    for (const [token, index] of this.zeroExits) if (this.slotNodes[index]?.isValid) token.setWorldPosition(this.slotNodes[index]!.worldPosition);
+    for (const [token, index] of this.zeroExits) if (this.slotNodes[index]?.isValid) token.setWorldPosition(this.getSlotWorldPosition(index));
     this.renderStacks(readModel);
   }
 
@@ -470,7 +470,8 @@ export class BoardPresentation {
     Tween.stopAllByTarget(stack);
     stack.angle = 0;
     this.raiseStackFlight(stack);
-    const target = this.stackRoot.getComponent(UITransform)?.convertToNodeSpaceAR(slot.worldPosition) ?? slot.position;
+    const seat = this.getSlotWorldPosition(slotIndex);
+    const target = this.stackRoot.getComponent(UITransform)?.convertToNodeSpaceAR(seat) ?? seat;
     try {
       await this.wait(tween(stack)
           .to(0.16, { position: target, scale: new Vec3(0.9, 0.9, 1) })
@@ -552,9 +553,9 @@ export class BoardPresentation {
     );
   }
 
-  /** 槽位世界坐标，供蚂蚁出生点使用。 */
+  /** The raised token seat, shared by the incoming block, workers and departing visuals. */
   public getSlotWorldPosition(index: number): Readonly<Vec3> {
-    return this.slotNodes[index]?.worldPosition ?? Vec3.ZERO;
+    return this.slotNodes[index]?.getComponent(UITransform)?.convertToWorldSpaceAR(new Vec3(0, SLOT_TOKEN_SEAT_Y, 0)) ?? Vec3.ZERO;
   }
 
   /** 当前棋盘几何；未 reset 时为 null。 */
@@ -740,7 +741,7 @@ export class BoardPresentation {
       for (const child of [...node.children]) { this.dispatchPulses.delete(child); this.slotTokenPool.put(child); }
       this.slotTokens[index] = null;
       if (!hasUnits) return;
-      const token = this.factory.acquire(this.slotTokenPool, `slot-token-${index}`, 0, 0, SLOT_TOKEN_DIAMETER, SLOT_TOKEN_DIAMETER, node);
+      const token = this.factory.acquire(this.slotTokenPool, `slot-token-${index}`, 0, SLOT_TOKEN_SEAT_Y, SLOT_TOKEN_DIAMETER, SLOT_TOKEN_DIAMETER, node);
       this.factory.token(token, colonyColor(occupant.color), frame);
       const label = token.getChildByName('SlotCountLabel')?.getComponent(Label)
         ?? this.factory.label(String(occupant.remaining), token, 76, 34, 28, Color.WHITE);
@@ -791,8 +792,7 @@ export class BoardPresentation {
       if (label) label.string = stack.mystery && !stack.revealed ? '?' : String(stack.count);
       const button = node.getComponent(Button);
       const enabled = stack.accessible && !this.moving.has(stackId);
-      if (button) { button.interactable = true; button.transition = enabled ? Button.Transition.SCALE : Button.Transition.NONE; }
-      node.setScale(Vec3.ONE);
+      if (button) button.interactable = true;
       const sprite = node.getComponent(Sprite);
       const color = stack.mystery && !stack.revealed ? new Color('#6D777A') : colonyColor(stack.color);
       if (sprite) sprite.color = color;

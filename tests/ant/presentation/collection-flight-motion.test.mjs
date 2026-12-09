@@ -56,7 +56,7 @@ function fixture() {
   runInNewContext(compiled, context);
   let endpoint = new Vec3(200, 300);
   const hud = { node: new Node(), progressTarget: () => ({ isValid: true, get worldPosition() { return endpoint; } }), updateLevelRail: remaining => credits.push(remaining), waitForProgress: () => Promise.resolve() };
-  const view = new exports.CollectionFlightPresentation(hud, {}, 10, () => ({ worldPosition: new Vec3(20, 30) }));
+  const view = new exports.CollectionFlightPresentation(hud, {}, 10, () => new Vec3(20, 30));
   const event = (phase, stackId = 'a', cellId = 'cell') => ({ phase, stackId, cellId, color: 'berry', slotIndex: 0, message: '' });
   return { view, event, animations, credits, lights, utility: new IconFlight(hud.node), start: { worldPosition: new Vec3(20, 30) }, end: { isValid: true, get worldPosition() { return endpoint; } }, moveEndpoint: () => { endpoint = new Vec3(400, 600); } };
 }

@@ -42,22 +42,22 @@ test('actual currency animations start only on visibility edges and switch holds
   view.node = { getComponent: type => type === Widget ? { updateAlignment() {} } : { height: 1334, anchorY: 0.5,
     convertToWorldSpaceAR: p => new Vec3(p.x, p.y + 667, p.z), convertToNodeSpaceAR: p => new Vec3(p.x, p.y - 667, p.z) } };
   const barsWidget = { top: 0, enabled: true, isValid: true, updateAlignment() { view.bars.setPosition(0, 634.5 - this.top, 0); } };
-  view.bars = { isValid: true, active: true, scale: new Vec3(0.65, 0.65, 1), getComponent: type => type === Widget ? barsWidget : { height: 100 },
+  view.bars = { isValid: true, active: true, scale: new Vec3(0.65, 0.65, 1), getComponent: type => type === Widget ? barsWidget : { height: 100, anchorY: 0.5 },
     position: new Vec3(0, 548, 0), setPosition(x, y, z) { this.position = typeof x === 'object' ? x.clone() : new Vec3(x, y, z); } };
   view.profileStrip = { getComponent: () => ({ updateAlignment() {} }) };
   view.coins = {}; view.diamonds = {}; view.diamondButton = view.plusButton = { node: { isValid: true, targetOff() {}, on() {} } };
   view.hasBusinessPopup = () => business; view.bind({}, () => ({ coins: 40, diamonds: 30 }), () => {});
   view.lateUpdate(); assert.equal(started, 0);
-  business = true; view.lateUpdate(); assert.equal(view.bars.position.y, 612.5); assert.equal(animation.props.position.y, 596.5);
+  business = true; view.lateUpdate(); assert.equal(view.bars.position.y, 701.5); assert.equal(animation.props.position.y, 596.5);
   assert.equal(barsWidget.enabled, false);
   // Simulate WidgetManager's AFTER_UPDATE pass before the tween samples its start.
   if (barsWidget.enabled) barsWidget.updateAlignment();
-  assert.equal(view.bars.position.y, 612.5);
+  assert.equal(view.bars.position.y, 701.5);
   view.bars.setPosition(animation.props.position); animation.complete();
   assert.equal(barsWidget.enabled, true);
   for (let i = 0; i < 20; i++) view.lateUpdate(); assert.equal(started, 1);
   const release = view.holdDuringSwitch(); business = false; view.lateUpdate(); assert.equal(view.bars.active, true); assert.equal(started, 1);
-  release(); view.lateUpdate(); assert.equal(view.bars.active, true); assert.equal(animation.props.position.y, 612.5);
+  release(); view.lateUpdate(); assert.equal(view.bars.active, true); assert.equal(animation.props.position.y, 701.5);
   assert.equal(barsWidget.enabled, false); view.bars.setPosition(animation.props.position); animation.complete();
   assert.equal(view.bars.active, false); assert.equal(view.bars.position.y, 596.5);
   assert.equal(barsWidget.enabled, true);

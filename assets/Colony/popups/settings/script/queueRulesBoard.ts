@@ -66,7 +66,7 @@ function label(parent: Node, name: string, text: string, x: number, y: number, w
 
 function button(parent: Node, name: string, text: string, x: number, y: number, w: number, h: number, primary = false): Label {
   const node = box(parent, name, x, y, w, h), input = node.addComponent(Button);
-  input.transition = Button.Transition.SCALE; input.zoomScale = 0.96;
+  input.transition = Button.Transition.SCALE;
   skinMarketNode(node, primary ? 'primary' : 'secondary', Math.min(25, h / 2));
   return label(node, 'Text', text, 0, 0, w - 10, h - 6, 30, primary ? MARKET_CREAM : MARKET_INK);
 }

@@ -1,5 +1,6 @@
 import { _decorator, Button, Color, Graphics, instantiate, Node, Sprite, SpriteFrame, UITransform } from 'cc';
 import mk from 'mk';
+import { SLOT_TOKEN_SEAT_Y } from '../application/transportCadence';
 import type { RestockGraphics } from '../presentation/restockBridge';
 
 const { ccclass, property } = _decorator;
@@ -94,7 +95,7 @@ export class ColonySlotView extends mk.StaticViewBase {
       const node = this.rewardedOutline = new Node('RewardedSlot');
       node.layer = anchor.layer; node.parent = this.content;
       node.addComponent(UITransform).setContentSize(94, 72);
-      node.addComponent(Button).transition = Button.Transition.NONE;
+      node.addComponent(Button).transition = Button.Transition.SCALE;
       this.drawAdCover(node.addComponent(Graphics));
     }
     const outline = this.rewardedOutline;
@@ -132,8 +133,8 @@ export class ColonySlotView extends mk.StaticViewBase {
       if (!node) {
         node = this.recallButtons[index] = new Node(`RecallSlot-${index + 1}`);
         node.layer = anchor.layer; node.parent = this.content;
-        node.addComponent(UITransform).setContentSize(96, 84);
-        node.addComponent(Button).transition = Button.Transition.NONE;
+        node.addComponent(UITransform).setContentSize(96, 88);
+        node.addComponent(Button).transition = Button.Transition.SCALE;
         const art = node.addComponent(Graphics);
         art.strokeColor = new Color('#24554B'); art.lineWidth = 8;
         art.roundRect(-43, -34, 86, 68, 13); art.stroke();
@@ -143,7 +144,7 @@ export class ColonySlotView extends mk.StaticViewBase {
       node.active = target;
       node.targetOff(this);
       if (target) {
-        node.setPosition(anchor.position);
+        node.setPosition(anchor.position.x, anchor.position.y + SLOT_TOKEN_SEAT_Y, anchor.position.z);
         node.setSiblingIndex(this.content.children.length - 1);
         node.on(Button.EventType.CLICK, () => onSelect?.(index), this);
       }
