@@ -4,7 +4,7 @@ export async function checkHardNotice(load) {
   const animations = [], roots = [];
   class Vec3 { constructor(x=0,y=0,z=0) { Object.assign(this,{x,y,z}); } clone() { return new Vec3(this.x,this.y,this.z); } }
   class Color { constructor(r,g,b,a) { Object.assign(this,{r,g,b,a}); } clone() { return new Color(this.r,this.g,this.b,this.a); } }
-  class Sprite { color = new Color(20,20,38,175); }
+  class Sprite { static SizeMode = { CUSTOM: 0 }; color = new Color(20,20,38,175); }
   class Graphics { points = []; clear() { this.points.length = 0; } moveTo(x,y) { this.points.push([x,y]); } lineTo() {} close() {} stroke() {} fill() {} roundRect() {} circle() {} }
   const sweeps = [];
   class Node {
@@ -74,13 +74,21 @@ export async function checkHardNotice(load) {
   changing.done();assert.equal(newest.isValid,true,'stale completion cannot retire the next notice');
   notice.dispose();notice.dispose();await retry;assert.equal(newest.isValid,false);assert.equal(fx.stopped,true);
   const target = new Node('Badge'); target.setPosition(170,-600,0);
-  const supply=notice.show({},parent,()=>true,{tool:'lamp',pool:['lamp','recall'],shovel:null,target:()=>target});
+  const portrait = { rect: { width: 540, height: 720 } };
+  const supply=notice.show({},parent,()=>true,{tool:'lamp',pool:['lamp','recall'],shovel:null,target:()=>target},portrait);
   const root=roots.at(-1), reel=root.children.find(n=>n.name==='HardSupplyReel'), flight=parent.children.find(n=>n.name==='HardSupplyFlight');
   const spin=animations.at(-1), art=reel.children.find(n=>n.name==='ReelTool').getComponent(Graphics);
   const face=root.getChildByName('HardLevelQueen'), ribbon=root.getComponent(View).ribbon;
+  const halo=face.getChildByName('QueenHalo'), haloOpacity=halo.getComponent(cc.UIOpacity);
   assert.equal(reel.active,false); assert.equal(flight.active,false);
   root.getComponent(cc.UITransform).setContentSize(750,1000);
-  spin.step(3.87);assert.equal(face.active,true);assert.equal(reel.active,false);assert.equal(ribbon.active,true);
+  spin.step(2.10);assert.equal(face.active,true);assert.equal(halo.active,false,'queen slides in alone');
+  spin.step(2.379);assert.equal(halo.active,false,'wait until the bounce settles');
+  spin.step(2.6);assert.equal(halo.active,true);assert.ok(haloOpacity.opacity>0&&haloOpacity.opacity<255);
+  assert.equal(reel.active,false);
+  spin.step(3.38);assert.equal(haloOpacity.opacity,255);assert.equal(halo.scale.x,1);assert.equal(reel.active,false);
+  spin.step(3.879);assert.equal(haloOpacity.opacity,255);assert.equal(face.active,true);assert.equal(reel.active,false,'full halo holds for half a second');assert.equal(ribbon.active,true);
+  spin.step(3.881);assert.equal(reel.active,true);assert.equal(haloOpacity.opacity,255);
   assert.equal(face.position.y,-1000/6);assert.equal(ribbon.position.y,1000/6);
   assert.equal(root.getComponent(Sprite).color.a,175);
   spin.step(3.98);assert.equal(reel.active,true);assert.equal(art.tool,'recall');
@@ -93,6 +101,10 @@ export async function checkHardNotice(load) {
   assert.ok(Math.abs(flight.position.y - (reel.position.y - 4 * reel.scale.x)) < 1);
   target.setPosition(176,-560,0); spin.step(spin.duration);assert.deepEqual(flight.position,target.position);
   spin.done();assert.equal(await supply,true);assert.equal(flight.isValid,false);assert.equal(root.isValid,false);
+  const waiting=notice.show({},parent,()=>true,{tool:'lamp',pool:['lamp'],shovel:null,target:()=>target},portrait);
+  const duringHalo=animations.at(-1), waitingRoot=roots.at(-1);
+  duringHalo.step(3.5);notice.dispose();duringHalo.done();
+  assert.equal(await waiting,false);assert.equal(waitingRoot.getChildByName('HardLevelQueen').getChildByName('QueenHalo').isValid,false);
   const interrupted=notice.show({},parent,()=>true,{tool:'lamp',pool:['lamp'],shovel:null,target:()=>target});
   const late=animations.at(-1);late.step(5.22);notice.dispose();late.done();
   assert.equal(await interrupted,false,'cancelling an in-flight award never delivers it');

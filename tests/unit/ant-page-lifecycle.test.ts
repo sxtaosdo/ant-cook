@@ -101,6 +101,32 @@ test('failed new-page enter recovers home even after mount, while failed save pr
 
 test('hard-level notice starts synchronously, animates and cleans up on finish or exit', () => checkHardNotice(load));
 
+test('cargo tiles leave a thin seam without moving the logical cell centers', () => {
+  const geometry = load('boardGeometry', {});
+  const { BoardPresentation } = load('boardPresentation', {
+    './boardGeometry': geometry, './colonyColors': { colonyColor: color => color },
+    './nodeFactory': { NodeFactory: class {
+      pool() {}
+      acquire(_pool, id, x, y, width, height) { return { id, x, y, width, height, getChildByName: () => null }; }
+      token() {}
+    } },
+  });
+  for (const span of [28, 80]) {
+    const cells = [0, 1, span - 1].map(column => ({ id: `cell-${column}`, color: 'leaf', row: 0, column }));
+    const view = new BoardPresentation({}, {}, [], {}, {}, {}, () => {});
+    const tileSpan = 504;
+    view.squareTile = {}; view.squareSpan = tileSpan;
+    for (const _ of view.buildCells({ snapshot: { board: cells } })) { /* drain the builder */ }
+    const expected = geometry.deriveBoardGeometry(cells, tileSpan);
+    const first = view.cellNodes.get('cell-0'), next = view.cellNodes.get('cell-1');
+    assert.equal(view.geometry.cellSize, expected.cellSize);
+    assert.equal(first.x, expected.toPosition(0, 0).x); assert.equal(next.x, expected.toPosition(0, 1).x);
+    assert.equal(first.width, first.height);
+    const seam = expected.cellSize - first.width;
+    assert.ok(seam > 0 && seam <= 1 && seam / expected.cellSize <= .071);
+  }
+});
+
 test('GM play badge stops only on a completed badge tap; the GM body and drag still work', () => {
   class Vec2 { constructor(x, y) { Object.assign(this, { x, y }); } static distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); } }
   class Vec3 { constructor(x, y, z) { Object.assign(this, { x, y, z }); } set(v) { Object.assign(this, v); } }

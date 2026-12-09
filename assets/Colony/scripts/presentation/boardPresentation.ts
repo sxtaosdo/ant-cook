@@ -662,9 +662,10 @@ export class BoardPresentation {
     const geometry = deriveBoardGeometry(readModel.snapshot.board, this.squareTile ? this.squareSpan : undefined);
     this.geometryValue = geometry;
     const cellSize = geometry.cellSize;
+    // Leave a thin seam without letting a fixed pixel inset eat the faces of dense mosaics.
+    const size = this.squareTile ? cellSize - Math.min(1, cellSize * .07) : cellSize;
     for (const cell of readModel.snapshot.board) {
       const { x, y } = geometry.toPosition(cell.row, cell.column);
-      const size = this.squareTile ? cellSize - 2 : cellSize;
       const node = this.factory.acquire(this.cellPool, cell.id, x, y, size, size, this.boardRoot);
       const puzzleFrame = this.pieceForCell(cell.id);
       if (this.puzzle && !puzzleFrame) throw new Error(`Puzzle image has no cell ${cell.id}`);

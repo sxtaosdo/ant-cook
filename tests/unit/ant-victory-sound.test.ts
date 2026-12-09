@@ -24,6 +24,12 @@ test('receipt audio plays the complete original check before the celebration, wi
   assert.ok(tail.subarray(0, separator).every(n => n === 0));
   assert.ok(tail.subarray(separator).some(n => n !== 0));
   assert.ok(tail.length > sequence.format.readUInt32LE(8), 'the cheer continues for over one second');
+  const cheer = tail.subarray(separator);
+  let squares = 0;
+  for (let i = 0; i < cheer.length; i += 2) squares += cheer.readInt16LE(i) ** 2;
+  const rms = Math.sqrt(squares / (cheer.length / 2));
+  const previousCheerRms = 7365.16; // PCM before the 50% cheer-only adjustment.
+  assert.ok(Math.abs(rms - previousCheerRms * .5) < 1, `cheer RMS was ${rms}`);
 });
 
 test('successive rush cues have audible Do–Re–Mi–Fa–Sol–La fundamentals', () => {

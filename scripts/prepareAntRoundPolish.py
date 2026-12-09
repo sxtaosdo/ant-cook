@@ -112,7 +112,8 @@ def victory(source):
             envelope = min(1, age / .008) * exp(-7.4 * age)
             sample += volume * envelope * (sin(phase) + .24 * sin(2 * phase) + .08 * sin(3 * phase))
         tail_gain = min(1, i / (rate * .012), (len(crowd) - i - 1) / (rate * .09))
-        tail.append(round(tail_gain * (crowd[i] * (.66 * 32767 / peak) + sample * .41 * 32767)))
+        # Lower only the celebration mix; leave the check PCM and playback gain intact.
+        tail.append(round(.5 * tail_gain * (crowd[i] * (.66 * 32767 / peak) + sample * .41 * 32767)))
     if sys.byteorder != 'little':
         tail.byteswap()
     with wave.open(str(ROOT / 'audio/victory-sequence.wav'), 'wb') as out:

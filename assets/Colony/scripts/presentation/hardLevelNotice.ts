@@ -5,7 +5,10 @@ import { ColonyUtil } from '../colonyUtil';
 import { ColonyHardLevelNoticeView } from '../views/hardLevelNoticeView';
 
 const HOLD = 1.50, WARNING_SETTLE = .43, QUEEN_SETTLE = .45, CAST_EXIT = .20;
-const QUEEN_START = WARNING_SETTLE + HOLD, REEL_START = QUEEN_START + QUEEN_SETTLE + HOLD;
+const QUEEN_START = WARNING_SETTLE + HOLD, QUEEN_LANDED = QUEEN_START + QUEEN_SETTLE;
+// The halo and its half-second hold fit in the existing face-off beat.
+const HALO_HOLD = .50, HALO_REVEAL = HOLD - HALO_HOLD;
+const HALO_READY = QUEEN_LANDED + HALO_REVEAL, REEL_START = HALO_READY + HALO_HOLD;
 const REVEAL = REEL_START + .86, FLY = REVEAL + .38, END = FLY + .40;
 const REEL_STEPS = [0, .072, .144, .217, .296, .387, .493, .631, .795];
 
@@ -49,7 +52,7 @@ export class HardLevelNotice {
     shine.node.setSiblingIndex(0);
     const clock = { time: 0 };
     const duration = reward ? END : REEL_START + CAST_EXIT;
-    const queen = this.makeQueen(node, queenFrame);
+    const { cast: queen, halo } = this.makeQueen(node, queenFrame);
     // The moving token is a sibling of the notice so the fading shade never fades it.
     const token = reward && this.layer(parent, 'HardSupplyFlight');
     if (token) token.node.active = false;
@@ -115,6 +118,13 @@ export class HardLevelNotice {
           queen.node.setPosition(-width * .17 - width * .72 * (1 - enter) - 34 * queenExit, -topThird - 28 * (1 - enter), 0);
           const scale = .76 * castScale * (.84 + .16 * enter + .045 * Math.sin(Math.PI * clamp((elapsed - .11) / .34)));
           queen.node.setScale(scale, scale, 1);
+          if (halo) {
+            const bloom = clamp((t - QUEEN_LANDED) / HALO_REVEAL);
+            halo.opacity = Math.round(255 * bloom);
+            halo.node.active = bloom > 0;
+            const spread = .87 + .13 * out(bloom);
+            halo.node.setScale(spread, spread, 1);
+          }
         }
         if (!reward || !reel || !token) return;
         const reelX = width * .24, reelY = -topThird + 16 * castScale, reelScale = .94 * castScale;
@@ -171,14 +181,19 @@ export class HardLevelNotice {
     return node.addComponent(Graphics);
   }
 
-  private makeQueen(parent: Node, frame?: SpriteFrame | null): UIOpacity {
-    const glow = this.layer(parent, 'HardLevelQueen'), root = glow.node;
+  private makeQueen(parent: Node, frame?: SpriteFrame | null): { cast: UIOpacity; halo: UIOpacity | null } {
+    const plaque = this.layer(parent, 'HardLevelQueen'), root = plaque.node;
     root.active = false;
-    const hasPortrait = Boolean(frame?.rect.width && frame.rect.height);
-    if (frame && hasPortrait) {
+    let halo: UIOpacity | null = null;
+    if (frame?.rect.width && frame.rect.height) {
+      const glow = this.layer(root, 'QueenHalo');
+      glow.node.setPosition(0, 55);
       for (const [radius, alpha] of [[205, 32], [174, 47], [143, 58]] as const) {
-        glow.fillColor = new Color(239, 178, 112, alpha); glow.circle(0, 55, radius); glow.fill();
+        glow.fillColor = new Color(239, 178, 112, alpha); glow.circle(0, 0, radius); glow.fill();
       }
+      halo = glow.node.addComponent(UIOpacity);
+      halo.opacity = 0;
+      glow.node.active = false;
       const portrait = new Node('QueenPortrait'); portrait.layer = root.layer; portrait.parent = root;
       portrait.setPosition(0, 49);
       const { width, height } = frame.rect, fit = Math.min(345 / width, 380 / height);
@@ -186,12 +201,12 @@ export class HardLevelNotice {
       const sprite = portrait.addComponent(Sprite);
       sprite.sizeMode = Sprite.SizeMode.CUSTOM; sprite.spriteFrame = frame;
     }
-    const y = hasPortrait ? -190 : 0;
-    glow.fillColor = new Color('#422C51'); glow.roundRect(-231, y - 50, 462, 96, 24); glow.fill();
-    glow.fillColor = new Color('#7E4F87'); glow.roundRect(-227, y - 45, 454, 86, 21); glow.fill();
+    const y = halo ? -190 : 0;
+    plaque.fillColor = new Color('#422C51'); plaque.roundRect(-231, y - 50, 462, 96, 24); plaque.fill();
+    plaque.fillColor = new Color('#7E4F87'); plaque.roundRect(-227, y - 45, 454, 86, 21); plaque.fill();
     this.reelLabel(root, 'QueenTitle', y + 19, 26, 414).string = '蚁后助阵';
     this.reelLabel(root, 'QueenEncouragement', y - 20, 26, 414).string = '别急，我们一起搬！';
-    return root.addComponent(UIOpacity);
+    return { cast: root.addComponent(UIOpacity), halo };
   }
 
   private makeReel(parent: Node, frame: SpriteFrame | null) {
