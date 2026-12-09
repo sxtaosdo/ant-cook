@@ -36,7 +36,11 @@ export class ColonyProgressView extends ColonyPopupView {
   protected prepareOpen(): void {
     this.listTitle = '';
     this.pickerVisible = false;
-    if (this.list && this.panelRowTemplate) this.list.itemNode = this.panelRowTemplate;
+    if (!this.list) return;
+    if (this.panelRowTemplate) this.list.itemNode = this.panelRowTemplate;
+    const template = this.list.itemNode;
+    // The panel owns Row0. Keep the pool's source alive when a GM toggle expands the list.
+    if (template && template === this.panel?.getChildByName('Row0')) this.list.provideNodeFn = () => template;
   }
 
   public override close(): void {

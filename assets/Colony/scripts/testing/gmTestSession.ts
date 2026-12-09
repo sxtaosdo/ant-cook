@@ -2,22 +2,24 @@ import { DEBUG, PREVIEW } from 'cc/env';
 import type { ColonySceneBootstrap } from '../bootstrap/colonySceneBootstrap';
 import type { PlayerProgress, ProgressRound } from '../application/playerProgress';
 import { RewardedAds } from '../application/rewardedAds';
+import { GmPreferences } from '../application/userSettings';
 import { PlayState } from '../presentation/pageStates/playState';
 import { GmTestProfile } from './gmTestProfile';
 
-/** Developer commands default to an isolated save owner; using the real save is opt-in. */
+/** Developer commands use the chosen save owner; only the checkbox preferences survive a reload. */
 export class GmTestSession {
   private original: PlayerProgress | null = null;
   private originalAds: RewardedAds | null = null;
   private transitioning = false;
-  private preferIsolated = true;
-  private showLevelInfo = false;
+  private preferences: GmPreferences;
   private automatic = false;
-  public constructor(private readonly context: ColonySceneBootstrap) {}
+  public constructor(private readonly context: ColonySceneBootstrap) {
+    this.preferences = new GmPreferences(this.available ? context.developerStorage : undefined);
+  }
   public get available(): boolean { return DEBUG || PREVIEW; }
   public get active(): boolean { return this.original !== null; }
-  public get isolated(): boolean { return this.active || this.preferIsolated; }
-  public get levelInfoVisible(): boolean { return this.available && this.showLevelInfo; }
+  public get isolated(): boolean { return this.active || this.preferences.isolated; }
+  public get levelInfoVisible(): boolean { return this.available && this.preferences.levelInfoVisible; }
   public get autoEnabled(): boolean { return this.available && this.automatic; }
   public get autoNeedsIsolation(): boolean { return this.autoEnabled && this.isolated && !this.active; }
   public toggleAuto(): void {
@@ -52,12 +54,12 @@ export class GmTestSession {
   }
   public toggleLevelInfo(): void {
     this.guard();
-    this.showLevelInfo = !this.showLevelInfo;
+    this.preferences.update({ levelInfoVisible: !this.preferences.levelInfoVisible });
   }
   public selectSave(isolated: boolean): void {
     this.guard();
     if (this.transitioning || (this.active && !isolated)) throw new Error('请先通过隔离存档开关结束测试');
-    this.preferIsolated = isolated;
+    this.preferences.update({ isolated });
   }
   public async enter(targetLevel?: number): Promise<void> {
     this.guard();
@@ -125,8 +127,7 @@ export class GmTestSession {
       cleared = true;
       this.originalAds?.dispose();
       this.original = this.originalAds = null;
-      this.preferIsolated = true;
-      this.showLevelInfo = false;
+      this.preferences = new GmPreferences(ctx.developerStorage);
       await PlayState.goHome(ctx);
       return true;
     } finally {

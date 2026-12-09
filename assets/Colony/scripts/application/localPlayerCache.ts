@@ -2,10 +2,10 @@ import type { LocalStoragePort } from '../../../shell/contracts';
 import { INSTALLATION_ID_BACKUP_KEY, INSTALLATION_ID_KEY } from './installationIdentity';
 import { PROFILE_SAVE_KEY } from './playerProfile';
 import { PROGRESS_BACKUP_KEY, PROGRESS_SAVE_KEY } from './playerProgress';
-import { GM_BUTTON_POSITION_KEY, SETTINGS_KEY } from './userSettings';
+import { GM_BUTTON_POSITION_KEY, GM_PREFERENCES_KEY, SETTINGS_KEY } from './userSettings';
 
 const LOCAL_CACHE_KEYS = [PROGRESS_SAVE_KEY, PROGRESS_BACKUP_KEY, PROFILE_SAVE_KEY, SETTINGS_KEY,
-  INSTALLATION_ID_KEY, INSTALLATION_ID_BACKUP_KEY, GM_BUTTON_POSITION_KEY] as const;
+  INSTALLATION_ID_KEY, INSTALLATION_ID_BACKUP_KEY, GM_BUTTON_POSITION_KEY, GM_PREFERENCES_KEY] as const;
 
 /** Operates on Ant's scoped port only. Keep its original bytes available until the new local identity is saved. */
 export function replaceAntLocalCache<T>(storage: LocalStoragePort, initialize: () => T): T {

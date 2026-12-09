@@ -5,7 +5,7 @@ import { replaceAntLocalCache } from '../../assets/Colony/scripts/application/lo
 import { PROGRESS_SAVE_KEY, PROGRESS_BACKUP_KEY, PlayerProgress } from '../../assets/Colony/scripts/application/playerProgress';
 import { PROFILE_SAVE_KEY, PlayerProfile } from '../../assets/Colony/scripts/application/playerProfile';
 import { INSTALLATION_ID_KEY, INSTALLATION_ID_BACKUP_KEY, InstallationIdentity } from '../../assets/Colony/scripts/application/installationIdentity';
-import { GM_BUTTON_POSITION_KEY, SETTINGS_KEY, UserSettings } from '../../assets/Colony/scripts/application/userSettings';
+import { GM_BUTTON_POSITION_KEY, GM_PREFERENCES_KEY, GmPreferences, SETTINGS_KEY, UserSettings } from '../../assets/Colony/scripts/application/userSettings';
 import { leaderboardTestConfig, socialTestConfig } from '../ant/support/leaderboardTestConfig';
 
 function fixture() {
@@ -27,13 +27,16 @@ function fixture() {
   old.progress.settleRound(old.progress.startRound(1).id, 'SUCCESS', 1);
   old.profile.save('测试玩家', 1);
   old.settings.toggleSound(); ant.setItem(GM_BUTTON_POSITION_KEY, JSON.stringify({ x: 0, y: 1 }));
+  new GmPreferences(ant).update({ isolated: true, levelInfoVisible: true });
+  new GmPreferences(cook).update({ isolated: true });
   return { ant, cook, shell, data, failure, initialize, old };
 }
 
 test('confirmed local cache replacement creates new Ant identities, progress and defaults without touching other scopes', () => {
   const { ant, cook, shell, data, initialize, old } = fixture();
   const fresh = replaceAntLocalCache(ant, () => {
-    for (const key of [PROGRESS_SAVE_KEY, PROGRESS_BACKUP_KEY, PROFILE_SAVE_KEY, INSTALLATION_ID_KEY, INSTALLATION_ID_BACKUP_KEY, SETTINGS_KEY, GM_BUTTON_POSITION_KEY]) {
+    for (const key of [PROGRESS_SAVE_KEY, PROGRESS_BACKUP_KEY, PROFILE_SAVE_KEY, INSTALLATION_ID_KEY, INSTALLATION_ID_BACKUP_KEY,
+      SETTINGS_KEY, GM_BUTTON_POSITION_KEY, GM_PREFERENCES_KEY]) {
       assert.equal(ant.getItem(key), null, key);
     }
     return initialize(2);
@@ -45,6 +48,9 @@ test('confirmed local cache replacement creates new Ant identities, progress and
   assert.equal(fresh.progress.nextLevel(), 1);
   assert.deepEqual(fresh.settings.snapshot(), { soundEnabled: true, musicEnabled: true });
   assert.equal(ant.getItem(GM_BUTTON_POSITION_KEY), null);
+  const gm = new GmPreferences(ant);
+  assert.equal(gm.isolated, false); assert.equal(gm.levelInfoVisible, false);
+  assert.equal(new GmPreferences(cook).isolated, true);
   assert.equal(cook.getItem(PROGRESS_SAVE_KEY), 'cook');
   assert.equal(shell.getItem(PROFILE_SAVE_KEY), 'shell');
   assert.equal(data.get('other-work'), 'unrelated');

@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { GmTestProfile } from '../../../assets/Colony/scripts/testing/gmTestProfile.ts';
 import { PlayerProgress } from '../../../assets/Colony/scripts/application/playerProgress.ts';
+import { GM_PREFERENCES_KEY, GmPreferences } from '../../../assets/Colony/scripts/application/userSettings.ts';
 import { leaderboardTestConfig, socialTestConfig } from '../support/leaderboardTestConfig.ts';
 
 function compile(file, modules) {
@@ -16,7 +17,7 @@ function compile(file, modules) {
 }
 function fixture(mode = 'main', development = true, cleared = 0) {
   let writes = 0, page = null;
-  const values = new Map(), calls = [];
+  const values = new Map(), calls = [], preferences = new Map();
   const save = { allowDeveloperWrites: development, read: key => values.get(key) ?? null, write: (key, value) => { writes++; values.set(key, value); } };
   const clock = { now: () => Date.now() };
   const original = new PlayerProgress(save, clock, leaderboardTestConfig, socialTestConfig);
@@ -24,6 +25,7 @@ function fixture(mode = 'main', development = true, cleared = 0) {
   const realAds = { hasPendingReward: () => false, isShowing: () => false, dispose: () => { calls.push('dispose-formal'); } };
   const ctx = { progress: original, ads: realAds, leaderboardConfig: leaderboardTestConfig, socialConfig: socialTestConfig,
     destroyed: false, progressPopup: null, app: { error: null }, round: { levelId: 7, mode }, play: { snapshot: () => ({ level: 7, result: 'PLAYING' }) },
+    developerStorage: { getItem: key => preferences.get(key) ?? null, setItem: (key, value) => preferences.set(key, value) },
     syncGmShortcut: () => {} };
   const makePage = () => ({ showResultPreview: async success => { calls.push(success ? 'success' : 'fail'); },
     refreshBoostBalance: () => { calls.push('boost-refresh'); }, stopGmAutoSelection: () => { calls.push('stop-auto'); },
@@ -44,10 +46,12 @@ function fixture(mode = 'main', development = true, cleared = 0) {
     } };
   const { GmTestSession } = compile('../../../assets/Colony/scripts/testing/gmTestSession.ts', {
     'cc/env': { DEBUG: development, PREVIEW: false }, '../presentation/pageStates/playState': { PlayState }, './gmTestProfile': { GmTestProfile },
+    '../application/userSettings': { GmPreferences },
     '../application/rewardedAds': { RewardedAds: class { hasPendingReward() { return false; } isShowing() { return false; } dispose() { calls.push('dispose'); } } },
   });
   const baseline = JSON.stringify(original.snapshot()), saved = writes;
-  return { gm: new GmTestSession(ctx), ctx, original, realAds, calls, PlayState, reload: () => new PlayerProgress(save, clock, leaderboardTestConfig, socialTestConfig),
+  return { gm: new GmTestSession(ctx), ctx, original, realAds, calls, PlayState, preferences,
+    reload: () => new PlayerProgress(save, clock, leaderboardTestConfig, socialTestConfig), reloadGm: () => new GmTestSession(ctx),
     unchanged: () => { assert.equal(JSON.stringify(original.snapshot()), baseline); assert.equal(writes, saved); } };
 }
 
@@ -60,27 +64,37 @@ test('first GM victory preview rebuilds the captured level only after swapping t
   await f.gm.exit();
   assert.equal(f.ctx.progress, f.original); assert.equal(f.ctx.ads, f.realAds); assert.equal(f.gm.active, false); f.unchanged();
 });
-test('GM level information defaults off and toggles without entering a test save or writing progress', () => {
+test('both GM preferences default off and survive a new session without writing progress', async () => {
   const f = fixture();
-  assert.equal(f.gm.levelInfoVisible, false);
+  assert.equal(f.gm.levelInfoVisible, false); assert.equal(f.gm.isolated, false);
+  assert.equal(f.preferences.size, 0, 'no writes merely by opening GM');
   f.gm.toggleLevelInfo(); assert.equal(f.gm.levelInfoVisible, true);
-  assert.equal(f.gm.isolated, true); assert.equal(f.gm.active, false);
-  f.gm.toggleLevelInfo(); assert.equal(f.gm.levelInfoVisible, false);
+  assert.equal(f.gm.isolated, false); assert.equal(f.gm.active, false);
+  f.gm.selectSave(true);
   assert.deepEqual(f.calls, []); f.unchanged();
+  await f.gm.enter(); f.gm.toggleAuto();
+  const restored = f.reloadGm();
+  assert.equal(restored.isolated, true); assert.equal(restored.levelInfoVisible, true);
+  assert.equal(restored.active, false); assert.equal(restored.autoEnabled, false);
+  restored.toggleLevelInfo(); restored.selectSave(false);
+  const disabled = f.reloadGm();
+  assert.equal(disabled.isolated, false); assert.equal(disabled.levelInfoVisible, false);
+  f.unchanged();
   const release = fixture('main', false);
-  assert.equal(release.gm.levelInfoVisible, false);
+  release.preferences.set(GM_PREFERENCES_KEY, '{"isolated":true,"levelInfoVisible":true}');
+  assert.equal(release.reloadGm().levelInfoVisible, false);
   assert.throws(() => release.gm.toggleLevelInfo(), /仅在开发与Preview/);
 });
 
 test('first isolated next and specified-level commands load only their destination', async () => {
-  const next = fixture();
+  const next = fixture(); next.gm.selectSave(true);
   assert.equal(next.gm.isolated, true);
   await next.gm.run('next');
   assert.deepEqual(next.calls, ['level:8']);
   assert.equal(next.ctx.round.levelId, 8);
   assert.equal(Object.keys(next.ctx.progress.snapshot().rounds).length, 1);
   next.unchanged();
-  const level = fixture('daily');
+  const level = fixture('daily'); level.gm.selectSave(true);
   await level.gm.run('level', 13);
   assert.deepEqual(level.calls, ['level:13']);
   assert.equal(level.ctx.round.mode, 'main');
@@ -98,7 +112,7 @@ function gmPresentation(f, section = 'gm') {
 }
 
 test('GM auto is a session checkbox even on Home; armed entry alone creates the private round and disabling stops the page runner', async () => {
-  const f = fixture();
+  const f = fixture(); f.gm.selectSave(true);
   f.ctx.round = null;
   const view = gmPresentation(f);
   const status = [];
@@ -117,7 +131,7 @@ test('GM auto is a session checkbox even on Home; armed entry alone creates the 
   assert.throws(() => f.gm.startArmedIsolatedRound(1, 'daily'), /第10关后开放/);
   assert.equal(f.ctx.progress, f.original, 'a failed private entry does not switch save owners');
   const daily = fixture('daily', true, 10);
-  daily.gm.toggleAuto();
+  daily.gm.selectSave(true); daily.gm.toggleAuto();
   const dailyLevel = daily.original.dailyChallengeIndex() + 1;
   assert.equal(daily.gm.startArmedIsolatedRound(dailyLevel, 'daily').mode, 'daily'); daily.unchanged();
   await view.act('gm-auto');
@@ -132,6 +146,7 @@ test('GM auto is a session checkbox even on Home; armed entry alone creates the 
 test('checking GM auto closes the popup and immediately re-enters the same main or daily board in an isolated save', async () => {
   for (const mode of ['main', 'daily']) {
     const f = fixture(mode, true, mode === 'daily' ? 10 : 0), view = gmPresentation(f);
+    f.gm.selectSave(true);
     if (mode === 'daily') f.ctx.round.levelId = f.original.dailyChallengeIndex() + 1;
     const round = f.ctx.round;
     const control = { close: () => { assert.equal(f.ctx.progress, f.original); f.calls.push('close'); } };
@@ -148,7 +163,7 @@ test('checking GM auto closes the popup and immediately re-enters the same main 
 test('checking GM auto on the selected save closes the popup and resumes the current board without resetting it', async () => {
   for (const isolated of [false, true]) {
     const f = fixture(), view = gmPresentation(f);
-    if (isolated) await f.gm.run('level', 7); else f.gm.selectSave(false);
+    if (isolated) { f.gm.selectSave(true); await f.gm.run('level', 7); }
     f.calls.length = 0;
     const round = f.ctx.round, owner = f.ctx.progress;
     f.ctx.progressPopup = view.control = { close: () => { f.calls.push('close'); } };
@@ -159,14 +174,14 @@ test('checking GM auto on the selected save closes the popup and resumes the cur
 });
 
 test('a stale GM popup close does not restart or resume a different round', async () => {
-  const f = fixture(), view = gmPresentation(f);
+  const f = fixture(), view = gmPresentation(f); f.gm.selectSave(true);
   f.ctx.progressPopup = view.control = { close: () => { f.ctx.round = { ...f.ctx.round, levelId: 8 }; } };
   await view.act('gm-auto');
   assert.deepEqual(f.calls, []); assert.equal(f.ctx.round.levelId, 8); assert.equal(f.gm.active, false); f.unchanged();
 });
 
 test('GM grid opens on the current main round, backs out without writing, and jumps only after choosing a valid number', async () => {
-  const f = fixture();
+  const f = fixture(); f.gm.selectSave(true);
   const view = gmPresentation(f);
   assert.equal(await view.act('gm-level:40'), '请先打开选关列表');
   await view.act('gm:level');
@@ -181,15 +196,18 @@ test('GM grid opens on the current main round, backs out without writing, and ju
 test('GM save toggle is immediate in both directions and exiting an active isolated save restores Home', async () => {
   const f = fixture();
   const view = gmPresentation(f);
-  await view.act('gm-save');
   assert.equal(view.read().layout, 'gm'); assert.equal(view.read().gm.isolated, false);
   assert.match(view.read().summary, /写入正式档/); f.unchanged();
   await view.act('gm-save');
   assert.equal(view.read().gm.isolated, true); assert.equal(view.read().summary, ''); f.unchanged();
+  assert.equal(f.reloadGm().isolated, true);
+  await view.act('gm-save'); assert.equal(f.reloadGm().isolated, false);
+  await view.act('gm-save');
   await f.gm.run('level', 32); await f.gm.run('coins');
   await view.act('gm-save');
   assert.equal(f.ctx.progress, f.original); assert.equal(f.gm.active, false);
   assert.equal(view.read().gm.isolated, false); assert.equal(f.ctx.round, null);
+  assert.equal(f.reloadGm().isolated, false);
   assert.deepEqual(f.calls, ['level:32', 'home', 'dispose', 'home', 'popup:gm']); f.unchanged();
 });
 
@@ -213,21 +231,22 @@ test('GM cache reset needs confirmation; old exit command is not offered and can
 });
 
 test('confirmed reset leaves the old round before resetting the local player and drops the isolated owner', async () => {
-  const f = fixture('main', true, 3), view = gmPresentation(f);
+  const f = fixture('main', true, 3), view = gmPresentation(f); f.gm.selectSave(true);
   await f.gm.run('level', 12); f.gm.toggleAuto(); f.gm.toggleLevelInfo();
   const isolated = f.ctx.progress;
   f.ctx.resetLocalPlayerCache = () => {
     assert.equal(f.ctx.round, null); assert.equal(f.ctx.progress, isolated); assert.equal(f.ctx.progressPopup, null);
     f.calls.push('reset-local'); f.ctx.ads.dispose();
-    f.ctx.progress = fixture().original; f.ctx.ads = f.realAds;
+    f.ctx.progress = fixture().original; f.ctx.ads = f.realAds; f.preferences.delete(GM_PREFERENCES_KEY);
   };
   f.ctx.toast = { show: message => { f.calls.push(message); } };
   f.ctx.progressPopup = view.control = { close: () => { assert.equal(f.gm.autoEnabled, false); f.calls.push('close'); } };
   await view.act('gm-clear-cache'); await view.act('gm-confirm-cache');
   assert.deepEqual(f.calls, ['level:12', 'stop-auto', 'close', 'home', 'reset-local', 'dispose', 'dispose-formal', 'home', '清除完成，已创建新的本机玩家']);
   assert.equal(f.ctx.progress.nextLevel(), 1);
-  assert.equal(f.gm.active, false); assert.equal(f.gm.isolated, true);
+  assert.equal(f.gm.active, false); assert.equal(f.gm.isolated, false);
   assert.equal(f.gm.autoEnabled, false); assert.equal(f.gm.levelInfoVisible, false);
+  assert.equal(f.preferences.size, 0);
 });
 
 test('GM cannot reset a pending video reward or during a stale confirmation', async () => {
