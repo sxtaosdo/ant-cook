@@ -1,5 +1,5 @@
 import { Button, Color, Graphics, Label, Node, UITransform } from 'cc';
-import { MARKET_CREAM, skinMarketNode } from './marketSkin';
+import { MARKET_CREAM, MARKET_INK, skinMarketNode } from './marketSkin';
 
 type MarketTabIcon = 'daily' | 'events' | 'achievements' | 'collection' | 'leaderboard' | 'social';
 type MarketTab = { node: Node; title: string; icon: MarketTabIcon; selected: boolean };
@@ -26,6 +26,27 @@ export function layoutMarketTabs(root: Node, width: number, tabs: readonly Marke
     if (!glyph) { glyph = new Node('TabIcon'); glyph.layer = node.layer; glyph.parent = node; }
     glyph.setPosition(iconX, 0, 0);
     drawIcon(glyph.getComponent(Graphics) ?? glyph.addComponent(Graphics), icon, ink);
+  });
+}
+
+/** Text-only subtabs share a track, type and selected state across both community pages. */
+export function layoutMarketSubtabs(root: Node, nodes: readonly Node[], selected: number): void {
+  const width = 590, pitch = (width - 14) / nodes.length;
+  root.getComponent(UITransform)!.setContentSize(width, 70);
+  skinMarketNode(root, 'secondary', 20);
+  nodes.forEach((node, index) => {
+    const active = index === selected;
+    const x = (index - (nodes.length - 1) / 2) * pitch;
+    node.setPosition(x, 0, 0);
+    node.getComponent(UITransform)!.setContentSize(pitch - 10, 58);
+    node.getComponent(Button)!.transition = Button.Transition.SCALE;
+    skinMarketNode(node, active ? 'primary' : 'paper', 15);
+    const text = node.getChildByName('Text')!;
+    text.setPosition(0, 0, 0);
+    text.getComponent(UITransform)!.setContentSize(pitch - 22, 46);
+    const label = text.getComponent(Label)!;
+    label.fontSize = 24; label.lineHeight = 30;
+    label.isBold = active; label.color = new Color(active ? MARKET_CREAM : MARKET_INK);
   });
 }
 

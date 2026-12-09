@@ -730,7 +730,6 @@ export class ProgressPresentation {
         this.objectId = this.socialPresentation().dialogueObjectId()!;
         this.returnSection = 'social'; this.section = 'object-detail'; return '';
       }
-      if (kind === 'settings') { this.section = 'settings'; return ''; }
       if (kind === 'back' && this.returnSection === 'leaderboard' && this.socialPresentation().isProfile()) {
         this.section = 'leaderboard'; this.returnSection = null; return '';
       }
@@ -871,7 +870,7 @@ export class ProgressPresentation {
   }
 
   private socialPresentation(): SocialPresentation {
-    return this.social ??= new SocialPresentation(this.context.progress!, this.context.socialConfig!, this.context.leaderboardConfig!, this.context.profile ?? undefined);
+    return this.social ??= new SocialPresentation(this.context.progress!, this.context.socialConfig!, this.context.leaderboardConfig!);
   }
 
   private async close(): Promise<void> {

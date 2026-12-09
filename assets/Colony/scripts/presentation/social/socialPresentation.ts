@@ -2,7 +2,6 @@ import { readThemeCollections, type PlayerProgress, type ThemeBasketProgress } f
 import type { LeaderboardConfig } from '../../application/leaderboard/leaderboard';
 import type { SocialConfig, SocialEvent, SocialPartner } from '../../application/social/social';
 import type { ProgressPage } from '../../../popups/progress/script/progressModel';
-import { PlayerProfile } from '../../application/playerProfile';
 import { readCollectionObject } from '../../application/collectionObject';
 import { PARTNER_DIALOGUE_LINES } from '../../application/partnerDialogue';
 
@@ -25,7 +24,7 @@ export class SocialPresentation {
   private tab: SocialPage['tab'] = 'partners';
   private partnerId = '';
   private themeIndex = -1;
-  public constructor(private readonly progress: PlayerProgress, private readonly config: SocialConfig, private readonly leaderboard: LeaderboardConfig, private readonly localProfile?: PlayerProfile) {}
+  public constructor(private readonly progress: PlayerProgress, private readonly config: SocialConfig, private readonly leaderboard: LeaderboardConfig) {}
 
   public isProfile(): boolean { return this.tab === 'profile'; }
   public dialogueObjectId(): string | null { return this.progress.readPartnerDialogue()?.objectId ?? null; }
@@ -40,16 +39,14 @@ export class SocialPresentation {
     const color = (avatar: number): string => this.leaderboard.avatarColors[avatar]!;
     const card = (name: string, avatar: number, title: string, detail: string, action: string, button: string, enabled = true, badge = ''): SocialCard =>
       ({ name, avatarColor: color(avatar), title, detail, action, button, enabled, badge });
-    const self = this.localProfile?.snapshot();
-    let title = '伙伴中心'; let summary = `${self ? `${self.nickname} · ` : ''}本地虚拟伙伴 · 来访与回应均为模拟`;
+    let title = '伙伴中心'; let summary = '';
     const social: SocialPage = { tab: this.tab, cards: [], footer: `常客 ${model.partners.filter(p => p.followed).length}/5 · 今日互助 ${model.helped}/3 · 已获 ${model.helped * this.config.helpCoins}/30 金币` };
-    if (self && this.tab === 'partners') social.cards.push(card(self.nickname, self.avatar, '我的资料', `ID：${PlayerProfile.displayId(self.playerId)}\n头像和昵称在设置中修改`, 'settings', '修改资料', true, '我'));
     if (!this.progress.socialAvailable()) {
       summary = this.progress.socialUnlockHint(); social.footer = '继续收集，认识夜市伙伴';
     } else if (this.tab === 'partners') {
       const dialogue = this.progress.readPartnerDialogue();
       if (dialogue) social.cards.push(card(dialogue.partner.name, dialogue.partner.avatar, `${dialogue.partner.name} · 一起收集`, '系统伙伴固定对话\n保存原身份，可随时继续', 'dialogue-resume', '继续对话', true, '一起收集'));
-      social.cards.push(...model.partners.map(p => card(p.name, p.avatar, p.name, `主线 ${p.cleared}/60 关\n${p.ranked ? '点击拜访主题摊位' : '离榜常客 · 保留最后收集成果'}`, `profile:${p.id}`, '拜访', true, p.followed ? '常客' : '榜单伙伴')));
+      social.cards.push(...model.partners.map(p => card(p.name, p.avatar, p.name, `${p.cleared}关`, `profile:${p.id}`, '拜访', true, p.followed ? '常客' : '')));
     } else if (this.tab === 'dialogue') {
       const dialogue = this.progress.readPartnerDialogue();
       if (!dialogue) throw new Error('固定对话尚未开始');

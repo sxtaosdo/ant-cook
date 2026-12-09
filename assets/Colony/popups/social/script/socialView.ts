@@ -5,10 +5,14 @@ import type { SocialCard, SocialPage, SocialProfile } from '../../../scripts/pre
 
 import { ColonySocialRow } from './socialRow';
 import { MARKET_CREAM, MARKET_INK, skinMarketBack, skinMarketNode } from '../../../scripts/presentation/marketSkin';
+import { layoutMarketSubtabs } from '../../../scripts/presentation/marketTabs';
 
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 
 const { ccclass, property } = _decorator;
+const SOCIAL_TABS = ['partners', 'history', 'help'] as const;
+const STALL_COUNTER = [.30, .255, .28, .267, .30] as const;
+const STALL_HANG = [.58, .62, .57, .58, .62] as const;
 
 @ccclass('ColonySocialView')
 /** Serialized popup content; owns only short-lived rendering state. */
@@ -63,18 +67,18 @@ export class ColonySocialView extends Component {
     this.listWidget.updateAlignment();
     this.titleLabel.string = title;
     this.summaryLabel.string = summary;
+    this.summaryLabel.node.active = Boolean(summary);
     this.summaryWidget.top = page.tab === 'profile' ? this.profileSummaryTop : this.listSummaryTop;
     this.footerLabel.string = feedback || page.footer;
     if (!this.embeddedMode) this.bind(this.closeButton!, true, close);
     this.backButton.active = page.tab === 'profile' || page.tab === 'messages' || page.tab === 'dialogue';
     this.bind(this.backButton, true, () => action('back'));
     this.tabsRoot.active = !this.backButton.active;
-    this.tabButtons.forEach((button, index) => {
-      const tab = (['partners', 'history', 'help'] as const)[index]!;
-      if (this.embeddedMode) this.skinButton(button.node, page.tab === tab ? 'primary' : 'paper', true);
-      else button.color = new Color(page.tab === tab ? '#FFE2A7' : '#FFF9EB');
-      this.bind(button.node, true, () => action(`tab:${tab}`));
-    });
+    if (this.tabsRoot.active) {
+      const buttons = this.tabButtons.map(button => button.node);
+      layoutMarketSubtabs(this.tabsRoot, buttons, SOCIAL_TABS.findIndex(tab => tab === page.tab));
+      buttons.forEach((node, index) => this.bind(node, true, () => action(`tab:${SOCIAL_TABS[index]}`)));
+    }
     const profile = this.profileRoot;
     const inProfile = page.tab === 'profile' && Boolean(page.profile);
     profile.active = inProfile;
@@ -106,12 +110,6 @@ export class ColonySocialView extends Component {
     skinMarketBack(this.backButton, 648, this.panel!.height + 30);
     const tabs = this.tabsRoot!.getComponent(Widget)!;
     tabs.top = 1; tabs.updateAlignment();
-    skinMarketNode(this.tabsRoot, 'secondary', 20, 590, 70);
-    this.tabButtons.forEach((tab, i) => {
-      tab.node.setPosition((i - 1) * 192, 0);
-      tab.node.getComponent(UITransform)!.setContentSize(182, 58);
-    });
-    this.summaryLabel!.node.active = hasSummary;
     this.summaryWidget!.top = hasBack ? 69 : 78;
     this.summaryWidget!.updateAlignment(); this.summaryLabel!.fontSize = 21;
     const footer = this.footerLabel!.node.getComponent(Widget)!;
@@ -164,28 +162,11 @@ export class ColonySocialView extends Component {
     if (!this.profileAvatar || !this.profileInitial || !this.themeNameLabel || !this.emptyLabel || !this.stallSprite
       || this.produceSprites.length !== 8 || !this.lanternSprite || !this.signSprite || !this.planterSprite
       || this.profileButtons.length !== 6 || this.profileButtonLabels.length !== 6) throw new Error('Social profile binding is missing');
-    const owner = this.node;
     const theme = profile.theme;
     this.profileAvatar.color = new Color(profile.avatarColor);
     this.profileInitial.string = [...profile.partner.name][0]!;
-    const stall = theme.items.find(item => item.kind === 'stall')!;
     this.themeNameLabel.string = `${theme.name} · ${theme.cleared}/12 件`;
-    const empty = this.emptyLabel; empty.node.active = stall.count === 0;
-    empty.string = theme.items.some(item => item.count > 0) ? '伙伴已收集水果\n收集摊位后会自动摆上' : '伙伴还在收集第一件物品';
-    for (const [index, item] of theme.items.entries()) {
-      const sprites = item.kind === 'produce' ? this.produceSprites.slice((index - 1) * 2, index * 2)
-        : [item.kind === 'stall' ? this.stallSprite : item.id.endsWith('-lantern') ? this.lanternSprite : item.id.endsWith('-sign') ? this.signSprite : this.planterSprite];
-      const nodes = sprites.map(sprite => sprite.node);
-      nodes.forEach((node, n) => { node.active = (item.kind === 'stall' || stall.count > 0) && item.count > n; });
-      if (!nodes.some(n => n.active)) continue;
-      const path = item.kind === 'stall' ? item.boardPath : item.iconPath;
-      nodes.forEach(node => { node.getComponent(Sprite)!.spriteFrame = null; });
-      void mk.asset.get(`db://${path}`, SpriteFrame, owner).then(frame => {
-        if (frame && revision === this.revision && this.ownerAvailable() && this.isValid && owner.isValid && owner.activeInHierarchy) nodes.filter(node => node.isValid).forEach(node => { node.getComponent(Sprite)!.spriteFrame = frame; });
-      }).catch(() => {
-        if (revision === this.revision && this.ownerAvailable() && this.isValid && owner.isValid && owner.activeInHierarchy && empty.isValid && empty.node?.isValid) empty.string = `图片加载未完成：${item.name}`;
-      });
-    }
+    this.paintStall(theme, revision);
     const commands = [
       ['Previous', '上一主题', profile.previous, `theme:${theme.themeIndex - 1}`],
       ['Next', '下一主题', profile.next, `theme:${theme.themeIndex + 1}`],
@@ -201,6 +182,66 @@ export class ColonySocialView extends Component {
       this.bind(node, enabled, () => action(value));
     });
   }
+  private paintStall(theme: DeepReadonly<SocialProfile['theme']>, revision: number): void {
+    const owner = this.node, stall = this.stallSprite!, empty = this.emptyLabel!;
+    const current = (): boolean => revision === this.revision && this.ownerAvailable() && this.isValid && owner.isValid && owner.activeInHierarchy;
+    const item = theme.items.find(entry => entry.kind === 'stall')!;
+    const decor = [this.lanternSprite!, this.signSprite!, this.planterSprite!];
+    for (const sprite of [stall, ...this.produceSprites, ...decor]) {
+      sprite.node.active = false; sprite.spriteFrame = null;
+    }
+    empty.node.active = item.count === 0;
+    empty.string = theme.items.some(entry => entry.count > 0) ? '伙伴已收集物品\n收集摊位后会自动摆上' : '伙伴还在收集第一件物品';
+    if (!item.count) return;
+    const load = async (path: string): Promise<SpriteFrame | null> => {
+      try { return await mk.asset.get(`db://${path}`, SpriteFrame, owner); } catch { return null; }
+    };
+    const paint = async (): Promise<void> => {
+      const street = `assets/Colony/art/toy-market/themes/${theme.themeId}/collection/stall-street.png`;
+      let frame = await load(street);
+      if (!current()) return;
+      if (!frame) frame = await load(item.iconPath);
+      if (!current()) return;
+      if (!frame) {
+        if (empty.isValid && empty.node?.isValid) { empty.node.active = true; empty.string = '摊位图片暂未加载'; }
+        return;
+      }
+      const { width, height } = this.fitStallSprite(stall, frame, 450, 236);
+      const floor = -128, i = theme.themeIndex;
+      stall.node.setPosition(0, floor + height / 2, 0);
+      const place = async (sprite: Sprite, path: string, x: number, y: number, w: number, h: number): Promise<void> => {
+        const art = await load(path);
+        if (!art || !current() || !sprite.isValid) return;
+        sprite.node.setPosition(x, y, 0);
+        this.fitStallSprite(sprite, art, w, h);
+      };
+      theme.items.filter(entry => entry.kind === 'produce').forEach((entry, index) => {
+        if (!entry.count) return;
+        const col = index % 4, rear = index >= 4;
+        void place(this.produceSprites[col * 2 + Number(rear)]!, entry.iconPath,
+          width * (-.289 + .167 * col + (rear ? .063 : 0)), floor + height * (STALL_COUNTER[i]! + (rear ? .089 : 0)) + 15,
+          width * .112, height * .15);
+      });
+      const anchors = [
+        ['-lantern', .33, STALL_HANG[i]!, .135], ['-sign', 0, i === 2 || i === 3 ? .71 : .89, .19], ['-planter', .44, .105, .165],
+      ] as const;
+      anchors.forEach(([suffix, x, y, span], index) => {
+        const entry = theme.items.find(collectible => collectible.id.endsWith(suffix));
+        if (entry?.count) void place(decor[index]!, entry.iconPath, width * x, floor + height * y, width * span, height * span);
+      });
+    };
+    void paint();
+  }
+
+  private fitStallSprite(sprite: Sprite, frame: SpriteFrame, maxWidth: number, maxHeight: number): { width: number; height: number } {
+    const rect = frame.rect, scale = Math.min(maxWidth / rect.width, maxHeight / rect.height);
+    const width = rect.width * scale, height = rect.height * scale;
+    sprite.trim = true; sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    sprite.node.getComponent(UITransform)!.setContentSize(width, height);
+    sprite.spriteFrame = frame; sprite.node.active = true;
+    return { width, height };
+  }
+
   private bind(node: Node, enabled: boolean, action: () => void): void {
     this.boundNodes.add(node);
     node.targetOff(this); const button = node.getComponent(Button)!; button.interactable = enabled;

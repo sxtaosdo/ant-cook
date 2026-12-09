@@ -4,7 +4,8 @@ import { ColonyPopupView } from '../../progress/script/popupView';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import type { DailyBoard } from '../../../scripts/application/leaderboard/dailyLeaderboard';
 import type { LeaderboardEntry } from '../../../scripts/application/leaderboard/leaderboard';
-import { MARKET_CREAM, MARKET_INK, skinMarketNode } from '../../../scripts/presentation/marketSkin';
+import { MARKET_INK } from '../../../scripts/presentation/marketSkin';
+import { layoutMarketSubtabs } from '../../../scripts/presentation/marketTabs';
 import { ColonyLeaderboardRow } from './leaderboardRow';
 
 const { ccclass, property } = _decorator;
@@ -22,6 +23,7 @@ export class ColonyLeaderboardView extends ColonyPopupView {
   @property public embeddedMode = false;
   protected get animateModal(): boolean { return !this.embeddedMode; }
   private choices: [Label, Label] | null = null;
+  private choiceRoot: Node | null = null;
   private status: Label | null = null;
   private headers: Label[] = [];
   private empty: Label | null = null;
@@ -48,10 +50,9 @@ export class ColonyLeaderboardView extends ColonyPopupView {
     this.fit(Boolean(day));
     const key = day ? `day:${day.day}` : 'total';
     const reset = this.lastKey !== key; this.lastKey = key;
-    this.choices!.forEach((label, i) => {
-      this.styleChoice(label, Boolean(day) === (i === 0));
-      this.bind(label.node.parent!, true, () => this.event.emit('action', `board-mode:${i === 0 ? 'day' : 'total'}`));
-    });
+    const buttons = this.choices!.map(label => label.node.parent!);
+    layoutMarketSubtabs(this.choiceRoot!, buttons, day ? 0 : 1);
+    buttons.forEach((node, i) => this.bind(node, true, () => this.event.emit('action', `board-mode:${i === 0 ? 'day' : 'total'}`)));
     if (day) this.daily(day, reset);
     else {
       this.empty!.node.active = false;
@@ -100,7 +101,10 @@ export class ColonyLeaderboardView extends ColonyPopupView {
 
   private constructHeader(): void {
     if (this.choices) return;
-    this.choices = [this.choice('DailyBoard', '日榜', 281, 57), this.choice('TotalBoard', '总榜', 281, 57)];
+    const root = this.choiceRoot = new Node('BoardModes');
+    root.layer = this.panel!.layer; root.parent = this.panel;
+    root.addComponent(UITransform);
+    this.choices = [this.choice(root, 'DailyBoard', '日榜'), this.choice(root, 'TotalBoard', '总榜')];
     this.headers = [this.text(this.panel!, 'RankColumn', '名次', 82, 30), this.text(this.panel!, 'PlayerColumn', '玩家', 220, 30), this.text(this.panel!, 'ScoreColumn', '', 168, 30)];
     this.status = this.text(this.panel!, 'DayStatus', '', 578, 36);
     this.empty = this.text(this.panel!, 'NoScores', '', 590, 44);
@@ -109,7 +113,7 @@ export class ColonyLeaderboardView extends ColonyPopupView {
   private fit(daily: boolean): void {
     const height = this.lastHeight = this.panel!.getComponent(UITransform)!.height, origin = height / 2;
     const inset = this.embeddedMode ? 0 : 94;
-    this.choices!.forEach((label, i) => label.node.parent!.setPosition((i * 2 - 1) * 148, origin - inset - 34));
+    this.choiceRoot!.setPosition(0, origin - inset - 36);
     this.status!.node.active = daily; this.status!.node.setPosition(0, origin - inset - 87);
     this.headers.forEach((label, i) => {
       label.node.setPosition([-248, -72, 204][i]!, origin - inset - (daily ? 125 : 84));
@@ -121,11 +125,11 @@ export class ColonyLeaderboardView extends ColonyPopupView {
     const self = this.leaderboardSelf!.node.getComponent(Widget)!; self.bottom = 31; self.updateAlignment();
     const footer = this.hint!.getComponent(Widget)!; footer.bottom = 0; footer.updateAlignment();
   }
-  private choice(name: string, copy: string, width: number, height: number): Label {
-    const node = new Node(name); node.layer = this.panel!.layer; node.parent = this.panel;
-    node.addComponent(UITransform).setContentSize(width, height);
-    node.addComponent(Button).transition = Button.Transition.SCALE;
-    return this.text(node, 'Text', copy, width - 10, height - 6);
+  private choice(root: Node, name: string, copy: string): Label {
+    const node = new Node(name); node.layer = root.layer; node.parent = root;
+    node.addComponent(UITransform);
+    node.addComponent(Button);
+    return this.text(node, 'Text', copy, 0, 0);
   }
   private text(parent: Node, name: string, copy: string, w: number, h: number): Label {
     const node = new Node(name); node.layer = parent.layer; node.parent = parent;
@@ -134,9 +138,5 @@ export class ColonyLeaderboardView extends ColonyPopupView {
     label.color = new Color(MARKET_INK); label.overflow = Label.Overflow.SHRINK;
     label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;
     return label;
-  }
-  private styleChoice(label: Label, selected: boolean): void {
-    skinMarketNode(label.node.parent!, selected ? 'primary' : 'secondary', 13);
-    label.color = new Color(selected ? MARKET_CREAM : MARKET_INK);
   }
 }
