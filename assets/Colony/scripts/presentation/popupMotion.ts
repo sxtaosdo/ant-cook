@@ -1,4 +1,4 @@
-import { _decorator, Component, Node, tween, UIOpacity } from 'cc';
+import { _decorator, BlockInputEvents, Color, Component, Graphics, Node, Sprite, tween, UIOpacity, UITransform } from 'cc';
 
 export const POPUP_MOTION_SECONDS = 0.24;
 const { ccclass } = _decorator;
@@ -8,6 +8,7 @@ const { ccclass } = _decorator;
 export class ColonyPopupMotion extends Component {
   private cancel: (() => void) | null = null;
   private closing: Promise<void> | null = null;
+  private releaseBackdrop?: () => void;
   public get exiting(): boolean { return this.closing !== null; }
 
   public appear(): void {
@@ -19,8 +20,20 @@ export class ColonyPopupMotion extends Component {
     return this.closing ??= this.play(true);
   }
   public reset(): void { this.cancel?.(); this.closing = null; }
-  protected onDisable(): void { this.reset(); }
-  protected onDestroy(): void { this.reset(); }
+  public ownBackdrop(): void {
+    this.releaseBackdrop?.();
+    const parent = this.node.parent;
+    const mask = this.node.children.find(child => ['遮罩', 'Mask', 'SpeedMask'].includes(child.name))?.getComponent(Sprite);
+    if (!parent?.getComponent(UITransform) || !mask?.enabled) return;
+    const release = retainBackdrop(parent, mask.color.clone());
+    mask.enabled = false;
+    this.releaseBackdrop = () => {
+      if (mask.isValid) mask.enabled = true;
+      release(); this.releaseBackdrop = undefined;
+    };
+  }
+  protected onDisable(): void { this.releaseBackdrop?.(); this.reset(); }
+  protected onDestroy(): void { this.onDisable(); }
 
   private play(exit: boolean): Promise<void> {
     const node = this.node;
@@ -60,8 +73,61 @@ export class ColonyPopupMotion extends Component {
   }
 }
 
-export function showAntModal(node: Node): void {
-  (node.getComponent(ColonyPopupMotion) ?? node.addComponent(ColonyPopupMotion)).appear();
+// A single viewport-sized dimmer lives outside the animated view. A switch can
+// keep it alive while neither view is mounted, without compositing two masks.
+const backdrops = new WeakMap<Node, { readonly active: boolean; retain(color?: Color): () => void }>();
+function retainBackdrop(parent: Node, color: Color): () => void {
+  let backdrop = backdrops.get(parent);
+  if (!backdrop) {
+    const bounds = parent.getComponent(UITransform)!;
+    const shade = new Node('AntPopupBackdrop');
+    shade.layer = parent.layer;
+    shade.active = false;
+    shade.parent = parent;
+    shade.setSiblingIndex(0);
+    const area = shade.addComponent(UITransform);
+    const art = shade.addComponent(Graphics);
+    shade.addComponent(BlockInputEvents);
+    let tint = color;
+    const owners = new Map<symbol, Color | undefined>();
+    const draw = (): void => {
+      if (!shade.active) return;
+      const { width, height, anchorX, anchorY } = bounds;
+      shade.setPosition((.5 - anchorX) * width, (.5 - anchorY) * height);
+      area.setContentSize(width, height);
+      art.clear(); art.fillColor = tint;
+      art.rect(-width / 2, -height / 2, width, height); art.fill();
+    };
+    parent.on(Node.EventType.SIZE_CHANGED, draw);
+    backdrop = { get active() { return shade.isValid && shade.active; }, retain(nextColor) {
+      const key = Symbol();
+      owners.set(key, nextColor);
+      if (nextColor) tint = nextColor;
+      shade.active = true;
+      draw();
+      return () => {
+        if (!owners.delete(key) || !shade.isValid) return;
+        shade.active = owners.size > 0;
+        if (!shade.active) return;
+        for (const c of owners.values()) if (c) tint = c;
+        draw();
+      };
+    } };
+    backdrops.set(parent, backdrop);
+  }
+  return backdrop.retain(color);
+}
+
+/** Hold only an existing modal backdrop during replacement, not after final dismissal. */
+export function holdAntPopupBackdrop(parent: Node | null): (() => void) | undefined {
+  const backdrop = parent?.isValid ? backdrops.get(parent) : undefined;
+  return backdrop?.active ? backdrop.retain() : undefined;
+}
+
+export function showAntModal(node: Node, options?: { sharedBackdrop: boolean; fullScreen?: boolean }): void {
+  const motion = node.getComponent(ColonyPopupMotion) ?? node.addComponent(ColonyPopupMotion);
+  if (options?.sharedBackdrop) motion.ownBackdrop();
+  if (!options?.fullScreen) motion.appear();
 }
 export function hideAntModal(node: Node | null | undefined): Promise<void> {
   return node?.isValid ? node.getComponent(ColonyPopupMotion)?.leave() ?? Promise.resolve() : Promise.resolve();

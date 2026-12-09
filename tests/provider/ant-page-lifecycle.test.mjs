@@ -101,7 +101,7 @@ test('failed new-page enter recovers home even after mount, while failed save pr
 
 test('hard-level notice starts synchronously, animates and cleans up on finish or exit', () => checkHardNotice(load));
 
-test('slot arrival keeps a 500ms gate and pool cancellation cannot strand animation promises', async () => {
+test('slot arrival keeps the two feedback beats without a dead wait; pool cancellation settles the animation', async () => {
   const animations = [], pooled = [];
   const stop = target => animations.filter(a => a.target === target).forEach(a => { a.stopped = true; });
   const pool = { put: node => { stop(node); pooled.push(node); } };
@@ -119,8 +119,7 @@ test('slot arrival keeps a 500ms gate and pool cancellation cannot strand animat
   const board = new BoardPresentation({}, {}, [slot], {}, {}, root, () => {});
   board.slotNodes = [slot];
   let finished = false; const pulse = board.pulseSlot(0).then(() => { finished = true; });
-  assert.equal(animations[0].actions.slice(0, -1).reduce((n, a) => n + a.duration, 0), 0.7);
-  assert.equal(animations[0].actions.at(-2).duration, 0.5);
+  assert.deepEqual(animations[0].actions.slice(0, -1).map(a => a.duration), [0.09, 0.11]);
   assert.equal(finished, false); board.recycle(); await pulse; assert.equal(finished, true);
   const cell = { parent: {}, isValid: true }; board.cellNodes.set('cell', cell);
   const clearing = board.clearCell('cell'); animations.at(-1).complete(); await clearing;

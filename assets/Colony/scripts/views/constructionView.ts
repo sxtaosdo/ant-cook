@@ -110,15 +110,14 @@ export class ColonyConstructionView extends mk.StaticViewBase {
       this.place(card, (item.index % 6 - 2.5) * 106, (item.index < 6 ? 75 : -35) * compact, 100, 101 * compact);
       skinMarketNode(card, item.selected ? 'active' : 'secondary', 16);
       card.getChildByName('Name')!.active = false;
-      const count = this.label(card, 'Count', 0, -32 * compact, 94, 30, 21, undefined, item.count ? MARKET_INK : MUTED);
-      RollingNumber.write(count, item.count, { format: n => n > item.target ? `×${n}` : `${n}/${item.target}`, snap: newTheme });
+      card.getChildByName('Count')!.active = false;
       this.button(card, `select:${item.index}`, true);
       const icon = card.getChildByName('Icon')!.getComponent(Sprite)!;
       if (newTheme) icon.spriteFrame = null;
-      icon.grayscale = !item.count;
-      icon.color = new Color(255, 255, 255, item.count ? 255 : 171);
-      icon.node.setPosition(0, 13 * compact, 0);
-      void this.projectFrame(item.iconPath, revision, frame => this.fit(icon, frame, 70, 64 * compact));
+      icon.grayscale = item.count === 0;
+      icon.color = Color.WHITE;
+      icon.node.setPosition(0, 0, 0);
+      void this.projectFrame(item.iconPath, revision, frame => this.fit(icon, frame, 83, 82 * compact));
     }
     this.setStage(model, revision, Math.max(bottom + 471 * compact, -height * 0.157), top - 205, newTheme);
   }

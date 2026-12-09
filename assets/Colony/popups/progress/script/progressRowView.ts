@@ -51,9 +51,9 @@ export class ColonyProgressRowView extends mk.StaticViewBase {
     const items = row.basketItems?.filter(item => item.kind === 'produce');
     this.produceSprites.forEach((sprite, i) => {
       const item = items?.[i]; sprite.node.active = Boolean(item);
+      this.produceCounts[i].node.active = false;
       if (!item) return;
       sprite.grayscale = item.count === 0;
-      this.produceCounts[i].string = `${item.count}/${item.target}`;
       this.loadIcon(sprite, item.iconPath, owner, current);
     });
     Tween.stopAllByTarget(this.lantern);

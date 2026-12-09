@@ -83,7 +83,7 @@ test('failed new-page enter recovers home even after mount, while failed save pr
 
 test('hard-level notice starts synchronously, animates and cleans up on finish or exit', () => checkHardNotice(load));
 
-test('slot arrival keeps a 500ms gate and pool cancellation cannot strand animation promises', async () => {
+test('slot arrival keeps the two feedback beats without a dead wait; pool cancellation settles the animation', async () => {
   const animations = [], pooled = [];
   const stop = target => animations.filter(a => a.target === target).forEach(a => { a.stopped = true; });
   const pool = { put: node => { stop(node); pooled.push(node); } };
@@ -101,8 +101,7 @@ test('slot arrival keeps a 500ms gate and pool cancellation cannot strand animat
   const board = new BoardPresentation({}, {}, [slot], {}, {}, root, () => {});
   board.slotNodes = [slot];
   let finished = false; const pulse = board.pulseSlot(0).then(() => { finished = true; });
-  assert.equal(animations[0].actions.slice(0, -1).reduce((n, a) => n + a.duration, 0), 0.7);
-  assert.equal(animations[0].actions.at(-2).duration, 0.5);
+  assert.deepEqual(animations[0].actions.slice(0, -1).map(a => a.duration), [0.09, 0.11]);
   assert.equal(finished, false); board.recycle(); await pulse; assert.equal(finished, true);
   const cell = { parent: {}, isValid: true }; board.cellNodes.set('cell', cell);
   const clearing = board.clearCell('cell'); animations.at(-1).complete(); await clearing;
@@ -111,20 +110,24 @@ test('slot arrival keeps a 500ms gate and pool cancellation cannot strand animat
 
 test('dynamic HUD and toolbar teardown tolerates child components already destroyed', () => {
   const cc = { Button: class {}, Label: class {}, Tween: { stopAllByTarget() {} }, view: { off() {} },
-    isValid: node => Boolean(node && node.isValid !== false), _decorator: { ccclass: () => type => type, property: () => () => {} } };
+    isValid: (node, strict) => Boolean(node && node.isValid !== false && (!strict || !node.destroying)),
+    _decorator: { ccclass: () => type => type, property: () => () => {} } };
   const mk = { default: { StaticViewBase: class {} } };
   const { LevelRailView } = load('../views/levelRailView', { cc });
   const rail = Object.create(LevelRailView.prototype);
   let destroyed = 0;
   Object.assign(rail, { scroll: { node: null }, viewport: { isValid: false, targetOff() { throw Error('Destroyed viewport'); } },
-    node: { destroy() { destroyed++; } }, fillState: {}, centerTimer: null, finishProgress: null });
+    node: { destroying: true, destroy() { destroyed++; } }, backgrounds: new Map(), fillState: {}, returnTimer: null, finishProgress: null });
   const { ColonyHudView } = load('../views/hudView', { cc, mk, './levelRailView': { LevelRailView } });
   const hud = Object.create(ColonyHudView.prototype);
   Object.assign(hud, { railRequest: 0, railView: rail, speedButton: { node: null }, boundNodes: new Set() });
   assert.doesNotThrow(() => hud.onDestroy());
-  assert.equal(hud.railView, null); assert.equal(destroyed, 1);
+  assert.equal(hud.railView, null); assert.equal(destroyed, 0);
+  rail.disposed = false; rail.node.destroying = false;
+  rail.dispose(); assert.equal(destroyed, 1);
   const { ColonyToolBarView } = load('../views/toolBarView', { cc, mk });
   const toolbar = Object.create(ColonyToolBarView.prototype);
-  for (const key of ['trowelButton', 'slotButton', 'compassButton']) toolbar[key] = { node: null };
+  toolbar.extra = new Map(); toolbar.extraCounts = new Map();
+  for (const key of ['trowelButton', 'slotButton', 'compassButton', 'trowelCount', 'slotCount', 'compassCount']) toolbar[key] = { node: null };
   assert.doesNotThrow(() => toolbar.onDestroy());
 });

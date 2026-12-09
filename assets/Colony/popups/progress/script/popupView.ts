@@ -20,10 +20,11 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
     this.event.off('close');
     this.prepareOpen();
     this.render();
-    if (this.animateModal) showAntModal(this.node);
+    if (this.animateModal) showAntModal(this.node, { sharedBackdrop: true, fullScreen: this.fullScreen });
   }
   protected get animateModal(): boolean { return true; }
-  public animateExit(): Promise<void> { return this.animateModal ? hideAntModal(this.node) : Promise.resolve(); }
+  protected get fullScreen(): boolean { return false; }
+  public animateExit(): Promise<void> { return this.animateModal && !this.fullScreen ? hideAntModal(this.node) : Promise.resolve(); }
   protected lateClose(): Promise<void> { return this.animateExit(); }
   protected prepareOpen(): void {}
   public isAvailable(): boolean { return this.valid && !!this.viewRoot?.isValid && this.viewRoot.activeInHierarchy; }

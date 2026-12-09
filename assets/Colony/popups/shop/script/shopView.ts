@@ -16,6 +16,7 @@ export class ColonyShopView extends ColonyPopupView {
   @property(VirtualScrollView) public list: VirtualScrollView | null = null;
   private listTitle = '';
 
+  protected override get fullScreen(): boolean { return true; }
   protected prepareOpen(): void {
     this.listTitle = '';
     this.list?.captureChildButtonDrags();

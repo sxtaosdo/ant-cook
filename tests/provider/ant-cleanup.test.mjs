@@ -70,7 +70,7 @@ test('actual popup closed callback preserves destroyed input fence and never cle
 });
 
 test('actual popup replacement is cancelled while its old close is pending', async () => {
-  let instances = 0, release;
+  let instances = 0, release, backdropHolds = 0;
   const gate = new Promise(resolve => { release = resolve; });
   class Control {
     constructor(_, navigation, viewType) { instances++; this.navigation = navigation; this.viewType = viewType; }
@@ -80,14 +80,17 @@ test('actual popup replacement is cancelled while its old close is pending', asy
     ['createControl', 'progressViewType', 'switchControl'], {
       ProgressControl: Control, ToolControl: Control, CommunityControl: Control, ColonyProgressView: class {}, ColonyCommunityView: class {}, ColonySettingsView: class {},
       swallowMkInterrupt: async value => { await value; },
+      holdAntPopupBackdrop: parent => { assert.equal(parent, context.popupRoot); backdropHolds++; return () => backdropHolds--; },
     });
   const context = { generation: 4, destroyed: false, popupRoot: {}, progressPopup: null };
   const popup = new Subject(); Object.assign(popup, { context, section: 'leaderboard', cancelled: false });
   const old = popup.createControl(); popup.control = old; context.progressPopup = old;
   popup.section = 'settings';
   const switching = popup.switchControl();
+  assert.equal(backdropHolds, 1);
   old.navigation.closing();
   release(); await switching;
+  assert.equal(backdropHolds, 0);
   assert.equal(instances, 1); assert.equal(popup.control, old); assert.equal(context.progressPopup, old);
   // A late notification from the cancelled owner cannot clear a fresh session's popup.
   const fresh = {}; popup.control = fresh; context.progressPopup = fresh;

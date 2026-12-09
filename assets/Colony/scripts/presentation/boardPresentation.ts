@@ -573,7 +573,6 @@ export class BoardPresentation {
     await this.wait(tween(slot)
         .to(0.09, { scale: new Vec3(1.16, 1.16, 1) })
         .to(0.11, { scale: Vec3.ONE })
-        .delay(0.5)
     );
   }
 

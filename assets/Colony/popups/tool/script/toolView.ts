@@ -29,7 +29,7 @@ export class ColonyToolView extends mk.MVCViewBase<ToolModel> {
     this.event.off('close');
     this.node.getChildByName('Mask')?.setSiblingIndex(0);
     this.render();
-    showAntModal(this.node);
+    showAntModal(this.node, { sharedBackdrop: true });
   }
 
   public isAvailable(): boolean { return this.valid && !!this.viewRoot?.isValid && this.viewRoot.activeInHierarchy; }

@@ -24,6 +24,7 @@ import type { ColonySceneBootstrap } from '../bootstrap/colonySceneBootstrap';
 import { PlayState } from './pageStates/playState';
 import { ConstructionState } from './pageStates/constructionState';
 import { SocialPresentation } from './social/socialPresentation';
+import { holdAntPopupBackdrop } from './popupMotion';
 
 export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'collection' | 'achievements' | 'events' | 'weekend' | 'season' | 'return' | 'decorations' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | 'confirm-slot-ad' | `tool-${ToolbarTool}`;
 const row = <Action extends string>(title: string, detail: string, action: Action, button: string, enabled = true): ProgressRow & { readonly action: Action } => ({ title, detail, action, button, enabled });
@@ -208,6 +209,7 @@ export class ProgressPresentation {
 
   private async switchControl(): Promise<void> {
     const releaseHold = this.context.currencyView?.holdDuringSwitch();
+    const releaseBackdrop = holdAntPopupBackdrop(this.context.popupRoot);
     try {
       const previous = this.control;
       const generation = this.context.generation;
@@ -217,7 +219,7 @@ export class ProgressPresentation {
       this.control = this.createControl();
       this.context.progressPopup = this.control;
       await this.waitForControl();
-    } finally { releaseHold?.(); }
+    } finally { releaseBackdrop?.(); releaseHold?.(); }
   }
 
   private read(): ProgressPage {
@@ -253,7 +255,7 @@ export class ProgressPresentation {
         const basket = p.themeBasketProgress()[this.themeIndex];
         title = `${basket.name} · 收集清单`;
         summary = basket.unlocked ? `已收集 ${basket.items.filter(item => item.count >= item.target).length}/${basket.items.length} 种 · 通关自动展示\n历史收货保留；新版补收不重复发金币` : '集齐前一主题后开放\n现在可以预览本主题的收集物';
-        rows = basket.items.map(item => ({ ...row(item.name, `${item.count >= item.target ? `已收集 ${item.count} 件` : '待收集'}${s.trackedObjectId === item.id ? ' · 正在追踪' : ''}`, `object:${item.id}`, '详情'), itemId: item.id, count: item.count, target: item.target, kind: item.kind, iconPath: item.iconPath }));
+        rows = basket.items.map(item => ({ ...row(item.name, `${item.count > 0 ? '已收集' : '待收集'}${s.trackedObjectId === item.id ? ' · 正在追踪' : ''}`, `object:${item.id}`, '详情'), itemId: item.id, count: item.count, target: item.target, kind: item.kind, iconPath: item.iconPath }));
         rows.push(row('主题摊位', '查看已经摆上摊位的收集成果', `stall:${this.themeIndex}`, '查看摊位'));
 
         break;
