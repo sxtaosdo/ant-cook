@@ -113,7 +113,7 @@ function fixture() {
       view.primaryLabel=view.node.getChildByName('PrimaryLabel').getComponent(Label);
       view.primaryButton=view.node.getChildByName('Primary').getComponent(Button);
       view.homeButton=view.node.getChildByName('Home').getComponent(Button);
-      view.init({level:1,transported:2,hasNextLevel:true,daily:false,adAvailable:true,rewardText:'saved'});
+      view.init({level:1,transported:2,hasNextLevel:true,route:'next',daily:false,adAvailable:true,rewardText:'saved'});
     }
     return view;
   }
@@ -167,7 +167,7 @@ for(const kind of ['resultSuccess','resultFail']) {
   });
 }
 
-test('success ticket shows only granted rewards and gives daily, replay and stall distinct actions',async()=>{
+async function checkReceiptActions() {
   const f=fixture(), view=f.view('resultSuccess');
   Object.assign(view._model,{level:1,transported:165,coins:40,rewardText:'',adAvailable:false});
   view.open();
@@ -176,19 +176,26 @@ test('success ticket shows only granted rewards and gives daily, replay and stal
   assert.equal(panel.getChildByName('CoinNumber').getComponent(f.Label).string,'+40');
   assert.equal(panel.getChildByName('DeliveredNumber').getComponent(f.Label).string,'165');
   assert.equal(view.detailLabel.node.active,false);
-  Object.assign(view._model,{coins:0,daily:true,hasNextLevel:false});
+  Object.assign(view._model,{coins:0,daily:true,hasNextLevel:false,route:'replay'});
   view.open();
   assert.equal(panel.getChildByName('CoinNumber').active,false);
   assert.equal(view.primaryLabel.string,'再挑战');
   assert.equal(view.homeButton.node.active,true);
-  Object.assign(view._model,{level:2,daily:false,hasNextLevel:true,adAvailable:true,adPending:true,
+  Object.assign(view._model,{level:2,daily:false,hasNextLevel:true,route:'next',adAvailable:true,adPending:true,
     collection:{iconPath:'stall',milestone:'open',collected:2,total:12}});
   view.open();
-  assert.equal(view.primaryLabel.string,'看摊位');
+  assert.equal(view.titleLabel.string,'热带水果摊开张');
+  assert.equal(view.primaryLabel.string,'下一关');
+  assert.equal(view.homeButton.node.active,true);
   assert.equal(panel.getChildByName('Collection').getChildByName('Progress').getComponent(f.Label).string,'2/12');
   assert.equal(panel.getChildByName('RewardAd').getChildByName('Text').getComponent(f.Label).string,'重试领取');
+  Object.assign(view._model,{level:12,route:'stall',collection:{iconPath:'stall',milestone:'complete',collected:12,total:12}});
+  view.open();
+  assert.equal(view.primaryLabel.string,'查看摊位');
+  assert.equal(view.homeButton.node.active,true);
   view.close();
-});
+}
+test('success ticket keeps milestone titles and distinguishes next, retry and theme completion', checkReceiptActions);
 
 async function checkSuccessDeparture() {
   const f=fixture(), view=f.view('resultSuccess');

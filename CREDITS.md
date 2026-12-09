@@ -11,6 +11,6 @@
 
 Each praise recording follows its matching note in one WAV. See [the preparation script](scripts/prepareAntRushAudio.py) for source filenames, cuts and gains.
 
-## Ant hard-level voices
+## Ant hard-level sound effects
 
-- `hard-warning.wav` (「困难关！」) and `hard-queen.wav` (「别急，我们一起搬！」): Mandarin speech synthesized locally with [MyShell MeloTTS-Chinese](https://huggingface.co/myshell-ai/MeloTTS-Chinese) (MIT), using the [sherpa-onnx Chinese/English conversion](https://huggingface.co/csukuangfj/vits-melo-tts-zh_en). Used its Chinese female speaker, trimmed the outer silence, added short edge fades and level-matched. These are synthesized lines, not actor recordings.
+- `hard-alert.wav`, `hard-chatter.wav`, `hard-reel.wav`, `hard-result.wav`: original procedural audio produced by [prepareAntHardCues.py](scripts/prepareAntHardCues.py). The queen's babble is formant synthesis without words, an actor recording, or a voice model. The reel ticks are timed to its nine visible steps.

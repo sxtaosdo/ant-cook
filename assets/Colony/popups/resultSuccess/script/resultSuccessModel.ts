@@ -1,5 +1,6 @@
 import mk from 'mk';
 import type { CollectionFeedback } from '../../../scripts/presentation/constructionPresentation';
+import type { SuccessReceiptRoute } from '../../resultPopupNav';
 
 /** 胜利结算 Model：关卡、运送数、是否有下一关。 */
 export class ResultSuccessModel extends mk.MVCModelBase {
@@ -12,7 +13,7 @@ export class ResultSuccessModel extends mk.MVCModelBase {
   public adPending = false;
   public daily = false;
   public adAvailable = false;
-  public firstBuild = false;
+  public route: SuccessReceiptRoute = 'next';
   public collection: CollectionFeedback | undefined;
   public onVictoryStamp?: () => void;
 }

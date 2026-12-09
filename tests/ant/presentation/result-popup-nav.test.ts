@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { resolveResultPopupAction } from '../../assets/Colony/popups/resultPopupNav.ts';
+import { resolveResultPopupAction, successReceiptRoute } from '../../../assets/Colony/popups/resultPopupNav.ts';
 
 type SerializedEntry = {
   __type__?: string;
@@ -17,14 +17,13 @@ function readPrefab(path: string): SerializedEntry[] {
   return JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as SerializedEntry[];
 }
 
-test('daily success retries without a next level and home remains explicit', () => {
-  assert.equal(resolveResultPopupAction('success', 'primary', false, true), 'continue');
-  assert.equal(resolveResultPopupAction('success', 'home', false, true), 'home');
+test('daily success retries without a next level', () => {
+  assert.equal(successReceiptRoute({ hasNextLevel: false, daily: true }), 'replay');
 });
 
-test('success primary continues only when a next level exists', () => {
-  assert.equal(resolveResultPopupAction('success', 'primary', true), 'continue');
-  assert.equal(resolveResultPopupAction('success', 'primary', false), 'home');
+test('campaign end offers the stall instead of pointing to a nonexistent next level', () => {
+  assert.equal(successReceiptRoute({ hasNextLevel: true }), 'next');
+  assert.equal(successReceiptRoute({ hasNextLevel: false }), 'stall');
 });
 
 test('fail primary always continues for retry', () => {
@@ -32,16 +31,14 @@ test('fail primary always continues for retry', () => {
   assert.equal(resolveResultPopupAction('fail', 'primary', false), 'continue');
 });
 
-test('home always navigates home for either result popup', () => {
-  assert.equal(resolveResultPopupAction('success', 'home', true), 'home');
-  assert.equal(resolveResultPopupAction('success', 'home', false), 'home');
+test('the side action on a failed attempt returns home', () => {
   assert.equal(resolveResultPopupAction('fail', 'home', true), 'home');
   assert.equal(resolveResultPopupAction('fail', 'home', false), 'home');
 });
 
 for (const [kind, path] of [
-  ['success', '../../assets/Colony/popups/resultSuccess/prefab/resultSuccess.prefab'],
-  ['fail', '../../assets/Colony/popups/resultFail/prefab/resultFail.prefab'],
+  ['success', '../../../assets/Colony/popups/resultSuccess/prefab/resultSuccess.prefab'],
+  ['fail', '../../../assets/Colony/popups/resultFail/prefab/resultFail.prefab'],
 ] as const) {
   test(`${kind} result popup uses the MK full-screen modal mask`, () => {
     const prefab = readPrefab(path);

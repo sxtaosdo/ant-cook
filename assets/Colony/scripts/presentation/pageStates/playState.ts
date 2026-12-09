@@ -14,11 +14,11 @@ import { ConstructionState } from './constructionState';
 import { readReceiptItem } from '../constructionPresentation';
 import { ResultFailControl } from '../../../popups/resultFail/script/resultFailControl';
 import { ColonyResultFailView } from '../../../popups/resultFail/script/resultFailView';
-import { swallowMkInterrupt, type CollectionSoundPhase, type ResultPopupNav } from '../../../popups/resultPopupNav';
+import { successReceiptRoute, swallowMkInterrupt, type CollectionSoundPhase, type ResultPopupNav } from '../../../popups/resultPopupNav';
 import { ResultSuccessControl } from '../../../popups/resultSuccess/script/resultSuccessControl';
 import { ColonyResultSuccessView } from '../../../popups/resultSuccess/script/resultSuccessView';
 import { BoardPresentation } from '../boardPresentation';
-import type { ColonySoundName, HardVoiceName, RushSoundName } from '../colonyViews';
+import type { ColonySoundName, HardSoundName, RushSoundName } from '../colonyViews';
 import { CollectionFlightPresentation } from '../collectionFlightPresentation';
 import { TransportPresentation } from '../transportPresentation';
 import { SpeedBoostPresentation } from '../speedBoostPresentation';
@@ -269,19 +269,19 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     for (const char of seed) roll = Math.imul(roll ^ char.charCodeAt(0), 16777619);
     const tool = pool[(roll >>> 0) % pool.length];
     let supplyGranted = false;
-    const hardVoice = (name: HardVoiceName): (() => void) | undefined => {
+    const playHardCue = (name: HardSoundName): (() => void) | undefined => {
       const unit = session.audioUnits.get(name);
       if (!unit || !current() || session.settings?.snapshot().soundEnabled === false) return;
       let stopped = false;
-      void mk.audio.play(unit, { volumeNum: .62 }).then(playing => {
+      void mk.audio.play(unit, { volumeNum: .50 }).then(playing => {
         if (playing && (stopped || !current())) mk.audio.stop(playing);
-      }).catch(cause => console.warn('Hard-level voice unavailable', cause));
+      }).catch(cause => console.warn('Hard-level sound unavailable', cause));
       return () => { stopped = true; mk.audio.stop(unit); };
     };
     const warning = hard ? this.hardNotice.show(session.hardLevelNoticePrefab, session.popupRoot!, current, tool ? {
       tool, pool, shovel: toolBarView.supplyShovel, target: () => toolBarView.supplyTarget(tool),
       onLanding: () => { supplyGranted = current() && session.play === hardPlay && (hardPlay?.grantHardSupply(tool) ?? false); },
-    } : undefined, session.hardLevelQueenFrame, hardVoice).then(complete => {
+    } : undefined, session.hardLevelQueenFrame, playHardCue).then(complete => {
       // The old count stays visible while the receiving icon pulses.
       if (complete && supplyGranted && current() && session.play === hardPlay) this.refreshToolCounts();
     }) : undefined;
@@ -849,7 +849,6 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       }
     }
     session.inputLocked = true;
-    const collectedTarget = reward?.firstClear && session.round?.mode === 'main' ? themeForLevel(read.currentLevel) : null;
     if (success && !preview) {
       const transport = this.transport;
       const departCart = async (): Promise<void> => {
@@ -864,6 +863,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     if (session.progressPopup) await session.progressPopup.forceClose();
     await this.closeResultPopups();
     if (generation !== session.generation || session.destroyed) return;
+    const theme = session.round?.mode === 'main' ? themeForLevel(read.currentLevel) : null;
     const seed = {
       level: read.currentLevel,
       failureMessage: preview ? '失败结算预览，不结算本局。' : session.round?.mode === 'main'
@@ -875,12 +875,18 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       preview,
       daily: session.round?.mode === 'daily',
       adAvailable: Boolean(session.round && session.clearAdUnitId && session.progress?.isAdEligible(session.round.id, 'clear')),
-      firstBuild: Boolean(collectedTarget?.item.kind === 'stall'),
+      themeBoundary: Boolean(theme && themeForLevel(read.currentLevel + 1)?.themeIndex !== theme.themeIndex),
       collection,
     };
-    const visitStall = seed.firstBuild || Boolean(seed.collection?.milestone);
+    const route = success ? successReceiptRoute(seed) : null;
     const focusedCollectionId = seed.level >= 2 && seed.level <= 12 ? seed.collection?.itemId : undefined;
     const parent = session.popupRoot!;
+    const openReceiptStall = async (): Promise<void> => {
+      await PlayState.goHome(session);
+      if (theme && !session.destroyed && session.round === null) {
+        await ConstructionState.open(session, theme.themeIndex, focusedCollectionId, seed.collection?.milestone === 'complete');
+      }
+    };
     let control: ResultControl | null = null;
     const release = (): void => { if (control !== null && this.resultControl === control) this.resultControl = null; };
     const playResultSound = (name: ColonySoundName, volume?: number): void => {
@@ -898,13 +904,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       },
       onContinue: async () => {
         release();
-        if (success && !seed.daily && (visitStall || !seed.hasNextLevel)) {
-          await PlayState.goHome(session);
-          if (!session.destroyed && session.round === null) {
-            await ConstructionState.open(session, themeForLevel(seed.level)!.themeIndex, focusedCollectionId, seed.collection?.milestone === 'complete');
-          }
-          return;
-        }
+        if (success && route === 'stall') { await openReceiptStall(); return; }
         if (session.round?.mode === 'daily') {
           await PlayState.enterDaily(session);
           return;
@@ -916,10 +916,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       },
       onHome: async () => {
         release();
-        await PlayState.goHome(session);
-        if (success && !seed.daily && !visitStall && !session.destroyed && session.round === null) {
-          await ConstructionState.open(session, themeForLevel(seed.level)!.themeIndex, focusedCollectionId);
-        }
+        if (success && route === 'next') await openReceiptStall();
+        else await PlayState.goHome(session);
       },
       onAd: async (): Promise<string> => {
         const round = session.round;

@@ -15,8 +15,17 @@ export interface ResultPopupSeed {
   readonly preview?: boolean;
   readonly daily?: boolean;
   readonly adAvailable?: boolean;
-  readonly firstBuild?: boolean;
+  readonly themeBoundary?: boolean;
   readonly collection?: CollectionFeedback;
+}
+
+export type SuccessReceiptRoute = 'next' | 'stall' | 'replay';
+
+/** Opening or lighting a stall celebrates the delivery without interrupting the chapter. */
+export function successReceiptRoute(seed: Pick<ResultPopupSeed, 'daily' | 'hasNextLevel' | 'themeBoundary' | 'collection'>): SuccessReceiptRoute {
+  if (seed.daily) return 'replay';
+  if (!seed.hasNextLevel || (seed.themeBoundary && seed.collection?.milestone === 'complete')) return 'stall';
+  return 'next';
 }
 
 /** 结算弹窗导航回调合同。 */

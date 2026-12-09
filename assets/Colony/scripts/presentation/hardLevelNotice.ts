@@ -1,6 +1,6 @@
 import { Color, Game, game, Graphics, instantiate, Label, Node, Prefab, Sprite, type SpriteFrame, tween, Tween, UIOpacity, UITransform, Vec3, Widget } from 'cc';
 import type { HardSupplyTool } from '../gameModel';
-import type { HardVoiceName } from './colonyViews';
+import type { HardSoundName } from './colonyViews';
 import { ColonyToolBarView } from '../views/toolBarView';
 import { ColonyUtil } from '../colonyUtil';
 import { ColonyHardLevelNoticeView } from '../views/hardLevelNoticeView';
@@ -27,7 +27,7 @@ export class HardLevelNotice {
   private finish: (() => void) | null = null;
 
   public show(prefab: Prefab | null, parent: Node, current: () => boolean, reward?: HardSupplyCue, queenFrame?: SpriteFrame | null,
-    voice?: (name: HardVoiceName) => (() => void) | undefined): Promise<boolean> {
+    playCue?: (name: HardSoundName) => (() => void) | undefined): Promise<boolean> {
     this.dispose();
     if (!parent.isValid || !current()) return Promise.resolve(false);
     // A missing optional visual must not revoke the round's supply.
@@ -69,9 +69,20 @@ export class HardLevelNotice {
     let receiver: { icon: Node; scale: Vec3 } | null = null;
     let step = -2;
     const targetLocal = new Vec3();
-    let stopVoice: (() => void) | undefined, warningSpoken = false, queenSpoken = false, hidden = false;
-    const hush = (): void => { stopVoice?.(); stopVoice = undefined; };
+    const cues: [number, HardSoundName][] = [[.04, 'hard-alert']];
+    if (halo) cues.push([QUEEN_LANDED, 'hard-chatter']);
+    if (reel) cues.push([REEL_START, 'hard-reel'], [REVEAL, 'hard-result']);
+    let nextCue = 0, stopCue: (() => void) | undefined, hidden = false;
+    const hush = (): void => { stopCue?.(); stopCue = undefined; };
     const hide = (): void => { hidden = true; hush(); };
+    const playDueCue = (t: number): void => {
+      while (playCue && !hidden && cues[nextCue] && t >= cues[nextCue]![0]) {
+        const [at, name] = cues[nextCue++]!;
+        hush();
+        // Use the visual clock, but don't catch up audio after a skipped beat.
+        if (t - at < .16) stopCue = playCue(name);
+      }
+    };
 
     return new Promise(resolve => {
       const land = (): void => {
@@ -84,7 +95,7 @@ export class HardLevelNotice {
       const finish = (complete = false): void => {
         if (this.finish !== finish) return;
         this.finish = null;
-        if (voice) game.off(Game.EVENT_HIDE, hide);
+        if (playCue) game.off(Game.EVENT_HIDE, hide);
         hush();
         Tween.stopAllByTarget(clock);
         if (receiver?.icon.isValid) receiver.icon.setScale(receiver.scale);
@@ -148,14 +159,7 @@ export class HardLevelNotice {
             halo.node.setScale(spread, spread, 1);
           }
         }
-        // Match the ribbon entrance and the settled portrait, never replay stale lines after a skipped beat.
-        if (voice && !hidden) {
-          if (!warningSpoken && t >= .07 && t < .40) {
-            warningSpoken = true; stopVoice = voice('hard-warning');
-          } else if (!queenSpoken && t >= QUEEN_LANDED && t < QUEEN_LANDED + .28) {
-            queenSpoken = true; hush(); stopVoice = voice('hard-queen');
-          }
-        }
+        playDueCue(t);
         if (!reward || !arrow || !reel || !token) return;
         const reelX = width * .32, reelY = -topThird + 22 * castScale, reelScale = 1.38 * castScale;
         arrow.node.active = t >= ARROW_START && t < FLY;
@@ -209,7 +213,7 @@ export class HardLevelNotice {
         }
       };
       this.finish = finish;
-      if (voice) game.on(Game.EVENT_HIDE, hide);
+      if (playCue) game.on(Game.EVENT_HIDE, hide);
       render();
       if (this.finish === finish) tween(clock).to(duration, { time: duration }, { onUpdate: render })
         .call(() => {

@@ -1,7 +1,7 @@
 import type { Node } from 'cc';
 import mk from 'mk';
 import {
-  resolveResultPopupAction,
+  successReceiptRoute,
   swallowMkInterrupt,
   type ResultPopupNav,
   type ResultPopupSeed,
@@ -36,7 +36,7 @@ export class ResultSuccessControl extends mk.MVCControlBase<ResultSuccessModel, 
     this._model.adPending = this._nav.isAdPending?.() ?? false;
     this._model.daily = this._seed.daily ?? false;
     this._model.adAvailable = this._seed.adAvailable ?? false;
-    this._model.firstBuild = this._seed.firstBuild ?? false;
+    this._model.route = successReceiptRoute(this._seed);
     this._model.collection = this._seed.collection;
     this._model.onVictoryStamp = this._nav.onVictoryStamp;
 
@@ -74,14 +74,12 @@ export class ResultSuccessControl extends mk.MVCControlBase<ResultSuccessModel, 
 
   /** 主按钮：每日可再挑战；主线继续闯关或查看摊位。 */
   private async onPrimary(): Promise<void> {
-    const seed = this._seed;
-    await this.finish(resolveResultPopupAction('success', 'primary', seed.hasNextLevel, seed.daily,
-      Boolean(seed.firstBuild || seed.collection?.milestone)), true);
+    await this.finish('continue', true);
   }
 
-  /** 回首页按钮。 */
+  /** 侧边按钮：闯关继续时可选看摊位，其他结算回首页。 */
   private async onHome(): Promise<void> {
-    await this.finish(resolveResultPopupAction('success', 'home', this._seed.hasNextLevel), false);
+    await this.finish('home', false);
   }
 
   /** 关闭弹窗后执行导航。 */
@@ -94,7 +92,7 @@ export class ResultSuccessControl extends mk.MVCControlBase<ResultSuccessModel, 
     }
     this.finishing = true;
     const navigation = this._nav, view = this._view;
-    const collectToStall = primary && action === 'continue' && this._seed.hasNextLevel && !this._seed.daily && !this._seed.firstBuild && !this._seed.collection?.milestone;
+    const collectToStall = primary && this._model.route === 'next';
     if (navigation.coinFlight || (collectToStall && this._seed.collection)) {
       try { await view.playDeparture(collectToStall, navigation.coinFlight, navigation.onCollectionSound); }
       catch (cause) { navigation.coinFlight?.release(); console.warn('Result reward flight failed', cause); }

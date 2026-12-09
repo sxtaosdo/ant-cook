@@ -122,23 +122,21 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
       void this.showCollectionIcon(item.iconPath, icon, dimensions, () => waiting).then(() => finish(true));
     }) : reveal() ?? null;
 
-    const visitStall = model.firstBuild || Boolean(milestone);
-    const primaryKind = model.daily ? 'replay' : visitStall || !model.hasNextLevel ? 'stall' : 'next';
-    const showSide = model.daily || visitStall || model.hasNextLevel;
-    const primaryWidth = showSide ? 369 : 478;
+    const primaryKind = model.route;
+    const primaryWidth = 369;
     const primary = this.primaryButton.node, side = this.homeButton.node;
     this.primaryButton.interactable = this.homeButton.interactable = true;
-    this.place(primary, showSide ? 55 : 0, this.top - 509, primaryWidth, 90);
+    this.place(primary, 55, this.top - 509, primaryWidth, 90);
     this.hideSprite(primary);
     drawResultButton(receiptArt(primary), primaryWidth, 90, primaryKind, true);
     this.placeLabel(this.primaryLabel, 25, 0, 180, 58, 32, CREAM,
-      primaryKind === 'replay' ? '再挑战' : primaryKind === 'stall' ? (milestone === 'complete' ? '查看摊位' : '看摊位') : '下一关');
-    side.active = showSide;
+      primaryKind === 'replay' ? '再挑战' : primaryKind === 'stall' ? '查看摊位' : '下一关');
+    side.active = true;
     this.place(side, -190, this.top - 509, 98, 90);
     this.hideSprite(side);
     const oldSideText = side.getChildByName('HomeButtonText');
     if (oldSideText) oldSideText.active = false;
-    drawResultButton(receiptArt(side), 98, 90, model.daily || visitStall ? 'home' : 'stall', false);
+    drawResultButton(receiptArt(side), 98, 90, primaryKind === 'next' ? 'stall' : 'home', false);
     this.bind(primary, 'primary'); this.bind(side, 'home');
 
     const ad = panel.getChildByName('RewardAd')!;
