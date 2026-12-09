@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import test from 'node:test';
 import { compileThemeCsv } from '../../../scripts/compileThemeCsv.mjs';
-import { MAIN_MAX_DELIVERY_COUNT } from '../../../scripts/generateLevelDifficulty.mjs';
+import { MAX_DELIVERY_COUNT } from '../../../assets/Colony/scripts/application/levelCatalog';
 import { OPERATIONAL_THEME_DATA } from '../../../assets/Colony/scripts/application/operationalThemeData';
 import { LEGACY_COLLECTION_TARGETS } from '../../../assets/Colony/scripts/application/collectionObject';
 import { readFileSync } from 'node:fs';
@@ -29,7 +29,7 @@ test('the refreshed mango lesson retains its identity and every theme follows it
   assert.equal(first!.columns, 28);
   assert.equal(first!.targetItemId, 'mango');
   assert.equal(first!.cells.length, 433);
-  assert.equal(first!.groups.length, 15);
+  assert.equal(first!.groups.length, 20);
   assert.ok(levels.every(level => level.boardRender === 'square'));
   for (const [index, theme] of themes.entries()) {
     const slice = levels.slice(index * 12, index * 12 + 12);
@@ -62,7 +62,7 @@ test('the cutover archives old targets and preserves source, art environment and
   assert.equal(archive[0].boardPath, 'assets/Colony/art/toy-market/themes/tropical-fruit/variants/mango-half/items/mango-board.png');
 });
 
-test('later main boards use detailed silhouettes and bounded delivery groups', () => {
+test('later main boards still use detailed silhouettes', () => {
   for (const level of compileThemeCsv().levels.slice(1)) {
     assert.ok(level.rows >= 32 && level.rows <= 48);
     assert.ok(level.columns >= 32 && level.columns <= 48);
@@ -71,7 +71,16 @@ test('later main boards use detailed silhouettes and bounded delivery groups', (
     const span = Math.max(Math.max(...rows) - Math.min(...rows) + 1, Math.max(...columns) - Math.min(...columns) + 1);
     assert.ok(span >= 21, level.sourceId);
     assert.ok(level.cells.length >= 450 && level.cells.length <= 1000, level.sourceId);
-    assert.ok(level.groups.length >= 5 && level.groups.length <= 30, level.sourceId);
-    assert.ok(level.groups.every(group => group.count >= 2 && group.count <= MAIN_MAX_DELIVERY_COUNT), level.sourceId);
   }
+});
+
+test('the entire main catalog favors loads near 30 without treating that as a hard cap', () => {
+  const { levels } = compileThemeCsv();
+  const groups = levels.flatMap(level => level.groups);
+  assert.equal(MAX_DELIVERY_COUNT, 99);
+  assert.ok(groups.every(group => group.count >= 1 && group.count <= MAX_DELIVERY_COUNT));
+  assert.ok(groups.filter(group => group.count >= 20 && group.count <= 40).length >= groups.length * 0.72);
+  const loads = groups.map(group => group.count).sort((a, b) => a - b);
+  const median = loads[Math.floor(loads.length / 2)]!;
+  assert.ok(median >= 25 && median <= 35, `main group median: ${median}`);
 });

@@ -972,14 +972,14 @@ export class PlayState implements IState<ColonySceneBootstrap> {
           await ColonyUtil.delay(PlayState.transportDispatchIntervalMs / 1000);
           continue;
         }
-        play.dispatchReady(undefined, this.waitingStacks);
-        const read = PlayState.read(session);
-        const round = read.lastDispatchRound;
+        const round = play.dispatchReady(undefined, this.waitingStacks);
         if (round.length === 0) {
           if (this.transportTasks.size === 0 && !play.hasSettlingSlots) break;
           await ColonyUtil.delay(PlayState.transportDispatchIntervalMs / 1000);
           continue;
         }
+        // A stalled cadence tick has no presentation changes; don't clone the board for it.
+        const read = PlayState.read(session);
         const colors = new Set(round.flatMap((events) => events
           .filter((event) => event.phase === 'SPAWN' && event.color)
           .map((event) => event.color!)));

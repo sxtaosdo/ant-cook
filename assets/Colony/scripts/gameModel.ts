@@ -813,24 +813,37 @@ export class ColonyFlowModel {
   /** Flood only exterior empty space; a sealed inner hole cannot admit an ant. */
   private externalCells(): BoardCellState[] {
     const { minRow, maxRow, minColumn, maxColumn } = this.bounds;
-    const queue = [{ row: maxRow + 1, column: minColumn - 1 }];
-    const seen = new Set([`${maxRow + 1}:${minColumn - 1}`]);
-    for (let cursor = 0; cursor < queue.length; cursor++) {
-      const { row, column } = queue[cursor]!;
-      for (const [r, c] of [[row - 1, column], [row + 1, column], [row, column - 1], [row, column + 1]]) {
-        const key = `${r}:${c}`;
-        if (r! < minRow - 1 || r! > maxRow + 1 || c! < minColumn - 1 || c! > maxColumn + 1 || seen.has(key) || this.hasActiveCell(r!, c!)) continue;
-        seen.add(key); queue.push({ row: r!, column: c! });
-      }
+    // Use a padded rectangular grid with a solid outer rim. This avoids creating
+    // coordinate strings and four neighbor arrays for every visited square on each pickup.
+    const width = maxColumn - minColumn + 5, height = maxRow - minRow + 5;
+    const index = (cell: BoardCellState): number => (cell.row - minRow + 2) * width + cell.column - minColumn + 2;
+    const marks = new Uint8Array(width * height); // 0: empty, 1: wall/cargo, 2: reachable
+    marks.fill(1, 0, width);
+    marks.fill(1, marks.length - width);
+    for (let row = 1; row < height - 1; row++) {
+      marks[row * width] = marks[(row + 1) * width - 1] = 1;
     }
-    return this.board.filter(cell => !cell.cleared &&
-      [[cell.row - 1, cell.column], [cell.row + 1, cell.column], [cell.row, cell.column - 1], [cell.row, cell.column + 1]]
-        .some(([row, column]) => seen.has(`${row}:${column}`)));
-  }
-
-  /** 坐标上是否仍有未清除格子。 */
-  private hasActiveCell(row: number, column: number): boolean {
-    return this.activeCoordinates.has(`${row}:${column}`);
+    for (const cell of this.board) if (!cell.cleared) marks[index(cell)] = 1;
+    const queue = new Int32Array(marks.length);
+    const start = (height - 2) * width + 1;
+    let tail = 1;
+    queue[0] = start;
+    marks[start] = 2;
+    const visit = (neighbor: number): void => {
+      if (marks[neighbor] !== 0) return;
+      marks[neighbor] = 2;
+      queue[tail++] = neighbor;
+    };
+    for (let head = 0; head < tail; head++) {
+      const at = queue[head]!;
+      visit(at - width); visit(at + width); visit(at - 1); visit(at + 1);
+    }
+    // Preserve the authored board order for same-row ties, tools and REVEAL events.
+    return this.board.filter(cell => {
+      if (cell.cleared) return false;
+      const at = index(cell);
+      return marks[at - width] === 2 || marks[at + width] === 2 || marks[at - 1] === 2 || marks[at + 1] === 2;
+    });
   }
 
   /** 从刚清空的格子重新寻路，朝棋盘下缘中央的收货口走。 */

@@ -57,12 +57,15 @@ export function smoothBoardRoute(start: BoardRoutePoint, target: BoardRoutePoint
   const index = ({ row, column }: BoardRoutePoint) => (row - top) * width + column - left;
   const point = (id: number): BoardRoutePoint => ({ row: top + Math.floor(id / width), column: left + id % width });
   const origin = index(start), destination = index(target), sentinel = width * height * 4;
-  const heuristic = ({ row, column }: BoardRoutePoint) => Math.abs(row - target.row) + Math.abs(column - target.column);
+  const heuristic = (row: number, column: number): number => Math.abs(row - target.row) + Math.abs(column - target.column);
   const best = new Int32Array(sentinel + 1).fill(0x7fffffff);
   const parent = new Int32Array(sentinel).fill(sentinel);
+  // The same cell can be considered from all four headings. Check occupancy at
+  // most once per cell in this search; do not hold the result across pickups.
+  const occupiedCell = new Uint8Array(width * height); // unknown / empty / cargo
   // Manhattan distance is consistent, so integer priorities can be scanned in order.
   const queue: { state: number; score: number }[][] = [];
-  let lowest = heuristic(start);
+  let lowest = heuristic(start.row, start.column);
   queue[lowest] = [{ state: sentinel, score: 0 }];
   best[sentinel] = 0;
   for (; lowest < queue.length; lowest++) {
@@ -78,18 +81,22 @@ export function smoothBoardRoute(start: BoardRoutePoint, target: BoardRoutePoint
         route.push({ ...start });
         return route.reverse();
       }
-      const at = point(id);
-      for (const [direction, [dr, dc]] of STEPS.entries()) {
-        const next = { row: at.row + dr, column: at.column + dc };
-        if (next.row < top || next.row >= top + height || next.column < left || next.column >= left + width) continue;
-        const nextId = index(next);
-        if (nextId !== destination && occupied.has(`${next.row}:${next.column}`)) continue;
+      const row = top + Math.floor(id / width), column = left + id % width;
+      for (let direction = 0; direction < STEPS.length; direction++) {
+        const [dr, dc] = STEPS[direction]!;
+        const r = row + dr, c = column + dc;
+        if (r < top || r >= top + height || c < left || c >= left + width) continue;
+        const nextId = id + dr * width + dc;
+        if (nextId !== destination) {
+          if (!occupiedCell[nextId]) occupiedCell[nextId] = occupied.has(`${r}:${c}`) ? 2 : 1;
+          if (occupiedCell[nextId] === 2) continue;
+        }
         const nextState = nextId * 4 + direction;
         const nextScore = score + 1 + (state === sentinel || state % 4 === direction ? 0 : TURN_COST);
         if (nextScore >= best[nextState]!) continue;
         best[nextState] = nextScore;
         parent[nextState] = state;
-        (queue[nextScore + heuristic(next)] ??= []).push({ state: nextState, score: nextScore });
+        (queue[nextScore + heuristic(r, c)] ??= []).push({ state: nextState, score: nextScore });
       }
     }
   }

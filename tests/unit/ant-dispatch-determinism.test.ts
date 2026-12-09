@@ -91,6 +91,33 @@ test('animation completion frees the matching zero slot even with old ants in fl
   assert.equal(model.snapshot().transported, 3);
 });
 
+test('exterior scan opens a connected cavity only after pickup, preserves order and handles the 80×80 rim', () => {
+  const cells = [
+    { id: 'inside', row: 77, column: 77, color: 'white' as const },
+    { id: 'left', row: 77, column: 75, color: 'white' as const },
+    { id: 'door', row: 79, column: 77, color: 'berry' as const },
+    { id: 'top', row: 75, column: 77, color: 'white' as const },
+    { id: 'right', row: 77, column: 79, color: 'white' as const },
+    { id: 'bounds', row: 0, column: 0, color: 'white' as const },
+    // Close the diagonals and the four sides of the pocket.
+    ...[[75,76],[75,78],[76,75],[76,79],[78,75],[78,79],[79,76],[79,78],
+      [75,75],[75,79],[79,75],[79,79]].map(([row,column], i) => ({ id: `rim-${i}`, row: row!, column: column!, color: 'white' as const })),
+  ];
+  const model = new ColonyFlowModel({ levels: [{ ...catalog().levels[0]!, rows: 80, columns: 80, cells,
+    groups: [{ id: 'door', color: 'berry', count: 1, pile: 0, depth: 0 },
+      { id: 'rest', color: 'white', count: cells.length - 1, pile: 1, depth: 0 }] }] });
+  const exposed = () => model.snapshot().exposedCellIds;
+  assert.deepEqual(exposed(), cells.slice(1).map(cell => cell.id));
+  model.selectStack('door');
+  assert.equal(model.dispatchOne().find(event => event.phase === 'MOVE')?.cellId, 'door');
+  assert.deepEqual(exposed(), cells.filter(cell => cell.id !== 'inside' && cell.id !== 'door').map(cell => cell.id));
+  const events = model.completeTransport('door');
+  assert.equal(events.find(event => event.phase === 'REVEAL')?.cellId, 'inside');
+  assert.deepEqual(exposed(), cells.filter(cell => cell.id !== 'door').map(cell => cell.id));
+  model.reset(1);
+  assert.ok(!exposed().includes('inside'));
+});
+
 test('a shovel zero also waits for its slot exit, even without any dispatched ant', () => {
   const level = catalog().levels[0]!;
   const model = new ColonyFlowModel({ levels: [{ ...level, cells: level.cells.slice(0, 1),

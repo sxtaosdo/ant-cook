@@ -11,7 +11,7 @@
       "previousCells": 165,
       "cells": 433,
       "boardSha256": "4b4b0271c2c54dd36241fa1f94048a69d38ec2d591ce86ed99a53483da85fea7",
-      "maxGroup": 50
+      "maxGroup": 40
     },
     {
       "level": 2,
@@ -23,7 +23,7 @@
       "previousCells": 566,
       "cells": 760,
       "boardSha256": "4eb1802f8e8c45a36d761bd597c8d932c47fa2a6b6edcc2a02c35d0d782693c2",
-      "maxGroup": 92
+      "maxGroup": 36
     },
     {
       "level": 3,
@@ -35,7 +35,7 @@
       "previousCells": 277,
       "cells": 481,
       "boardSha256": "459afd251fede1883b366c4364cc134157c1cf41dbd094a50995ca0e3c555acb",
-      "maxGroup": 92
+      "maxGroup": 39
     },
     {
       "level": 4,
@@ -47,7 +47,7 @@
       "previousCells": 349,
       "cells": 597,
       "boardSha256": "933b3ec112a11439bc79cda5bd84de8693f021555d6b6f34b2ebcbee41cf6183",
-      "maxGroup": 92
+      "maxGroup": 31
     },
     {
       "level": 5,
@@ -59,7 +59,7 @@
       "previousCells": 491,
       "cells": 854,
       "boardSha256": "4cf9778642fa536dc6c3f9ed576417f1d33c161b5613d79421c2aa0457c1a787",
-      "maxGroup": 99
+      "maxGroup": 33
     },
     {
       "level": 6,
@@ -71,7 +71,7 @@
       "previousCells": 368,
       "cells": 634,
       "boardSha256": "89e3e18ae8bcc9eda559812e19856d29a72ef37b8e958486db1be71bcc15d80a",
-      "maxGroup": 99
+      "maxGroup": 33
     },
     {
       "level": 7,
@@ -83,7 +83,7 @@
       "previousCells": 504,
       "cells": 672,
       "boardSha256": "6b762d29eab5fef45f88de0ce0cf9b2155116e073a93d37328e4e4234765dd88",
-      "maxGroup": 91
+      "maxGroup": 71
     },
     {
       "level": 8,
@@ -95,7 +95,7 @@
       "previousCells": 471,
       "cells": 678,
       "boardSha256": "919092fccc1fde9a427f1eaf99817880109d04e6950c42b60025654966b8ed4c",
-      "maxGroup": 88
+      "maxGroup": 56
     },
     {
       "level": 9,
@@ -107,7 +107,7 @@
       "previousCells": 582,
       "cells": 957,
       "boardSha256": "6e462bf92c02ff08698ede772caa633f55a34e20d868e48ad6d783a87fa7a0a4",
-      "maxGroup": 92
+      "maxGroup": 70
     },
     {
       "level": 10,
@@ -131,7 +131,7 @@
       "previousCells": 246,
       "cells": 621,
       "boardSha256": "f17a0fcfefcbf236c710265acccab06769ff3932681d9f69a96d785d06ce70bf",
-      "maxGroup": 99
+      "maxGroup": 37
     },
     {
       "level": 12,
@@ -143,7 +143,7 @@
       "previousCells": 240,
       "cells": 712,
       "boardSha256": "7f5b604acdd564ef126dc85688857743143d626618cbda7f2dc3e9949aa9d6b4",
-      "maxGroup": 92
+      "maxGroup": 31
     },
     {
       "level": 13,
@@ -155,7 +155,7 @@
       "previousCells": 372,
       "cells": 609,
       "boardSha256": "491c90f0ffd853a96cacc366e3ece30b68d84169b17c1fdb8449ce289e799743",
-      "maxGroup": 92
+      "maxGroup": 37
     },
     {
       "level": 14,
@@ -167,7 +167,7 @@
       "previousCells": 231,
       "cells": 612,
       "boardSha256": "1f370a1bcd5a0f78124dc3f82d2b8707727472ee97405a3648537c21c8b41c28",
-      "maxGroup": 70
+      "maxGroup": 35
     },
     {
       "level": 15,
@@ -179,7 +179,7 @@
       "previousCells": 307,
       "cells": 545,
       "boardSha256": "6b93232ccd2fdac4c07e8183f705f5a2630d675ac3314e20e643f00f50403660",
-      "maxGroup": 92
+      "maxGroup": 35
     },
     {
       "level": 16,
@@ -191,7 +191,7 @@
       "previousCells": 576,
       "cells": 881,
       "boardSha256": "1a490b087c36c3842ecf45f8088d46f70f0ab6268e59c1b935c9d73824c02474",
-      "maxGroup": 94
+      "maxGroup": 32
     },
     {
       "level": 17,
@@ -203,7 +203,7 @@
       "previousCells": 334,
       "cells": 581,
       "boardSha256": "c3aeabdb290d6c57cd16b4f067995282c5707bfa5cb59c9ea53ed498720b05f8",
-      "maxGroup": 99
+      "maxGroup": 37
     },
     {
       "level": 18,
@@ -215,7 +215,7 @@
       "previousCells": 274,
       "cells": 678,
       "boardSha256": "2a0f09a11171a1feec301b29d6e6fc6221a2d8374c30a0239830c61bd48822a4",
-      "maxGroup": 92
+      "maxGroup": 54
     },
     {
       "level": 19,
@@ -239,7 +239,7 @@
       "previousCells": 638,
       "cells": 849,
       "boardSha256": "09c5205ce30471226258d0b4088008de42c597f1f61bcf013d7db55953247d77",
-      "maxGroup": 92
+      "maxGroup": 34
     },
     {
       "level": 21,
@@ -251,7 +251,7 @@
       "previousCells": 573,
       "cells": 771,
       "boardSha256": "00f91a5bc20d05d39d0a7ab8ffd5cbbcd0f80e65ca7d3ac3df2928f2b38ce151",
-      "maxGroup": 92
+      "maxGroup": 40
     },
     {
       "level": 22,
@@ -275,7 +275,7 @@
       "previousCells": 245,
       "cells": 711,
       "boardSha256": "7a6c52c1300d3f28e764ef289f5a00986bdee83bf075a35359705d63b82bd922",
-      "maxGroup": 99
+      "maxGroup": 39
     },
     {
       "level": 24,
@@ -287,7 +287,7 @@
       "previousCells": 240,
       "cells": 531,
       "boardSha256": "b37b978a7fb16dfdfe03c2d8aa52488191b06614938ac37c1f45c409c37f3ee7",
-      "maxGroup": 92
+      "maxGroup": 37
     },
     {
       "level": 25,
@@ -299,7 +299,7 @@
       "previousCells": 375,
       "cells": 554,
       "boardSha256": "84db3c9d831f9d7fe493016dca5386a97b6477362c82417535a906654bb163eb",
-      "maxGroup": 92
+      "maxGroup": 31
     },
     {
       "level": 26,
@@ -311,7 +311,7 @@
       "previousCells": 450,
       "cells": 785,
       "boardSha256": "c3cd5ba0136c852b9d8c3420be5e1834b19a7909e68f3fb06e2335d4358a0b78",
-      "maxGroup": 90
+      "maxGroup": 38
     },
     {
       "level": 27,
@@ -323,7 +323,7 @@
       "previousCells": 331,
       "cells": 589,
       "boardSha256": "2ae5f6c5ad80337a30638c5fdde41f2958a1a4e8b52bce0ce561c2aad80a0a06",
-      "maxGroup": 92
+      "maxGroup": 31
     },
     {
       "level": 28,
@@ -335,7 +335,7 @@
       "previousCells": 508,
       "cells": 888,
       "boardSha256": "7fe1af7ec2ed4422c0685420a7f3988b889a07c3906d8893dcc2694a067fbaaf",
-      "maxGroup": 76
+      "maxGroup": 67
     },
     {
       "level": 29,
@@ -347,7 +347,7 @@
       "previousCells": 337,
       "cells": 585,
       "boardSha256": "145aa50ef8b50e14fb72d12384d7b09f6fe687ee3ea2206460b8410c7ab1b846",
-      "maxGroup": 99
+      "maxGroup": 38
     },
     {
       "level": 30,
@@ -359,7 +359,7 @@
       "previousCells": 268,
       "cells": 670,
       "boardSha256": "0ad72918caea86024c586d26fe92712178df90eec425683093a908196f73892a",
-      "maxGroup": 92
+      "maxGroup": 37
     },
     {
       "level": 31,
@@ -383,7 +383,7 @@
       "previousCells": 506,
       "cells": 730,
       "boardSha256": "8e506624f9e4e7b2634e7a61b18c8aa5e34bd4d9b77cae6f6726d7597b913582",
-      "maxGroup": 96
+      "maxGroup": 32
     },
     {
       "level": 33,
@@ -407,7 +407,7 @@
       "previousCells": 523,
       "cells": 722,
       "boardSha256": "9fdb7b5bf82e9b23efa8e344540074e02163b81331a232263b8292622fc4c957",
-      "maxGroup": 92
+      "maxGroup": 34
     },
     {
       "level": 35,
@@ -419,7 +419,7 @@
       "previousCells": 248,
       "cells": 580,
       "boardSha256": "69bdb904988f4b4ec3b8fcf4ab67bb0ce00eff3dec9c135d32fbd01a9cfe22f4",
-      "maxGroup": 96
+      "maxGroup": 40
     },
     {
       "level": 36,
@@ -431,7 +431,7 @@
       "previousCells": 244,
       "cells": 603,
       "boardSha256": "3d80cd2a5a9074bb31ef0be74f971cb2763449044920e41ba7b815cb82eca44c",
-      "maxGroup": 92
+      "maxGroup": 31
     },
     {
       "level": 37,
@@ -443,7 +443,7 @@
       "previousCells": 377,
       "cells": 568,
       "boardSha256": "ca63960dab40a0efc046584d0fee9d8b144cf66df946afe1fff6e9e7ff803bc6",
-      "maxGroup": 88
+      "maxGroup": 38
     },
     {
       "level": 38,
@@ -455,7 +455,7 @@
       "previousCells": 210,
       "cells": 553,
       "boardSha256": "68611fc8d66d4b543700ecfb9fc1904164579e508262ee88fdad054b2c033c6b",
-      "maxGroup": 83
+      "maxGroup": 38
     },
     {
       "level": 39,
@@ -467,7 +467,7 @@
       "previousCells": 435,
       "cells": 766,
       "boardSha256": "fe65ed866525088ecbf68b3f35efa36a1f1ae72ebe0181ba3053a23418fd55db",
-      "maxGroup": 92
+      "maxGroup": 35
     },
     {
       "level": 40,
@@ -479,7 +479,7 @@
       "previousCells": 234,
       "cells": 616,
       "boardSha256": "5d6eccddcdd10ce8cb02f6268288dc87c4a8a11593785bc9b8f7f9a99f317a3b",
-      "maxGroup": 92
+      "maxGroup": 33
     },
     {
       "level": 41,
@@ -491,7 +491,7 @@
       "previousCells": 242,
       "cells": 538,
       "boardSha256": "4000b3913e8b2e905e0c15eb860333ffed585811b90d311ce2fca414db7b470b",
-      "maxGroup": 99
+      "maxGroup": 33
     },
     {
       "level": 42,
@@ -503,7 +503,7 @@
       "previousCells": 269,
       "cells": 728,
       "boardSha256": "3b6fab7d96c91597e6da09d7a6c43a3a2903012f7ef9566bb81144d18a2ff9f5",
-      "maxGroup": 92
+      "maxGroup": 31
     },
     {
       "level": 43,
@@ -515,7 +515,7 @@
       "previousCells": 570,
       "cells": 763,
       "boardSha256": "3f4a86e249551d78919521ff5011873b1e6582e05f71606875c336b29effd7f9",
-      "maxGroup": 92
+      "maxGroup": 36
     },
     {
       "level": 44,
@@ -527,7 +527,7 @@
       "previousCells": 545,
       "cells": 761,
       "boardSha256": "c7f41b4ea5d9fed4c8a3639fedd0e665668aef9e6e413013d53d90384b152a48",
-      "maxGroup": 82
+      "maxGroup": 40
     },
     {
       "level": 45,
@@ -551,7 +551,7 @@
       "previousCells": 530,
       "cells": 833,
       "boardSha256": "914a4c9457b9695cf900246929266c6358b1dbd900ef3c6d3f79aef7de4e7b15",
-      "maxGroup": 91
+      "maxGroup": 35
     },
     {
       "level": 47,
@@ -563,7 +563,7 @@
       "previousCells": 247,
       "cells": 572,
       "boardSha256": "8aca107e5ba648fed18b82c98c2fe10fddd278b80de260a898c973b26ffbb871",
-      "maxGroup": 91
+      "maxGroup": 35
     },
     {
       "level": 48,
@@ -575,7 +575,7 @@
       "previousCells": 241,
       "cells": 628,
       "boardSha256": "7abdbf7a0b94311d828f15ed007d9caef70ce3141520b76745866d1ecd0af6c0",
-      "maxGroup": 70
+      "maxGroup": 38
     },
     {
       "level": 49,
@@ -587,7 +587,7 @@
       "previousCells": 376,
       "cells": 605,
       "boardSha256": "16e952c5cfdf4b4207d9a00fc7019c146120d79ffd0adf4a3786a5155a6ead43",
-      "maxGroup": 92
+      "maxGroup": 34
     },
     {
       "level": 50,
@@ -599,7 +599,7 @@
       "previousCells": 444,
       "cells": 781,
       "boardSha256": "5158198dbfebdb72ea8cc5a6f0444f098275e3cc9b51a175f215fcdbe161c09c",
-      "maxGroup": 82
+      "maxGroup": 39
     },
     {
       "level": 51,
@@ -611,7 +611,7 @@
       "previousCells": 424,
       "cells": 726,
       "boardSha256": "77b8a55767e6c7541d0652c9d49919e3b38a4e6b56a4751bafd5dc5c5eda96b9",
-      "maxGroup": 88
+      "maxGroup": 30
     },
     {
       "level": 52,
@@ -635,7 +635,7 @@
       "previousCells": 468,
       "cells": 814,
       "boardSha256": "96e06711584445918b7f4dbfd81f68f7f0cd91cf871d0f1b102541f540fc2043",
-      "maxGroup": 88
+      "maxGroup": 40
     },
     {
       "level": 54,
@@ -647,7 +647,7 @@
       "previousCells": 269,
       "cells": 548,
       "boardSha256": "ccb3ba7801456ed4c58fed1600c71c28dbc97d1f0a34ae6c0f5cef8641e58071",
-      "maxGroup": 92
+      "maxGroup": 36
     },
     {
       "level": 55,
@@ -671,7 +671,7 @@
       "previousCells": 389,
       "cells": 624,
       "boardSha256": "af93d73ff79169e1f3aa8cc83904cf800f6972bef36dbdfc6fc644eb3ebb939a",
-      "maxGroup": 99
+      "maxGroup": 39
     },
     {
       "level": 57,
@@ -683,7 +683,7 @@
       "previousCells": 363,
       "cells": 632,
       "boardSha256": "9f7ea4948824be6e88d3b7252492b6505df30ef01e960f045eaf8362fb14326f",
-      "maxGroup": 79
+      "maxGroup": 33
     },
     {
       "level": 58,
@@ -695,7 +695,7 @@
       "previousCells": 379,
       "cells": 640,
       "boardSha256": "1f0d5e21fafab9afc22ec4fe2e4a079a61b3ea446ce3f8694307e63f009a3db0",
-      "maxGroup": 98
+      "maxGroup": 33
     },
     {
       "level": 59,
@@ -707,7 +707,7 @@
       "previousCells": 246,
       "cells": 826,
       "boardSha256": "a95673ee1ad96f10a100ab511e3e71bf2a726b79c9ec2654f1e71f14b8329dca",
-      "maxGroup": 99
+      "maxGroup": 34
     },
     {
       "level": 60,
@@ -719,7 +719,7 @@
       "previousCells": 238,
       "cells": 622,
       "boardSha256": "48d6301ee6fc0b786bfaca64bb5af766178fb6e61d27696cf27b25749fef2746",
-      "maxGroup": 92
+      "maxGroup": 36
     }
   ]
 }

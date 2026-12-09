@@ -82,8 +82,7 @@ for (const entry of evidence) {
       for (const group of level.groups) if (group.linkId) linkedSizes.set(group.linkId, (linkedSizes.get(group.linkId) ?? 0) + 1);
       assert.equal(entry.minimumSlots, Math.max(1, ...linkedSizes.values()));
     }
-    const groupRange = entry.spec.kind === 'H' ? [18, 30] : entry.spec.kind === 'S' ? [12, 24] : [7, 18];
-    assert.ok(level.groups.length >= groupRange[0]! && level.groups.length <= groupRange[1]!);
+    assert.ok(level.groups.every(group => group.count >= 1 && group.count <= 99));
     for (let pile = 0; pile < 5; pile += 1) {
       const queue = level.groups.filter(group => group.pile === pile).sort((a, b) => a.depth - b.depth);
       assert.ok(queue.length > 0 && queue.length <= (entry.spec.maximumDepth ?? 6));

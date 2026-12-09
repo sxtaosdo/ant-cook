@@ -198,21 +198,21 @@ test('denser boards fit the sample frame and delivery groups form non-overlappin
   assert.equal(stackPilePosition(next, after.stacks).y, 0);
 });
 
-test('denser mango lesson still exposes five fronts and advances each three-deep queue', () => {
+test('the rebatched mango lesson still exposes five fronts and advances the selected queue', () => {
   const model = new ColonyFlowModel(main);
   assert.equal(themeForLevel(1)!.item.kind, 'produce');
   assert.equal(themeForLevel(1)!.item.id, 'mango');
   const initial = model.reset(1);
   assert.equal(initial.board.length, 433);
-  assert.equal(initial.stacks.length, 15);
+  assert.equal(initial.stacks.length, 20);
   assert.equal(initial.stacks.filter(stack => stack.accessible).length, 5);
   for (let pile = 0; pile < 5; pile += 1) {
     const queue = initial.stacks.filter(stack => stack.pile === pile);
-    assert.deepEqual(queue.map(stack => stack.depth), [0, 1, 2]);
-    assert.deepEqual(queue.map(stack => stackPilePosition(stack, initial.stacks).y), [0, -104, -208]);
+    assert.deepEqual(queue.map(stack => stack.depth), [0, 1, 2, 3]);
+    assert.deepEqual(queue.map(stack => stackPilePosition(stack, initial.stacks).y), [0, -104, -208, -312]);
   }
   const first = initial.stacks[0]!;
-  assert.equal(first.count, 50);
+  assert.equal(first.count, 25);
   model.selectStack(first.id);
   const after = model.snapshot();
   const [next, last] = after.stacks.filter(stack => stack.pile === first.pile && !stack.selected);
