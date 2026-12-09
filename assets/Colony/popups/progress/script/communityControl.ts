@@ -4,9 +4,12 @@ import { ProgressControl, type ProgressNavigation, type ProgressViewType } from 
 import { ColonyCommunityView } from './communityView';
 import { ColonyLeaderboardView } from '../../leaderboard/script/leaderboardView';
 import { ColonySocialPopupView } from '../../social/script/socialPopupView';
+import { ColonyPopupMotion } from '../../../scripts/presentation/popupMotion';
 import { swallowMkInterrupt } from '../../resultPopupNav';
 
 class CommunityShellControl extends ProgressControl {
+  public animateExit(): Promise<void> { return this._view?.animateExit?.() ?? Promise.resolve(); }
+  public restoreMotion(): void { (this._view as unknown as ColonyCommunityView | undefined)?.node?.getComponent?.(ColonyPopupMotion)?.reset(); }
   public contentParent(): Node { return (this._view as unknown as ColonyCommunityView).contentParent(); }
   public state(loading: boolean, failure = ''): void { (this._view as unknown as ColonyCommunityView)?.setContentState(loading, failure); }
   public feedback(value: string): void { if (this._model && !this.isClosing) { this._model.feedback = value; this._view?.render(); } }
@@ -115,13 +118,14 @@ export class CommunityControl {
   }
   public close(): Promise<void> {
     if (this.closed) return Promise.resolve();
-    this.closeRequested = true; ++this.revision; this.child?.suspend();
+    this.closeRequested = true; ++this.revision;
     if (!this.closing) this.closing = Promise.resolve().then(async () => {
+      await this.shell.animateExit();
       await this.syncing;
       await this.cleanupChild();
       await swallowMkInterrupt(Promise.resolve(this.shell.close()));
       this.closed = true;
-    }).catch(cause => { this.closing = null; this.shell.state(false, `页面清理未完成，请重试关闭：${String(cause)}`); throw cause; });
+    }).catch(cause => { this.closing = null; this.shell.restoreMotion(); this.shell.state(false, `页面清理未完成，请重试关闭：${String(cause)}`); throw cause; });
     return this.closing;
   }
   public async forceClose(): Promise<void> {

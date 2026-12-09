@@ -19,7 +19,7 @@ test('tool count and icon share one route after rebinds without firing the legac
   class Button { static EventType = { CLICK: 'click' }; }
   const Subject = subject('assets/Colony/scripts/views/toolBarView.ts', { Button, Label: class {}, mk: { StaticViewBase: class {} } });
   const view = new Subject(), events = [];
-  const node = () => ({ handlers: [], targetOff() { this.handlers = []; }, on(_, fn) { this.handlers.push(fn); }, click() { this.handlers.forEach(fn => fn()); } });
+  const node = () => ({ isValid: true, handlers: [], targetOff() { this.handlers = []; }, on(_, fn) { this.handlers.push(fn); }, click() { this.handlers.forEach(fn => fn()); } });
   for (const tool of ['trowel', 'slot', 'compass']) { view[tool + 'Button'] = { node: node() }; view[tool + 'Count'] = { node: node() }; }
   const bind = () => view.bind(tool => events.push('use:' + tool));
   bind(); bind();

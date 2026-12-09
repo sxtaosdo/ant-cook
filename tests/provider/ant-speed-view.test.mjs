@@ -27,7 +27,9 @@ function fixture() {
     } }).outputText, { exports, require: name => name === 'cc' ? cc : name === 'mk' ? { default: { MVCViewBase: View } } : imports[name] ?? {} });
     return exports;
   }
-  const popup = load('../../assets/Colony/popups/progress/script/popupView.ts');
+  const popup = load('../../assets/Colony/popups/progress/script/popupView.ts', {
+    '../../../scripts/presentation/popupMotion': { showAntModal() {}, hideAntModal: async () => {} },
+  });
   const { ColonySpeedView } = load('../../assets/Colony/popups/speed/script/speedView.ts', { '../../progress/script/popupView': popup,
     '../../../scripts/presentation/rollingNumber': { RollingNumber },
     '../../../scripts/presentation/marketSkin': { fitMarketDialog() {}, skinMarketDialog() {}, skinMarketClose() {}, skinMarketNotice() {}, skinMarketNode() {} } });

@@ -1,5 +1,6 @@
 import { _decorator, Button, Color, Label, Node } from 'cc';
 import mk from 'mk';
+import { hideAntModal, showAntModal } from '../../../scripts/presentation/popupMotion';
 import { ResultFailModel } from './resultFailModel';
 import { MARKET_CREAM, MARKET_INK, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 
@@ -55,6 +56,7 @@ export class ColonyResultFailView extends mk.MVCViewBase<ResultFailModel> {
     home.color = new Color(MARKET_INK); home.string = '回夜市';
     this.bind(this.primaryButton.node, 'primary');
     this.bind(this.homeButton.node, 'home');
+    showAntModal(this.node);
   }
 
   private bind(node: Node, event: string): void {
@@ -68,6 +70,7 @@ export class ColonyResultFailView extends mk.MVCViewBase<ResultFailModel> {
     this.boundNodes.clear();
   }
   public close(): void { this.clearBindings(); }
+  protected lateClose(): Promise<void> { return hideAntModal(this.node); }
   protected onDisable(): void { this.clearBindings(); }
   protected onDestroy(): void { this.clearBindings(); }
 }

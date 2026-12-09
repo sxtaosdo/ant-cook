@@ -21,6 +21,7 @@ function load(relative) {
   runInNewContext(compiled, { exports, require: specifier => {
     if (specifier === 'cc') return { Button: { EventType: { CLICK: 'click' } }, Label: class {}, Color: class {}, Layers: { Enum: { UI_2D: 1 } }, _decorator: { ccclass: () => type => type, property: () => () => {} } };
     if (specifier === 'mk') return { default: mk };
+    if (specifier.endsWith('/popupMotion')) return { showAntModal() {}, hideAntModal: async () => {} };
     if (specifier.endsWith('/themePresentation')) return { refreshThemeCollection() {} };
     if (specifier.endsWith('/resultFailControl')) return { ResultFailControl: class {} };
     if (specifier.endsWith('/progressPresentation')) return { ProgressPresentation: { notifyPartnerUnlock() {} } };

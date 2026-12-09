@@ -52,6 +52,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   private readonly transportTasks = new Set<Promise<void>>();
   private readonly workersByGroup = new Map<string, number>();
   private aimingTool: TrialTool | null = null;
+  private lampShowing = false;
   private firstSwapTarget: string | null = null;
   private resultControl: ResultControl | null = null;
   private ending: Promise<void> | null = null;
@@ -249,7 +250,6 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const generation = session.generation;
     const current = (): boolean => !session.destroyed && session.generation === generation && this.board === board && this.transport === transport;
     const hard = session.round?.mode === 'main' && session.difficultyKinds.get(read.currentLevel) === 'H';
-    hudView.setDifficulty(hard);
     const warning = hard ? this.hardNotice.show(session.hardLevelNoticePrefab, session.popupRoot!, current) : undefined;
     await prepareThemePresentation(session, board, transport, read, themeTarget, current, bridge && (() => {
       if (bridge.fromLevel !== null) hudView.playRailAdvance(bridge.fromLevel);
@@ -289,7 +289,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const run = this.gmAuto = {};
     const ownsRound = (): boolean => this.gmAuto === run && !session.destroyed && !session.navigating
       && session.generation === generation && session.play === play && !session.gm?.autoNeedsIsolation;
-    const current = (): boolean => ownsRound() && !this.aimingTool && !session.progressPopup && !session.inputLocked && !session.ads?.hasPendingReward();
+    const current = (): boolean => ownsRound() && !this.aimingTool && !this.lampShowing && !session.progressPopup && !session.inputLocked && !session.ads?.hasPendingReward();
     void (async () => {
       await session.guide?.cancel();
       let plan: GmWinningStep[] = [];
@@ -373,7 +373,9 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     if (this.aimingTool) {
       if (!manual) return;
       if (this.aimingTool === 'swap') this.chooseSwapHead(stackId);
-      else session.toast.show('请点亮框暂存槽，再按哨子可取消', 'round-feedback', 'recall-target');
+      else if (this.aimingTool === 'clip' && this.canAimTrialTool() && play.clipStack(stackId)) {
+        this.recordTrial('clip'); this.cancelTrialTool(); await this.presentSelection(true);
+      } else session.toast.show('请选择亮框目标；再按道具可取消', 'round-feedback', 'trial-target');
       return;
     }
     const beforeSelection = play.feedback(stackId);
@@ -399,6 +401,12 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       if (manual) session.toast.show('数字组状态已变化，请重试', 'stack-locked', stackId);
       return;
     }
+    if (this.lampShowing) this.cancelTrialTool();
+    await this.presentSelection(manual);
+  }
+
+  private async presentSelection(manual: boolean): Promise<void> {
+    const session = this.context, board = this.board!;
     const generation = session.generation;
     const read = PlayState.read(session);
     const events = read.lastEvents;
@@ -454,27 +462,42 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   }
 
   public cancelTrialTool(): void {
-    if (!this.aimingTool) return;
-    this.aimingTool = null;
+    if (!this.aimingTool && !this.lampShowing) return;
+    this.aimingTool = null; this.lampShowing = false;
     this.firstSwapTarget = null;
     this.context.toolBarView?.setTargeting(null);
     this.board?.setSwapTargets([]);
+    this.board?.setCargoTargets([]);
     this.context.slotView?.setRecallTargets([]);
   }
 
   private beginTrialTool(tool: TrialTool): void {
     const session = this.context, play = session.play;
     if (!this.canAimTrialTool() || !play) return;
-    const cancelling = this.aimingTool === tool;
+    const cancelling = this.aimingTool === tool || (tool === 'lamp' && this.lampShowing);
     this.cancelTrialTool();
-    if (cancelling) { session.toast.show('已取消', 'round-feedback', 'cancel-trial-tool'); return; }
+    if (cancelling) return;
+    if (tool === 'tray' && play.snapshot().parked) {
+      const index = play.snapshot().slots.indexOf(null);
+      if (!play.returnParkedSlot()) { session.toast.show('请先腾出一个暂存槽', 'round-feedback', 'tray-return'); return; }
+      this.board!.restoreParkedSlot(PlayState.read(session), index);
+      this.refreshToolCounts(); void this.playSound('click'); void this.runTransportLoop(); return;
+    }
     if (play.usedToolList().includes(tool)) {
       session.toast.show('本局已使用，下局恢复 1 次', 'round-feedback', `${tool}-used`);
       return;
     }
-    if (tool === 'swap' ? play.swapTargets().length < 2 : !this.recallTargets().length) {
-      session.toast.show(tool === 'swap' ? '需要两个已揭晓、可单取的列头' : '当前没有停工且无在途蚂蚁的单组', 'round-feedback', `${tool}-unavailable`);
-      return;
+    const available = tool === 'recall' || tool === 'tray' ? this.idleTargets(tool).length > 0 : play.canUseTool(tool);
+    if (!available) {
+      const copy = { swap: '需要两个已揭晓、可单取的列头', recall: '没有停工且无在途蚂蚁的单组', clip: '需要空槽和列头后方的已知单块', lamp: '当前没有可搬的同色方块', rake: '当前没有可耙的外沿货格', tray: '没有可暂放的停工单组' };
+      session.toast.show(copy[tool], 'round-feedback', `${tool}-unavailable`); return;
+    }
+    if (tool === 'lamp') {
+      const hint = play.useLamp(); if (!hint) return;
+      this.lampShowing = true;
+      this.board!.setSwapTargets([hint.stackId]); this.board!.setCargoTargets(hint.cells);
+      session.toolBarView?.setTargeting(tool);
+      void session.guide?.cancel(); this.recordTrial(tool); void this.playSound('click'); return;
     }
     this.aimingTool = tool;
     session.toolBarView?.setTargeting(tool);
@@ -488,15 +511,28 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       && !session.destroyed && !session.navigating && !session.inputLocked && !session.progressPopup);
   }
 
-  private recallTargets(): number[] {
+  private idleTargets(tool: 'recall' | 'tray'): number[] {
     const play = this.context.play;
     if (!play) return [];
-    return play.recallTargets(id => this.waitingStacks.has(id) || this.workersByGroup.has(id));
+    const busy = (id: string): boolean => this.waitingStacks.has(id) || this.workersByGroup.has(id);
+    return tool === 'recall' ? play.recallTargets(busy) : play.trayTargets(busy);
   }
 
   private refreshTrialTargets(): void {
-    if (this.aimingTool === 'swap') this.board?.setSwapTargets(this.context.play?.swapTargets() ?? [], this.firstSwapTarget);
-    else if (this.aimingTool === 'recall') this.context.slotView?.setRecallTargets(this.recallTargets(), index => this.chooseRecallSlot(index));
+    const play = this.context.play, tool = this.aimingTool;
+    if (!play) return;
+    if (tool === 'swap') this.board?.setSwapTargets(play.swapTargets(), this.firstSwapTarget);
+    else if (tool === 'clip') this.board?.setSwapTargets(play.clipTargets());
+    else if (tool === 'recall' || tool === 'tray') this.context.slotView?.setRecallTargets(this.idleTargets(tool), index => this.chooseIdleSlot(tool, index));
+    else if (tool === 'rake') this.board?.setCargoTargets(play.rakeTargets(), id => { void this.chooseRakeCell(id); });
+  }
+
+  private async chooseRakeCell(id: string): Promise<void> {
+    const session = this.context;
+    if (this.aimingTool !== 'rake' || !this.canAimTrialTool() || !session.play?.rakeCargo(id)) { this.refreshTrialTargets(); return; }
+    const read = PlayState.read(session);
+    this.cancelTrialTool(); this.recordTrial('rake'); void this.playSound('click');
+    await this.presentTrowel(this.board!, read, session.generation, 'rake');
   }
 
   private chooseSwapHead(id: string): void {
@@ -514,25 +550,31 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     if (play.swapHeads(first, id)) this.finishTrialTool('swap');
   }
 
-  private chooseRecallSlot(index: number): void {
+  private chooseIdleSlot(tool: 'recall' | 'tray', index: number): void {
     const session = this.context;
-    if (this.aimingTool !== 'recall' || !this.canAimTrialTool()) return;
-    if (!this.recallTargets().includes(index) || !session.play?.recallSlot(index)) {
+    if (this.aimingTool !== tool || !this.canAimTrialTool()) return;
+    if (!this.idleTargets(tool).includes(index) || !(tool === 'recall' ? session.play?.recallSlot(index) : session.play?.parkSlot(index))) {
       this.refreshTrialTargets();
-      session.toast.show('该槽仍在搬运，未消耗召回哨', 'round-feedback', 'recall-invalid');
+      session.toast.show('该槽仍在搬运，未消耗道具', 'round-feedback', 'idle-slot-invalid');
       return;
     }
-    this.finishTrialTool('recall', index);
+    this.finishTrialTool(tool, index);
   }
 
   private finishTrialTool(tool: TrialTool, recalledIndex?: number): void {
     const session = this.context;
     this.cancelTrialTool();
     this.board?.applyQueueTool(PlayState.read(session), recalledIndex);
+    this.recordTrial(tool);
+    void this.playSound('click');
+    const text = tool === 'swap' ? '已交换两个列头' : tool === 'tray' ? '已暂放；有空槽时点托盘放回' : '已腾出一槽，剩余货量退回原列';
+    session.toast.show(text, 'round-feedback', `${tool}-done`);
+  }
+
+  private recordTrial(tool: TrialTool): void {
+    const session = this.context;
     this.refreshToolCounts();
     if (session.round) session.dailyActivity?.tool(session.round.id, tool);
-    void this.playSound('click');
-    session.toast.show(tool === 'swap' ? '已交换两个列头' : '已腾出一槽，剩余货量退回原列', 'round-feedback', `${tool}-done`);
   }
 
   /** Read the current round inventory at the click boundary; the command checks it again. */
@@ -579,7 +621,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const available = supply ? {
       trowel: (read.usedTools.includes('trowel') ? 0 : 1) + (supply.extraAvailable && supply.inventory.trowel > 0 ? 1 : 0),
     } : undefined;
-    session.toolBarView?.setUsed(read.usedTools, read.snapshot.slots.length, available);
+    session.toolBarView?.setUsed(read.usedTools, read.snapshot.slots.length, available, read.snapshot.parked);
   }
   /** Final target validation, save and Model effect run without an await boundary. */
   public commitStoredSupply(tool: SupplyTool): boolean {
@@ -658,19 +700,20 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     else if (tool === 'trowel') await this.presentTrowel(this.board, read, generation);
   }
 
-  private async presentTrowel(board: BoardPresentation, read: ColonyReadModel, generation: number): Promise<void> {
+  private async presentTrowel(board: BoardPresentation, read: ColonyReadModel, generation: number, tool: 'trowel' | 'rake' = 'trowel'): Promise<void> {
     const session = this.context;
-    const cell = read.lastEvents.find(item => item.phase === 'INTERACT');
+    const cells = read.lastEvents.flatMap(item => item.phase === 'INTERACT' && item.cellId ? [item.cellId] : []);
     // Capture the clear and project its count before a newer dispatch can lower the same count.
-    const clearing = cell?.cellId ? board.clearCell(cell.cellId) : undefined;
+    const clearing = cells.map(id => board.clearCell(id));
     this.projectCounts(board, read.lastEvents, PlayState.read(session));
-    await clearing;
+    this.refreshToolCounts();
+    await Promise.all(clearing);
     if (generation !== session.generation || session.destroyed || PlayState.current(session) !== this) return;
     const latest = PlayState.read(session);
     this.checkFreeFinish();
     if (latest.result !== 'PLAYING') await this.showResult(latest.result === 'SUCCESS');
     else {
-      if (cell) session.toast.show('已铲除 1 格货物', 'round-feedback', 'trowel-cleared');
+      if (cells.length) session.toast.show(`已${tool === 'trowel' ? '铲' : '耙'}除 ${cells.length} 格货物`, 'round-feedback', `${tool}-cleared`);
       // A new route can wake an already parked slot even if no stack was just selected.
       void this.runTransportLoop();
     }

@@ -1,6 +1,6 @@
 import { _decorator, Label, Node, UITransform, view, Widget } from 'cc';
 import { ColonyPopupView } from './popupView';
-import { fitMarketDialog, skinMarketClose, skinMarketDialog, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { MARKET_INK, skinMarketNode, fitMarketDialog, skinMarketClose, skinMarketDialog, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 import { layoutMarketTabs } from '../../../scripts/presentation/marketTabs';
 const { ccclass, property } = _decorator;
 
@@ -26,6 +26,13 @@ export class ColonyCommunityView extends ColonyPopupView {
     this.loading = loading; this.failure = failure;
     if (this.isAvailable()) this.render();
   }
+  protected prepareOpen(): void {
+    view.on('design-resolution-changed', this.render, this);
+  }
+  public close(): void { view.off('design-resolution-changed', this.render, this); super.close(); }
+  protected onDisable(): void { view.off('design-resolution-changed', this.render, this); super.onDisable(); }
+  protected onDestroy(): void { view.off('design-resolution-changed', this.render, this); super.onDestroy(); }
+
   public render(): void {
     if (!this.panel || !this.contentRoot || !this.leaderboardTab || !this.socialTab || !this.closeButton
       || !this.loadingRoot || !this.loadingLabel || !this.retryButton || !this.feedbackLabel) throw new Error('Community shell binding is missing');
@@ -33,8 +40,11 @@ export class ColonyCommunityView extends ColonyPopupView {
     skinMarketDialog(this.panel.node);
     fitMarketDialog(this.panel.node);
     skinMarketClose(this.closeButton, this.panel.width, this.panel.height);
-    this.contentRoot.getComponent(Widget)!.updateAlignment();
-    this.loadingRoot.getComponent(Widget)!.updateAlignment();
+    for (const content of [this.contentRoot, this.loadingRoot]) {
+      const layout = content.getComponent(Widget)!;
+      layout.top = 126; layout.bottom = this._model.feedback ? 59 : 24;
+      layout.updateAlignment();
+    }
     const social = this._model.page.layout === 'social';
     const panel = this.panel.node;
     let tabs = panel.getChildByName('CommunityTabs');
@@ -47,7 +57,7 @@ export class ColonyCommunityView extends ColonyPopupView {
         tab.parent = tabs;
       }
     }
-    tabs.setPosition(-24, this.panel.height / 2 - 70);
+    tabs.setPosition(-34, this.panel.height / 2 - 61);
     layoutMarketTabs(tabs, 520, [
       { node: this.leaderboardTab, title: '排行榜', icon: 'leaderboard', selected: !social },
       { node: this.socialTab, title: '伙伴', icon: 'social', selected: social },
@@ -59,6 +69,9 @@ export class ColonyCommunityView extends ColonyPopupView {
     this.loadingRoot.active = this.loading || Boolean(this.failure);
     this.loadingLabel.string = this.failure || '页面加载中…';
     this.retryButton.active = Boolean(this.failure);
+    skinMarketNode(this.retryButton, 'secondary', 17);
+    const retryText = this.retryButton.getChildByName('Text')?.getComponent(Label);
+    if (retryText) retryText.color.fromHEX(MARKET_INK);
     this.feedbackLabel.string = this._model.feedback;
     this.feedbackLabel.node.active = Boolean(this._model.feedback);
     skinMarketNotice(this.feedbackLabel, 610, 46);

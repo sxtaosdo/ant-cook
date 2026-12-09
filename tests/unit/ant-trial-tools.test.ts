@@ -3,14 +3,14 @@ import test from 'node:test';
 import { ColonyFlowModel } from '../../assets/Colony/scripts/gameModel';
 import type { DevelopmentLevelConfig } from '../../assets/Colony/scripts/application/levelCatalog';
 
-function rules(options: { linked?: boolean } = {}): ColonyFlowModel {
+function rules(options: { linked?: boolean; knownNext?: boolean } = {}): ColonyFlowModel {
   const level: DevelopmentLevelConfig = {
     level: 1, sourceId: 'trial-tools', shape: 'PROVISIONAL_ORANGE_POP', rows: 3, columns: 3, initialSlots: 5,
     cells: Array.from({ length: 9 }, (_, n) => ({ id: `cell-${n}`, row: Math.floor(n / 3), column: n % 3,
       color: n === 0 || n === 4 ? 'blue' : 'berry', ...(n === 8 ? { keyId: 'food' } : {}) })),
     groups: [
       { id: 'blue', color: 'blue', pile: 0, depth: 0, count: 2, ...(options.linked ? { linkId: 'pair' } : {}) },
-      { id: 'hidden', color: 'berry', pile: 0, depth: 1, count: 1, mystery: true },
+      { id: 'hidden', color: 'berry', pile: 0, depth: 1, count: 1, ...(!options.knownNext ? { mystery: true } : {}) },
       { id: 'berry', color: 'berry', pile: 1, depth: 0, count: 4 },
       { id: 'linked-peer', color: 'berry', pile: 2, depth: 0, count: 1, ...(options.linked ? { linkId: 'pair' } : {}) },
       { id: 'locked', color: 'berry', pile: 3, depth: 0, count: 1, lockId: 'food' },
@@ -85,4 +85,45 @@ test('neither trial tool can detach one member of a linked order', () => {
   assert.equal(play.recallSlot(0), false);
   assert.equal(play.snapshot().slots[0]?.stackId, 'blue');
   assert.deepEqual(play.usedToolList(), []);
+});
+
+test('clip takes only the known second block into a real empty slot and leaves the head in place', () => {
+  const hidden = rules(); assert.equal(hidden.clipStack('hidden'), false); assert.deepEqual(hidden.usedToolList(), []);
+  const linked = rules({ linked: true, knownNext: true }); assert.equal(linked.clipStack('hidden'), false);
+  const play = rules({ knownNext: true });
+  assert.deepEqual(play.clipTargets(), ['hidden']); assert.equal(play.clipStack('blue'), false);
+  assert.equal(play.clipStack('hidden'), true); assert.equal(play.snapshot().slots[0]?.stackId, 'hidden');
+  assert.ok(stacks(play).blue?.accessible); assert.deepEqual(play.usedToolList(), ['clip']);
+  assert.deepEqual(play.clipTargets(), []);
+});
+
+test('lamp is advisory; rake clears up to three adjoining outer cargo tiles, never keys or reservations', () => {
+  const play = rules(); const before = play.snapshot(); const hint = play.useLamp();
+  assert.equal(hint?.stackId, 'blue'); assert.deepEqual(hint?.cells, ['cell-0']);
+  assert.deepEqual(play.snapshot(), before); assert.equal(play.useLamp(), null);
+  play.selectStack('blue'); const held = play.dispatchOne().find(event => event.phase === 'SPAWN')!.cellId!;
+  assert.equal(play.rakeCargo(held), false); assert.equal(play.rakeCargo('cell-8'), false);
+  assert.equal(play.rakeCargo('cell-4'), false);
+  assert.equal(play.rakeCargo('cell-1'), true);
+  const removed = play.lastEventList().filter(e => e.phase === 'INTERACT');
+  assert.ok(removed.length >= 1 && removed.length <= 3);
+  assert.ok(removed.every(e => e.color === 'berry' && e.cellId !== 'cell-8'));
+  assert.equal(play.snapshot().board.find(c => c.id === held)?.cleared, false);
+  assert.equal(play.rakeCargo('cell-6'), false);
+  assert.equal(play.completeTransport(held).some(e => e.phase === 'INTERACT'), true);
+});
+
+test('the reserve tray parks a stopped singleton exactly once and cannot dispatch or duplicate its cargo', () => {
+  const play = rules(); play.selectStack('blue');
+  const out = play.dispatchOne().find(e => e.phase === 'SPAWN')!;
+  assert.equal(play.parkSlot(0), false);
+  play.completeTransport(out.cellId!);
+  assert.deepEqual(play.trayTargets(() => true), []);
+  const before = play.snapshot();
+  assert.equal(play.parkSlot(0), true); assert.equal(play.snapshot().slots[0], null);
+  assert.deepEqual(play.snapshot().parked, before.slots[0]);
+  assert.deepEqual(play.snapshot().board, before.board); assert.deepEqual(play.dispatchOne(), []);
+  assert.equal(play.returnParkedSlot(), true); assert.equal(play.returnParkedSlot(), false);
+  assert.deepEqual(play.snapshot().slots[0], before.slots[0]); assert.equal(play.parkSlot(0), false);
+  play.reset(); assert.equal(play.snapshot().parked, undefined); assert.deepEqual(play.usedToolList(), []);
 });

@@ -1,6 +1,7 @@
 import { Button, Color, EventTouch, Node } from 'cc';
 import mk from 'mk';
 import { ProgressModel } from './progressModel';
+import { hideAntModal, showAntModal } from '../../../scripts/presentation/popupMotion';
 
 /** Shared binding lifetime for Ant's projection-only MVC popups. */
 export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
@@ -19,7 +20,11 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
     this.event.off('close');
     this.prepareOpen();
     this.render();
+    if (this.animateModal) showAntModal(this.node);
   }
+  protected get animateModal(): boolean { return true; }
+  public animateExit(): Promise<void> { return this.animateModal ? hideAntModal(this.node) : Promise.resolve(); }
+  protected lateClose(): Promise<void> { return this.animateExit(); }
   protected prepareOpen(): void {}
   public isAvailable(): boolean { return this.valid && !!this.viewRoot?.isValid && this.viewRoot.activeInHierarchy; }
   public abstract render(): void;

@@ -29,6 +29,7 @@ function fixture() {
       on: (_event, fn) => listeners.add(fn), off: (_event, fn) => listeners.delete(fn) },
     sys: { getSafeAreaRect: () => ({ x: 15, y: 20, width: 610, height: 940 }) } };
   const modules = { cc, mk: { default: { asset: { get: () => new Promise(resolve => pending.push(resolve)) } } },
+    '../../../scripts/presentation/popupMotion': { ColonyPopupMotion: class {}, showAntModal() {}, hideAntModal: async () => {} },
     '../../../scripts/presentation/marketSkin': {
       skinMarketNode() {}, drawMarketPlate() {}, skinMarketDialog() {}, skinMarketClose() {}, skinMarketNotice() {}, MARKET_HEADER_CLEARANCE: 116,
     },
@@ -73,12 +74,12 @@ test('settings shows one example at a time, can go back and exit, and does not r
   assert.equal(field(root.getChildByName('NextRule'), 'Text'), '从头查看');
   root.getChildByName('PreviousRule').click(); assert.equal(title(), QUEUE_RULES.at(-2).title);
   next(); next(); assert.equal(title(), QUEUE_RULES[0].title);
-  root.getChildByName('RulesDone').click(); assert.equal(root.active, false); assert.equal(settings.active, true); assert.equal(listeners.size, 0);
+  root.getChildByName('RulesDone').click(); await new Promise(setImmediate); assert.equal(root.active, false); assert.equal(settings.active, true); assert.equal(listeners.size, 0);
   const before = stage.children.at(-1);
   pending.forEach(resolve => resolve({})); await Promise.resolve();
   assert.equal(stage.children.at(-1), before, 'late artwork does not repaint the hidden board');
   board.show(); assert.equal(field(root, 'PageNumber'), `1 / ${QUEUE_RULES.length}`);
-  root.getChildByName('RulesClose').click(); assert.equal(settings.active, true); assert.equal(listeners.size, 0);
+  root.getChildByName('RulesClose').click(); await new Promise(setImmediate); assert.equal(settings.active, true); assert.equal(listeners.size, 0);
 });
 
 test('the rules module installs only its own entry, leaving layout of settings links to the settings view', () => {

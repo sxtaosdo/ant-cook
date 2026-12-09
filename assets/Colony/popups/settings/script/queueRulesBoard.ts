@@ -1,5 +1,6 @@
 import { Button, Color, Graphics, Label, Node, Sprite, SpriteFrame, sys, UITransform, view } from 'cc';
 import mk from 'mk';
+import { ColonyPopupMotion, hideAntModal, showAntModal } from '../../../scripts/presentation/popupMotion';
 import type { GameColor } from '../../../scripts/gameModel';
 import { colonyColor } from '../../../scripts/presentation/colonyColors';
 import { drawMarketPlate, MARKET_CREAM, MARKET_HEADER_CLEARANCE, MARKET_INK, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
@@ -159,6 +160,11 @@ export class QueueRulesBoard {
     this.visible = true;
     this.fit(); view.on('canvas-resize', this.fit, this);
     this.render();
+    showAntModal(this.root);
+  }
+
+  private async dismiss(): Promise<void> {
+    if (this.visible) { await hideAntModal(this.root); this.hide(); }
   }
 
   public hide(): void {
@@ -175,6 +181,7 @@ export class QueueRulesBoard {
     const top = Math.max(0, origin.y + height - safe.y - safe.height) + MARKET_HEADER_CLEARANCE;
     const bottom = Math.max(0, safe.y - origin.y);
     const scale = Math.max(0.1, Math.min(1, (width - left - right - 36) / 640, (height - top - bottom - 32) / 1088));
+    this.root.getComponent(ColonyPopupMotion)?.reset();
     this.root.setScale(scale, scale, 1); this.root.setPosition((left - right) / 2, (bottom - top) / 2);
   };
 
@@ -191,8 +198,8 @@ export class QueueRulesBoard {
     this.previous.node.parent!.active = this.page > 0;
     this.bind(this.previous.node.parent!, this.page > 0, () => this.flip(-1));
     this.bind(this.next.node.parent!, true, () => this.flip(1));
-    this.bind(this.done.node.parent!, true, () => this.hide());
-    this.bind(this.close.node.parent!, true, () => this.hide());
+    this.bind(this.done.node.parent!, true, () => { void this.dismiss(); });
+    this.bind(this.close.node.parent!, true, () => { void this.dismiss(); });
     this.drawExample();
   }
 

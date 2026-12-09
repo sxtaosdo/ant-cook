@@ -61,11 +61,7 @@ export class ColonyGmButtonView extends Component {
   public restorePosition(): void {
     this.abortTouch();
     this.savedPosition = this.readPosition();
-    if (!this.savedPosition && this.defaultPosition) {
-      const { x, y, z } = this.defaultPosition;
-      this.node.setPosition(x, y, z);
-    }
-    this.clampToSafeArea();
+    this.fit();
   }
 
   public bind(available: boolean, open: () => void, storage?: LocalStoragePort): void {
@@ -165,7 +161,15 @@ export class ColonyGmButtonView extends Component {
     this.unschedule(this.fit);
     this.scheduleOnce(this.fit, 0);
   };
-  private readonly fit = (): void => { this.clampToSafeArea(); };
+  private readonly fit = (): void => {
+    if (!this.savedPosition && this.defaultPosition && this.touchId === null) {
+      const { x, y, z } = this.defaultPosition;
+      // Keep the default shortcut clear of the bottom tool dock on short screens; honor dragged positions.
+      const lift = Math.max(0, Math.min(100, (1180 - view.getVisibleSize().height) * 100 / 180));
+      this.node.setPosition(x, y + lift, z);
+    }
+    this.clampToSafeArea();
+  };
   protected onLoad(): void {
     game.on(Game.EVENT_HIDE, this.abortTouch, this);
     view.on('canvas-resize', this.layoutAfterResize, this);

@@ -98,11 +98,11 @@ export class SettingsLayout {
     this.adopt(this.content, bindings.noticeLabel?.node, 0, 0, BODY, 58);
 
     this.audio = this.group('AudioGroup', '声音');
-    this.musicSwitch = this.audioRow(bindings.musicButton!, '背景音乐', -84, true);
-    this.soundSwitch = this.audioRow(bindings.soundButton!, '游戏音效', -173, false);
+    this.musicSwitch = this.audioRow(bindings.musicButton!, -145, true);
+    this.soundSwitch = this.audioRow(bindings.soundButton!, 145, false);
     this.round = this.group('RoundGroup', '本局操作');
-    this.command(this.round, bindings.homeButton!, '返回首页', -145, -84, 276);
-    this.command(this.round, bindings.restartButton!, '重新开始', 145, -84, 276);
+    this.command(this.round, bindings.homeButton!, -57, -84);
+    this.command(this.round, bindings.restartButton!, 57, -84);
     this.help = this.group('HelpGroup', '帮助');
     this.link(this.help, rule, -84);
     this.link(this.help, bindings.feedbackButton!, -173);
@@ -145,7 +145,7 @@ export class SettingsLayout {
       skinMarketNotice(this.bindings.noticeLabel, BODY, 58);
       y += 67;
     } else if (this.bindings.noticeLabel) skinMarketNotice(this.bindings.noticeLabel, BODY, 58);
-    stack(this.audio, 239);
+    stack(this.audio, 149);
     this.round.active = inRound;
     if (inRound) stack(this.round, 149);
     stack(this.help, 218);
@@ -202,12 +202,11 @@ export class SettingsLayout {
     place(label.node, x, y, w, h); textStyle(label, size, align, color, bold);
   }
 
-  private audioRow(node: Node, caption: string, y: number, music: boolean): Graphics {
-    this.adopt(this.audio, node, 0, y, BODY, 82);
+  private audioRow(node: Node, x: number, music: boolean): Graphics {
+    this.adopt(this.audio, node, x, -84, 276, 82);
     const icon = node.getChildByName('Icon'); if (icon) icon.active = false;
     skinMarketNode(node, 'secondary', 18);
-    text(node, 'SettingText', caption, -44, 0, 320, 56, 30, Label.HorizontalAlign.LEFT);
-    const g = strokes(node, 'SettingIcon', -232, 0, GREEN, 4);
+    const g = strokes(node, 'SettingIcon', -74, 0, GREEN, 4);
     if (music) {
       g.moveTo(-4, -10); g.lineTo(-4, 15); g.lineTo(14, 20); g.lineTo(14, -6);
       g.moveTo(-4, 7); g.lineTo(14, 12); g.stroke();
@@ -218,7 +217,7 @@ export class SettingsLayout {
       g.moveTo(9, -8); g.quadraticCurveTo(17, 0, 9, 8);
       g.moveTo(16, -14); g.quadraticCurveTo(28, 0, 16, 14); g.stroke();
     }
-    return strokes(node, 'Switch', 210, 0);
+    return strokes(node, 'Switch', 58, 0);
   }
 
   private paintSwitch(g: Graphics, enabled: boolean): void {
@@ -231,10 +230,10 @@ export class SettingsLayout {
     g.stroke();
   }
 
-  private command(parent: Node, node: Node, caption: string, x: number, y: number, width: number): void {
-    this.adopt(parent, node, x, y, width, 82); skinMarketNode(node, 'secondary', 18);
-    place(node.getChildByName('Icon'), -77, 0, 47, 47);
-    text(node, 'SettingText', caption, 31, 0, 168, 56, 28);
+  private command(parent: Node, node: Node, x: number, y: number): void {
+    this.adopt(parent, node, x, y, 96, 82); skinMarketNode(node, 'secondary', 18);
+    place(node.getChildByName('Icon'), 0, 0, 58, 58);
+    const legacyText = node.getChildByName('Text'); if (legacyText) legacyText.active = false;
   }
 
   private link(parent: Node, node: Node, y: number): void {

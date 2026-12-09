@@ -53,19 +53,24 @@ export function unmountPlay(session: ColonySceneBootstrap): void {
 }
 
 export function layoutPlay(session: ColonySceneBootstrap): void {
-  const extra = Math.max(0, (view.getVisibleSize().height - 1334) / 2);
+  const height = view.getVisibleSize().height;
+  const extra = Math.max(0, (height - 1334) / 2);
   const move = (node: Node, y: number): void => {
     const widget = node.getComponent(Widget);
     if (widget?.isAlignVerticalCenter) widget.verticalCenter = y;
     node.setPosition(node.position.x, y, node.position.z);
   };
-  const compact = Math.min(40, Math.max(0, 1600 - view.getVisibleSize().height) * 0.47);
-  const slotCompact = Math.min(70, Math.max(0, 1600 - view.getVisibleSize().height) * 0.82);
+  const compact = Math.min(40, Math.max(0, 1600 - height) * 0.47);
+  const slotCompact = Math.min(70, Math.max(0, 1600 - height) * 0.82);
+  // Leave the dock and its full touch area on screen without covering the bottom queue row.
+  const short = Math.max(0, Math.min(1, (1180 - height) / 180));
   move(session.boardView!.node, 146 + extra);
   session.boardView!.setBoardVerticalOffset(30);
   move(session.slotView!.node, -15 - extra - slotCompact);
-  move(session.stackRoot!, -160 - extra - compact);
-  move(session.toolBarView!.node, -535 - extra);
+  const queue = session.stackRoot!;
+  move(queue, -160 - extra - compact + 10 * short);
+  queue.setScale(1 - 0.28 * short, 1 - 0.28 * short, 1);
+  move(session.toolBarView!.node, Math.max(-535 - extra, 68 - height / 2));
   move(session.hudView!.node, 555 + extra);
   session.hudView!.fitSafeArea();
 }

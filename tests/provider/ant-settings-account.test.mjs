@@ -56,6 +56,7 @@ async function fixture(config = { enabled: true, platformConfigured: true, provi
   const cc = { Node, Button, EditBox, Color: class { constructor(value) { this.value = value; } }, Label: class {}, Layout: class {}, Sprite: class {}, SpriteFrame: class {},
     _decorator: { ccclass: () => Type => Type, property: (_target, key) => typeof key === 'string' ? undefined : () => {} } };
   const classes = { contracts: { ModuleEntryGate, UNAVAILABLE_ACCOUNT }, playerProfile: { PlayerProfile },
+    popupMotion: { showAntModal() {}, hideAntModal: async () => {} },
     marketSkin: { skinMarketNode() {}, skinMarketNotice() {}, skinMarketDialog() {}, fitMarketDialog() {}, skinMarketClose() {} },
     colonyUtil: { ColonyUtil: { applyUiLayer() {} } }, resultPopupNav: { swallowMkInterrupt: promise => promise },
     toolControl: { ToolControl: class {} }, communityControl: { CommunityControl: class {} },
@@ -157,7 +158,7 @@ test('play-mode navigation moves from Settings to an owned, available GM popup a
 test('disabled/missing local login leaves the actual settings row unavailable with zero SDK/storage work', async () => {
   for (const config of [{ enabled: false }, { enabled: true }]) {
     const f = await fixture(config);
-    assert.match(f.view.accountStatusLabel.string, /登录暂不可用.*离线玩法/);
+    assert.match(f.view.accountStatusLabel.string, /离线模式.*本机/);
     assert.equal(f.view.accountActionButton.getComponent(f.Button).interactable, false);
     await f.view.accountActionButton.emit('click'); f.view.update(1);
     assert.equal(f.acquires(), 0); assert.equal(f.exchanges(), 0); f.unchanged();
@@ -190,7 +191,7 @@ test('actual facade timeout/failure/retry/active/expiry/logout feedback reaches 
   assert.equal(view.accountStatusLabel.string, '本次登录未完成');
   await view.accountActionButton.emit('click'); f.complete(); await tick();
   assert.equal(view.accountStatusLabel.string, '已登录'); assert.equal(view.accountActionLabel.string, '退出');
-  await view.accountActionButton.emit('click'); assert.match(view.accountStatusLabel.string, /游客/);
+  await view.accountActionButton.emit('click'); assert.match(view.accountStatusLabel.string, /离线模式/);
   await view.accountActionButton.emit('click'); f.complete(); await tick(); f.advance(2500); view.update(1);
   assert.equal(view.accountStatusLabel.string, '登录已过期'); assert.equal(view.accountActionLabel.string, '登录');
   f.unchanged();
@@ -228,13 +229,13 @@ test('a previous generation cannot dispatch a new login, cancellation or logout 
   f.context.generation++;
   for (const action of ['login', 'cancel', 'logout']) await f.view.event.emit('account-action', action);
   assert.equal(commands, 0); f.view.update(1);
-  assert.match(f.view.accountStatusLabel.string, /登录暂不可用/); f.unchanged();
+  assert.match(f.view.accountStatusLabel.string, /离线模式/); f.unchanged();
 });
 
 test('actual legacy v67 Prefab plus new source keeps offline Settings/profile saving/closing available and fails account actions closed', async () => {
   const f = await fixture(undefined, 'head'), { view, control } = f; let commands = 0;
   assert.equal(view.hasAccountBindings(), false);
-  assert.equal(view.noticeLabel.string, '登录界面暂不可用，离线玩法可继续'); assert.equal(view.noticeLabel.node.active, true);
+  assert.equal(view.noticeLabel.string, '离线模式 · 进度保存在本机'); assert.equal(view.noticeLabel.node.active, true);
   f.account.requestLogin = async () => { commands++; }; f.account.cancel = () => { commands++; }; f.account.logout = () => { commands++; };
   f.account.snapshot = () => { throw Error('Missing account UI must not read the live account during refresh'); };
   for (const action of ['login', 'cancel', 'logout']) await view.event.emit('account-action', action);
@@ -245,7 +246,7 @@ test('actual legacy v67 Prefab plus new source keeps offline Settings/profile sa
   view.nicknameEdit.string = '旧资产兼容'; await view.nicknameEdit.node.emit('ended'); await tick();
   assert.equal(f.profile.snapshot().nickname, '旧资产兼容');
   assert.equal(f.profile.snapshot().playerId, before.playerId); assert.equal(f.profile.snapshot().registeredAt, before.registeredAt);
-  assert.equal(view.noticeLabel.string, '登录界面暂不可用，离线玩法可继续');
+  assert.equal(view.noticeLabel.string, '离线模式 · 进度保存在本机');
   control._model.feedback = '资料保存待重试'; view.render(); view.update(1);
   assert.equal(view.noticeLabel.string, '资料保存待重试'); // Account fallback never overwrites profile feedback.
   await view.avatarButton.emit('click'); await tick(); assert.equal(f.profile.snapshot().avatar, 1);
@@ -258,7 +259,7 @@ test('actual current Owner Prefab plus new source retains the bound account row 
     t.skip('Owner account-row asset is deliberately excluded from the source checkpoint'); return;
   }
   const f = await fixture({ enabled: false }, 'owner'), { view } = f;
-  assert.equal(view.hasAccountBindings(), true); assert.match(view.accountStatusLabel.string, /登录暂不可用/);
+  assert.equal(view.hasAccountBindings(), true); assert.match(view.accountStatusLabel.string, /离线模式/);
   assert.equal(view.accountActionButton.getComponent(f.Button).interactable, false); assert.deepEqual(f.warnings, []);
   view.nicknameEdit.string = '账号行旁的草稿'; view.update(1); assert.equal(view.nicknameEdit.string, '账号行旁的草稿'); f.unchanged();
 });
@@ -268,10 +269,10 @@ test('each partial account binding stays disabled without replacing profile feed
     const partial = await fixture(), value = partial.view[property]; partial.view[property] = null;
     let requests = 0; partial.account.requestLogin = async () => { requests++; };
     partial.control.refreshAccount(); await partial.view.event.emit('account-action', 'login');
-    assert.equal(requests, 0); assert.match(partial.view.noticeLabel.string, /登录界面暂不可用/);
+    assert.equal(requests, 0); assert.match(partial.view.noticeLabel.string, /离线模式/);
     if (partial.view.accountActionButton) assert.equal(partial.view.accountActionButton.getComponent(partial.Button).interactable, false);
     partial.view.renderAccount({ authStatus: 'active', feedback: 'active', canRequestLogin: false, localPlayAvailable: true });
-    assert.match(partial.view.noticeLabel.string, /登录界面暂不可用/);
+    assert.match(partial.view.noticeLabel.string, /离线模式/);
     partial.control._model.feedback = '资料保存待重试'; partial.view.render(); partial.view.update(1);
     assert.equal(partial.view.noticeLabel.string, '资料保存待重试');
     partial.view[property] = value;

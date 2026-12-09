@@ -82,7 +82,7 @@ function fixture() {
   const ui={async open(Class,{init}){const view=new Class();view.node=new Node();view._model=init;return view;},
     async close(view){view.available=false;view.event=null;view.node=null;}};
   const mocks={cc, MKInstanceBase:{default:Base},MKLogger:{mkLog:{error:e=>errors.push(e)}},MKMonitor:{default:{clear(){}}},MKUIManage:{default:ui},
-    VScrollView:{VirtualScrollView:class {}},colonyUtil:{ColonyUtil:{applyUiLayer(){},delay:async()=>{}}},iconFlight:{IconFlight},
+    popupMotion:{showAntModal(){},hideAntModal:async()=>{}},VScrollView:{VirtualScrollView:class {}},colonyUtil:{ColonyUtil:{applyUiLayer(){},delay:async()=>{}}},iconFlight:{IconFlight},
     progressModel:{ProgressModel:Model},toolModel:{ToolModel:Model},resultSuccessModel:{ResultSuccessModel:Model},resultFailModel:{ResultFailModel:Model},
     progressView:{ColonyProgressView:View},toolView:{ColonyToolView:View},resultSuccessView:{ColonyResultSuccessView:class extends View { async waitForReveal(){} }},resultFailView:{ColonyResultFailView:View}};
   const cache=new Map(); let mk;

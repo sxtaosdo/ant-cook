@@ -4,15 +4,16 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 const POSITION_KEY = 'colony.gm-button-position.v1';
-function fixture(storage){
+function fixture(storage, height = 1334){
  class Events{listeners=[];on(type,fn,owner){this.listeners.push({type,fn,owner});}off(type,fn,owner){this.listeners=this.listeners.filter(l=>l.type!==type||l.fn!==fn||l.owner!==owner);}targetOff(owner){this.listeners=this.listeners.filter(l=>l.owner!==owner);}emit(type,event){for(const l of [...this.listeners].filter(l=>l.type===type))l.fn.call(l.owner,event);}}
  class Vec2{constructor(x=0,y=0){this.x=x;this.y=y;}static distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}}
  class Vec3{constructor(x=0,y=0,z=0){Object.assign(this,{x,y,z});}set(v){Object.assign(this,v);}}
  class Transform{width=88;height=78;convertToNodeSpaceAR(v){return new Vec3((v.x-100)/2,(v.y-60)/2,v.z);}}
  class Component{}
  class Node extends Events{static EventType={TOUCH_START:'start',TOUCH_MOVE:'move',TOUCH_END:'end',TOUCH_CANCEL:'cancel'};position=new Vec3(323,-75);scale=new Vec3(1,1,1);active=true;isValid=true;parent={getComponent:()=>new Transform()};get activeInHierarchy(){return this.active;}getComponent(){return new Transform();}setPosition(x,y,z){this.position=new Vec3(x,y,z);}}
- const game=new Events(),Game={EVENT_HIDE:'hide'};let safe={x:20,y:30,width:710,height:1274};
- const cc={Component,Node,EventTouch:class{},UITransform:Transform,Vec2,Vec3,game,Game,view:new Events(),sys:{getSafeAreaRect:()=>safe},_decorator:{ccclass:()=>Class=>Class}};
+ const game=new Events(),Game={EVENT_HIDE:'hide'},view=new Events();let safe={x:20,y:30,width:710,height:1274};
+ view.getVisibleSize=()=>({height});
+ const cc={Component,Node,EventTouch:class{},UITransform:Transform,Vec2,Vec3,game,Game,view,sys:{getSafeAreaRect:()=>safe},_decorator:{ccclass:()=>Class=>Class}};
  const source=ts.transpileModule(readFileSync(new URL('../../assets/Colony/scripts/views/gmButtonView.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,experimentalDecorators:true,useDefineForClassFields:false}}).outputText;
  const module={exports:{}};vm.runInNewContext(source,{module,exports:module.exports,require:n=>{if(n==='../application/userSettings')return {GM_BUTTON_POSITION_KEY:POSITION_KEY};assert.equal(n,'cc');return cc;},Math},{filename:'actual-gmButtonView.ts'});
  const button=new module.exports.ColonyGmButtonView();button.node=new Node();let opens=0;button.onLoad();button.bind(true,()=>{opens++;},storage);
@@ -45,6 +46,15 @@ test('GM saves only completed drags, restores on a fresh HUD and adapts to a cha
  assert.equal(resized.x, (630/2 - 100) * saved.x);
  assert.equal(resized.y, 20 + 410 * saved.y);
  next.touch('start',440,380); next.touch('end',442,381); assert.equal(next.opens,1); assert.equal(writes,1);
+});
+
+test('the unplaced GM shortcut lifts out of the short-screen dock', () => {
+ const tall = fixture(), short = fixture(undefined, 1000);
+ assert.equal(tall.button.node.position.y, 30);
+ assert.equal(short.button.node.position.y, 30, 'mock safe-area floor still applies');
+ short.button.defaultPosition.y = 80;
+ short.button.restorePosition();
+ assert.equal(short.button.node.position.y, 180);
 });
 
 test('malformed position falls back safely; disabled GM never reads its local port', () => {

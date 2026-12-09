@@ -2,7 +2,7 @@ import { readThemeCollections, type PlayerProgress, type ThemeBasketProgress } f
 import type { LeaderboardConfig } from '../../application/leaderboard/leaderboard';
 import type { SocialConfig, SocialEvent, SocialPartner } from '../../application/social/social';
 import type { ProgressPage } from '../../../popups/progress/script/progressModel';
-import type { PlayerProfile } from '../../application/playerProfile';
+import { PlayerProfile } from '../../application/playerProfile';
 import { readCollectionObject } from '../../application/collectionObject';
 import { PARTNER_DIALOGUE_LINES } from '../../application/partnerDialogue';
 
@@ -43,7 +43,7 @@ export class SocialPresentation {
     const self = this.localProfile?.snapshot();
     let title = '伙伴中心'; let summary = `${self ? `${self.nickname} · ` : ''}本地虚拟伙伴 · 来访与回应均为模拟`;
     const social: SocialPage = { tab: this.tab, cards: [], footer: `常客 ${model.partners.filter(p => p.followed).length}/5 · 今日互助 ${model.helped}/3 · 已获 ${model.helped * this.config.helpCoins}/30 金币` };
-    if (self && this.tab === 'partners') social.cards.push(card(self.nickname, self.avatar, '我的资料', `本地玩家ID：${self.playerId}\n头像和昵称在设置中修改`, 'settings', '修改资料', true, '我'));
+    if (self && this.tab === 'partners') social.cards.push(card(self.nickname, self.avatar, '我的资料', `ID：${PlayerProfile.displayId(self.playerId)}\n头像和昵称在设置中修改`, 'settings', '修改资料', true, '我'));
     if (!this.progress.socialAvailable()) {
       summary = this.progress.socialUnlockHint(); social.footer = '继续收集，认识夜市伙伴';
     } else if (this.tab === 'partners') {

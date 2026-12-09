@@ -68,7 +68,7 @@ test('actual manager stack excludes Toast, GM and foreign owners, including a hi
   f.stack.pop(); f.overlay.lateUpdate(); assert.equal(f.overlay.bars.active, true);
   f.stack.pop(); f.overlay.lateUpdate(); assert.equal(f.overlay.bars.active, true);
   assert.equal(f.overlay.plusButton.interactable, false);
-  assert.deepEqual(f.animations.map(a => [a.duration, a.options.easing]), [[0.8, 'quadOut'], [0.8, 'quadOut']]);
+  assert.deepEqual(f.animations.map(a => [a.duration, a.options.easing]), [[0.5, 'quadOut'], [0.5, 'quadOut']]);
   f.finish(); assert.equal(f.overlay.bars.active, false);
 });
 

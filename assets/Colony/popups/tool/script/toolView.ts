@@ -1,5 +1,6 @@
 import { _decorator, Button, Color, Label, Node, Sprite, SpriteFrame, UITransform } from 'cc';
 import mk from 'mk';
+import { hideAntModal, showAntModal } from '../../../scripts/presentation/popupMotion';
 import { ToolModel } from './toolModel';
 import { MARKET_CREAM, MARKET_INK, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 
@@ -28,6 +29,7 @@ export class ColonyToolView extends mk.MVCViewBase<ToolModel> {
     this.event.off('close');
     this.node.getChildByName('Mask')?.setSiblingIndex(0);
     this.render();
+    showAntModal(this.node);
   }
 
   public isAvailable(): boolean { return this.valid && !!this.viewRoot?.isValid && this.viewRoot.activeInHierarchy; }
@@ -115,6 +117,7 @@ export class ColonyToolView extends mk.MVCViewBase<ToolModel> {
     this.boundNodes.clear();
   }
   public close(): void { this.clearBindings(); }
+  protected lateClose(): Promise<void> { return hideAntModal(this.node); }
   protected onDisable(): void { this.clearBindings(); }
   protected onDestroy(): void { this.clearBindings(); }
 }

@@ -6,7 +6,7 @@ export { GAME_COLORS, type BoardShape, type GameColor } from './application/leve
 /** 对局结果：进行中 / 成功 / 失败。 */
 export type GameResult = "PLAYING" | "SUCCESS" | "FAIL";
 /** 指南针仍保留为旧库存／指令；新试用道具独立计次。 */
-export type TrialTool = 'swap' | 'recall';
+export type TrialTool = 'swap' | 'recall' | 'clip' | 'lamp' | 'rake' | 'tray';
 export type ColonyTool = 'trowel' | 'slot' | 'compass' | TrialTool;
 
 export type BoardCellState = { id: string; row: number; column: number; color: GameColor; cleared: boolean; keyId?: string };
@@ -26,6 +26,7 @@ export type GameSnapshot = {
   transported: number;
   queueColumns?: QueueColumns;
   acquiredKeys?: string[];
+  parked?: SlotStackState;
 };
 
 export type SelectionFeedback = Readonly<{
@@ -124,6 +125,7 @@ export class ColonyFlowModel {
   private bounds!: BoardBounds;
   private slots: Array<SlotStackState | null> = [];
   private stacks: StackState[] = [];
+  private parked: SlotStackState | null = null;
   private transported = 0;
   private queueColumns: QueueColumns = 5;
   private readonly acquiredKeys = new Set<string>();
@@ -170,6 +172,7 @@ export class ColonyFlowModel {
     this.slots = Array.from({ length: definition.initialSlots }, () => null);
     this.stacks = definition.stacks.map((stack) => ({ ...stack, selected: false, accessible: stack.depth === 0 }));
     this.transported = 0;
+    this.parked = null;
     this.reservations.clear();
     this.usedTools.clear();
     this.extraSupplyUsed = false;
@@ -193,6 +196,7 @@ export class ColonyFlowModel {
       transported: this.transported,
       queueColumns: this.queueColumns,
       acquiredKeys: [...this.acquiredKeys],
+      ...(this.parked ? { parked: { ...this.parked } } : {}),
     };
   }
 
@@ -202,7 +206,7 @@ export class ColonyFlowModel {
   }
 
   public planningKey(): string {
-    return `${this.board.map(cell => cell.cleared ? 1 : 0).join('')}:${this.stacks.map(group => group.selected ? '-' : group.count).join(',')}:${this.slots.map(slot => slot ? `${slot.stackId}/${slot.remaining}` : '-').join(',')}${this.usedTools.has('swap') ? `:${this.stacks.map(group => group.pile).join(',')}` : ''}`;
+    return `${this.board.map(cell => cell.cleared ? 1 : 0).join('')}:${this.stacks.map(group => group.selected ? '-' : group.count).join(',')}:${this.slots.map(slot => slot ? `${slot.stackId}/${slot.remaining}` : '-').join(',')}${this.usedTools.has('swap') ? `:${this.stacks.map(group => group.pile).join(',')}` : ''}${this.parked ? `:tray:${this.parked.stackId}/${this.parked.remaining}` : ''}`;
   }
 
   public planningChoices(): string[] {
@@ -220,7 +224,7 @@ export class ColonyFlowModel {
   public copyForPlanning(): ColonyFlowModel {
     return Object.assign(Object.create(ColonyFlowModel.prototype), this, {
       planning: true, board: this.board.map(cell => ({ ...cell })), activeCoordinates: new Set(this.activeCoordinates), exposedCache: null,
-      stacks: this.stacks.map(group => ({ ...group })), slots: this.slots.map(slot => slot ? { ...slot } : null),
+      stacks: this.stacks.map(group => ({ ...group })), slots: this.slots.map(slot => slot ? { ...slot } : null), parked: this.parked ? { ...this.parked } : null,
       acquiredKeys: new Set(this.acquiredKeys), inFlight: new Map(this.inFlight), reservations: new Map(this.reservations), usedTools: new Set(this.usedTools),
     });
   }
@@ -283,7 +287,7 @@ export class ColonyFlowModel {
 
   /** Includes hidden rows and groups removed by the trowel; no board snapshot allocation. */
   public get selectableQueueExhausted(): boolean {
-    return this.result === 'PLAYING' && this.stacks.every(stack => stack.selected || stack.count === 0);
+    return this.result === 'PLAYING' && !this.parked && this.stacks.every(stack => stack.selected || stack.count === 0);
   }
 
   /** 最近一次指令产生的事件副本。 */
@@ -309,6 +313,10 @@ export class ColonyFlowModel {
     if (stack.selected) throw new Error(`Stack was already selected: ${stackId}`);
     const members = this.members(stack);
     if (!this.frontAvailable(members)) throw new Error(`Stack is covered, selected or locked: ${stackId}`);
+    return this.enterSlots(members);
+  }
+
+  private enterSlots(members: readonly StackState[]): ObservableEvent[] {
     const empty = this.slots.flatMap((slot, index) => slot === null ? [index] : []);
     if (empty.length < members.length) throw new Error('Not enough empty holding slots for the whole linked group');
     this.clearTransient();
@@ -473,17 +481,27 @@ export class ColonyFlowModel {
     if (this.result !== "PLAYING") return [];
     const cell = this.exposedCells()[0];
     if (!cell) return [];
+    const events: ObservableEvent[] = [];
+    this.removeCargo(cell, events, 'trowel');
+    this.refreshQueue(events);
+    this.finalize(events);
+    return events;
+  }
+
+  private removeCargo(cell: BoardCellState, events: ObservableEvent[], tool: 'trowel' | 'rake'): void {
     cell.cleared = true;
     this.activeCoordinates.delete(`${cell.row}:${cell.column}`);
     this.exposedCache = null;
     this.transported += 1;
-    const events: ObservableEvent[] = [{ phase: "INTERACT", color: cell.color, cellId: cell.id, message: `${cell.id} cleared by trowel` }];
+    events.push({ phase: 'INTERACT', color: cell.color, cellId: cell.id, message: `${cell.id} cleared by ${tool}` });
     const slotIndex = this.slots.findIndex((slot) => slot?.color === cell.color && slot.remaining > 0);
     if (slotIndex >= 0) {
       const slot = this.slots[slotIndex]!;
       slot.remaining -= 1;
       events.push({ phase: "COUNT", color: slot.color, stackId: slot.stackId, slotIndex, remaining: slot.remaining, message: `${slot.stackId} has ${slot.remaining} units left` });
       this.releaseCompleted(slotIndex, slot.stackId, events);
+    } else if (this.parked?.color === cell.color) {
+      if (--this.parked.remaining === 0) this.parked = null;
     } else {
       const stack = this.stacks.find((candidate) => !candidate.selected && candidate.color === cell.color && candidate.count > 0);
       if (stack) {
@@ -496,9 +514,6 @@ export class ColonyFlowModel {
       }
     }
     this.acquireKey(cell, events);
-    this.refreshQueue(events);
-    this.finalize(events);
-    return events;
   }
 
   /** 消耗小铲子并清除一个暴露格。 */
@@ -551,8 +566,12 @@ export class ColonyFlowModel {
 
   /** Outstanding pickup reservations or a dispatchable slot make it ineligible. */
   public canRecallSlot(index: number): boolean {
+    return !this.usedTools.has('recall') && this.canMoveIdleSlot(index);
+  }
+
+  private canMoveIdleSlot(index: number): boolean {
     const slot = this.slots[index];
-    if (this.result !== 'PLAYING' || this.usedTools.has('recall') || !slot || slot.remaining <= 0
+    if (this.result !== 'PLAYING' || !slot || slot.remaining <= 0
       || this.inFlight.has(slot.stackId) || this.findDispatchForSlot(index)) return false;
     const group = this.stacks.find(stack => stack.id === slot.stackId);
     return Boolean(group?.selected && !group.linkId);
@@ -576,12 +595,97 @@ export class ColonyFlowModel {
     return true;
   }
 
+  public clipTargets(): string[] {
+    if (this.result !== 'PLAYING' || this.usedTools.has('clip') || !this.slots.includes(null)) return [];
+    const byPile = new Map<number, StackState[]>();
+    for (const group of this.stacks) if (!group.selected && group.count > 0) {
+      const pile = byPile.get(group.pile) ?? [];
+      pile.push(group); byPile.set(group.pile, pile);
+    }
+    const knownSingle = (group: StackState): boolean => !group.locked && !group.linkId && (!group.mystery || group.revealed === true);
+    return [...byPile.values()].flatMap(pile => {
+      const [head, next] = pile.sort((a, b) => a.depth - b.depth);
+      return head && next && knownSingle(head) && knownSingle(next) ? [next.id] : [];
+    });
+  }
+
+  public clipStack(id: string): boolean {
+    if (!this.clipTargets().includes(id)) return false;
+    this.consumeTool('clip');
+    this.enterSlots([this.stacks.find(group => group.id === id)!]);
+    return true;
+  }
+
+  public lampHint(): { stackId: string; cells: string[] } | null {
+    if (this.result !== 'PLAYING' || this.usedTools.has('lamp')) return null;
+    const exposed = this.exposedCells(), free = this.slots.filter(slot => !slot).length;
+    for (const group of this.stacks) if (group.accessible && (!group.mystery || group.revealed) && this.members(group).length <= free) {
+      const cells = exposed.filter(cell => cell.color === group.color).map(cell => cell.id);
+      if (cells.length) return { stackId: group.id, cells };
+    }
+    return null;
+  }
+
+  public useLamp(): ReturnType<ColonyFlowModel['lampHint']> {
+    const hint = this.lampHint();
+    if (hint) this.consumeTool('lamp');
+    return hint;
+  }
+
+  public rakeTargets(): string[] {
+    return this.result === 'PLAYING' && !this.usedTools.has('rake') ? this.exposedCells().filter(cell => !cell.keyId).map(cell => cell.id) : [];
+  }
+
+  public rakeCargo(id: string): boolean {
+    if (!this.rakeTargets().includes(id)) return false;
+    const cells = this.exposedCells().filter(cell => !cell.keyId);
+    const first = cells.find(cell => cell.id === id)!;
+    const batch = [first], seen = new Set([id]);
+    for (let i = 0; i < batch.length && batch.length < 3; i++) {
+      const pivot = batch[i]!;
+      for (const cell of cells) if (!seen.has(cell.id) && cell.color === first.color
+        && Math.abs(cell.row - pivot.row) + Math.abs(cell.column - pivot.column) === 1) {
+        seen.add(cell.id); batch.push(cell); if (batch.length === 3) break;
+      }
+    }
+    this.clearTransient(); this.consumeTool('rake');
+    for (const cell of batch) this.removeCargo(cell, this.lastEvents, 'rake');
+    this.refreshQueue(this.lastEvents); this.finalize(this.lastEvents);
+    return true;
+  }
+
+  public trayTargets(isBusy: (stackId: string) => boolean = () => false): number[] {
+    return this.usedTools.has('tray') ? [] : this.slots.flatMap((slot, index) => slot && !isBusy(slot.stackId) && this.canMoveIdleSlot(index) ? [index] : []);
+  }
+
+  public parkSlot(index: number): boolean {
+    if (this.usedTools.has('tray') || !this.canMoveIdleSlot(index)) return false;
+    this.clearTransient(); this.consumeTool('tray');
+    this.parked = this.slots[index]!;
+    this.slots[index] = null;
+    return true;
+  }
+
+  public returnParkedSlot(): boolean {
+    const index = this.slots.indexOf(null);
+    if (this.result !== 'PLAYING' || !this.parked || index < 0) return false;
+    this.clearTransient();
+    this.slots[index] = this.parked;
+    this.parked = null;
+    this.finalize(this.lastEvents);
+    return true;
+  }
+
   public canUseTool(tool: ColonyTool): boolean {
     if (this.result !== 'PLAYING' || this.usedTools.has(tool)) return false;
     if (tool === 'slot') return this.slots.length < 6;
     if (tool === 'trowel') return this.exposedCells().length > 0;
     if (tool === 'swap') return this.swapTargets().length >= 2;
     if (tool === 'recall') return this.slots.some((_, index) => this.canRecallSlot(index));
+    if (tool === 'clip') return this.clipTargets().length > 0;
+    if (tool === 'lamp') return this.lampHint() !== null;
+    if (tool === 'rake') return this.rakeTargets().length > 0;
+    if (tool === 'tray') return this.trayTargets().length > 0;
     return this.autoSelectableStackId() !== null;
   }
 
@@ -643,7 +747,7 @@ export class ColonyFlowModel {
     if (remainingCells === 0) {
       this.result = "SUCCESS";
       events.push({ phase: "SUCCESS", message: "Every board cell was transported" });
-    } else if (this.reservations.size === 0 && !(this.canUseTool('trowel') && this.exposedCells()[0]?.keyId && !this.acquiredKeys.has(this.exposedCells()[0]!.keyId!)) && !this.findDispatch() && !this.stacks.some(stack => this.frontAvailable(this.members(stack)) && this.members(stack).length <= this.slots.filter(slot => slot === null).length)) {
+    } else if (this.reservations.size === 0 && !(this.parked && this.slots.includes(null)) && !(this.canUseTool('trowel') && this.exposedCells()[0]?.keyId && !this.acquiredKeys.has(this.exposedCells()[0]!.keyId!)) && !this.findDispatch() && !this.stacks.some(stack => this.frontAvailable(this.members(stack)) && this.members(stack).length <= this.slots.filter(slot => slot === null).length)) {
       this.result = "FAIL";
       events.push({ phase: "FAIL", message: "No legal queue selection, transport or pending delivery remains" });
     }

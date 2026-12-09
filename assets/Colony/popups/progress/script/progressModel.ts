@@ -1,4 +1,5 @@
 import mk from 'mk';
+import type { DailyBoard } from '../../../scripts/application/leaderboard/dailyLeaderboard';
 import type { LeaderboardEntry } from '../../../scripts/application/leaderboard/leaderboard';
 import type { SocialPage } from '../../../scripts/presentation/social/socialPresentation';
 import type { PlayerProfileSnapshot } from '../../../scripts/application/playerProfile';
@@ -40,7 +41,8 @@ export interface ProgressPage {
   readonly settings?: { readonly soundEnabled: boolean; readonly musicEnabled: boolean; readonly inRound: boolean; readonly version: string; readonly userId: string; readonly gmAvailable: boolean;
     readonly account?: ProductAccountProjection;
     readonly profile?: PlayerProfileSnapshot & { readonly avatarColor: string; readonly avatarColors: readonly string[] } };
-  readonly leaderboard?: { readonly entries: readonly LeaderboardEntry[]; readonly self: LeaderboardEntry; readonly canVisit?: boolean };
+  readonly leaderboard?: { readonly entries: readonly LeaderboardEntry[]; readonly self: LeaderboardEntry; readonly canVisit?: boolean;
+    readonly mode?: 'total' | 'day'; readonly readDay?: () => DailyBoard };
   readonly social?: SocialPage;
   readonly showBack?: boolean;
   readonly activeTab?: DeliveryHandbookTab;

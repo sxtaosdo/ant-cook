@@ -31,6 +31,7 @@ export class BoardPresentation {
   private readonly stackPool = this.factory.pool('number-group');
   private readonly slotTokenPool = this.factory.pool('slot-token');
   private readonly cellNodes = new Map<string, Node>();
+  private toolCargo: Graphics | null = null;
   private readonly clearingCells = new Set<string>();
   private colorFlash: { art: Graphics; fade: { alpha: number }; drawnAlpha: number; cells: Set<string> } | null = null;
   private readonly stackNodes = new Map<string, Node>();
@@ -241,6 +242,8 @@ export class BoardPresentation {
       if (sprite) sprite.enabled = false;
     }
     this.cellNodes.clear();
+    if (this.toolCargo?.isValid) this.toolCargo.node.destroy();
+    this.toolCargo = null;
     this.stackNodes.clear();
     this.linkedStacks.clear();
     if (this.linkArt?.isValid) this.linkArt.node.destroy();
@@ -322,6 +325,43 @@ export class BoardPresentation {
       this.renderSlots();
     }
     this.renderStacks(read, true);
+  }
+
+  public restoreParkedSlot(read: ColonyReadModel, index: number): void {
+    this.displaySlots[index] = read.snapshot.slots[index] ?? null;
+    this.renderSlots();
+  }
+
+  public setCargoTargets(ids: readonly string[], onPick?: (id: string) => void): void {
+    if (!ids.length && !this.toolCargo) return;
+    if (!this.toolCargo) {
+      const node = new Node('ToolCargoTargets'); node.layer = this.boardRoot.layer; node.parent = this.boardRoot;
+      node.addComponent(UITransform);
+      this.toolCargo = node.addComponent(Graphics);
+    }
+    const art = this.toolCargo, layer = art.node, bounds = this.boardRoot.getComponent(UITransform)!;
+    layer.getComponent(UITransform)!.setContentSize(bounds.width, bounds.height);
+    layer.active = ids.length > 0; layer.targetOff(this); art.clear();
+    const targets = ids.flatMap(id => {
+      const node = this.cellNodes.get(id);
+      return node?.active && !this.clearingCells.has(id) ? [{ id, node }] : [];
+    });
+    for (const { node } of targets) {
+      const { x, y } = node.position, t = node.getComponent(UITransform)!;
+      art.strokeColor = new Color('#AFFFE0'); art.lineWidth = 2;
+      art.roundRect(x - t.width / 2 + 1, y - t.height / 2 + 1, t.width - 2, t.height - 2, 3); art.stroke();
+    }
+    if (onPick) layer.on(Node.EventType.TOUCH_END, (event: EventTouch) => {
+      const start = event.getUIStartLocation(), end = event.getUILocation();
+      if (Math.hypot(start.x - end.x, start.y - end.y) > 18) return;
+      const p = bounds.convertToNodeSpaceAR(new Vec3(end.x, end.y, 0));
+      const hit = targets.find(({ node }) => {
+        if (!node.isValid) return false;
+        const t = node.getComponent(UITransform)!;
+        return Math.abs(p.x - node.position.x) <= t.width / 2 && Math.abs(p.y - node.position.y) <= t.height / 2;
+      });
+      if (hit) onPick(hit.id);
+    }, this);
   }
 
   public setSwapTargets(ids: readonly string[], first: string | null = null): void {

@@ -63,6 +63,7 @@ async function fixture(available = true) {
     } }).outputText, { exports, require: key => key === 'cc' ? cc : key === 'mk' ? { default: mk } : classes[key.split('/').at(-1)] ?? {} });
     return exports;
   };
+  classes.popupMotion = { showAntModal() {}, hideAntModal: async () => {} };
   classes.popupView = load('assets/Colony/popups/progress/script/popupView.ts');
   classes.marketSkin = { fitMarketDialog() {}, skinMarketDialog() {}, skinMarketClose() {}, skinMarketNotice() {}, skinMarketNode() {} };
   classes.speedView = load('assets/Colony/popups/speed/script/speedView.ts');

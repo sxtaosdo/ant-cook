@@ -45,6 +45,8 @@ export class ProgressPresentation {
   private social: SocialPresentation | null = null;
   private pendingGm: { action: string; level: number } | null = null;
   private cancelled = false;
+  private boardMode: 'total' | 'day' = 'total';
+  private boardDay = 0;
   private readonly accountGeneration: number;
   private readonly toolOrigin: { page: unknown; play: ColonySceneBootstrap['play']; roundId: string | null };
   private toolConfirmationCommitted = false;
@@ -214,8 +216,11 @@ export class ProgressPresentation {
     if (this.section === 'social') return this.socialPresentation().read();
     if (this.section === 'leaderboard') {
       const entries = this.context.profile?.leaderboard(p.readLeaderboard(), this.context.leaderboardConfig!.avatarColors) ?? p.readLeaderboard();
+      const self = entries.find(entry => entry.isSelf)!;
+      const selected = this.boardDay;
       return { title: '排行榜', summary: '', rows: [], layout: 'leaderboard', showBack: false,
-        leaderboard: { entries, self: entries.find(entry => entry.isSelf)!, canVisit: p.socialAvailable() } };
+        leaderboard: { entries, self, canVisit: p.socialAvailable(), mode: this.boardMode,
+          readDay: () => p.readDailyLeaderboard(selected, self) } };
     }
     const s = p.snapshot();
     const unlock = p.availability();
@@ -695,6 +700,14 @@ export class ProgressPresentation {
     if (kind === 'partner') {
       if (!p.socialAvailable()) { this.context.toast.show(p.socialUnlockHint(), 'feature-locked', 'social'); return ''; }
       this.socialPresentation().openPartner(value); this.returnSection = 'leaderboard'; this.section = 'social'; return '';
+    }
+    if (this.section === 'leaderboard' && kind === 'board-mode' && (value === 'total' || value === 'day')) {
+      this.boardMode = value; return '';
+    }
+    if (this.section === 'leaderboard' && this.boardMode === 'day' && kind === 'board-day') {
+      const day = Number(value);
+      if (Number.isInteger(day) && day >= 1 && day <= p.readDailyLeaderboard(0).count) this.boardDay = day;
+      return '';
     }
     if (kind === 'community-tab') {
       if (value !== 'leaderboard' && value !== 'social') throw new Error('社区页面不存在');

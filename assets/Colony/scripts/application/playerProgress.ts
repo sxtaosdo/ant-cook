@@ -2,6 +2,7 @@ import { THEME_BASKETS, themeForLevel } from './operationalLevels';
 import { collectionObject, readCollectionObject } from './collectionObject';
 import type { PartnerDialogue } from './partnerDialogue';
 import type { GuideProgress } from './guideProgress';
+import { markPlayDayClear, projectDailyBoard, touchPlayDay, type PlayDay } from './leaderboard/dailyLeaderboard';
 import { advanceLeaderboard, readLeaderboard, recordLeaderboardFirstClear, type LeaderboardConfig, type LeaderboardEntry, type LeaderboardState } from './leaderboard/leaderboard';
 import { fresh, ordersFor, parseSave } from './progressSave';
 import { claimDailyTask, completeDailyTasks, freshDailyTasks, recordDailyTime, recordDailyTool, type DailyTasksState, type DailyTimeReceipt } from './dailyTasks';
@@ -22,7 +23,7 @@ export interface ProgressRound {
   id: string; levelId: number; mode: ProgressMode; contentVersion: string;
   day: string; weekend: string; season: string; startedAt: number; completedAt?: number;
   settled: boolean; result?: 'SUCCESS' | 'FAIL'; firstClear: boolean;
-  extraSupply: boolean; toolsUsed: string[];
+  extraSupply: boolean; toolsUsed: string[]; rankingDayEligible?: true;
 }
 export interface DailyOrder { kind: 'wins' | 'transport' | 'challenge' | 'build'; target: number; progress: number }
 export interface ProgressReward { coins?: number; diamonds?: number; stamps?: number; vouchers?: number; supplyTokens?: number; decoration?: string }
@@ -46,6 +47,7 @@ export interface PlayerProgressSnapshot {
   toolInventory: Record<SupplyTool, number>;
   toolTransactions: Record<string, ToolTransaction>;
   leaderboard: LeaderboardState;
+  playDays: PlayDay[];
   social: SocialState;
 }
 export interface Settlement { duplicate: boolean; firstClear: boolean; coins: number; stars: number }
@@ -277,6 +279,15 @@ export class PlayerProgress {
     });
   }
   public readLeaderboard(): LeaderboardEntry[] { return readLeaderboard(this.data.leaderboard, this.data.clearedLevels.length, this.leaderboardConfig); }
+  public readDailyLeaderboard(selected: number, self = this.readLeaderboard().find(entry => entry.isSelf)!) {
+    return projectDailyBoard(this.data.playDays, selected, self, () => Math.max(this.now(), this.data.maxTime));
+  }
+  private touchRankingDay(s: PlayerProgressSnapshot, at: number): PlayDay | null {
+    if (s.clockRolledBack) return null;
+    const day = s.playDays.at(-1);
+    if (day && at >= day.openedAt && at < day.closesAt) return day;
+    return touchPlayDay(s.playDays, at, readLeaderboard(s.leaderboard, s.clearedLevels.length, this.leaderboardConfig));
+  }
   /** Completed level IDs are authoritative; entering/unlocking a level never opens partners. */
   private hasSocialUnlock(state: PlayerProgressSnapshot): boolean {
     return state.rewardLedger.some(id => id === PARTNER_UNLOCK_FACT || /^notice:partner-unlock:\d+$/.test(id))
@@ -392,13 +403,13 @@ export class PlayerProgress {
   public dailyChallengeIndex(): number { return challengeIndex(this.snapshot().daily.day); }
   public calendar(): { day: string; weekend: string; season: string; weekendEnd: number; seasonEnd: number } { return periods(Math.max(this.now(), this.data.maxTime)); }
   public startRound(levelId: number, mode: ProgressMode = 'main'): ProgressRound {
-    return this.createRound(levelId, mode, this.save.testOnly === true);
+    return this.createRound(levelId, mode, this.save.testOnly === true, true);
   }
   public startDeveloperRound(levelId: number): ProgressRound {
     this.requireDeveloperWrites();
-    return this.createRound(levelId, 'main', true);
+    return this.createRound(levelId, 'main', true, false);
   }
-  private createRound(levelId: number, mode: ProgressMode, allowJump: boolean): ProgressRound {
+  private createRound(levelId: number, mode: ProgressMode, allowJump: boolean, countsPlayDay: boolean): ProgressRound {
     return this.change(s => {
       if (!integer(levelId) || levelId < 1 || levelId > (mode === 'main' ? MAIN_LEVEL_COUNT : DAILY_CHALLENGE_COUNT)) throw new Error('关卡不存在');
       if (mode === 'main' && levelId > s.clearedLevels.length + 1 && !allowJump) throw new Error('请先完成前一关');
@@ -410,6 +421,10 @@ export class PlayerProgress {
         weekend: s.clearedLevels.length >= 20 && !s.clockRolledBack ? p.weekend : '', season: s.clearedLevels.length >= 20 && !s.clockRolledBack ? p.season : '',
         startedAt: this.now(), settled: false, firstClear: false, extraSupply: false, toolsUsed: [] };
       s.rounds[id] = round;
+      if (countsPlayDay && this.save.testOnly !== true) {
+        round.rankingDayEligible = true;
+        this.touchRankingDay(s, Math.max(round.startedAt, s.maxTime));
+      }
       return clone(round);
     });
   }
@@ -442,6 +457,10 @@ export class PlayerProgress {
       if (round.mode === 'main') {
         const wasUnlocked = this.hasSocialUnlock(s);
         recordLeaderboardFirstClear(s.leaderboard, s.clearedLevels.length, Math.max(round.completedAt!, s.maxTime), this.leaderboardConfig);
+        if (round.rankingDayEligible && this.save.testOnly !== true) {
+          const at = Math.max(round.completedAt!, s.maxTime);
+          markPlayDayClear(this.touchRankingDay(s, at), round.levelId, at);
+        }
         s.clearedLevels.push(round.levelId); s.clearedLevels.sort((a, b) => a - b); s.totals.wins++;
         const tracked = s.trackedObjectId ? readCollectionObject(s.clearedLevels, s.trackedObjectId) : null;
         const trackedNotice = `notice:tracked-object:${s.trackedObjectId}`;

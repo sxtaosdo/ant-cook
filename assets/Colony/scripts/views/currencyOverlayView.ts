@@ -11,6 +11,7 @@ import { ColonyResultSuccessView } from '../../popups/resultSuccess/script/resul
 import { ColonyResultFailView } from '../../popups/resultFail/script/resultFailView';
 import { RollingNumber } from '../presentation/rollingNumber';
 import { MARKET_PROFILE_TOP, MARKET_WALLET_TOP } from '../presentation/marketSkin';
+import { ColonyPopupMotion } from '../presentation/popupMotion';
 import { fitPopupWallet } from '../presentation/marketWallet';
 
 const { ccclass, property } = _decorator;
@@ -99,20 +100,20 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
 
   public hasBusinessPopup(): boolean {
     return this.ownsPopup(view => view instanceof ColonyProgressView ? view.countsAsBusinessPopup()
-      : businessViews.some(type => view instanceof type));
+      : businessViews.some(type => view instanceof type), true);
   }
 
   public hasSettlementPopup(): boolean {
     return this.ownsPopup(view => view instanceof ColonyResultSuccessView || view instanceof ColonyResultFailView);
   }
 
-  private ownsPopup(matches: (view: ReturnType<typeof mk.uiManage.get>[number]) => boolean): boolean {
+  private ownsPopup(matches: (view: ReturnType<typeof mk.uiManage.get>[number]) => boolean, skipExiting = false): boolean {
     const owner = this.popupOwner;
     if (!owner?.isValid) return false;
     return mk.uiManage.get().some(view => {
       let node: Node | null = view.node;
       while (node && node !== owner) node = node.parent;
-      return Boolean(node) && matches(view);
+      return Boolean(node) && matches(view) && !(skipExiting && view.node?.getComponent?.(ColonyPopupMotion)?.exiting);
     });
   }
 
@@ -181,10 +182,10 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
         if (wasActive) this.bars.setPosition(drawnPosition);
         else this.bars.setPosition(outside);
         this.bars.active = true;
-        tween(this.bars).to(0.8, { position: end.clone() }, { easing: 'quadOut' })
+        tween(this.bars).to(0.5, { position: end.clone() }, { easing: 'quadOut' })
           .call(() => { if (epoch === this.animationEpoch && barsWidget.isValid) this.alignHeader(); }).start();
       } else {
-        tween(this.bars).to(0.8, { position: outside.clone() }, { easing: 'quadOut' })
+        tween(this.bars).to(0.5, { position: outside.clone() }, { easing: 'quadOut' })
           .call(() => {
             if (epoch !== this.animationEpoch || !this.bars?.isValid) return;
             this.bars.active = false; this.bars.setPosition(end);

@@ -7,7 +7,7 @@ import { SettingsLayout } from './settingsLayout';
 import { UNAVAILABLE_ACCOUNT, type ProductAccountAction, type ProductAccountProjection } from '../../../../shell/contracts';
 
 const { ccclass, property } = _decorator;
-const ACCOUNT_UI_UNAVAILABLE = '登录界面暂不可用，离线玩法可继续';
+const OFFLINE_MODE = '离线模式 · 进度保存在本机';
 
 @ccclass('ColonySettingsView')
 export class ColonySettingsView extends ColonyPopupView {
@@ -118,21 +118,20 @@ export class ColonySettingsView extends ColonyPopupView {
       this.accountBindingKey = '';
       if (this.accountActionButton) this.bind(this.accountActionButton, false, () => {});
       if (this.accountActionLabel) this.accountActionLabel.string = '不可用';
-      if (this.accountStatusLabel) this.accountStatusLabel.string = ACCOUNT_UI_UNAVAILABLE;
+      if (this.accountStatusLabel) this.accountStatusLabel.string = OFFLINE_MODE;
       if (!this._model.feedback && this.noticeLabel) {
         this.noticeLabel.node.active = true;
-        this.noticeLabel.string = ACCOUNT_UI_UNAVAILABLE;
+        this.noticeLabel.string = OFFLINE_MODE;
         if (!this.layout) skinMarketNotice(this.noticeLabel, 528, 44);
       }
       this.layout?.renderAccountAction(false);
       if (!this.accountUiDiagnosed) { this.accountUiDiagnosed = true; console.warn('SETTINGS_ACCOUNT_UI_UNAVAILABLE'); }
       return;
     }
-    let text = '游客，可离线游玩', caption = '登录', action: ProductAccountAction = 'login';
+    let text = OFFLINE_MODE, caption = '登录', action: ProductAccountAction = 'login';
     let enabled = account.canRequestLogin;
-    if (account.authStatus === 'pending') { text = '正在登录，离线玩法可继续'; caption = '取消'; action = 'cancel'; enabled = true; }
+    if (account.authStatus === 'pending') { text = '正在登录…'; caption = '取消'; action = 'cancel'; enabled = true; }
     else if (account.authStatus === 'active') { text = '已登录'; caption = '退出'; action = 'logout'; enabled = true; }
-    else if (account.feedback === 'unavailable') text = '登录暂不可用，离线玩法可继续';
     else if (account.feedback === 'cancelled') text = '已取消登录';
     else if (account.feedback === 'timeout') text = '登录超时，请重试';
     else if (account.feedback === 'failed') text = '本次登录未完成';

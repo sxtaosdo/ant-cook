@@ -19,7 +19,7 @@ export class ColonyLeaderboardRow extends Component {
       throw new Error('Leaderboard row binding is missing');
     }
     this.background.color = new Color(entry.isSelf ? '#FFE2A7' : '#FFF9EB');
-    this.rank.string = `${entry.rank}`;
+    this.rank.string = entry.rank > 0 ? String(entry.rank) : '—';
     this.rank.color = new Color(entry.rank === 1 ? '#B77B17' : entry.rank === 2 ? '#7E8992' : entry.rank === 3 ? '#A76836' : '#654632');
     this.avatar.color = new Color(entry.avatarColor);
     this.initial.string = [...entry.name][0]!;

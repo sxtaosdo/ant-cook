@@ -1,8 +1,9 @@
-import { _decorator, Button, Color, Graphics, Label, Node, Sprite, SpriteFrame, tween, UIOpacity, UITransform, Vec3, Widget } from 'cc';
+import { _decorator, Button, Color, Graphics, Label, Node, Sprite, SpriteFrame, tween, UITransform, Vec3, Widget } from 'cc';
 import mk from 'mk';
 import { drawCollectionPill, drawResultButton, drawResultSeal, drawResultTicket, playReceiptStars, receiptArt } from './resultSuccessArt';
 import { ResultSuccessModel } from './resultSuccessModel';
 import { RECEIPT_TIME_SCALE, ResultSuccessEntrance } from './resultSuccessEntrance';
+import { hideAntModal, showAntModal } from '../../../scripts/presentation/popupMotion';
 import { IconFlight } from '../../../scripts/presentation/iconFlight';
 import { ResultCoinFlight } from './resultCoinFlight';
 import { ColonyUtil } from '../../../scripts/colonyUtil';
@@ -28,7 +29,6 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
   private readonly rewardCoins = new ResultCoinFlight();
   private cancelStallCatch: (() => void) | null = null;
   private stopStars: (() => void) | null = null;
-  private stopTicketExit: (() => void) | null = null;
   private coinFlight: ResultPopupNav['coinFlight'];
   public isAvailable(): boolean { return this.valid && !!this.viewRoot?.isValid && this.viewRoot.activeInHierarchy; }
   @property(Label) private titleLabel: Label | null = null;
@@ -145,6 +145,7 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     this.hideSprite(ad);
     this.bind(ad, 'ad');
     this.refreshReward();
+    showAntModal(this.node);
   }
 
   public setCoinFlight(flight: ResultPopupNav['coinFlight']): void { this.coinFlight = flight; }
@@ -203,31 +204,7 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     await this.itemReady;
     await this.entrance.waitForCelebration();
     if (revision !== this.revision || !this.isAvailable()) return;
-    const panel = this.node.getChildByName('ResultPanel')!;
-    const root = this.node, at = panel.position.clone();
-    const opacity = root.getComponent(UIOpacity) ?? root.addComponent(UIOpacity);
-    const alpha = opacity.opacity;
-    const clock = { t: 0 };
-    await new Promise<void>(resolve => {
-      const finish = (restore: boolean): void => {
-        if (this.stopTicketExit !== cancel) return;
-        if (restore) {
-          motion.stop();
-          if (panel.isValid) panel.setPosition(at);
-          if (opacity.isValid) opacity.opacity = alpha;
-        }
-        // On a normal departure the following close owns restoring the pooled view.
-        if (restore) this.stopTicketExit = null;
-        resolve();
-      };
-      const motion = tween(clock).to(0.18, { t: 1 }, { easing: 'quadIn', onUpdate: () => {
-        if (panel.isValid) panel.setPosition(at.x, at.y + 76 * clock.t, at.z);
-        if (opacity.isValid) opacity.opacity = Math.round(alpha * (1 - clock.t));
-      } }).call(() => finish(false));
-      const cancel = (): void => finish(true);
-      this.stopTicketExit = cancel;
-      motion.start();
-    });
+    await hideAntModal(this.node);
   }
 
   /** Move the visible art, not the Cocos Button's hitbox or its own press transition. */
@@ -327,7 +304,6 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
   private clearBindings(): void {
     this.revision++;
     this.entrance?.dispose();
-    this.stopTicketExit?.();
     this.stopStars?.(); this.stopStars = null;
     this.departure?.dispose(); this.departure = null;
     this.rewardCoins.dispose();
@@ -340,6 +316,7 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     this.boundNodes.clear();
   }
   public close(): void { this.clearBindings(); }
+  protected lateClose(): Promise<void> { return hideAntModal(this.node); }
   protected onDisable(): void { this.clearBindings(); }
   protected onDestroy(): void { this.clearBindings(); }
 }

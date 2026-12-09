@@ -1,9 +1,10 @@
-import { _decorator, Button, Color, Component, EventTouch, Label, Node, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
+import { _decorator, Button, Color, Component, EventTouch, Label, Mask, Node, ScrollView, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
 import mk from 'mk';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import type { SocialCard, SocialPage, SocialProfile } from '../../../scripts/presentation/social/socialPresentation';
 
 import { ColonySocialRow } from './socialRow';
+import { MARKET_CREAM, MARKET_INK, skinMarketBack, skinMarketNode } from '../../../scripts/presentation/marketSkin';
 
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 
@@ -45,6 +46,7 @@ export class ColonySocialView extends Component {
   private ownerAvailable: () => boolean = () => false;
   private revision = 0;
   private pageKey = '';
+  private profileScroll: ScrollView | null = null;
   private readonly boundNodes = new Set<Node>();
 
   public cancelPending(): void { this.clearBindings(); }
@@ -62,7 +64,6 @@ export class ColonySocialView extends Component {
     this.titleLabel.string = title;
     this.summaryLabel.string = summary;
     this.summaryWidget.top = page.tab === 'profile' ? this.profileSummaryTop : this.listSummaryTop;
-    this.summaryWidget.updateAlignment();
     this.footerLabel.string = feedback || page.footer;
     if (!this.embeddedMode) this.bind(this.closeButton!, true, close);
     this.backButton.active = page.tab === 'profile' || page.tab === 'messages' || page.tab === 'dialogue';
@@ -70,15 +71,25 @@ export class ColonySocialView extends Component {
     this.tabsRoot.active = !this.backButton.active;
     this.tabButtons.forEach((button, index) => {
       const tab = (['partners', 'history', 'help'] as const)[index]!;
-      button.color = new Color(page.tab === tab ? '#FFE2A7' : '#FFF9EB');
+      if (this.embeddedMode) this.skinButton(button.node, page.tab === tab ? 'primary' : 'paper', true);
+      else button.color = new Color(page.tab === tab ? '#FFE2A7' : '#FFF9EB');
       this.bind(button.node, true, () => action(`tab:${tab}`));
     });
     const profile = this.profileRoot;
-    profile.active = page.tab === 'profile' && Boolean(page.profile);
+    const inProfile = page.tab === 'profile' && Boolean(page.profile);
+    profile.active = inProfile;
+    if (this.embeddedMode) this.layoutEmbedded(inProfile, this.backButton.active, Boolean(summary));
+    else this.summaryWidget.updateAlignment();
     const list = this.list;
-    list.node.active = !profile.active;
-    if (profile.active) this.profile(page.profile!, revision, action);
-    else {
+    list.node.active = !inProfile;
+    if (inProfile) {
+      if (this.pageKey !== 'profile' && this.profileScroll) {
+        this.profileScroll.stopAutoScroll();
+        const height = this.profileScroll.node.getComponent(UITransform)!.height;
+        profile.setPosition(0, (height - 690) / 2, 0);
+      }
+      this.profile(page.profile!, revision, action); this.pageKey = 'profile';
+    } else {
       list.renderItemFn = (node, index) => this.card(node, page.cards[index]!, action);
       list.refreshList(page.cards.length);
       const key = page.tab;
@@ -86,10 +97,67 @@ export class ColonySocialView extends Component {
       this.pageKey = key;
     }
   }
+  private layoutEmbedded(inProfile: boolean, hasBack: boolean, hasSummary: boolean): void {
+    const root = this.profileScroll?.node.parent ?? this.profileRoot!.parent!;
+    this.titleLabel!.node.active = hasBack;
+    const title = this.titleLabel!.node.getComponent(Widget)!;
+    title.top = 2; title.updateAlignment();
+    this.titleLabel!.fontSize = 31; this.titleLabel!.color = new Color(MARKET_INK);
+    skinMarketBack(this.backButton, 648, this.panel!.height + 30);
+    const tabs = this.tabsRoot!.getComponent(Widget)!;
+    tabs.top = 1; tabs.updateAlignment();
+    skinMarketNode(this.tabsRoot, 'secondary', 20, 590, 70);
+    this.tabButtons.forEach((tab, i) => {
+      tab.node.setPosition((i - 1) * 192, 0);
+      tab.node.getComponent(UITransform)!.setContentSize(182, 58);
+    });
+    this.summaryLabel!.node.active = hasSummary;
+    this.summaryWidget!.top = hasBack ? 69 : 78;
+    this.summaryWidget!.updateAlignment(); this.summaryLabel!.fontSize = 21;
+    const footer = this.footerLabel!.node.getComponent(Widget)!;
+    footer.bottom = 0; footer.updateAlignment();
+    this.footerLabel!.fontSize = 21; this.footerLabel!.color = new Color('#74573E');
+    const top = (hasBack ? 73 : 78) + (hasSummary ? 52 : 2);
+    this.listWidget!.top = top; this.listWidget!.bottom = 66; this.listWidget!.updateAlignment();
+    if (inProfile && !this.profileScroll) this.mountProfileScroll(root);
+    if (this.profileScroll) {
+      this.profileScroll.node.active = inProfile;
+      const w = this.profileScroll.node.getComponent(Widget)!;
+      if (w.top !== top || this.profileScroll.node.getComponent(UITransform)!.height !== root.getComponent(UITransform)!.height - top - 66) {
+        w.top = top; w.updateAlignment();
+        this.profileScroll.vertical = this.profileScroll.node.getComponent(UITransform)!.height < 690;
+      }
+    }
+  }
+  private mountProfileScroll(parent: Node): void {
+    const root = new Node('ProfileViewport'); root.layer = parent.layer; root.parent = parent;
+    root.addComponent(UITransform).setContentSize(590, 0);
+    const layout = root.addComponent(Widget); layout.isAlignTop = layout.isAlignBottom = true;
+    layout.top = 0; layout.bottom = 66;
+    root.addComponent(Mask).type = Mask.Type.GRAPHICS_RECT;
+    const scroller = this.profileScroll = root.addComponent(ScrollView);
+    scroller.horizontal = false; scroller.elastic = false; scroller.cancelInnerEvents = true;
+    const profile = this.profileRoot!;
+    profile.getComponent(Widget)!.enabled = false; profile.parent = root;
+    profile.getComponent(UITransform)!.setContentSize(570, 690);
+    // The original artwork is centered around the street; move the group up within the scrollable card.
+    for (const child of profile.children) child.setPosition(child.position.x, child.position.y + 104);
+    skinMarketNode(profile.getChildByName('Street'), 'secondary', 24);
+    scroller.content = profile;
+  }
+  private skinButton(node: Node, skin: 'primary' | 'secondary' | 'paper', enabled: boolean): void {
+    skinMarketNode(node, enabled ? skin : 'secondary', 15);
+    const label = node.getChildByName('Text')?.getComponent(Label);
+    if (label) { label.fontSize = 24; label.color = new Color(!enabled ? '#A28769' : skin === 'primary' ? MARKET_CREAM : MARKET_INK); }
+  }
   private card(node: Node, card: DeepReadonly<SocialCard>, action: (value: string) => void): void {
     const row = node.getComponent(ColonySocialRow);
     if (!row) throw new Error('Social row component is missing');
     row.render(card);
+    if (this.embeddedMode) {
+      skinMarketNode(node, 'paper', 20);
+      this.skinButton(row.actionButton!, 'primary', card.enabled);
+    }
     this.bind(row.actionButton!, card.enabled, () => action(card.action));
   }
   private profile(profile: DeepReadonly<SocialProfile>, revision: number, action: (value: string) => void): void {
@@ -128,7 +196,9 @@ export class ColonySocialView extends Component {
     ] as const;
     commands.forEach(([, text, enabled, value], index) => {
       this.profileButtonLabels[index]!.string = text;
-      this.bind(this.profileButtons[index]!, enabled, () => action(value));
+      const node = this.profileButtons[index]!;
+      if (this.embeddedMode) this.skinButton(node, index < 2 ? 'secondary' : 'primary', enabled);
+      this.bind(node, enabled, () => action(value));
     });
   }
   private bind(node: Node, enabled: boolean, action: () => void): void {

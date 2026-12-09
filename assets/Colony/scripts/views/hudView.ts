@@ -73,6 +73,8 @@ export class ColonyHudView extends mk.StaticViewBase {
     this.speedTime.fontSize = 19;
     skinMarketNode(this.speedTimePlate, 'paper', 10, 94, 27);
     if (this.nicknameLabel) this.nicknameLabel.node.active = false;
+    const difficulty = this.node?.getChildByName('DifficultyBadge');
+    if (difficulty) difficulty.active = false;
     view.on('canvas-resize', this.fitSafeArea, this);
   }
 
@@ -116,10 +118,6 @@ export class ColonyHudView extends mk.StaticViewBase {
   public setLevel(level: number): void {
     if (!this.levelLabel) throw new Error('HUD Prefab is missing the LevelLabel binding');
     this.levelLabel.string = levelRailCaption(level);
-  }
-  public setDifficulty(hard: boolean): void {
-    const badge = this.node.getChildByName('DifficultyBadge')!;
-    badge.active = hard;
   }
 
   /** No permanent slot status panel. Teaching and actionable notices use transient Toast. */

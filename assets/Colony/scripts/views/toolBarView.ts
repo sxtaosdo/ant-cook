@@ -1,172 +1,171 @@
-import { _decorator, Button, Color, Graphics, Label, Node, UIOpacity, UITransform } from 'cc';
+import { _decorator, Button, Color, Graphics, Label, Node, UIOpacity, UITransform, Widget } from 'cc';
 import mk from 'mk';
-import type { TrialTool, ColonyTool } from '../gameModel';
+import type { TrialTool, ColonyTool, SlotStackState } from '../gameModel';
 import { RollingNumber } from '../presentation/rollingNumber';
+import { colonyColor } from '../presentation/colonyColors';
 import type { RestockGraphics } from '../presentation/restockBridge';
 
 const { ccclass, property } = _decorator;
-const BAR_TOOLS = ['trowel', 'swap', 'recall'] as const;
+const BAR_TOOLS = ['trowel', 'swap', 'recall', 'clip', 'lamp', 'rake', 'tray'] as const;
 type BarTool = typeof BAR_TOOLS[number];
-const TRIAL_ICON = { swap: 'DispatchFlagIcon', recall: 'RecallWhistleIcon' } as const;
+const NAMES = { trowel: '小铲子', swap: '调度旗', recall: '召回哨', clip: '取货夹', lamp: '探照灯', rake: '小耙子', tray: '备用托盘' } as const;
+const HINT = { swap: '选两个亮框列头', recall: '选一个亮框槽位', clip: '取亮框内的第二块', lamp: '选亮框方块搬运', rake: '点外沿亮框货格', tray: '选一个停住的槽位' } as const;
 
 @ccclass('ColonyToolBarView')
-/** Reuses only the old prefab anchors, not the original tools' inventory or actions. */
 export class ColonyToolBarView extends mk.StaticViewBase {
-  @property(Button)
-  private trowelButton: Button | null = null;
-
-  @property(Button)
-  private slotButton: Button | null = null;
-
-  @property(Button)
-  private compassButton: Button | null = null;
-
+  @property(Button) private trowelButton: Button | null = null;
+  @property(Button) private slotButton: Button | null = null;
+  @property(Button) private compassButton: Button | null = null;
   @property(Button) private trowelCount: Button | null = null;
   @property(Button) private slotCount: Button | null = null;
   @property(Button) private compassCount: Button | null = null;
+  private readonly extra = new Map<BarTool, Button>();
   private targetHint: Label | null = null;
 
   protected onLoad(): void {
-    this.button('trowel');
-    this.installTrialArt('swap', 'slotIcon');
-    this.installTrialArt('recall', 'compassIcon');
-    const hint = new Node('TrialTargetHint'); hint.layer = this.node.layer; hint.parent = this.node;
-    hint.addComponent(UITransform).setContentSize(140, 34);
-    const paper = hint.addComponent(Graphics);
-    paper.fillColor = new Color('#754D3766'); paper.roundRect(-70, -18, 140, 35, 10); paper.fill();
-    paper.fillColor = new Color('#FFF0D0'); paper.roundRect(-70, -15, 140, 33, 10); paper.fill();
-    const caption = new Node('Caption'); caption.layer = hint.layer; caption.parent = hint;
-    caption.addComponent(UITransform).setContentSize(136, 32);
-    const text = this.targetHint = caption.addComponent(Label);
-    text.fontSize = 21; text.lineHeight = 25; text.color = new Color('#473B2E');
-    text.horizontalAlign = Label.HorizontalAlign.CENTER; text.verticalAlign = Label.VerticalAlign.CENTER;
+    for (const [index, tool] of BAR_TOOLS.entries()) {
+      let button = this.button(tool);
+      if (!button) {
+        const node = this.box(this.node, `${tool}Button`, 96, 108);
+        button = node.addComponent(Button); button.transition = Button.Transition.SCALE;
+        this.extra.set(tool, button);
+        this.label(node, 'Status', '1', 25, 3, 36, 30, 21);
+      }
+      const node = button.node, widget = node.getComponent(Widget);
+      if (widget) widget.enabled = false;
+      node.setPosition((index - 3) * 100, -10);
+      node.getComponent(UITransform)!.setContentSize(96, 108);
+      for (const child of node.children) if (child.name.endsWith('ButtonText')) child.active = false;
+      if (tool === 'trowel') {
+        const art = node.getChildByName('trowelIcon')!; art.setPosition(0, 26);
+        art.getComponent(UITransform)!.setContentSize(70, 70);
+      } else {
+        for (const old of ['slotIcon', 'compassIcon']) { const icon = node.getChildByName(old); if (icon) icon.active = false; }
+        const icon = this.box(node, 'TrialIcon', 70, 66);
+        icon.setPosition(0, 27); icon.setSiblingIndex(0); icon.addComponent(UIOpacity);
+        this.paintTrialIcon(icon.addComponent(Graphics), tool);
+      }
+      const legacyBadge = node.getChildByName('CountBadge');
+      if (legacyBadge) legacyBadge.active = false;
+      const badge = this.box(node, 'BadgeArt', 29, 29);
+      badge.setPosition(25, 3);
+      const art = badge.addComponent(Graphics); art.fillColor = new Color('#87CB59'); art.circle(0, 0, 14); art.fill();
+      const status = node.getChildByName('Status'); status?.setPosition(25, 3);
+      status?.setSiblingIndex(node.children.length - 1);
+      const amount = status?.getComponent(Label); if (amount) { amount.fontSize = 19; amount.lineHeight = 24; }
+      const focus = this.box(node, 'TrialToolFocus', 92, 104);
+      focus.setSiblingIndex(0); focus.active = false;
+      const g = focus.addComponent(Graphics); g.fillColor = new Color('#CCEDD3'); g.roundRect(-44, -52, 88, 104, 18); g.fill();
+      g.strokeColor = new Color('#488459'); g.lineWidth = 3; g.roundRect(-44, -52, 88, 104, 18); g.stroke();
+      this.label(node, 'ToolCaption', NAMES[tool], 0, -27, 94, 26, 19);
+    }
+    const hint = this.box(this.node, 'TrialTargetHint', 300, 38);
+    hint.setPosition(0, 67);
+    const paper = hint.addComponent(Graphics); paper.fillColor = new Color('#FFF0D0'); paper.roundRect(-150, -19, 300, 38, 10); paper.fill();
+    this.targetHint = this.label(hint, 'Caption', '', 0, 0, 294, 36, 22);
     hint.active = false;
+  }
+
+  private box(parent: Node, name: string, w: number, h: number): Node {
+    const node = new Node(name); node.layer = parent.layer; node.parent = parent;
+    node.addComponent(UITransform).setContentSize(w, h);
+    return node;
+  }
+  private label(parent: Node, name: string, text: string, x: number, y: number, w: number, h: number, size: number): Label {
+    const node = this.box(parent, name, w, h); node.setPosition(x, y);
+    const label = node.addComponent(Label); label.string = text; label.fontSize = size; label.lineHeight = size + 2;
+    label.color = new Color('#563B2B'); label.overflow = Label.Overflow.SHRINK;
+    label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;
+    return label;
   }
 
   public setFirstLevelSkin(enabled: boolean): void {
     const dock = this.node.getChildByName('ToolDock');
     if (!dock) throw new Error('ToolBar Prefab is missing ToolDock');
-    dock.active = enabled;
-    dock.setSiblingIndex(0);
-  }
-
-  private installTrialArt(tool: TrialTool, oldIcon: string): void {
-    const parent = this.button(tool).node;
-    parent.getChildByName(oldIcon)!.active = false;
-    const back = new Node('TrialToolFocus'); back.layer = parent.layer; back.parent = parent;
-    back.setPosition(0, 7, 0); back.setSiblingIndex(0);
-    back.addComponent(UITransform).setContentSize(116, 115);
-    const glow = back.addComponent(Graphics);
-    glow.fillColor = new Color('#3F8D73'); glow.roundRect(-54, -51, 108, 112, 25); glow.fill();
-    glow.strokeColor = new Color('#B8FFDF'); glow.lineWidth = 4; glow.roundRect(-54, -51, 108, 112, 25); glow.stroke();
-    back.active = false;
-    const node = new Node(TRIAL_ICON[tool]);
-    node.layer = parent.layer; node.parent = parent; node.setPosition(0, 20, 0); node.setSiblingIndex(1);
-    node.addComponent(UITransform).setContentSize(100, 100);
-    node.addComponent(UIOpacity);
-    this.paintTrialIcon(node.addComponent(Graphics), tool);
+    dock.active = enabled; dock.setSiblingIndex(0);
   }
 
   public get restockArt(): (Node | RestockGraphics | null)[] {
-    return [this.node.getChildByName('ToolDock'), this.button('trowel').node.getChildByName('trowelIcon'),
-      ...(['swap', 'recall'] as const).flatMap(tool => {
-        const source = this.button(tool).node.getChildByName(TRIAL_ICON[tool]);
+    return [this.node.getChildByName('ToolDock'), this.button('trowel')?.node.getChildByName('trowelIcon') ?? null,
+      ...BAR_TOOLS.flatMap(tool => {
+        if (tool === 'trowel') return [];
+        const source = this.button(tool)?.node.getChildByName('TrialIcon');
         return source ? [{ source, paint: (art: Graphics) => this.paintTrialIcon(art, tool) }] : [];
       })];
   }
 
-  private paintTrialIcon(art: Graphics, tool: TrialTool): void {
-    const block = (x: number, y: number, w: number, h: number, r: number, shade: string): void => {
-      art.fillColor = new Color(shade); art.roundRect(x, y, w, h, r); art.fill();
+  private paintTrialIcon(g: Graphics, tool: TrialTool): void {
+    const block = (x: number, y: number, w: number, h: number, r: number, c: string): void => {
+      g.fillColor = new Color(c); g.roundRect(x, y, w, h, r); g.fill();
     };
-    const shape = (color: string, ...points: [number, number][]): void => {
-      art.fillColor = new Color(color); art.moveTo(...points[0]!);
-      for (const point of points.slice(1)) art.lineTo(...point);
-      art.close(); art.fill();
+    const line = (c: string, width: number, ...points: [number, number][]): void => {
+      g.strokeColor = new Color(c); g.lineWidth = width; g.lineCap = Graphics.LineCap.ROUND; g.lineJoin = Graphics.LineJoin.ROUND;
+      g.moveTo(...points[0]!); for (const p of points.slice(1)) g.lineTo(...p); g.stroke();
     };
     if (tool === 'swap') {
-      block(-34, -41, 14, 83, 6, '#6C4732');
-      block(-30, -37, 6, 78, 3, '#F0BD77');
-      shape('#263F3A', [-22, 37], [42, 36], [29, 16], [42, -5], [-22, -5]);
-      shape('#358D77', [-21, 31], [33, 31], [23, 16], [33, 0], [-21, 0]);
-      shape('#FFE7A5', [-14, 22], [6, 22], [6, 28], [18, 18], [6, 10], [6, 15], [-14, 15]);
-      shape('#DDFFF1', [12, 9], [-5, 9], [-5, 13], [-16, 6], [-5, -1], [-5, 3], [12, 3]);
+      block(-23, -28, 8, 55, 4, '#674531'); block(-16, 0, 43, 27, 6, '#41896E');
+      line('#FFF1B7', 3, [-10, 18], [15, 18], [10, 22]); line('#FFF1B7', 3, [19, 8], [-7, 8], [-2, 4]);
+    } else if (tool === 'recall') {
+      block(-8, 5, 40, 21, 5, '#EE9953'); block(-28, -23, 45, 47, 22, '#8D4933');
+      block(-25, -16, 39, 38, 19, '#F6AE62'); block(-14, -5, 18, 15, 5, '#754535');
+    } else if (tool === 'clip') {
+      line('#565E65', 8, [-23, -21], [-11, -5], [5, 18], [26, 23], [23, 13]);
+      line('#7D8890', 8, [20, -22], [7, -6], [-7, 17], [-25, 23], [-23, 13]);
+      line('#CB6850', 10, [-23, -22], [-14, -10]); line('#CB6850', 10, [20, -22], [11, -11]);
+    } else if (tool === 'lamp') {
+      block(-29, -14, 43, 27, 9, '#596783'); block(4, -21, 18, 41, 7, '#4A5069');
+      block(17, -16, 11, 32, 5, '#F4DA83'); line('#FFF3B4', 4, [33, -13], [39, -20]); line('#FFF3B4', 4, [33, 13], [39, 20]);
+    } else if (tool === 'rake') {
+      line('#815536', 8, [-22, -24], [13, 9]); line('#8A9D78', 7, [-3, 25], [28, -4]);
+      for (const [x, y] of [[0, 22], [9, 14], [18, 6], [27, -2]]) line('#5C7660', 4, [x!, y!], [x! + 6, y! + 7]);
     } else {
-      art.strokeColor = new Color('#794123'); art.lineWidth = 6; art.circle(-30, 20, 12); art.stroke();
-      block(-15, 1, 61, 29, 8, '#8C452F');
-      block(-9, 7, 53, 21, 6, '#F29B57');
-      block(-33, -30, 64, 62, 30, '#843E2B');
-      block(-32, -23, 60, 56, 28, '#E77F49');
-      block(-26, -15, 47, 43, 21, '#FFC577');
-      block(-13, -4, 21, 18, 6, '#733E2E');
-      block(-12, 25, 19, 4, 2, '#FFEBB7');
-      block(25, 11, 12, 12, 3, '#7F3D28');
+      block(-32, -20, 64, 36, 9, '#8D5836'); block(-30, -14, 60, 32, 9, '#DAAA69');
+      block(-23, -8, 46, 20, 7, '#597B70'); block(-18, -5, 36, 12, 5, '#9CB4A3');
     }
   }
 
   public setTargeting(tool: TrialTool | null, hasFirst = false): void {
     if (this.targetHint) {
-      const hint = this.targetHint.node.parent!;
-      hint.active = tool !== null;
-      if (tool) {
-        hint.setPosition(tool === 'recall' ? 126 : -90, -27, 0);
-        this.targetHint.string = tool === 'recall' ? '点亮框槽位' : hasFirst ? '再选一个亮框' : '选两个亮框';
-      }
+      this.targetHint.node.parent!.active = tool !== null;
+      if (tool) this.targetHint.string = tool === 'swap' && hasFirst ? '再选一个亮框列头' : HINT[tool];
     }
-    for (const candidate of ['swap', 'recall'] as const) {
-      const focus = this.button(candidate).node.getChildByName('TrialToolFocus');
+    for (const candidate of BAR_TOOLS) {
+      const focus = this.button(candidate)?.node.getChildByName('TrialToolFocus');
       if (focus) focus.active = tool === candidate;
     }
   }
 
-  /** Same action whether the player taps the icon or its count badge. */
   public bind(onUse: (tool: BarTool) => void): void {
-    for (const tool of BAR_TOOLS) {
-      const button = this.button(tool);
-      button.node.targetOff(this);
-      button.node.on(Button.EventType.CLICK, () => onUse(tool), this);
-      const count = this.count(tool);
-      count.node.targetOff(this);
-      count.node.on(Button.EventType.CLICK, () => onUse(tool), this);
+    for (const tool of BAR_TOOLS) for (const button of [this.button(tool), this.count(tool)]) if (button) {
+      button.node.targetOff(this); button.node.on(Button.EventType.CLICK, () => onUse(tool), this);
     }
   }
 
-  /** 显示本局免费可用次数；耗尽时仍可打开原补给入口。 */
-  public setUsed(used: readonly ColonyTool[], _slotCount = 5, available?: Partial<Record<ColonyTool, number>>): void {
+  public setUsed(used: readonly ColonyTool[], _slotCount = 5, available?: Partial<Record<ColonyTool, number>>, parked?: SlotStackState): void {
     for (const tool of BAR_TOOLS) {
-      const button = this.button(tool);
-      button.node.active = true;
-      button.interactable = true;
+      const node = this.button(tool)?.node;
+      if (!node) continue;
+      node.active = true;
       const amount = available?.[tool] ?? (used.includes(tool) ? 0 : 1);
-      const status = button.node.getChildByName('Status')?.getComponent(Label);
-      if (status) RollingNumber.write(status, amount, { format: n => n > 0 || tool !== 'trowel' ? String(n) : '＋', duration: 0.16 });
-      const opacity = tool !== 'trowel' && button.node.getChildByName(TRIAL_ICON[tool])?.getComponent(UIOpacity);
-      if (opacity) opacity.opacity = amount ? 255 : 125;
+      const status = node.getChildByName('Status')?.getComponent(Label);
+      if (status) RollingNumber.write(status, tool === 'tray' && parked ? parked.remaining : amount,
+        { format: n => n > 0 || tool !== 'trowel' ? String(n) : '＋', duration: 0.16 });
+      const opacity = node.getChildByName('TrialIcon')?.getComponent(UIOpacity);
+      if (opacity) opacity.opacity = amount || (tool === 'tray' && parked) ? 255 : 125;
+      if (tool === 'tray') {
+        const label = node.getChildByName('ToolCaption')?.getComponent(Label);
+        if (label) { label.string = parked ? '放回托盘组' : NAMES.tray; label.color = parked ? colonyColor(parked.color) : new Color('#563B2B'); }
+      }
     }
   }
 
   protected onDestroy(): void {
-    this.trowelButton?.node?.targetOff(this);
-    this.slotButton?.node?.targetOff(this);
-    this.compassButton?.node?.targetOff(this);
-    for (const count of [this.trowelCount, this.slotCount, this.compassCount]) count?.node?.targetOff(this);
+    for (const tool of BAR_TOOLS) for (const button of [this.button(tool), this.count(tool)]) if (button?.node?.isValid) button.node.targetOff(this);
   }
-
-  private count(tool: BarTool): Button {
-    const count = { trowel: this.trowelCount, swap: this.slotCount, recall: this.compassCount }[tool];
-    if (!count) throw new Error(`ToolBar Prefab is missing the ${tool} count binding`);
-    return count;
+  private count(tool: BarTool): Button | null {
+    return tool === 'trowel' ? this.trowelCount : tool === 'swap' ? this.slotCount : tool === 'recall' ? this.compassCount : null;
   }
-
-  /** 按道具名取序列化按钮。 */
-  private button(tool: BarTool): Button {
-    const buttonByTool: Record<BarTool, Button | null> = {
-      trowel: this.trowelButton,
-      swap: this.slotButton,
-      recall: this.compassButton,
-    };
-    const button = buttonByTool[tool];
-    if (!button) throw new Error(`ToolBar Prefab is missing the ${tool} button binding`);
-    return button;
+  private button(tool: BarTool): Button | null {
+    return tool === 'trowel' ? this.trowelButton : tool === 'swap' ? this.slotButton : tool === 'recall' ? this.compassButton : this.extra?.get(tool) ?? null;
   }
 }

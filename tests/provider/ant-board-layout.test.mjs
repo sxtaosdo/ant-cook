@@ -19,7 +19,8 @@ function fixture(height) {
   cc.Vec3 = Vec3;
   const node = () => ({ position: new Vec3(7, 0, 3), widget: { isAlignVerticalCenter: true, verticalCenter: 0 },
     getComponent(Type) { return Type === Widget ? this.widget : null; },
-    setPosition(x, y, z) { this.position = new Vec3(x, y, z); } });
+    setPosition(x, y, z) { this.position = new Vec3(x, y, z); },
+    setScale(x, y, z) { this.scale = new Vec3(x, y, z); } });
   const boardNode = node(); const content = node(); content.position.y = -90; content.widget.verticalCenter = -90;
   const frame = node(); const background = node(); background.position.y = -90;
   boardNode.getChildByName = name => ({ BoardFrame: frame, BackgroundArt: background })[name] ?? null;
@@ -47,9 +48,16 @@ for (const height of [1334, 1600, 1800]) test(`board moves up30 design pixels an
   assert.equal(f.boardView.node.position.y + f.background.position.y, 56 + extra);
   assert.equal(f.slotView.node.position.y, -15 - extra - slotCompact);
   assert.equal(f.stackRoot.position.y, -160 - extra - compact);
+  assert.equal(f.stackRoot.scale.y, 1);
   assert.equal(f.toolBarView.node.position.y, -535 - extra);
   assert.equal(f.hudView.node.position.y, 555 + extra);
   assert.equal(f.boardView.node.position.x, 7); assert.equal(f.boardView.node.position.z, 3);
+});
+test('short play viewport fits the tool touch targets below the compact queue', () => {
+  const height = 1000, f = fixture(height);
+  assert.equal(f.toolBarView.node.position.y, -432);
+  assert.ok(f.toolBarView.node.position.y - 10 - 54 >= -height / 2);
+  assert.ok(f.stackRoot.position.y - 250 * f.stackRoot.scale.y > f.toolBarView.node.position.y - 10 + 54);
 });
 test('board world coordinates and actual transport route conversion follow the same30pixel shift', () => {
   const f = fixture(1334); const point = new Vec3(31, -14, 0);
