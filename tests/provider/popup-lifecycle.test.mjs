@@ -69,7 +69,7 @@ function fixture() {
   class Model { static async new(){return new this();} close(){Object.freeze(this);} }
   class Base { static instance(){return new this();} }
   const game=new Events();
-  const cc={Component,Node,Button,Label,Sprite,Graphics,SpriteFrame:class {},EditBox:class {},Layout:class {},UITransform,Widget,Color,Vec3,game,Game:{EVENT_HIDE:'hide'},
+  const cc={Component,Node,Button,Label,Sprite,Graphics,UIOpacity:class extends Component {},SpriteFrame:class {},EditBox:class {},Layout:class {},UITransform,Widget,Color,Vec3,game,Game:{EVENT_HIDE:'hide'},
     _decorator:{ccclass:()=>Class=>Class,property:(_target,key)=>key === undefined ? () => {} : undefined}, Tween:{stopAllByTarget(target){animations.filter(a=>a.target===target).forEach(a=>a.stop());}},
     tween:target=>({target,steps:[],union(){return this;},repeatForever(){this.repeats=true;return this;},to(seconds,values,options){this.steps.push({seconds,values,options});return this;},
       call(callback){this.callback=callback;return this;},start(){animations.push(this);return this;},stop(){this.stopped=true;},
@@ -441,8 +441,8 @@ test('actual toolbar refresh maps existing free-use state to count/plus through 
   }
   await view.trowelCount.node.emit('click');
   await view.slotButton.node.emit('click');
-  assert.equal(view.slotButton.node.active,false);
-  assert.deepEqual(clicked,['trowel','trowel','trowel','trowel','trowel']);
+  assert.equal(view.slotButton.node.active,true);
+  assert.deepEqual(clicked,['trowel','trowel','trowel','trowel','trowel','swap']);
 });
 
 

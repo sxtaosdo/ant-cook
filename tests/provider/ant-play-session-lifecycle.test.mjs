@@ -23,7 +23,7 @@ function exitClass(globals) {
   const path = 'assets/Colony/scripts/presentation/pageStates/playState.ts';
   const source = ts.createSourceFile(path, readFileSync(new URL('../../' + path, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
   const declaration = source.statements.find(node => ts.isClassDeclaration(node) && node.name.text === 'PlayState');
-  const names = ['exit', 'closeResultPopups', 'launchWorker', 'projectCounts', 'read', 'stopGmAutoSelection'];
+  const names = ['exit', 'closeResultPopups', 'launchWorker', 'projectCounts', 'read', 'stopGmAutoSelection', 'workersByGroup', 'cancelTrialTool', 'refreshTrialTargets'];
   const members = declaration.members.filter(node => node.name && names.includes(node.name.getText(source)));
   assert.equal(members.length, names.length);
   const printer = ts.createPrinter();
@@ -119,6 +119,7 @@ for (const phase of ['movement', 'clear', 'fade']) test(`real PlayState exit can
     assert.deepEqual(gmVisibility, [false]);
     for (const key of ['boardView', 'slotView', 'hudView', 'toolBarView', 'stackRoot', 'transportRoot']) assert.equal(session[key], null);
     assert.equal(subject.transportTasks.size, 0);
+    assert.equal(subject.workersByGroup.size, 0);
     // The state machine can reuse its PlayState instance: keep a new worker pending
     // on that same subject while old promises and queued callbacks finally settle.
     const next = fixture(), nextModel = session.play = new ColonyFlowModel(catalog); nextModel.reset(level === 7 ? 7 : level + 1);
@@ -132,6 +133,7 @@ for (const phase of ['movement', 'clear', 'fade']) test(`real PlayState exit can
     for (const animation of f.animations) animation.callback?.(); // Simulate already-queued callbacks after stop.
     await tick();
     assert.deepEqual(nextModel.snapshot(), before); assert.deepEqual(oldModel.snapshot(), abandoned); assert.equal(projections, writes); assert.equal(freshWrites, 0);
+    assert.equal(subject.workersByGroup.size, 1);
     assert.equal(subject.board, nextBoard); assert.equal(subject.transport, next.transport); assert.equal(subject.transportTasks.size, 1); assert.ok(subject.transportTasks.has(nextTask));
     assert.equal(next.transport.waits.size, 1); assert.equal(next.transport.evidence.activeWorkers, 1); assert.ok(next.pending());
     assert.equal(f.transport.waits.size, 0); assert.equal(f.transport.movementTweens.size, 0);

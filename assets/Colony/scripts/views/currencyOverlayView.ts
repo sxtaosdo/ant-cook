@@ -176,10 +176,10 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
         if (wasActive) this.bars.setPosition(drawnPosition);
         else this.bars.setPosition(end.x, end.y + 16, end.z);
         this.bars.active = true;
-        tween(this.bars).to(0.32, { position: end.clone() }, { easing: 'quadOut' })
+        tween(this.bars).to(0.8, { position: end.clone() }, { easing: 'quadOut' })
           .call(() => { if (epoch === this.animationEpoch && barsWidget.isValid) this.alignHeader(); }).start();
       } else {
-        tween(this.bars).to(0.32, { position: new Vec3(end.x, end.y + 16, end.z) }, { easing: 'quadIn' })
+        tween(this.bars).to(0.8, { position: new Vec3(end.x, end.y + 16, end.z) }, { easing: 'quadOut' })
           .call(() => {
             if (epoch !== this.animationEpoch || !this.bars?.isValid) return;
             this.bars.active = false; this.bars.setPosition(end);

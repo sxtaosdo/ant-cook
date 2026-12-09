@@ -8,6 +8,7 @@ import { MARKET_INK, skinMarketNode } from '../presentation/marketSkin';
 const { ccclass, property } = _decorator;
 const TOP_BUTTON_HEIGHT = 68;
 const TOP_BUTTON_TOUCH_HEIGHT = 94;
+const SPEED_BUTTON_WIDTH = 100;
 
 @ccclass('ColonyHudView')
 /** 对局 HUD：关卡文案、反馈与搬运倍速。 */
@@ -56,7 +57,21 @@ export class ColonyHudView extends mk.StaticViewBase {
       const icon = button.node.getChildByName(`Glyph-${button.node.name}`);
       icon?.getComponent(UITransform)?.setContentSize(58, 58);
     }
-    skinMarketNode(this.speedTimePlate, 'paper', 13);
+    const speed = this.speedButton.node;
+    speed.getComponent(Widget)!.enabled = false;
+    speed.setPosition(-304, 30, 0);
+    speed.getComponent(UITransform)!.width = 106;
+    const rate = this.speedText.node;
+    rate.getComponent(Widget)!.enabled = false;
+    rate.setPosition(15, 0, 0);
+    rate.getComponent(UITransform)!.width = 64;
+    this.speedText.fontSize = 29;
+    speed.getChildByName('SpeedBolt')?.setPosition(-26, 0, 0);
+    this.speedTimePlate.setPosition(0, -49, 0);
+    this.speedTimePlate.getComponent(UITransform)!.setContentSize(94, 27);
+    this.speedTime.node.getComponent(UITransform)!.setContentSize(90, 26);
+    this.speedTime.fontSize = 19;
+    skinMarketNode(this.speedTimePlate, 'paper', 10, 94, 27);
     if (this.nicknameLabel) this.nicknameLabel.node.active = false;
     view.on('canvas-resize', this.fitSafeArea, this);
   }
@@ -83,18 +98,18 @@ export class ColonyHudView extends mk.StaticViewBase {
     const seconds = Math.ceil(Math.max(0, remainingMs) / 1000);
     if (this.shownRate !== multiplier) {
       this.shownRate = multiplier;
-      skinMarketNode(this.speedButton?.node, multiplier === 1 ? 'secondary' : 'active', 23, 164, TOP_BUTTON_HEIGHT);
+      skinMarketNode(this.speedButton?.node, multiplier === 1 ? 'secondary' : 'active', 22, SPEED_BUTTON_WIDTH, TOP_BUTTON_HEIGHT);
       if (text.node) {
         text.color = new Color(multiplier === 1 ? MARKET_INK : '#235640');
         text.enableOutline = false;
       }
       const bolt = this.speedButton?.node.getChildByName('SpeedBolt')?.getComponent(Graphics);
-      if (bolt) { bolt.clear(); drawSpeedBolt(bolt, 0, 0, 1.85, new Color(multiplier === 1 ? '#745137' : '#2F7654')); }
+      if (bolt) { bolt.clear(); drawSpeedBolt(bolt, 0, 0, 1.55, new Color(multiplier === 1 ? '#745137' : '#2F7654')); }
       if (time.node) time.color = new Color(MARKET_INK);
     }
     RollingNumber.write(text, multiplier, { format: n => `${n}×`, duration: 0.16 });
     this.speedTimePlate!.active = timed;
-    RollingNumber.write(time, seconds, { format: n => timed ? `${Math.floor(n / 60)}m:${(n % 60).toString().padStart(2, '0')}s` : '', duration: 0.13 });
+    RollingNumber.write(time, seconds, { format: n => timed ? `${Math.floor(n / 60)}:${(n % 60).toString().padStart(2, '0')}` : '', duration: 0.13 });
   }
 
   /** 更新关卡标题。 */

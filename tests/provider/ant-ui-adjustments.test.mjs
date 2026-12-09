@@ -8,12 +8,14 @@ import { RollingNumber } from '../ant/support/rollingNumberStub.mjs';
 function subject(path, globals) {
   const ast = ts.createSourceFile(path, readFileSync(new URL('../../' + path, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
   const cls = ast.statements.find(ts.isClassDeclaration);
-  const printed = ts.createPrinter().printNode(ts.EmitHint.Unspecified, cls, ast).replace(/export class \w+/, 'class Subject');
+  const printer = ts.createPrinter();
+  const constants = ast.statements.filter(ts.isVariableStatement).filter(item => item.declarationList.declarations[0].name.getText(ast) === 'BAR_TOOLS');
+  const printed = [...constants, cls].map(item => printer.printNode(ts.EmitHint.Unspecified, item, ast)).join('\n').replace(/export class \w+/, 'class Subject');
   const code = ts.transpileModule(printed + '; Subject', { compilerOptions: { target: ts.ScriptTarget.ES2022, experimentalDecorators: true } }).outputText;
   return vm.runInNewContext(code, { ccclass: () => v => v, property: () => () => {}, Promise, Error, console, ...globals });
 }
 
-test('tool count and icon share one route after rebinds, and the former free slot button is hidden', () => {
+test('tool count and icon share one route after rebinds without firing the legacy slot or compass action', () => {
   class Button { static EventType = { CLICK: 'click' }; }
   const Subject = subject('assets/Colony/scripts/views/toolBarView.ts', { Button, Label: class {}, mk: { StaticViewBase: class {} } });
   const view = new Subject(), events = [];
@@ -22,9 +24,8 @@ test('tool count and icon share one route after rebinds, and the former free slo
   const bind = () => view.bind(tool => events.push('use:' + tool));
   bind(); bind();
   for (const tool of ['trowel', 'slot', 'compass']) { view[tool + 'Count'].node.click(); view[tool + 'Button'].node.click(); }
-  assert.equal(view.slotButton.node.active, false);
-  assert.deepEqual(events, ['use:trowel', 'use:trowel', 'use:compass', 'use:compass']);
-  view.onDestroy(); view.trowelCount.node.click(); assert.equal(events.length, 4);
+  assert.deepEqual(events, ['use:trowel', 'use:trowel', 'use:swap', 'use:swap', 'use:recall', 'use:recall']);
+  view.onDestroy(); view.trowelCount.node.click(); assert.equal(events.length, 6);
 });
 
 test('actual currency animations start only on visibility edges and switch holds defer retraction', () => {

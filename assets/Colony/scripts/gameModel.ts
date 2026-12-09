@@ -5,8 +5,9 @@ import { GAME_COLORS, validateDevelopmentLevel, type QueueColumns, type BoardSha
 export { GAME_COLORS, type BoardShape, type GameColor } from './application/levelCatalog';
 /** 对局结果：进行中 / 成功 / 失败。 */
 export type GameResult = "PLAYING" | "SUCCESS" | "FAIL";
-/** 本关一次性道具：铲子 / 扩槽 / 指南针。 */
-export type ColonyTool = 'trowel' | 'slot' | 'compass';
+/** 指南针仍保留为旧库存／指令；新试用道具独立计次。 */
+export type TrialTool = 'swap' | 'recall';
+export type ColonyTool = 'trowel' | 'slot' | 'compass' | TrialTool;
 
 export type BoardCellState = { id: string; row: number; column: number; color: GameColor; cleared: boolean; keyId?: string };
 export type StackState = { id: string; color: GameColor; count: number; pile: number; depth: number; selected: boolean; accessible: boolean; mystery?: true; revealed?: boolean; linkId?: string; lockId?: string; locked?: boolean };
@@ -201,7 +202,7 @@ export class ColonyFlowModel {
   }
 
   public planningKey(): string {
-    return `${this.board.map(cell => cell.cleared ? 1 : 0).join('')}:${this.stacks.map(group => group.selected ? '-' : group.count).join(',')}:${this.slots.map(slot => slot ? `${slot.stackId}/${slot.remaining}` : '-').join(',')}`;
+    return `${this.board.map(cell => cell.cleared ? 1 : 0).join('')}:${this.stacks.map(group => group.selected ? '-' : group.count).join(',')}:${this.slots.map(slot => slot ? `${slot.stackId}/${slot.remaining}` : '-').join(',')}${this.usedTools.has('swap') ? `:${this.stacks.map(group => group.pile).join(',')}` : ''}`;
   }
 
   public planningChoices(): string[] {
@@ -527,10 +528,60 @@ export class ColonyFlowModel {
     return this.suggestedStackId;
   }
 
+  /** Only independently accessible, known heads may move between columns. */
+  public swapTargets(): string[] {
+    if (this.result !== 'PLAYING' || this.usedTools.has('swap')) return [];
+    return this.stacks.filter(stack => stack.accessible && !stack.selected && stack.count > 0
+      && !stack.linkId && !stack.locked && (!stack.mystery || stack.revealed)).map(stack => stack.id);
+  }
+
+  public swapHeads(firstId: string, secondId: string): boolean {
+    const targets = this.swapTargets();
+    if (firstId === secondId || !targets.includes(firstId) || !targets.includes(secondId)) return false;
+    const first = this.stacks.find(stack => stack.id === firstId)!;
+    const second = this.stacks.find(stack => stack.id === secondId)!;
+    if (first.pile === second.pile) return false;
+    this.clearTransient();
+    this.consumeTool('swap');
+    [first.pile, second.pile] = [second.pile, first.pile];
+    [first.depth, second.depth] = [second.depth, first.depth];
+    this.refreshQueue(this.lastEvents);
+    return true;
+  }
+
+  /** Outstanding pickup reservations or a dispatchable slot make it ineligible. */
+  public canRecallSlot(index: number): boolean {
+    const slot = this.slots[index];
+    if (this.result !== 'PLAYING' || this.usedTools.has('recall') || !slot || slot.remaining <= 0
+      || this.inFlight.has(slot.stackId) || this.findDispatchForSlot(index)) return false;
+    const group = this.stacks.find(stack => stack.id === slot.stackId);
+    return Boolean(group?.selected && !group.linkId);
+  }
+
+  public recallTargets(isBusy: (stackId: string) => boolean = () => false): number[] {
+    return this.slots.flatMap((slot, index) => slot && !isBusy(slot.stackId) && this.canRecallSlot(index) ? [index] : []);
+  }
+
+  public recallSlot(index: number): boolean {
+    if (!this.canRecallSlot(index)) return false;
+    const slot = this.slots[index]!;
+    const group = this.stacks.find(stack => stack.id === slot.stackId)!;
+    this.clearTransient();
+    this.consumeTool('recall');
+    // Put this remainder back at its original queue position; pickups already completed stay cleared.
+    group.count = slot.remaining;
+    group.selected = false;
+    this.slots[index] = null;
+    this.refreshQueue(this.lastEvents);
+    return true;
+  }
+
   public canUseTool(tool: ColonyTool): boolean {
     if (this.result !== 'PLAYING' || this.usedTools.has(tool)) return false;
     if (tool === 'slot') return this.slots.length < 6;
     if (tool === 'trowel') return this.exposedCells().length > 0;
+    if (tool === 'swap') return this.swapTargets().length >= 2;
+    if (tool === 'recall') return this.slots.some((_, index) => this.canRecallSlot(index));
     return this.autoSelectableStackId() !== null;
   }
 

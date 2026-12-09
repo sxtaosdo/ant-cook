@@ -38,20 +38,18 @@ async function showThemeLevel(
     return frame;
   };
   try {
-    const [cellFrame, backgroundFrame, slotFrame, cardFrame] = await Promise.all([
+    const [cellFrame, backgroundFrame, cardFrame] = await Promise.all([
       loadFrame('assets/Colony/art/toy-market/ui/r04/gameplay/cargo-cell.png'),
       loadFrame(presentationBackgroundPath(background)).then(frame => ({ frame, cover: background !== 'night-market' })).catch(async error => {
         if (background === 'night-market' || !isCurrent()) throw error;
         return { frame: await loadFrame(presentationBackgroundPath('night-market')), cover: false };
       }),
-      loadFrame('assets/Colony/art/toy-market/ui/r04/gameplay/empty-slot.png'),
       loadFrame('assets/Colony/art/toy-market/ui/r07/number-card-neutral.png'),
     ]);
     if (!isCurrent()) return;
     board.setSquareTile(cellFrame, span);
     transport.setSquareTile(cellFrame);
     boardView.setFirstLevelSkin(backgroundFrame.frame, backgroundFrame.cover);
-    session.slotView!.setFirstLevelSkin(slotFrame);
     session.toolBarView!.setFirstLevelSkin(true);
     board.setStackTile(cardFrame);
     board.setStackChain(session.stackChainFrame);

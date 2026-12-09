@@ -1,10 +1,9 @@
-import { Sprite } from 'cc';
 import type { IState } from 'db://shidai3/index';
 import mk from 'mk';
 import type { ColonyTool, ColonyReadModel } from '../../application/contracts';
 import type { ColonySceneBootstrap } from '../../bootstrap/colonySceneBootstrap';
 import { ColonyUtil } from '../../colonyUtil';
-import { ColonyFlowModel, EMPTY_GAME_SNAPSHOT, type ObservableEvent } from '../../gameModel';
+import { ColonyFlowModel, EMPTY_GAME_SNAPSHOT, type ObservableEvent, type TrialTool } from '../../gameModel';
 import { createChallengeCatalog, themeForLevel } from '../../application/operationalLevels';
 import type { PlayerProgress, ProgressRound, Settlement, SupplyTool } from '../../application/playerProgress';
 import { ProgressPresentation } from '../progressPresentation';
@@ -51,6 +50,9 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   private lastDispatchAt = -Infinity;
   private transportLoop: Promise<void> | null = null;
   private readonly transportTasks = new Set<Promise<void>>();
+  private readonly workersByGroup = new Map<string, number>();
+  private aimingTool: TrialTool | null = null;
+  private firstSwapTarget: string | null = null;
   private resultControl: ResultControl | null = null;
   private ending: Promise<void> | null = null;
   private releaseResultCoins: (() => void) | null = null;
@@ -108,11 +110,10 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       context.play = new ColonyFlowModel(context.catalog, 'animation');
       context.play.reset(level);
       if (restock && context.playRoot && context.popupRoot) {
-        const board = context.boardView?.node, toolbar = context.toolBarView?.node;
+        const board = context.boardView?.node;
         bridge = keepStallVisible(context.node, context.popupRoot, [board?.getChildByName('BackgroundArt'),
           board?.getChildByName('BoardFrame'), board?.getChildByName('AntHole'),
-          ...(context.slotView?.slots ?? []), toolbar?.getChildByName('ToolDock'),
-          ...(toolbar?.getComponentsInChildren(Sprite).map(sprite => sprite.node).filter(node => node.name.endsWith('Icon')) ?? [])]);
+          ...(context.slotView?.restockArt ?? []), ...(context.toolBarView?.restockArt ?? [])]);
         if (fromLevel !== null) context.hudView?.holdCompletedRail(bridge.node, fromLevel);
         PlayState.restockBridges.set(context, { ...bridge, fromLevel });
       }
@@ -235,7 +236,6 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     hudView.mountLevelInfo(slotView.node, message => session.toast.show(message, 'round-feedback', message));
     hudView.setLevel(read.currentLevel);
     session.refreshProfile();
-    slotView.setFirstLevelSkin(null);
     toolBarView.setFirstLevelSkin(false);
     this.refreshToolCounts();
     this.combo = new DispatchComboManager();
@@ -243,7 +243,10 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     this.speedBoost = new SpeedBoostPresentation(session, this.transport, this.combo,
       (status, rate, delta) => this.comboView?.render(status, rate, delta),
       () => { void this.playSound('speed-start', 0.38).catch(cause => console.warn('Speed sound failed', cause)); });
-    toolBarView.bind(tool => { void this.tapTool(tool); });
+    toolBarView.bind(tool => {
+      if (tool === 'trowel') void this.tapTool(tool);
+      else this.beginTrialTool(tool);
+    });
     const board = this.board;
     const transport = this.transport;
     const generation = session.generation;
@@ -255,6 +258,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       if (bridge.fromLevel !== null) hudView.playRailAdvance(bridge.fromLevel);
       bridge.release();
     }), () => {
+      slotView.showRewardedSlot(read.snapshot.slots.length, () => { void this.tapRewardedSlot(); });
       const frame = boardView.node.getChildByName('BoardFrame'), hole = boardView.node.getChildByName('AntHole');
       if (!hole) return;
       const kind = hole.activeInHierarchy ? presentation.delivery : 'hole';
@@ -264,7 +268,6 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       return feedback.enter();
     });
     if (!current()) return;
-    slotView.showRewardedSlot(read.snapshot.slots.length, () => { void this.tapRewardedSlot(); });
     const scenery = boardView.node.getChildByName('BackgroundArt');
     this.comboView = new DispatchComboPresentation(hudView.node, scenery, session.playRoot!);
     this.speedBoost.syncCombo();
@@ -291,7 +294,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const run = this.gmAuto = {};
     const ownsRound = (): boolean => this.gmAuto === run && !session.destroyed && !session.navigating
       && session.generation === generation && session.play === play && !session.gm?.autoNeedsIsolation;
-    const current = (): boolean => ownsRound() && !session.progressPopup && !session.inputLocked && !session.ads?.hasPendingReward();
+    const current = (): boolean => ownsRound() && !this.aimingTool && !session.progressPopup && !session.inputLocked && !session.ads?.hasPendingReward();
     void (async () => {
       await session.guide?.cancel();
       let plan: GmWinningStep[] = [];
@@ -341,6 +344,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   /** 退出对局：回收表现、关闭结算弹窗。 */
   public async exit(): Promise<void> {
     const session = this.context;
+    this.cancelTrialTool();
     await session.guide?.cancel();
     this.pendingStoredPresentation = null;
     this.storedPresentationInFlight = null;
@@ -355,6 +359,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     this.speedBoost?.dispose(); this.speedBoost = null;
     this.comboView?.dispose(); this.comboView = null; this.combo = null;
     this.transportTasks.clear();
+    this.workersByGroup.clear();
     this.board?.dispose();
     this.transport?.dispose();
     this.board = null;
@@ -370,6 +375,12 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const board = this.board;
     const play = session.play;
     if (!board || !play || session.destroyed || session.inputLocked) return;
+    if (this.aimingTool) {
+      if (!manual) return;
+      if (this.aimingTool === 'swap') this.chooseSwapHead(stackId);
+      else session.toast.show('请点亮框暂存槽，再按哨子可取消', 'round-feedback', 'recall-target');
+      return;
+    }
     const beforeSelection = play.feedback(stackId);
     const isMain = session.round?.mode === 'main';
     if (beforeSelection.selection?.reason) {
@@ -455,10 +466,93 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     }
   }
 
+  public cancelTrialTool(): void {
+    if (!this.aimingTool) return;
+    this.aimingTool = null;
+    this.firstSwapTarget = null;
+    this.context.toolBarView?.setTargeting(null);
+    this.board?.setSwapTargets([]);
+    this.context.slotView?.setRecallTargets([]);
+  }
+
+  private beginTrialTool(tool: TrialTool): void {
+    const session = this.context, play = session.play;
+    if (!this.canAimTrialTool() || !play) return;
+    const cancelling = this.aimingTool === tool;
+    this.cancelTrialTool();
+    if (cancelling) { session.toast.show('已取消', 'round-feedback', 'cancel-trial-tool'); return; }
+    if (play.usedToolList().includes(tool)) {
+      session.toast.show('本局已使用，下局恢复 1 次', 'round-feedback', `${tool}-used`);
+      return;
+    }
+    if (tool === 'swap' ? play.swapTargets().length < 2 : !this.recallTargets().length) {
+      session.toast.show(tool === 'swap' ? '需要两个已揭晓、可单取的列头' : '当前没有停工且无在途蚂蚁的单组', 'round-feedback', `${tool}-unavailable`);
+      return;
+    }
+    this.aimingTool = tool;
+    session.toolBarView?.setTargeting(tool);
+    void session.guide?.cancel();
+    this.refreshTrialTargets();
+  }
+
+  private canAimTrialTool(): boolean {
+    const session = this.context;
+    return Boolean(this.board && session.play?.planningResult === 'PLAYING'
+      && !session.destroyed && !session.navigating && !session.inputLocked && !session.progressPopup);
+  }
+
+  private recallTargets(): number[] {
+    const play = this.context.play;
+    if (!play) return [];
+    return play.recallTargets(id => this.waitingStacks.has(id) || this.workersByGroup.has(id));
+  }
+
+  private refreshTrialTargets(): void {
+    if (this.aimingTool === 'swap') this.board?.setSwapTargets(this.context.play?.swapTargets() ?? [], this.firstSwapTarget);
+    else if (this.aimingTool === 'recall') this.context.slotView?.setRecallTargets(this.recallTargets(), index => this.chooseRecallSlot(index));
+  }
+
+  private chooseSwapHead(id: string): void {
+    const session = this.context, play = session.play;
+    if (!this.canAimTrialTool() || !play) return;
+    const targets = play.swapTargets();
+    if (!targets.includes(id)) { session.toast.show('请选择亮框列头', 'round-feedback', 'swap-invalid'); return; }
+    const first = this.firstSwapTarget;
+    if (!first || !targets.includes(first) || first === id) {
+      this.firstSwapTarget = first === id ? null : id;
+      this.refreshTrialTargets();
+      session.toolBarView?.setTargeting('swap', this.firstSwapTarget !== null);
+      return;
+    }
+    if (play.swapHeads(first, id)) this.finishTrialTool('swap');
+  }
+
+  private chooseRecallSlot(index: number): void {
+    const session = this.context;
+    if (this.aimingTool !== 'recall' || !this.canAimTrialTool()) return;
+    if (!this.recallTargets().includes(index) || !session.play?.recallSlot(index)) {
+      this.refreshTrialTargets();
+      session.toast.show('该槽仍在搬运，未消耗召回哨', 'round-feedback', 'recall-invalid');
+      return;
+    }
+    this.finishTrialTool('recall', index);
+  }
+
+  private finishTrialTool(tool: TrialTool, recalledIndex?: number): void {
+    const session = this.context;
+    this.cancelTrialTool();
+    this.board?.applyQueueTool(PlayState.read(session), recalledIndex);
+    this.refreshToolCounts();
+    if (session.round) session.dailyActivity?.tool(session.round.id, tool);
+    void this.playSound('click');
+    session.toast.show(tool === 'swap' ? '已交换两个列头' : '已腾出一槽，剩余货量退回原列', 'round-feedback', `${tool}-done`);
+  }
+
   /** Read the current round inventory at the click boundary; the command checks it again. */
   public async tapTool(tool: SupplyTool): Promise<void> {
     const session = this.context;
     if (session.destroyed || session.inputLocked || !session.play) return;
+    this.cancelTrialTool();
     if (!PlayState.read(session).usedTools.includes(tool)) {
       const generation = session.generation, play = session.play, roundId = session.round?.id;
       try {
@@ -497,7 +591,6 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const supply = session.progress?.readToolSupply(session.round?.id);
     const available = supply ? {
       trowel: (read.usedTools.includes('trowel') ? 0 : 1) + (supply.extraAvailable && supply.inventory.trowel > 0 ? 1 : 0),
-      compass: (read.usedTools.includes('compass') ? 0 : 1) + (supply.extraAvailable && supply.inventory.compass > 0 ? 1 : 0),
     } : undefined;
     session.toolBarView?.setUsed(read.usedTools, read.snapshot.slots.length, available);
   }
@@ -538,7 +631,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   }
 
   /** 使用一次性道具（扩槽 / 铲子 / 指南针）。 */
-  public async usePowerUp(tool: ColonyTool): Promise<void> {
+  public async usePowerUp(tool: Exclude<ColonyTool, TrialTool>): Promise<void> {
     const session = this.context;
     const board = this.board;
     const play = session.play;
@@ -612,6 +705,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const generation = session.generation;
     const read = PlayState.read(session);
     if (!preview) {
+      this.cancelTrialTool();
       this.speedBoost?.finishRound(read.result === 'FAIL');
       void session.guide?.cancel();
     }
@@ -835,6 +929,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const isSpawn = events.some(event => event.phase === 'SPAWN' && event.cellId === move.cellId && event.slotIndex === slotIndex);
     const play = session.play;
     if (!play) return;
+    if (stackId) this.workersByGroup.set(stackId, (this.workersByGroup.get(stackId) ?? 0) + 1);
     const task = transport.animate(
       move.color,
       move.cellId,
@@ -856,12 +951,22 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         if (beginsStream) void this.playSound('pickup', 0.09);
         this.speedBoost?.recordDispatch(cellId);
       } : undefined,
-    ).finally(() => this.transportTasks.delete(task));
+    ).finally(() => {
+      this.transportTasks.delete(task);
+      if (!stackId || generation !== session.generation) return;
+      const left = (this.workersByGroup.get(stackId) ?? 1) - 1;
+      if (left > 0) this.workersByGroup.set(stackId, left);
+      else {
+        this.workersByGroup.delete(stackId);
+        this.refreshTrialTargets();
+      }
+    });
     this.transportTasks.add(task);
   }
   private projectCounts(board: BoardPresentation, events: readonly ObservableEvent[], read: ColonyReadModel): void {
     if (read.result === 'FAIL') this.speedBoost?.finishRound(true);
     const handoffs = board.applyCounts(events, read, this.collectionFlight?.releaseOrb);
+    this.refreshTrialTargets();
     if (handoffs.size) void this.playSound('slot-clear', 0.23);
     const session = this.context, play = session.play, generation = session.generation;
     this.collectionFlight?.accept(events, handoffs, (index, stackId) => {

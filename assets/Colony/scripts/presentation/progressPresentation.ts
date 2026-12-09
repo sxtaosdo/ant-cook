@@ -97,6 +97,7 @@ export class ProgressPresentation {
       if (!context.progress.socialAvailable()) { context.toast.show(context.progress.socialUnlockHint(), 'feature-locked', 'social'); return false; }
       context.progress.advanceSocial();
     }
+    (page as PlayState | undefined)?.cancelTrialTool?.();
     const presentation = new ProgressPresentation(context, section, onClosed);
     context.hudView?.hideRailBackground();
     context.dailyActivity?.flush();
@@ -364,7 +365,7 @@ export class ProgressPresentation {
       case 'shop':
         title = '补给商城';
         summary = '库存、钻石与广告额外补给，本局共用一次';
-        rows.push(...TOOL_PRODUCTS.map(product => {
+        rows.push(...TOOL_PRODUCTS.filter(product => product.tool !== 'compass').map(product => {
           const claimed = p.hasToolPurchase(this.purchaseId(product.tool), product.tool);
           return { ...row(product.name, '永久库存 · 免费优先', `buy-tool:${product.tool}`, claimed ? '已购买' : `${product.coins}金币 ×1`, !claimed && s.coins >= product.coins),
             shopProduct: { kind: 'tool' as const, tool: product.tool, stock: s.toolInventory[product.tool], coins: product.coins, claimed, image: product.tool } };

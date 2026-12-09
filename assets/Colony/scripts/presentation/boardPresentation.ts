@@ -36,6 +36,9 @@ export class BoardPresentation {
   private readonly stackNodes = new Map<string, Node>();
   private readonly linkedStacks = new Map<string, string[]>();
   private linkArt: Graphics | null = null;
+  private swapArt: Graphics | null = null;
+  private swapTargets: readonly string[] = [];
+  private swapFirst: string | null = null;
   private readonly moving = new Set<string>();
   private stackRootOriginalSiblingIndex: number | null = null;
   private movingStackAnimations = 0;
@@ -242,6 +245,10 @@ export class BoardPresentation {
     this.linkedStacks.clear();
     if (this.linkArt?.isValid) this.linkArt.node.destroy();
     this.linkArt = null;
+    if (this.swapArt?.isValid) this.swapArt.node.destroy();
+    this.swapArt = null;
+    this.swapTargets = [];
+    this.swapFirst = null;
     this.slotNodes = [];
     this.slotLayoutCount = 0;
     this.displaySlots = [];
@@ -298,6 +305,52 @@ export class BoardPresentation {
     }
     }
     this.renderStacks(readModel, true);
+  }
+
+  /** A recalled group goes back to its queue, not through the normal zero-token / receipt flight. */
+  public applyQueueTool(read: ColonyReadModel, recalledIndex?: number): void {
+    if (recalledIndex !== undefined) {
+      const occupant = this.displaySlots[recalledIndex];
+      const returned = read.snapshot.stacks.find(stack => stack.id === occupant?.stackId && !stack.selected);
+      if (returned) {
+        const anchor = this.getSlotWorldPosition(recalledIndex);
+        const origin = this.stackRoot.getComponent(UITransform)!.convertToNodeSpaceAR(anchor);
+        const node = this.stackNodes.get(returned.id) ?? this.mountStack(returned, origin.x, origin.y);
+        node.setPosition(origin);
+      }
+      this.displaySlots[recalledIndex] = null;
+      this.renderSlots();
+    }
+    this.renderStacks(read, true);
+  }
+
+  public setSwapTargets(ids: readonly string[], first: string | null = null): void {
+    this.swapTargets = ids;
+    this.swapFirst = first;
+    if (ids.length && !this.swapArt) {
+      const layer = new Node('SwapQueueTargets');
+      layer.layer = this.stackRoot.layer; layer.parent = this.stackRoot;
+      layer.addComponent(UITransform);
+      this.swapArt = layer.addComponent(Graphics);
+    }
+    this.drawSwapTargets();
+  }
+
+  private drawSwapTargets(): void {
+    const art = this.swapArt;
+    if (!art?.isValid) return;
+    art.clear();
+    for (const id of this.swapTargets) {
+      const node = this.stackNodes.get(id);
+      if (!node?.activeInHierarchy || this.moving.has(id)) continue;
+      const { x, y } = node.position;
+      const width = node.getComponent(UITransform)!.width - 4;
+      const height = node.getComponent(UITransform)!.height - 4;
+      art.strokeColor = new Color('#21493F'); art.lineWidth = 8;
+      art.roundRect(x - width / 2, y - height / 2, width, height, 15); art.stroke();
+      art.strokeColor = new Color(id === this.swapFirst ? '#FFE299' : '#ACFFE3'); art.lineWidth = 4;
+      art.roundRect(x - width / 2, y - height / 2, width, height, 15); art.stroke();
+    }
   }
 
   /** Start the cosmetic morph on COUNT=0. RELEASE opens the slot as the orb departs. */
@@ -574,8 +627,6 @@ export class BoardPresentation {
         slot.setPosition(this.stackTile ? squareX[index]! : this.originalSlotX[index]!, slot.position.y, 0);
       }
       slot.setScale(Vec3.ONE);
-      const sprite = slot.getComponent(Sprite);
-      if (sprite) sprite.enabled = true;
       this.slotNodes.push(slot);
     }
     this.renderSlots();
@@ -587,47 +638,7 @@ export class BoardPresentation {
     const heads = stackPileHeads(stacks);
     for (const stack of stacks) {
       const position = stackPilePosition(stack, stacks, heads, readModel.snapshot.queueColumns);
-      const node = this.factory.acquire(
-        this.stackPool,
-        `stack-${stack.id}`,
-        position.x,
-        position.y,
-        this.stackTile ? 100 : 82,
-        this.stackTile ? 100 : 94,
-        this.stackRoot,
-      );
-      this.factory.token(node, colonyColor(stack.color), this.stackTile ?? this.stackFrame);
-      this.factory.bindButton(node, this, () => {
-        if (!this.queueInputAllowed() || this.cancelBottomEntrance || Date.now() < this.suppressQueueClickUntil || this.moving.has(stack.id)) return;
-        const current = this.latestReadModel?.snapshot.stacks.find(value => value.id === stack.id);
-        if (!current || current.selected) return;
-        // The command boundary explains locked, covered and capacity refusals.
-        this.selectStack(stack.id);
-      });
-      const label = node.getChildByName('StackCountLabel')?.getComponent(Label)
-        ?? this.factory.label(String(stack.count), node, 82, 38, 31, Color.WHITE);
-      label.node.name = 'StackCountLabel';
-      label.overflow = Label.Overflow.SHRINK;
-      label.string = stack.mystery && !stack.revealed ? '?' : String(stack.count);
-      label.color = ['white', 'cream', 'yellow', 'gold', 'orange', 'citrus'].includes(stack.color) ? new Color('#493F53') : Color.WHITE;
-      if (this.stackChain && !node.getChildByName('UnlockHint')) {
-        const hint = new Node('UnlockHint'); hint.layer = node.layer; hint.parent = node;
-        // Keep the covered-state chain out of the count's central text band.
-        hint.setPosition(0, -34, 0);
-        hint.addComponent(UITransform).setContentSize(27, 27);
-        this.factory.token(hint, Color.WHITE, this.stackChain);
-      }
-      let lockBadge = node.getChildByName('LockBadge');
-      if (!lockBadge && stack.locked) {
-        const marker = this.factory.label('锁', node, 24, 24, 17, Color.WHITE);
-        marker.enableOutline = true;
-        marker.outlineColor = new Color('#3B2A22');
-        marker.outlineWidth = 2;
-        lockBadge = marker.node; lockBadge.name = 'LockBadge'; lockBadge.setPosition(32, 32, 0);
-      }
-      if (lockBadge) lockBadge.active = Boolean(stack.locked);
-      label.node.setSiblingIndex(node.children.length - 1);
-      this.stackNodes.set(stack.id, node);
+      this.mountStack(stack, position.x, position.y);
     }
     for (const stack of [...stacks].sort((a, b) => a.pile - b.pile || a.depth - b.depth)) if (stack.linkId) {
       const group = this.linkedStacks.get(stack.linkId) ?? [];
@@ -641,6 +652,46 @@ export class BoardPresentation {
     }
     this.bindQueueScroll(stacks);
     this.renderStacks(readModel);
+  }
+
+  private mountStack(stack: ColonyReadModel['snapshot']['stacks'][number], x: number, y: number): Node {
+    const node = this.factory.acquire(
+      this.stackPool, `stack-${stack.id}`, x, y,
+      this.stackTile ? 100 : 82, this.stackTile ? 100 : 94, this.stackRoot,
+    );
+    this.factory.token(node, colonyColor(stack.color), this.stackTile ?? this.stackFrame);
+    this.factory.bindButton(node, this, () => {
+      if (!this.queueInputAllowed() || this.cancelBottomEntrance || Date.now() < this.suppressQueueClickUntil || this.moving.has(stack.id)) return;
+      const current = this.latestReadModel?.snapshot.stacks.find(value => value.id === stack.id);
+      if (!current || current.selected) return;
+      // The command boundary explains locked, covered and capacity refusals.
+      this.selectStack(stack.id);
+    });
+    const label = node.getChildByName('StackCountLabel')?.getComponent(Label)
+      ?? this.factory.label(String(stack.count), node, 82, 38, 31, Color.WHITE);
+    label.node.name = 'StackCountLabel';
+    label.overflow = Label.Overflow.SHRINK;
+    label.string = stack.mystery && !stack.revealed ? '?' : String(stack.count);
+    label.color = ['white', 'cream', 'yellow', 'gold', 'orange', 'citrus'].includes(stack.color) ? new Color('#493F53') : Color.WHITE;
+    if (this.stackChain && !node.getChildByName('UnlockHint')) {
+      const hint = new Node('UnlockHint'); hint.layer = node.layer; hint.parent = node;
+      // Keep the covered-state chain out of the count's central text band.
+      hint.setPosition(0, -34, 0);
+      hint.addComponent(UITransform).setContentSize(27, 27);
+      this.factory.token(hint, Color.WHITE, this.stackChain);
+    }
+    let lockBadge = node.getChildByName('LockBadge');
+    if (!lockBadge && stack.locked) {
+      const marker = this.factory.label('锁', node, 24, 24, 17, Color.WHITE);
+      marker.enableOutline = true;
+      marker.outlineColor = new Color('#3B2A22');
+      marker.outlineWidth = 2;
+      lockBadge = marker.node; lockBadge.name = 'LockBadge'; lockBadge.setPosition(32, 32, 0);
+    }
+    if (lockBadge) lockBadge.active = Boolean(stack.locked);
+    label.node.setSiblingIndex(node.children.length - 1);
+    this.stackNodes.set(stack.id, node);
+    return node;
   }
 
   private bindQueueScroll(stacks: ColonyReadModel['snapshot']['stacks']): void {
@@ -751,6 +802,7 @@ export class BoardPresentation {
       if (hint) hint.active = Boolean(this.stackTile && !enabled);
     }
     this.drawLinks();
+    this.drawSwapTargets();
     if (!moves.length) return;
     const clock = this.queueReflow = { time: 0 };
     const update = (): void => {
@@ -759,6 +811,7 @@ export class BoardPresentation {
         node.setPosition(from.x + (to.x - from.x) * clock.time, from.y + (to.y - from.y) * clock.time, 0);
       }
       this.drawLinks();
+      this.drawSwapTargets();
     };
     tween(clock).to(0.26, { time: 1 }, { easing: 'quadOut', onUpdate: update }).call(() => {
       if (this.queueReflow !== clock) return;

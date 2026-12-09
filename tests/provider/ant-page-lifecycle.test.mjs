@@ -135,7 +135,7 @@ test('dynamic HUD and toolbar teardown tolerates child components already destro
   const rail = Object.create(LevelRailView.prototype);
   let destroyed = 0;
   Object.assign(rail, { scroll: { node: null }, viewport: { isValid: false, targetOff() { throw Error('Destroyed viewport'); } },
-    node: { destroying: true, destroy() { destroyed++; } }, fillState: {}, centerTimer: null, finishProgress: null });
+    node: { destroying: true, destroy() { destroyed++; } }, backgrounds: new Map(), fillState: {}, centerTimer: null, finishProgress: null });
   const { ColonyHudView } = load('../views/hudView', { cc, mk, './levelRailView': { LevelRailView } });
   const hud = Object.create(ColonyHudView.prototype);
   Object.assign(hud, { railRequest: 0, railView: rail, speedButton: { node: null }, boundNodes: new Set() });

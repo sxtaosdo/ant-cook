@@ -19,7 +19,11 @@ function layout(level, single = false, look) {
     getComponent() { return this.transform; }
     addComponent(type) { return type === UITransform ? this.transform : new type(); }
   }
-  const cc = { Node, UITransform, Graphics, Label, Color: class {}, Vec2: class { constructor(x, y) { Object.assign(this, { x, y }); } } };
+  const motions = [];
+  const cc = { Node, UITransform, Graphics, Label, Color: class {}, Vec2: class { constructor(x, y) { Object.assign(this, { x, y }); } },
+    Tween: { stopAllByTarget(target) { motions.filter(m => m.target === target).forEach(m => { m.stopped = true; }); } },
+    tween(target) { const m = { target, to(seconds, end) { Object.assign(this, { seconds, end }); return this; },
+      call(done) { this.done = done; return this; }, start() { motions.push(this); } }; return m; } };
   const exports = {}, timers = [];
   vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../../assets/Colony/scripts/views/levelRailView.ts', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -28,13 +32,13 @@ function layout(level, single = false, look) {
   const rail = Object.create(exports.LevelRailView.prototype);
   const content = new Node('RailContent'), strips = new Node('ThemeStrips'); strips.parent = content;
   Object.assign(rail, { content, levels: new Node('Levels'), items: [], fillState: {}, disposed: false,
-    backgrounds: new Map(['tropical-fruit', 'tropical-vegetable', 'orchard-fruit', 'root-vegetable', 'leafy-vegetable'].map(theme => [theme, { node: new Node(theme) }])),
+    backgrounds: new Map(['tropical-fruit', 'tropical-vegetable', 'orchard-fruit', 'root-vegetable', 'leafy-vegetable'].map(theme => [theme, { node: new Node(theme), opacity: { opacity: 0 }, shown: false }])),
     scroll: { isValid: true, stopAutoScroll() {}, scrollToOffset(value) { this.offset = value.x; } },
     cancelReturn() {}, stopProgress() {}, clearCards() { this.items.length = 0; }, setBackground() {}, drawProgress() {}, refreshVisibleCards() {},
     createCard(item) { const node = new Node(`Level${item.index}`); item.node = node; return node; },
   });
   rail.render(level, 'Food', 'tropical-fruit', 100, 100, single, look); timers.forEach(fn => fn());
-  return { rail, pose: exports.railHandoffPose };
+  return { rail, pose: exports.railHandoffPose, motions };
 }
 
 test('every main theme has padded artwork, a separate seam, and a reachable current card', () => {
@@ -43,15 +47,15 @@ test('every main theme has padded artwork, a separate seam, and a reachable curr
     assert.equal(rail.items.length, 60);
     for (let index = 1; index < rail.items.length; index++) {
       const previous = rail.items[index - 1], current = rail.items[index];
-      assert.equal(current.left - previous.left - previous.width, index % 12 === 0 ? 42 + (themeGap - 28) / 2 : 20);
+      assert.equal(current.left - previous.left - previous.width, index % 12 === 0 ? 21 + (themeGap - 28) / 4 : 20);
     }
     const strips = [...rail.backgrounds.values()].map(entry => entry.node);
     for (const [theme, strip] of strips.entries()) {
       const first = rail.items[theme * 12], last = rail.items[theme * 12 + 11];
-      assert.equal(first.left - (strip.position.x - strip.transform.width / 2), 21);
-      assert.equal(strip.position.x + strip.transform.width / 2 - (last.left + last.width), 21);
+      assert.equal(first.left - (strip.position.x - strip.transform.width / 2), 10.5);
+      assert.equal(strip.position.x + strip.transform.width / 2 - (last.left + last.width), 10.5);
       const next = strips[theme + 1];
-      if (next) assert.equal(next.position.x - next.transform.width / 2 - (strip.position.x + strip.transform.width / 2), (themeGap - 28) / 2);
+      if (next) assert.equal(next.position.x - next.transform.width / 2 - (strip.position.x + strip.transform.width / 2), (themeGap - 28) / 4);
     }
     const focus = rail.items[level - 1];
     assert.equal(focus.left + focus.width / 2 - rail.scroll.offset, 170);
@@ -62,6 +66,28 @@ test('every main theme has padded artwork, a separate seam, and a reachable curr
     assert.equal(rail.railProgress.string, `LV ${level} · 100%`);
     assert.ok(rail.content.transform.width >= rail.scroll.offset + 340);
   }
+});
+
+test('individual strips enter and leave independently; a fast reversal cannot hide a reentered strip', () => {
+  const { rail, motions } = layout(12);
+  const [a, b, c] = rail.backgrounds.values();
+  rail.showStrips = true;
+  rail.updateThemeStrips(a.node.position.x - 100, a.node.position.x + 100);
+  assert.deepEqual([a.shown, b.shown, c.shown], [true, false, false]);
+  rail.updateThemeStrips(b.node.position.x - 100, b.node.position.x + 100);
+  const exiting = motions.find(m => m.target === a.opacity && m.end.opacity === 0);
+  assert.equal(exiting.seconds, 0.2);
+  assert.equal(a.node.active, true, 'not hidden before fading out');
+  assert.deepEqual([a.shown, b.shown, c.shown], [false, true, false]);
+  rail.updateThemeStrips(a.node.position.x - 100, a.node.position.x + 100);
+  assert.equal(exiting.stopped, true);
+  exiting.done();
+  assert.equal(a.node.active, true, 'an interrupted exit cannot hide the strip on a rapid reverse');
+  motions.at(-1).done();
+  assert.equal(b.node.active, false);
+  rail.showStrips = false;
+  rail.updateThemeStrips(0, 0, true);
+  assert.equal(a.node.active, false);
 });
 
 test('single-level daily rail retains its one wide progress card', () => {
@@ -78,7 +104,7 @@ test('the handoff matches the stable clip at both ends without overlapping neigh
   assert.equal(start.oldLeft + start.width / 2, 0); assert.equal(start.width, 218); assert.equal(start.nextWidth, 64);
   assert.equal(end.nextLeft + end.nextWidth / 2, 0); assert.equal(end.nextWidth, 218);
   assert.ok(end.oldLeft + end.width < end.nextLeft);
-  for (const gap of [20, 69]) {
+  for (const gap of [20, 34.5]) {
     let previous = pose(0, gap).nextLeft;
     for (let i = 0; i <= 120; i++) {
       const frame = pose(i / 120, gap);

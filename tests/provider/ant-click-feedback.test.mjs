@@ -23,32 +23,34 @@ test('free and normal speed remove timed text after a timed boost; expiration cl
   });
   const hud = new ColonyHudView();
   hud.speedText = { string: '' }; hud.speedTime = { string: '' }; hud.speedTimePlate = { active: false };
-  hud.setSpeedBoost(2, 65000); assert.equal(hud.speedTime.string, '1m:05s'); assert.equal(hud.speedTimePlate.active, true);
+  hud.setSpeedBoost(2, 65000); assert.equal(hud.speedTime.string, '1:05'); assert.equal(hud.speedTimePlate.active, true);
   hud.setSpeedBoost(3, 65000, 'freeFinish'); assert.equal(hud.speedText.string, '3×');
   assert.equal(hud.speedTime.string, ''); assert.equal(hud.speedTimePlate.active, false);
-  hud.setSpeedBoost(2, -100); assert.equal(hud.speedTime.string, '0m:00s');
+  hud.setSpeedBoost(2, -100); assert.equal(hud.speedTime.string, '0:00');
   hud.setSpeedBoost(1, 1000); assert.equal(hud.speedTime.string, ''); assert.equal(hud.speedTimePlate.active, false);
 });
 
 test('all three header buttons share their drawn and touch height in both speed states', () => {
   const decorator = () => () => {}, plates = [];
+  const node = name => ({ name, setPosition(x, y) { this.position = { x, y }; }, getChildByName() {},
+    getComponent() { return { setContentSize() {} }; } });
   const { ColonyHudView } = load('views/hudView', {
-    cc: { _decorator: { ccclass: decorator, property: decorator }, UITransform: class {}, view: { on() {} } },
+    cc: { _decorator: { ccclass: decorator, property: decorator }, UITransform: class {}, Widget: class {}, Color: class {}, view: { on() {} } },
     mk: { default: { StaticViewBase: class {} } },
-    '../presentation/marketSkin': { skinMarketNode: (node, material, _radius, _w, h) => plates.push([node.name, material, h]) },
+    '../presentation/marketSkin': { skinMarketNode: (node, material, _radius, w, h) => plates.push([node.name, material, w, h]) },
   });
   const hud = new ColonyHudView();
   const button = name => {
     const bounds = { height: 72 };
-    return { node: { name, getComponent: () => bounds, getChildByName() {} }, bounds };
+    return { node: { ...node(name), getComponent: () => bounds }, bounds };
   };
   hud.speedButton = button('speed'); hud.settingsButton = button('settings'); hud.leaderboardButton = button('rank');
   Object.assign(hud, { levelLabel: {}, topBarRoot: {}, levelRailMount: {}, coinLabel: {}, diamondLabel: {},
-    speedText: {}, speedTime: {}, speedTimePlate: { name: 'timer' } });
+    speedText: { node: node('rate') }, speedTime: { node: node('time') }, speedTimePlate: node('timer') });
   hud.onLoad(); hud.setSpeedBoost(1, 0); hud.setSpeedBoost(2, 120000);
   assert.deepEqual([hud.speedButton, hud.settingsButton, hud.leaderboardButton].map(b => b.bounds.height), [94, 94, 94]);
   assert.deepEqual(plates.filter(([name]) => name !== 'timer'), [
-    ['settings', 'secondary', 68], ['rank', 'secondary', 68], ['speed', 'secondary', 68], ['speed', 'active', 68],
+    ['settings', 'secondary', 76, 68], ['rank', 'secondary', 76, 68], ['speed', 'secondary', 100, 68], ['speed', 'active', 100, 68],
   ]);
 });
 

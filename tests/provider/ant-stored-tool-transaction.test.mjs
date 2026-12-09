@@ -19,7 +19,7 @@ test('production stored-supply boundary saves before applying and failed saves l
  assert.deepEqual(play.snapshot(),before);assert.equal(progress.snapshot().toolInventory.trowel,1);assert.equal(progress.snapshot().rounds[round.id].extraSupply,false);
  fail=false;assert.equal(state.commitStoredSupply('trowel'),true);const after=play.snapshot();assert.equal(after.transported,before.transported+1);
  assert.equal(state.commitStoredSupply('trowel'),false);assert.deepEqual(play.snapshot(),after);assert.equal(progress.snapshot().toolInventory.trowel,0);
- assert.equal(badges.at(-1)[2].trowel,0);assert.equal(badges.at(-1)[2].compass,1);
+ assert.equal(badges.at(-1)[2].trowel,0);assert.equal(badges.at(-1)[2].compass,undefined);
  state.context.StateMachine.current=null;assert.throws(()=>state.commitStoredSupply('trowel'),/对局已变化/);
 });
 test('toolbar counts only one round-eligible stored tool while total stock remains persisted',()=>{
