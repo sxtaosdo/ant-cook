@@ -1,4 +1,4 @@
-import { Color, Game, game, Graphics, instantiate, Label, Node, Prefab, Sprite, type SpriteFrame, tween, Tween, UIOpacity, UITransform, Vec3, Widget } from 'cc';
+import { Color, Game, game, Graphics, instantiate, Node, Prefab, Sprite, type SpriteFrame, tween, Tween, UIOpacity, UITransform, Vec3, Widget } from 'cc';
 import type { HardSupplyTool } from '../gameModel';
 import type { HardSoundName } from './colonyViews';
 import { ColonyToolBarView } from '../views/toolBarView';
@@ -6,11 +6,14 @@ import { ColonyUtil } from '../colonyUtil';
 import { ColonyHardLevelNoticeView } from '../views/hardLevelNoticeView';
 
 const QUEEN_START = .965, QUEEN_LANDED = QUEEN_START + .45, CAST_EXIT = .20;
-const HALO_REVEAL = 1, ARROW_START = QUEEN_LANDED + HALO_REVEAL, REEL_START = ARROW_START + .50;
-const REVEAL = REEL_START + .86, FLY = REVEAL + .38, LAND = FLY + .40;
+const HALO_REVEAL = 1, CHATTER_DURATION = 1.72, REEL_STRETCH = 2;
+// Let the full wordless line finish before spinning; retain the half-second arrow lead.
+const REEL_START = QUEEN_LANDED + Math.max(HALO_REVEAL + .50, CHATTER_DURATION + .14);
+const ARROW_START = REEL_START - .50;
+const REVEAL = REEL_START + .86 * REEL_STRETCH, FLY = REVEAL + .38, LAND = FLY + .40;
 const PULSE_UP = .10, PULSE_DOWN = .18, END = LAND + PULSE_UP + PULSE_DOWN;
 const WINNER_SCALE = 1.5;
-const REEL_STEPS = [0, .072, .144, .217, .296, .387, .493, .631, .795];
+const REEL_STEPS = [0, .072, .144, .217, .296, .387, .493, .631, .795].map(step => step * REEL_STRETCH);
 
 export interface HardSupplyCue {
   readonly tool: HardSupplyTool;
@@ -58,7 +61,7 @@ export class HardLevelNotice {
     shine.node.setSiblingIndex(0);
     const clock = { time: 0 };
     const duration = reward ? END : REEL_START + CAST_EXIT;
-    const { cast: queen, halo } = this.makeQueen(node, queenFrame);
+    const { cast: queen, halo, aid } = this.makeQueen(node, queenFrame, Boolean(reward));
     // The moving token is a sibling of the notice so the fading shade never fades it.
     const token = reward && this.layer(parent, 'HardSupplyFlight');
     if (token) token.node.active = false;
@@ -158,6 +161,13 @@ export class HardLevelNotice {
             const spread = .87 + .13 * out(bloom);
             halo.node.setScale(spread, spread, 1);
           }
+          if (aid) {
+            const pop = out(clamp((t - QUEEN_LANDED) / .24));
+            aid.node.active = pop > 0;
+            aid.opacity = Math.round(255 * pop);
+            const badgeScale = .72 + .28 * pop;
+            aid.node.setScale(badgeScale, badgeScale, 1);
+          }
         }
         if (halo && !queenLanded && t >= QUEEN_LANDED) {
           queenLanded = true;
@@ -175,7 +185,7 @@ export class HardLevelNotice {
           arrow.node.setScale(scale, scale, 1);
         }
         if (spinning) {
-          const enter = out(clamp((t - REEL_START) / .17));
+          const enter = out(clamp((t - REEL_START) / (.17 * REEL_STRETCH)));
           reel.opacity.opacity = Math.round(255 * enter);
           const index = t >= REVEAL ? -1 : REEL_STEPS.reduce((last, at, i) => t - REEL_START >= at ? i : last, 0);
           if (index !== step) {
@@ -183,7 +193,7 @@ export class HardLevelNotice {
             const tool = index < 0 || !rolling.length ? reward.tool : rolling[index % rolling.length]!;
             this.drawTool(reel.icon, reel.shovel, tool);
           }
-          const fall = index < 0 ? 0 : 15 * (1 - out(clamp((t - REEL_START - REEL_STEPS[index]!) / .09)));
+          const fall = index < 0 ? 0 : 15 * (1 - out(clamp((t - REEL_START - REEL_STEPS[index]!) / (.09 * REEL_STRETCH))));
           reel.icon.node.setPosition(reelX, reelY + fall * castScale, 0);
           const pop = index < 0 ? 1 + (WINNER_SCALE - 1) * out(clamp((t - REVEAL) / .24)) : 1;
           const scale = reelScale * (.9 + .1 * enter) * pop;
@@ -237,9 +247,10 @@ export class HardLevelNotice {
     return node.addComponent(Graphics);
   }
 
-  private makeQueen(parent: Node, frame?: SpriteFrame | null): { cast: UIOpacity; halo: UIOpacity | null } {
-    const plaque = this.layer(parent, 'HardLevelQueen'), root = plaque.node;
-    root.active = false;
+  private makeQueen(parent: Node, frame: SpriteFrame | null | undefined, offersSupply: boolean):
+    { cast: UIOpacity; halo: UIOpacity | null; aid: UIOpacity | null } {
+    const root = new Node('HardLevelQueen');
+    root.layer = parent.layer; root.parent = parent; root.active = false;
     let halo: UIOpacity | null = null;
     if (frame?.rect.width && frame.rect.height) {
       const glow = this.layer(root, 'QueenHalo');
@@ -257,12 +268,26 @@ export class HardLevelNotice {
       const sprite = portrait.addComponent(Sprite);
       sprite.sizeMode = Sprite.SizeMode.CUSTOM; sprite.spriteFrame = frame;
     }
-    const y = halo ? -190 : 0;
-    plaque.fillColor = new Color('#422C51'); plaque.roundRect(-231, y - 50, 462, 96, 24); plaque.fill();
-    plaque.fillColor = new Color('#7E4F87'); plaque.roundRect(-227, y - 45, 454, 86, 21); plaque.fill();
-    this.reelLabel(root, 'QueenTitle', y + 19, 26, 414).string = '蚁后助阵';
-    this.reelLabel(root, 'QueenEncouragement', y - 20, 26, 414).string = '别急，我们一起搬！';
-    return { cast: root.addComponent(UIOpacity), halo };
+    const aid = offersSupply ? this.makeAidBadge(root, halo !== null) : null;
+    return { cast: root.addComponent(UIOpacity), halo, aid };
+  }
+
+  /** A supply parcel with a plus seal, rather than a caption or an added button. */
+  private makeAidBadge(parent: Node, hasPortrait: boolean): UIOpacity {
+    const art = this.layer(parent, 'QueenAidBadge');
+    art.node.setPosition(hasPortrait ? 156 : 0, hasPortrait ? -144 : 0, 0);
+    art.fillColor = new Color('#263F37'); art.circle(0, 0, 38); art.fill();
+    art.lineWidth = 3; art.strokeColor = new Color('#A5DAC0'); art.circle(0, 0, 37); art.stroke();
+    art.fillColor = new Color('#F4BF65'); art.roundRect(-23, -20, 46, 31, 6); art.fill();
+    art.fillColor = new Color('#FFE4A0'); art.roundRect(-26, 7, 52, 11, 4); art.fill();
+    art.lineWidth = 6; art.strokeColor = new Color('#8C542F');
+    art.moveTo(0, -17); art.lineTo(0, 19); art.stroke();
+    art.fillColor = new Color('#A5E7C3'); art.circle(27, 25, 15); art.fill();
+    art.lineWidth = 3.5; art.strokeColor = new Color('#244338');
+    art.moveTo(20, 25); art.lineTo(34, 25); art.moveTo(27, 18); art.lineTo(27, 32); art.stroke();
+    art.node.active = false;
+    const opacity = art.node.addComponent(UIOpacity); opacity.opacity = 0;
+    return opacity;
   }
 
   private makeArrow(parent: Node): UIOpacity {
@@ -282,15 +307,6 @@ export class HardLevelNotice {
     opacity.opacity = 0;
     icon.node.active = false;
     return { icon, opacity, shovel: this.shovelSprite(icon.node, frame) };
-  }
-
-  private reelLabel(parent: Node, name: string, y: number, size: number, width = 250): Label {
-    const node = new Node(name); node.layer = parent.layer; node.parent = parent;
-    node.setPosition(0, y); node.addComponent(UITransform).setContentSize(width, 36);
-    const label = node.addComponent(Label);
-    label.color = new Color('#FFF2D4'); label.fontSize = size; label.lineHeight = size + 4; label.isBold = true;
-    label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;
-    return label;
   }
 
   private shovelSprite(parent: Node, frame: SpriteFrame | null): Sprite | null {

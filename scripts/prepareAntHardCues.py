@@ -8,7 +8,8 @@ from wave import open as wave_open
 
 RATE = 24000
 # Match HardLevelNotice.REEL_STEPS so the mechanical ticks follow the visible slowdown.
-REEL_STEPS = (0, .072, .144, .217, .296, .387, .493, .631, .795)
+REEL_STRETCH = 2
+REEL_STEPS = tuple(step * REEL_STRETCH for step in (0, .072, .144, .217, .296, .387, .493, .631, .795))
 
 
 def add(samples, start, duration, sound):
@@ -22,21 +23,27 @@ def add(samples, start, duration, sound):
 
 
 def make_alert():
-    samples = [0.] * round(.405 * RATE)
-    for start, duration, f0, f1 in [(0, .144, 840, 1160), (.19, .195, 1060, 730)]:
-        def reed(t, x):
-            phase = tau * t * (f0 + .5 * (f1 - f0) * x)
-            return exp(-1.8 * x) * (sin(phase) + .2 * sin(2 * phase) + .08 * sin(3 * phase))
-        add(samples, start, duration, reed)
+    samples = [0.] * round(.810 * RATE)
+    # Three insistent horn bursts instead of a rising/falling notification chirp.
+    for start, duration, low, high in [(0, .204, 555, 818), (.270, .204, 555, 818), (.540, .254, 595, 864)]:
+        def horn(t, x):
+            bend = x * (1 - x / 2)
+            phase = tau * t * (low + (high - low) * bend)
+            swell = min(1, t / .025) * (1 - .52 * x ** 4)
+            return swell * (sin(phase) + .32 * sin(phase * 1.5) + .23 * sin(2 * phase) + .10 * sin(3 * phase))
+        add(samples, start, duration, horn)
     return samples
 
 
 def make_chatter():
     # Glide a buzzy vowel-like source across invented syllables. This is speech-shaped sound, not words.
-    samples = [0.] * round(.86 * RATE)
+    samples = [0.] * round(1.72 * RATE)
     syllables = (
         (0, .155, 248, 310, 510, 1540), (.182, .128, 305, 242, 680, 1150),
         (.349, .17, 216, 280, 370, 1780), (.549, .26, 292, 193, 425, 1030),
+        # A second, different phrase in the same voice, not a time-stretch or a loop.
+        (.865, .131, 240, 294, 640, 1240), (1.016, .121, 288, 313, 430, 1760),
+        (1.175, .163, 285, 222, 590, 1350), (1.368, .302, 263, 186, 385, 1120),
     )
     for start, duration, f0, f1, vowel_low, vowel_high in syllables:
         def babble(t, x):
@@ -52,7 +59,7 @@ def make_chatter():
 
 
 def make_reel():
-    samples = [0.] * round(.86 * RATE)
+    samples = [0.] * round(.86 * REEL_STRETCH * RATE)
     for i, time in enumerate(REEL_STEPS):
         def ratchet(t, x):
             f = 920 - i * 27
@@ -74,7 +81,7 @@ def make_result():
 
 def render_cues(destination):
     destination.mkdir(parents=True, exist_ok=True)
-    for name, make, peak in [('alert', make_alert, .52), ('chatter', make_chatter, .58),
+    for name, make, peak in [('alert', make_alert, .58), ('chatter', make_chatter, .58),
                              ('reel', make_reel, .47), ('result', make_result, .61)]:
         samples = make()
         scale = peak * 32767 / max(map(abs, samples))

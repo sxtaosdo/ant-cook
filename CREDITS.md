@@ -13,4 +13,4 @@ Each praise recording follows its matching note in one WAV. See [the preparation
 
 ## Ant hard-level sound effects
 
-- `hard-alert.wav`, `hard-chatter.wav`, `hard-reel.wav`, `hard-result.wav`: original procedural audio produced by [prepareAntHardCues.py](scripts/prepareAntHardCues.py). The queen's babble is formant synthesis without words, an actor recording, or a voice model. The reel ticks are timed to its nine visible steps.
+- `hard-alert.wav`, `hard-chatter.wav`, `hard-reel.wav`, `hard-result.wav`: original procedural audio produced by [prepareAntHardCues.py](scripts/prepareAntHardCues.py). The alert is a three-pulse synthesized horn; the queen's two-part babble is formant synthesis without words, an actor recording, or a voice model. The reel ticks are timed to its nine visible steps.

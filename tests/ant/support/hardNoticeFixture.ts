@@ -21,8 +21,11 @@ export async function checkHardNotice(load) {
     setScale(x,y,z) { this.scale = typeof x === 'object' ? x.clone() : new Vec3(x,y,z); }
     setSiblingIndex() {} getSiblingIndex() { return 0; }
   }
-  class Label { static HorizontalAlign = { CENTER: 0 }; static VerticalAlign = { CENTER: 0 }; }
-  class View { ribbon=new Node();title={node:new Node()}; }
+  class Label { string = ''; }
+  class View {
+    ribbon=new Node(); title=new Node().addComponent(Label);
+    constructor() { this.title.node.parent=this.ribbon; }
+  }
   const hideListeners = new Set<() => void>();
   const cc={ Color, Graphics, Label, Node, Sprite, Vec3, UIOpacity:class {}, Game:{EVENT_HIDE:'hide'},
     game:{on(_name,fn){hideListeners.add(fn);},off(_name,fn){hideListeners.delete(fn);}},
@@ -32,9 +35,9 @@ export async function checkHardNotice(load) {
       convertToNodeSpaceAR(p,out) { Object.assign(out,p); }
     }, Widget:class {},
     instantiate() {
-      const root=new Node();roots.push(root);root.addComponent(View);root.addComponent(Sprite);
+      const root=new Node();roots.push(root);root.addComponent(View).ribbon.parent=root;root.addComponent(Sprite);
       root.addComponent(cc.UITransform);
-      const icon=new Node('WarningIcon');icon.parent=root;icon.setPosition(0,45,0);
+      const icon=new Node('WarningIcon');icon.parent=root;icon.setPosition(0,45,0);icon.addComponent(Label).string='⚠';
       return root;
     },
     Tween:{stopAllByTarget(target) { const tween=animations.find(a=>a.target===target);if(tween)tween.stopped=true; } },
@@ -44,7 +47,7 @@ export async function checkHardNotice(load) {
   };
   const {HardLevelNotice}=load('hardLevelNotice',{cc,'../views/hardLevelNoticeView':{ColonyHardLevelNoticeView:View},
     '../colonyUtil':{ColonyUtil:{applyUiLayer(){}}}, '../views/toolBarView':{
-      ColonyToolBarView:{paintTrialIcon(art,tool){art.tool=tool;}}}});
+      ColonyToolBarView:{paintTrialIcon(art,tool){art.tool=tool;art.paintCount=(art.paintCount??0)+1;}}}});
   const notice=new HardLevelNotice(), parent=new Node('Parent'); parent.addComponent(cc.UITransform);
   await notice.show(null,parent,()=>true);
   await notice.show({},parent,()=>false);assert.equal(roots.length,0);
@@ -65,7 +68,8 @@ export async function checkHardNotice(load) {
   firstFx.step(.966);assert.equal(queen.active,true);assert.ok(queen.position.x < -375,'queen begins beyond the left edge');
   firstFx.step(1.416);assert.equal(warning.active,true);assert.equal(queen.active,true);
   assert.ok(queen.position.x<0);assert.equal(queen.position.y,-1334/6);
-  assert.equal(queen.getChildByName('QueenEncouragement').getComponent(Label).string,'别急，我们一起搬！');
+  assert.equal(first.getComponent(View).title.string,'困难关');
+  assert.equal(queen.children.length,0,'no fake aid badge or caption in a no-supply round');
   assert.equal(first.getComponent(Sprite).color.a,175,'one shade covers the entire face-off');
   firstFx.step(firstFx.duration);firstFx.done();assert.equal(await task,false);
   assert.equal(first.isValid,false);assert.equal(firstFx.stopped,true);
@@ -83,29 +87,40 @@ export async function checkHardNotice(load) {
   const root=roots.at(-1), reel=root.getChildByName('HardSupplyReel'), arrow=root.getChildByName('HardSupplyArrow');
   const flight=parent.getChildByName('HardSupplyFlight'), spin=animations.at(-1), art=reel.getComponent(Graphics);
   const face=root.getChildByName('HardLevelQueen'), ribbon=root.getComponent(View).ribbon;
-  const halo=face.getChildByName('QueenHalo'), haloOpacity=halo.getComponent(cc.UIOpacity);
+  const halo=face.getChildByName('QueenHalo'), haloOpacity=halo.getComponent(cc.UIOpacity), badge=face.getChildByName('QueenAidBadge');
+  const labels = (node) => node.children.flatMap(labels).concat(node.getComponent(Label)?.string || []);
+  assert.deepEqual(labels(root).sort(), ['困难关', '⚠'].sort(), 'the warning title is the only text; the warning glyph is a symbol');
+  assert.ok(badge.getComponent(Graphics)); assert.equal(badge.active,false);
   assert.equal(reel.active,false); assert.equal(arrow.active,false); assert.equal(flight.active,false);
   assert.equal(reel.children.length,0,'icon drawing has no caption, quantity, or controls');
   root.getComponent(cc.UITransform).setContentSize(750,1000);
   spin.step(1.14);assert.equal(face.active,true);assert.equal(halo.active,false,'queen slides in alone');
-  spin.step(1.414);assert.equal(halo.active,false,'wait until the queen settles');
+  spin.step(1.414);assert.equal(halo.active,false,'wait until the queen settles');assert.equal(badge.active,false);
   spin.step(1.7);assert.ok(halo.active&&haloOpacity.opacity>0&&haloOpacity.opacity<255);
+  assert.equal(badge.active,true);assert.equal(badge.getComponent(cc.UIOpacity).opacity,255);
   assert.equal(arrow.active,false);assert.equal(reel.active,false);
-  spin.step(2.416);assert.equal(haloOpacity.opacity,255);assert.equal(halo.scale.x,1);assert.equal(arrow.active,true);
-  spin.step(2.914);assert.equal(reel.active,false,'the arrow leads the reel during the half-second hold');assert.equal(ribbon.active,true);
-  spin.step(2.916);assert.equal(reel.active,true);assert.equal(art.tool,'recall');
+  spin.step(2.416);assert.equal(haloOpacity.opacity,255);assert.equal(halo.scale.x,1);assert.equal(arrow.active,false);
+  spin.step(2.776);assert.equal(arrow.active,true);
+  spin.step(3.274);assert.equal(reel.active,false,'the arrow leads the reel during the half-second hold');assert.equal(ribbon.active,true);
+  spin.step(3.276);assert.equal(reel.active,true);assert.equal(art.tool,'recall');
   assert.equal(face.position.y,-1000/6);assert.equal(ribbon.position.y,1000/6);assert.equal(root.getComponent(Sprite).color.a,175);
-  spin.step(3.13);assert.ok(face.active&&reel.active&&arrow.active&&!ribbon.active);
+  for (const [i, at] of [.144, .288, .434, .592, .774, .986, 1.262, 1.590].entries()) {
+    spin.step(3.275 + at - .001);assert.equal(art.paintCount,i+1);
+    spin.step(3.275 + at + .001);assert.equal(art.paintCount,i+2,'one visual change at each extended audio tick');
+  }
+  assert.ok(face.active&&reel.active&&arrow.active&&!ribbon.active);
   assert.ok(face.position.x < arrow.position.x && arrow.position.x < reel.position.x);
   const initialSize = reel.scale.x;
-  spin.step(3.776);assert.equal(art.tool,'lamp');assert.equal(flight.active,false);
+  spin.step(4.994);assert.equal(art.tool,'recall','still spinning just before 1.72 seconds');assert.equal(grants,0);
+  spin.step(4.996);assert.equal(art.tool,'lamp');assert.equal(flight.active,false);
   const winnerCenter = reel.position.clone();
-  spin.step(4.154);assert.equal(reel.scale.x,initialSize*1.5);assert.deepEqual(reel.position,winnerCenter);
-  spin.step(4.155);assert.equal(root.active,false);assert.equal(flight.active,true);assert.equal(flight.getComponent(Graphics).tool,'lamp');
-  assert.deepEqual(flight.position,winnerCenter);assert.equal(flight.scale.x,initialSize*1.5);assert.equal(grants,0);
+  spin.step(5.374);assert.equal(reel.scale.x,initialSize*1.5);assert.deepEqual(reel.position,winnerCenter);
+  spin.step(5.3751);assert.equal(root.active,false);assert.equal(flight.active,true);assert.equal(flight.getComponent(Graphics).tool,'lamp');
+  assert.ok(Math.abs(flight.position.x-winnerCenter.x)<.001);assert.ok(Math.abs(flight.position.y-winnerCenter.y)<.06);
+  assert.ok(Math.abs(flight.scale.x-initialSize*1.5)<.001);assert.equal(grants,0);
   target.setPosition(176,-560,0);
-  spin.step(4.556);assert.deepEqual(flight.position,target.position);assert.equal(flight.active,false);assert.equal(grants,1);
-  spin.step(4.655);assert.ok(target.scale.x>1.29*originalScale.x);
+  spin.step(5.776);assert.deepEqual(flight.position,target.position);assert.equal(flight.active,false);assert.equal(grants,1);
+  spin.step(5.875);assert.ok(target.scale.x>1.29*originalScale.x);
   await Promise.resolve();assert.equal(finished,false,'do not release the count update until after the receiving icon pulse');
   spin.step(spin.duration);spin.done();assert.equal(await supply,true);assert.equal(grants,1);
   assert.deepEqual(target.scale,originalScale);assert.equal(flight.isValid,false);assert.equal(root.isValid,false);
@@ -113,11 +128,12 @@ export async function checkHardNotice(load) {
   const duringHalo=animations.at(-1), waitingRoot=roots.at(-1);
   duringHalo.step(2.1);notice.dispose();duringHalo.done();
   assert.equal(await waiting,false);assert.equal(waitingRoot.getChildByName('HardLevelQueen').getChildByName('QueenHalo').isValid,false);
+  assert.equal(waitingRoot.getChildByName('HardLevelQueen').getChildByName('QueenAidBadge').isValid,false);
   const interrupted=notice.show({},parent,()=>true,cue);
-  const late=animations.at(-1);late.step(4.3);notice.dispose();late.done();
+  const late=animations.at(-1);late.step(5.60);notice.dispose();late.done();
   assert.equal(await interrupted,false);assert.equal(grants,1,'cancelling an in-flight award never delivers it');
   const pulsing=notice.show({},parent,()=>true,cue);
-  const afterLanding=animations.at(-1);afterLanding.step(4.66);notice.dispose();afterLanding.done();
+  const afterLanding=animations.at(-1);afterLanding.step(5.88);notice.dispose();afterLanding.done();
   assert.equal(await pulsing,false);assert.deepEqual(target.scale,originalScale);assert.equal(grants,2);
   assert.equal(await notice.show(null,parent,()=>true,cue),true,'missing optional visual never revokes a valid supply');
   assert.equal(grants,3);
@@ -130,20 +146,20 @@ export async function checkHardNotice(load) {
   clock.step(.039);assert.deepEqual(sounded,[]);
   clock.step(.05);clock.step(.13);clock.step(1.414);assert.deepEqual(sounded,['hard-alert']);
   assert.equal(queenArrivals,0);
-  clock.step(1.42);clock.step(1.50);clock.step(2.914);assert.deepEqual(sounded,['hard-alert','hard-chatter']);
+  clock.step(1.42);clock.step(1.50);clock.step(3.274);assert.deepEqual(sounded,['hard-alert','hard-chatter']);
   assert.equal(queenArrivals,1,'the pallet reveal starts once, with the halo');
-  clock.step(2.916);clock.step(3.60);clock.step(3.774);assert.deepEqual(sounded,['hard-alert','hard-chatter','hard-reel']);
-  clock.step(3.776);clock.step(3.88);assert.deepEqual(sounded,['hard-alert','hard-chatter','hard-reel','hard-result']);
+  clock.step(3.276);clock.step(4.30);clock.step(4.994);assert.deepEqual(sounded,['hard-alert','hard-chatter','hard-reel']);
+  clock.step(4.996);clock.step(5.10);assert.deepEqual(sounded,['hard-alert','hard-chatter','hard-reel','hard-result']);
   for (const hide of hideListeners) hide();
   assert.deepEqual(stopped,sounded);
   notice.dispose();await scored;assert.equal(hideListeners.size,0);
   assert.equal(grants,3,'cues do not award before the flight lands');
   const hidden = notice.show({},parent,()=>true,cue,portrait,sound), hiddenClock=animations.at(-1);
   for (const hide of hideListeners) hide();
-  hiddenClock.step(.08);hiddenClock.step(1.42);hiddenClock.step(2.92);hiddenClock.step(3.78);notice.dispose();await hidden;
+  hiddenClock.step(.08);hiddenClock.step(1.42);hiddenClock.step(3.28);hiddenClock.step(5.01);notice.dispose();await hidden;
   assert.equal(sounded.length,4,'no queued cue is played after backgrounding');
   const skipped = notice.show({},parent,()=>true,cue,portrait,sound), skippedClock=animations.at(-1);
-  skippedClock.step(2.92);skippedClock.step(4.10);notice.dispose();await skipped;
+  skippedClock.step(3.28);skippedClock.step(5.30);notice.dispose();await skipped;
   assert.deepEqual(sounded.slice(4),['hard-reel'],'do not catch up stale cues after a skipped beat');
   assert.deepEqual(stopped,sounded);
   const fallback = notice.show({},parent,()=>true,undefined,undefined,sound,onQueenLanded), fallbackClock=animations.at(-1);
