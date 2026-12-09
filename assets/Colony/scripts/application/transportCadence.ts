@@ -16,7 +16,9 @@ export const SLOT_ZERO_SWAP = SLOT_ZERO_FOLD_S / (SLOT_ZERO_FOLD_S + SLOT_ZERO_O
 export const SLOT_ZERO_BLEND = slotContraction(SLOT_ZERO_SWAP);
 export const SLOT_ORB_TAKEOFF_SCALE = SLOT_ZERO_PEAK + (SLOT_ORB_DIAMETER / SLOT_TOKEN_DIAMETER - SLOT_ZERO_PEAK) * SLOT_ZERO_BLEND;
 
+export const MAX_VISIBLE_WORKERS = 48;
+
 /** Returning ants no longer hold the pickup queue; keep a separate ceiling on rendered ants. */
 export function canDispatchTransport(pendingPickups: number, visibleWorkers: number): boolean {
-  return pendingPickups < 24 && visibleWorkers < 48;
+  return pendingPickups < 24 && visibleWorkers < MAX_VISIBLE_WORKERS;
 }

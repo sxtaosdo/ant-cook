@@ -6,7 +6,7 @@ import ts from 'typescript';
 import { ColonyFlowModel } from '../../assets/Colony/scripts/gameModel.ts';
 import { createOperationalCatalog } from '../../assets/Colony/scripts/application/operationalLevels.ts';
 
-// Actual gameplay, exit/worker methods, transport, factory and Sync pool run here.
+// Actual gameplay, exit/worker methods and the paired transport pool run here.
 // cc nodes/tweens and page IO are doubles; this does not measure engine destruction or FPS.
 const catalog = createOperationalCatalog(), tick = () => new Promise(resolve => setImmediate(resolve));
 const compiled = new Map();
@@ -40,7 +40,7 @@ function fixture() {
     static distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); }
   }
   class Node {
-    children = []; components = new Map(); isValid = true; position = new Vec3();
+    children = []; components = new Map(); isValid = true; position = new Vec3(); scale = new Vec3(1, 1, 1);
     constructor(name = '') { this.name = name; nodes.push(this); }
     get parent() { return this.owner ?? null; }
     set parent(owner) { this.removeFromParent(); this.owner = owner; owner?.children.push(this); }
@@ -66,11 +66,8 @@ function fixture() {
       return animation;
     }, view: { getVisibleSize: () => ({ width: 750, height: 1334 }) },
     _decorator: { ccclass: () => Type => Type, property: () => () => {} } };
-  const ObjectPool = real('extensions/MKFramework/assets/MKFramework/Framework/MKObjectPool.ts',
-    { './MKLogger': { mkLog: { warn() {} } }, './Task/MKStatusTask': { default: class {} } }).default;
-  const { NodeFactory } = real('assets/Colony/scripts/presentation/nodeFactory.ts', { cc, mk: { default: { ObjectPool } } });
   const { TransportPresentation } = real('assets/Colony/scripts/presentation/transportPresentation.ts',
-    { cc, './nodeFactory': { NodeFactory }, './colonyColors': { colonyColor: () => cc.Color.WHITE },
+    { cc, './colonyColors': { colonyColor: () => cc.Color.WHITE },
       './delivery/transportOrigins': real('assets/Colony/scripts/presentation/delivery/transportOrigins.ts', {
         './gridOrigin': real('assets/Colony/scripts/presentation/delivery/gridOrigin.ts', { cc }),
         './slotOrigin': real('assets/Colony/scripts/presentation/delivery/slotOrigin.ts', {}),
@@ -138,7 +135,8 @@ for (const phase of ['movement', 'clear', 'fade']) test(`real PlayState exit can
     assert.equal(next.transport.waits.size, 1); assert.equal(next.transport.evidence.activeWorkers, 1); assert.ok(next.pending());
     assert.equal(f.transport.waits.size, 0); assert.equal(f.transport.movementTweens.size, 0);
     assert.equal(f.transport.evidence.activeWorkers, 0); assert.equal(f.transport.pendingPickups, 0); assert.equal(f.root.children.length, 0); assert.equal(f.pending(), undefined);
-    for (const pool of [f.transport.workerPool, f.transport.cargoPool]) { assert.equal(pool.isValid, false); assert.equal(pool._objectList.length, 0); }
+    assert.equal(f.transport.pooledCount, 0);
+    assert.equal(f.transport.parking, null); assert.equal(f.transport.idle.length, 0);
     assert.ok(f.nodes.filter(node => node.name.startsWith('ant-') || node.name === 'carried-food').every(node => !node.isValid));
     await subject.exit(); await nextTask;
     assert.equal(subject.transportTasks.size, 0); assert.equal(next.transport.waits.size, 0); assert.equal(next.pending(), undefined); assert.equal(freshWrites, 0);
@@ -158,14 +156,18 @@ test('a real worker dispatches before pickup, and receives cargo at the authored
   assert.deepEqual(events, ['launch:cell-1']);
   assert.equal(f.transport.evidence.activeWorkers, 1);
   assert.equal(f.transport.pendingPickups, 1);
-  const ant = f.root.children[0];
+  const ant = f.root.getChildByName('ant-leaf');
   assert.equal(ant.scale.y, 1, 'the ant stays at normal size; the block owns the squash');
+  const cargo = ant.getChildByName('carried-food');
+  assert.equal(cargo.getComponent(f.cc.UIOpacity).opacity, 0, 'the cargo is not visible before pickup');
   assert.equal(f.transport.movementTweens.size, 1, 'the original movement begins at the same time');
   assert.equal(f.animations.find(a => a.values.position).values.position.x, 20, 'skip the departure detour along the empty row');
   await f.advanceUntil(() => events.includes('complete'));
   assert.equal(f.transport.evidence.activeWorkers, 1);
   assert.equal(f.transport.pendingPickups, 0);
   assert.deepEqual(events, ['launch:cell-1', 'pickup', 'clear', 'complete']);
+  assert.equal(ant.getChildByName('carried-food'), cargo);
+  assert.equal(cargo.getComponent(f.cc.UIOpacity).opacity, 255);
   const inboundStart = f.animations.indexOf(f.pending());
   assert.deepEqual([f.pending().values.position.x, f.pending().values.position.y], [30, 190]);
   await f.advanceUntil(() => events.includes('receive'));
@@ -175,7 +177,32 @@ test('a real worker dispatches before pickup, and receives cargo at the authored
   assert.deepEqual(events, ['launch:cell-1', 'pickup', 'clear', 'complete', 'receive']);
   assert.equal(f.transport.evidence.activeWorkers, 0);
   assert.equal(f.transport.evidence.returnsToHole, 1);
+  assert.equal(cargo.getComponent(f.cc.UIOpacity).opacity, 0);
+  assert.equal(ant.parent, f.root.getChildByName('TransportParking'));
+  assert.equal(f.transport.pooledCount, 0);
   f.transport.dispose(); assert.equal(events.at(-1), 'dispose');
+});
+
+test('round owns a bounded hidden reserve and reuses the same ant and cargo without creating extra nodes', async () => {
+  const f = fixture(), { transport, root, cc } = f;
+  const launch = () => transport.animate('leaf', 'cell-1', cc.Vec3.ZERO,
+    [{ row: 3, column: 0 }, { row: 2, column: 0 }, { row: 1, column: 0 }], () => true, async () => {}, () => {});
+  transport.prepareWorkers();
+  const parking = root.getChildByName('TransportParking');
+  assert.equal(parking.getComponent(cc.UIOpacity).opacity, 0);
+  assert.equal(parking.children.length, 48); assert.equal(transport.pooledCount, 0);
+  const count = f.nodes.length;
+  const first = launch(), ant = root.getChildByName('ant-leaf'), cargo = ant.getChildByName('carried-food');
+  await f.advanceUntil(() => transport.evidence.returnsToHole === 1); await first;
+  const second = launch();
+  assert.equal(root.getChildByName('ant-leaf'), ant);
+  assert.equal(ant.getChildByName('carried-food'), cargo);
+  assert.equal(cargo.getComponent(cc.UIOpacity).opacity, 0);
+  assert.equal(f.nodes.length, count);
+  transport.dispose(); await second;
+  assert.equal(transport.evidence.activeWorkers, 0);
+  assert.equal(root.children.length, 0);
+  assert.equal(ant.isValid || cargo.isValid || parking.isValid, false);
 });
 
 test('a canceled or empty route never launches a worker or counts a dispatch', async () => {

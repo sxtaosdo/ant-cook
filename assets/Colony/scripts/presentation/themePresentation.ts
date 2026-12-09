@@ -102,6 +102,7 @@ export async function prepareThemePresentation(
   await showThemeLevel(session, board, transport, isCurrent, read.currentLevel, presentation.gameBackground);
   if (!isCurrent()) return;
   board.setCountFont(session.boardVisualAssets?.numbers ?? null);
+  transport.prepareWorkers();
   await board.resetForEntrance(read, isCurrent);
   if (!isCurrent()) return;
   const geometry = board.geometry;

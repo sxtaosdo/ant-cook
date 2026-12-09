@@ -1,10 +1,9 @@
 import { Color, Node, Sprite, SpriteFrame, tween, Tween, UIOpacity, UITransform, Vec3 } from 'cc';
 import type { GameColor, RoutePoint } from '../gameModel';
 import { transportWaypoints } from '../application/boardRoute';
-import { SLOT_ANT_MOUTH_Y } from '../application/transportCadence';
+import { MAX_VISIBLE_WORKERS, SLOT_ANT_MOUTH_Y } from '../application/transportCadence';
 import { colonyColor } from './colonyColors';
 import type { BoardGeometry } from './boardGeometry';
-import { NodeFactory } from './nodeFactory';
 import type { TransportFeedback } from './transportFeedback';
 import type { TransportMode } from '../application/levelPresentationConfig';
 import { transportOrigin } from './delivery/transportOrigins';
@@ -30,11 +29,13 @@ export class TransportPresentation {
     if (this.disposed) return;
     this.disposed = true;
     this.reset();
-    this.factory.dispose();
+    this.parking?.destroy();
+    this.parking = null;
+    this.idle.length = 0;
   }
-  private readonly factory = new NodeFactory();
-  private readonly workerPool = this.factory.pool('ant-worker');
-  private readonly cargoPool = this.factory.pool('carried-food');
+  private parking: Node | null = null;
+  private readonly idle: Node[] = [];
+  private readonly active = new Set<Node>();
   private readonly activeByColor: Partial<Record<GameColor, number>> = {};
   private evidenceValue: TransportEvidence = this.emptyEvidence();
   private geometry: BoardGeometry | null = null;
@@ -56,6 +57,13 @@ export class TransportPresentation {
     private readonly headings: readonly (SpriteFrame | null)[] = [],
     private readonly originMode: TransportMode = 'slot-origin',
   ) {}
+
+  /** Allocate the bounded transport run before the board consumes the shared UI buffers. */
+  public prepareWorkers(): void {
+    if (this.disposed || this.parking) return;
+    this.makeParking();
+    for (let i = 0; i < MAX_VISIBLE_WORKERS; i++) this.idle.push(this.makeWorker());
+  }
 
   public configureMovement(mode: 'main' | 'daily', level: number): void {
     this.movementScale = mode === 'main' && level === 1 ? 1 : 1.6;
@@ -90,11 +98,7 @@ export class TransportPresentation {
     this.boostMultiplier = 1;
     this.evidenceValue = this.emptyEvidence();
     for (const color of Object.keys(this.activeByColor) as GameColor[]) delete this.activeByColor[color];
-    for (const child of [...this.root.children]) {
-      Tween.stopAllByTarget(child);
-      for (const cargo of [...child.children]) this.cargoPool.put(cargo);
-      this.workerPool.put(child);
-    }
+    for (const worker of this.active) this.recycleWorker(worker);
     this.geometry = null;
     for (const finish of [...this.waits]) finish();
   }
@@ -132,14 +136,17 @@ export class TransportPresentation {
     const positions = transportWaypoints(route, geometry.maxRow, false).map(positionOnBoard);
     const targetPosition = positions.at(-1)!;
     const journey = transportOrigin(this.originMode).plan(new Vec3(slotPosition.x, slotPosition.y + SLOT_ANT_MOUTH_Y, 0), targetPosition, positions);
-    const worker = this.factory.acquire(this.workerPool, `ant-${color}`, journey.start.x, journey.start.y,
-      this.headings[0] ? 53 : 34, 51, this.root);
-    const sprite = worker.getComponent(Sprite) ?? worker.addComponent(Sprite);
-    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
-    sprite.color = colonyColor(color);
-    sprite.trim = !this.headings[0];
-    sprite.spriteFrame = this.headings[2] ?? this.antFrame;
+    const worker = this.idle.pop() ?? this.makeWorker();
+    worker.name = `ant-${color}`;
+    worker.setPosition(journey.start);
     worker.setRotationFromEuler(0, 0, 0);
+    worker.getComponent(UIOpacity)!.opacity = 255;
+    const sprite = worker.getComponent(Sprite)!;
+    sprite.color = colonyColor(color);
+    sprite.spriteFrame = this.headings[2] ?? this.antFrame;
+    worker.parent = this.root;
+    this.active.add(worker);
+    const cargo = worker.getChildByName('carried-food')!;
     this.workerStarted(color);
     this.outbound++;
     onDispatch?.(cellId);
@@ -160,7 +167,7 @@ export class TransportPresentation {
     this.outbound--;
     const returnRoute = complete(cellId);
     if (!current()) return;
-    const cargo = this.addCargo(worker, color, cellId);
+    this.showCargo(cargo, color, cellId);
     // Trim the empty margin at the first exit. Never send the ant along it to the departure waypoint.
     const inbound = transportWaypoints(returnRoute?.length ? returnRoute : [...route].reverse(), geometry.maxRow, true);
     await this.move(worker, inbound.slice(1).map(positionOnBoard), 330);
@@ -188,10 +195,7 @@ export class TransportPresentation {
     if (mouth) this.feedback?.received(color);
     this.evidenceValue.returnsToHole += 1;
     this.workerFinished(color);
-    for (const child of [...worker.children]) this.cargoPool.put(child);
-    const opacity = worker.getComponent(UIOpacity);
-    if (opacity) opacity.opacity = 255;
-    this.workerPool.put(worker);
+    this.recycleWorker(worker);
   }
 
   /** 当前搬运证据快照。 */
@@ -207,7 +211,7 @@ export class TransportPresentation {
 
   /** 运输根下活跃节点数。 */
   public get pooledCount(): number {
-    return this.root.children.length;
+    return this.active.size;
   }
 
   /** 工人开始：更新并发颜色证据。 */
@@ -224,15 +228,62 @@ export class TransportPresentation {
     this.activeByColor[color] = Math.max(0, (this.activeByColor[color] ?? 1) - 1);
   }
 
-  /** 在蚂蚁身上挂载携带食物节点。 */
-  private addCargo(worker: Node, color: GameColor, cellId: string): Node {
+  private makeParking(): Node {
+    if (this.parking) return this.parking;
+    const node = new Node('TransportParking');
+    node.layer = this.root.layer;
+    node.addComponent(UITransform);
+    node.addComponent(UIOpacity).opacity = 0;
+    node.parent = this.root;
+    return this.parking = node;
+  }
+
+  /** Keep both renderers enabled during reuse. Disabling a Sprite would release its
+   * vertex range; the zero-opacity parking branch instead skips draw submission. */
+  private makeWorker(): Node {
+    const worker = new Node('ant-worker');
+    worker.layer = this.root.layer;
+    worker.addComponent(UITransform).setContentSize(this.headings[0] ? 53 : 34, 51);
+    worker.addComponent(UIOpacity);
+    const sprite = worker.addComponent(Sprite);
+    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    sprite.trim = !this.headings[0];
+    sprite.spriteFrame = this.headings[2] ?? this.antFrame;
+    worker.parent = this.makeParking();
+    const cargo = new Node('carried-food');
+    cargo.layer = worker.layer;
+    cargo.addComponent(UITransform);
+    cargo.addComponent(UIOpacity).opacity = 0;
+    const carried = cargo.addComponent(Sprite);
+    carried.sizeMode = Sprite.SizeMode.CUSTOM;
+    carried.spriteFrame = this.squareTile ?? this.cellFrame;
+    cargo.parent = worker;
+    return worker;
+  }
+
+  private showCargo(cargo: Node, color: GameColor, cellId: string): void {
     const size = this.geometry?.cellSize ?? 28;
-    const cargo = this.factory.acquire(this.cargoPool, 'carried-food', 0, size * 0.65, size, size, worker);
+    cargo.getComponent(UITransform)!.setContentSize(size, size);
     const picture = this.resolveCargoFrame?.(cellId);
-    this.factory.token(cargo, picture ? Color.WHITE : colonyColor(color), this.squareTile ?? picture ?? this.cellFrame);
-    if (this.headings[0]) { cargo.setPosition(0, size * 0.36, 0); cargo.setScale(0.78, 0.78, 1); }
-    else cargo.setScale(Vec3.ONE);
-    return cargo;
+    const hasHeadings = Boolean(this.headings[0]);
+    cargo.setPosition(0, size * (hasHeadings ? 0.36 : 0.65), 0);
+    cargo.setScale(hasHeadings ? 0.78 : 1, hasHeadings ? 0.78 : 1, 1);
+    const sprite = cargo.getComponent(Sprite)!;
+    sprite.color = picture ? Color.WHITE : colonyColor(color);
+    sprite.spriteFrame = this.squareTile ?? picture ?? this.cellFrame;
+    cargo.getComponent(UIOpacity)!.opacity = 255;
+  }
+
+  private recycleWorker(worker: Node): void {
+    this.active.delete(worker);
+    Tween.stopAllByTarget(worker);
+    const opacity = worker.getComponent(UIOpacity)!;
+    Tween.stopAllByTarget(opacity);
+    const cargo = worker.getChildByName('carried-food')!;
+    Tween.stopAllByTarget(cargo);
+    cargo.getComponent(UIOpacity)!.opacity = 0;
+    worker.parent = this.parking;
+    this.idle.push(worker);
   }
 
   /** 棋盘本地坐标转换到运输根本地坐标。 */

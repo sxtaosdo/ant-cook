@@ -233,7 +233,7 @@ function themeFixture() {
     '../application/levelPresentationConfig': { ...config, presentationBackgroundPath } });
   return { session, board, prepareThemePresentation,
     read: { currentLevel: 2, snapshot: { board: [{}], remainingCells: 1 } },
-    transport: { setSquareTile() {}, setBoardGeometry() {} }, owns: () => owns,
+    transport: { setSquareTile() {}, setBoardGeometry() {}, prepareWorkers() {} }, owns: () => owns,
     replace() { owns = false; session.generation++; }, release() { releaseEntrance(); },
     async waitUntilAnimating() { for (let i = 0; i < 32 && !releaseEntrance; i++) await Promise.resolve(); assert.ok(releaseEntrance); } };
 }
