@@ -276,7 +276,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     session.homeView!.setVisible(false);
     session.inputLocked = true;
     session.playRoot!.active = true;
-    session.setGmShortcutVisible(!activity);
+    session.setGmShortcutVisible(true);
     layoutPlay(session);
     hudView.mountLevelInfo(slotView.node, message => session.toast.show(message, 'round-feedback', message));
     hudView.setLevel(read.currentLevel);
