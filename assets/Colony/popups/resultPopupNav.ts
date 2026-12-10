@@ -31,14 +31,16 @@ export function successReceiptRoute(seed: Pick<ResultPopupSeed, 'daily' | 'hasNe
 }
 
 /** 结算弹窗导航回调合同。 */
+export type ResultCoinReceipt = { target(): Sprite | null; layer?(): Node | null; release(): void; startSound?(): (() => void) | undefined };
+
 export interface ResultPopupNav {
   readonly onContinue: () => void | Promise<void>;
   readonly onHome: () => void | Promise<void>;
-  readonly onAd?: () => Promise<string>;
+  readonly onAd?: (present?: (amount: number, receipt: ResultCoinReceipt) => Promise<void>) => Promise<string>;
   readonly canAd?: () => boolean;
   readonly isAdPending?: () => boolean;
   readonly canNavigate?: () => boolean;
-  readonly coinFlight?: { target(): Sprite | null; layer?(): Node | null; release(): void; startSound?(): (() => void) | undefined };
+  readonly coinFlight?: ResultCoinReceipt;
   readonly onCollectionSound?: (phase: CollectionSoundPhase) => void;
   readonly onVictoryStamp?: () => void;
   readonly onFailureShown?: () => void;

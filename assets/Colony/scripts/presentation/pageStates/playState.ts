@@ -10,7 +10,7 @@ import { ColonyFlowModel, EMPTY_GAME_SNAPSHOT, type ObservableEvent, type TrialT
 import { createChallengeCatalog, themeForLevel } from '../../application/operationalLevels';
 import type { PlayerProgress, ProgressRound, Settlement, SupplyTool } from '../../application/playerProgress';
 import { queenFor, QUEENS, type QueenId } from '../../application/supplyCatalog';
-import { WEEKEND_ORDERS } from '../../application/timedActivities';
+import { WEEKEND_ORDERS, WEEKEND_ORDER_PREVIEW } from '../../application/timedActivities';
 import { ProgressPresentation } from '../progressPresentation';
 import { ConstructionState } from './constructionState';
 import { readReceiptItem } from '../constructionPresentation';
@@ -166,8 +166,13 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       PlayState.current(context)?.resumeArmedGmAuto();
     }
   }
+  public static weekendOrderOpen(context: ColonySceneBootstrap, day: string): boolean {
+    if (day === WEEKEND_ORDER_PREVIEW) return Boolean(context.gm?.weekendPreview && context.gm.active);
+    return context.progress?.eventWindows().some(w => w.id === 'weekend' && w.day === day && w.phase === 'open') ?? false;
+  }
   public static async enterWeekendOrder(context: ColonySceneBootstrap, level: number, day: string, queen?: QueenId): Promise<void> {
     if (!context.progress || !context.catalog || context.destroyed || context.navigating) return;
+    if (!PlayState.weekendOrderOpen(context, day)) throw new Error('该届周末三单未开放');
     context.navigating = true; let entered = false;
     try {
       PlayState.settleCurrent(context);
@@ -181,10 +186,11 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     } finally { context.navigating = false; }
   }
   public static async returnToWeekendOrders(context: ColonySceneBootstrap, day: string): Promise<void> {
-    await PlayState.goHome(context);
+    const returned = day === WEEKEND_ORDER_PREVIEW && await context.gm?.exitWeekendPreview();
+    if (!returned) await PlayState.goHome(context);
     if (!context.destroyed && context.round === null) {
-      const stillOpen = context.progress?.eventWindows().some(w => w.id === 'weekend' && w.day === day && w.phase === 'open');
-      await ProgressPresentation.open(context, stillOpen ? 'weekend-orders' : 'events');
+      const stillOpen = day === WEEKEND_ORDER_PREVIEW ? context.gm?.weekendPreview : PlayState.weekendOrderOpen(context, day);
+      await ProgressPresentation.open(context, !stillOpen ? 'events' : day === WEEKEND_ORDER_PREVIEW ? 'weekend-orders-preview' : 'weekend-orders');
     }
   }
   /** 重置后返回 HomeState。 */
@@ -313,8 +319,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const warning = hard ? this.hardNotice.show(session.hardLevelNoticePrefab, session.popupRoot!, current, tool ? {
       tool, pool, amount: queen.hardSupply, shovel: toolBarView.supplyShovel, target: () => toolBarView.supplyTarget(tool),
       onLanding: () => { supplyGranted = current() && session.play === hardPlay && (hardPlay?.grantHardSupply(tool, queen.hardSupply) ?? false); },
-    } : undefined, queen.id === 'orchard' ? session.orchardQueenFrame ?? session.hardLevelQueenFrame : session.hardLevelQueenFrame,
-    playHardCue, () => revealQueenCargo?.(true)).then(complete => {
+    } : undefined, (queen.id === 'orchard' ? session.orchardQueenFrame : queen.id === 'greenhouse' ? session.greenhouseQueenFrame : null)
+      ?? session.hardLevelQueenFrame, playHardCue, () => revealQueenCargo?.(true)).then(complete => {
       // If the visual was skipped or cancelled before the queen arrived, do not leave tiles hidden.
       revealQueenCargo?.(false);
       // The old count stays visible while the receiving icon pulses.
@@ -328,7 +334,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       const hole = boardView.node.getChildByName('AntHole');
       if (!hole) return;
       const kind = hole.activeInHierarchy ? presentation.delivery : 'hole';
-      const feedback = new TransportFeedback(boardView.node, hole, kind, session.deliveryStations?.get(kind), queen.canopy);
+      const feedback = new TransportFeedback(boardView.node, hole, kind, session.deliveryStations?.get(kind), queen.cartTrim);
       transport.setFeedback(feedback);
       return feedback.enter();
     }, queenLanding);
@@ -898,6 +904,22 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     let reward: Settlement | null = null;
     let collection: ReturnType<typeof readReceiptItem>;
     let coinFlight: ResultPopupNav['coinFlight'];
+    const makeReceipt = (amount: number): ResultPopupNav['coinFlight'] => {
+      const wallet = session.currencyView;
+      if (!wallet || amount <= 0) return;
+      const held = wallet.holdCoinsUntilArrival(amount);
+      return { target: () => wallet.coinFlightTarget(), layer: () => wallet.node.parent, release: () => held(true),
+        startSound: () => {
+          const unit = session.audioUnits.get('receipt-coin-shower');
+          if (!unit || session.generation !== generation || session.destroyed || session.settings?.snapshot().soundEnabled === false) return;
+          let stopped = false;
+          void mk.audio.play(unit, { volumeNum: 0.42, isLoop: true }).then(playing => {
+            if (playing && stopped) mk.audio.stop(playing);
+          }).catch(cause => console.warn('Receipt coin sound failed', cause));
+          return () => { stopped = true; mk.audio.stop(unit); };
+        },
+      };
+    };
     // Result previews never settle a live puzzle. Only the model's terminal state can award.
     if (!preview && session.progress && session.round && read.result === (success ? 'SUCCESS' : 'FAIL')) {
       try {
@@ -905,24 +927,9 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         if (success) {
           if (!activityRound) collection = readReceiptItem(session.progress.snapshot(), read.currentLevel, Boolean(reward?.firstClear), session.round.mode === 'daily', session.catalog?.presentation,
             session.round.legacyCollection, reward?.collectedReplacement);
-          const wallet = session.currencyView;
-          if (wallet && reward && reward.coins > 0) {
-            this.releaseResultCoins?.();
-            const held = wallet.holdCoinsUntilArrival(reward.coins);
-            const release = () => held(true);
-            this.releaseResultCoins = release;
-            coinFlight = { target: () => wallet.coinFlightTarget(), layer: () => wallet.node.parent, release,
-              startSound: () => {
-                const unit = session.audioUnits.get('receipt-coin-shower');
-                if (!unit || session.generation !== generation || session.destroyed || session.settings?.snapshot().soundEnabled === false) return;
-                let stopped = false;
-                void mk.audio.play(unit, { volumeNum: 0.42, isLoop: true }).then(playing => {
-                  if (playing && stopped) mk.audio.stop(playing);
-                }).catch(cause => console.warn('Receipt coin sound failed', cause));
-                return () => { stopped = true; mk.audio.stop(unit); };
-              },
-            };
-          }
+          this.releaseResultCoins?.();
+          coinFlight = makeReceipt(reward?.coins ?? 0);
+          this.releaseResultCoins = coinFlight?.release ?? null;
         }
       } catch (cause) {
         session.hudView!.setFeedback('保存失败，请腾出空间后从设置重新开始');
@@ -954,7 +961,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       transported: read.snapshot.transported,
       hasNextLevel: session.round?.mode !== 'daily' && read.currentLevel < read.maxLevel,
       coins: reward?.coins ?? 0,
-      preview,
+      preview: preview || activityRound?.activityDay === WEEKEND_ORDER_PREVIEW,
       activityTitle: activityRound ? WEEKEND_ORDERS.find(order => order.level === activityRound.levelId)?.title ?? '周末三单' : undefined,
       activityExpired: reward?.activityExpired,
       daily: session.round?.mode === 'daily',
@@ -990,7 +997,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         release();
         if (activityRound?.activityDay) {
           const day = activityRound.activityDay;
-          if (!success && session.progress?.eventWindows().some(w => w.id === 'weekend' && w.day === day && w.phase === 'open')) {
+          if (!success && PlayState.weekendOrderOpen(session, day)) {
             await PlayState.enterWeekendOrder(session, activityRound.levelId, day, activityRound.queenId);
           } else await PlayState.returnToWeekendOrders(session, day);
           return;
@@ -1010,13 +1017,23 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         if (success && route === 'next' && !activityRound) await openReceiptStall();
         else await PlayState.goHome(session);
       },
-      onAd: async (): Promise<string> => {
-        const round = session.round;
-        if (!round || !session.ads || !session.progress) return '视频暂不可用';
-        if (!session.ads.hasPendingReward() && !session.progress.isAdEligible(round.id, 'clear')) return '本次奖励已领取或今日次数已用完';
+      onAd: async (present?: Parameters<NonNullable<ResultPopupNav['onAd']>>[0]): Promise<string> => {
+        const round = session.round, progress = session.progress;
+        if (!round || !session.ads || !progress) return '视频暂不可用';
+        if (!session.ads.hasPendingReward() && !progress.isAdEligible(round.id, 'clear')) return '本次奖励已领取或今日次数已用完';
+        const extra: { amount: number; receipt?: ResultPopupNav['coinFlight'] } = { amount: 0 };
         const status = await session.ads.request('clear', () => {
-          session.progress!.grantAdReward(`${round.id}:clear`, round.id, 'clear');
+          if (session.progress !== progress || session.round !== round) throw new Error('对局已变化');
+          const before = progress.wallet().coins;
+          if (progress.grantAdReward(`${round.id}:clear`, round.id, 'clear')) {
+            extra.amount = progress.wallet().coins - before;
+            if (present) extra.receipt = makeReceipt(extra.amount);
+          }
         });
+        if (extra.receipt) {
+          try { if (status === 'completed') await present?.(extra.amount, extra.receipt); }
+          finally { extra.receipt.release(); }
+        }
         return status === 'completed' ? '额外 +40 金币' : status === 'pending' ? '奖励待保存，请重试领取，无需再看视频' : status === 'failed' ? '视频加载或奖励保存失败，请稍后重试' : '视频未完成，奖励与资源不变';
       },
       canAd: (): boolean => Boolean(session.ads?.hasPendingReward() || (session.round && session.progress?.isAdEligible(session.round.id, 'clear'))),

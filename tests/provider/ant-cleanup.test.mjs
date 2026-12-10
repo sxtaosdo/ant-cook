@@ -77,20 +77,20 @@ test('actual popup replacement is cancelled while its old close is pending', asy
     close() { return gate; }
   }
   const Subject = methods('assets/Colony/scripts/presentation/progressPresentation.ts', 'ProgressPresentation',
-    ['createControl', 'progressViewType', 'switchControl', 'cancelPartnerCoins'], {
+    ['createControl', 'progressViewType', 'switchControl', 'cancelPartnerCoins', 'cancelRewardFlights'], {
       ProgressControl: Control, ToolControl: Control, CommunityControl: Control, ColonyProgressView: class {}, ColonyCommunityView: class {}, ColonySettingsView: class {},
       swallowMkInterrupt: async value => { await value; },
       holdAntPopupBackdrop: parent => { assert.equal(parent, context.popupRoot); backdropHolds++; return () => backdropHolds--; },
     });
   const context = { generation: 4, destroyed: false, popupRoot: {}, progressPopup: null };
   const popup = new Subject(); Object.assign(popup, { context, section: 'leaderboard', cancelled: false,
-    partnerCoins: { dispose: () => cancelledRewards++ } });
+    partnerCoins: { dispose: () => cancelledRewards++ }, rewardFlights: new Map([['diamonds', { dispose: () => cancelledRewards++ }]]) });
   const old = popup.createControl(); popup.control = old; context.progressPopup = old;
   popup.section = 'settings';
   const switching = popup.switchControl();
   assert.equal(backdropHolds, 1);
   old.navigation.closing();
-  assert.equal(cancelledRewards, 1); assert.equal(popup.partnerCoins, null);
+  assert.equal(cancelledRewards, 2); assert.equal(popup.partnerCoins, null); assert.equal(popup.rewardFlights.size, 0);
   release(); await switching;
   assert.equal(backdropHolds, 0);
   assert.equal(instances, 1); assert.equal(popup.control, old); assert.equal(context.progressPopup, old);

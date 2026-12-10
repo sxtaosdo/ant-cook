@@ -61,11 +61,16 @@ export class ResultSuccessControl extends mk.MVCControlBase<ResultSuccessModel, 
     if (this.isClosing || this.finishing || this.adBusy || !this._model.adAvailable || !this._nav.onAd) return;
     const model = this._model, view = this._view;
     this.adBusy = true;
+    const origin = view.adClaimOrigin?.();
     try {
       model.adAvailable = false;
       model.rewardText = '处理中…';
       view.refreshReward();
-      const rewardText = await this._nav.onAd();
+      const rewardText = await this._nav.onAd(async (amount, receipt) => {
+        if (this.isClosing || this._view !== view || !view.isAvailable()) { receipt.release(); return; }
+        try { await view.playAdReward(amount, receipt, origin); }
+        catch (cause) { receipt.release(); console.warn('Ad coin effect failed after saving', cause); }
+      });
       if (this.isClosing || this._model !== model || this._view !== view || !view.isAvailable()) return;
       model.rewardText = rewardText;
       model.adAvailable = this._nav.canAd?.() ?? false;

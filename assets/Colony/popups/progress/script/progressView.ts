@@ -2,7 +2,8 @@ import { _decorator, Button, Color, Graphics, instantiate, Label, Node, Sprite, 
 import { ColonyPopupView } from './popupView';
 import { GmLevelGrid } from './gmLevelGrid';
 import mk from 'mk';
-import { DELIVERY_HANDBOOK_TABS, type DeliveryHandbookTab, type ProgressRow } from './progressModel';
+import { DELIVERY_HANDBOOK_TABS, isCoinClaim, type DeliveryHandbookTab, type ProgressRow } from './progressModel';
+import { drawReceiptCoin } from '../../resultSuccess/script/resultCoinFlight';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import { drawMarketPlate, fitMarketDialog, MARKET_CREAM, MARKET_HEADER_CLEARANCE, MARKET_INK, skinMarketBack, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 import { marketViewport } from '../../../scripts/presentation/marketWallet';
@@ -160,7 +161,7 @@ export class ColonyProgressView extends ColonyPopupView {
         if (this.listTitle === 'activities') this.activityPosition = list.content.position.y;
         else if (this.listTitle.startsWith('配送手册:')) this.handbookPositions.set(this.listTitle, list.content.position.y);
       }
-      const rowHeight = compact ? GM_ROW_HEIGHT : page.rows.some(row => row.basketItems) ? BASKET_ROW_HEIGHT
+      const rowHeight = compact ? GM_ROW_HEIGHT : page.rows.some(row => row.portraitBackground) ? 182 : page.rows.some(row => row.basketItems) ? BASKET_ROW_HEIGHT
         : page.activeTab === 'daily' ? 118 : page.activeTab === 'achievements' ? 138 : ROW_HEIGHT;
       if (this.rowHeight !== rowHeight || compact) list.configureFixedItems(rowHeight, compact ? 8 : ROW_SPACING);
       this.rowHeight = rowHeight;
@@ -376,14 +377,34 @@ export class ColonyProgressView extends ColonyPopupView {
       detail.getComponent(UITransform)!.setContentSize(274, 42);
     }
     const produce = card.getChildByName('ProduceIcon');
+    let scene = card.getChildByName('PortraitScene');
+    if (row.portraitBackground && !scene && produce) {
+      scene = new Node('PortraitScene'); scene.layer = card.layer; scene.parent = card;
+      scene.setPosition(-221, 0, 0); scene.addComponent(UITransform).setContentSize(114, 145);
+      scene.addComponent(Sprite).sizeMode = Sprite.SizeMode.CUSTOM;
+      scene.setSiblingIndex(produce.getSiblingIndex());
+    }
+    if (scene) {
+      const background = scene.getComponent(Sprite)!;
+      scene.active = Boolean(row.portraitBackground);
+      background.spriteFrame = null;
+      if (row.portraitBackground) void mk.asset.get(`db://${row.portraitBackground}`, SpriteFrame, this.node).then(frame => {
+        if (revision === this.revision && this.isAvailable() && scene?.isValid && this.renderedRows.get(card) === row) background.spriteFrame = frame;
+      }).catch(cause => console.warn('Queen habitat artwork unavailable', cause));
+    }
     if (produce) {
+      const artSize = produce.getComponent(UITransform)!;
+      const portrait = row.portraitFrame?.resolve(), sprite = produce.getComponent(Sprite)!;
+      if (portrait) {
+        const size = portrait.rect, scale = Math.min(98 / size.width, 126 / size.height);
+        artSize.setContentSize(size.width * scale, size.height * scale);
+      } else artSize.setContentSize(88, 88);
       produce.setPosition(-220, row.basketItems ? 55 : 0, 0);
       produce.active = Boolean(row.itemId);
-      produce.getComponent(Sprite)!.grayscale = row.count === 0;
-      if (row.itemId) {
-        const iconPath = row.iconPath;
-        produce.getComponent(Sprite)!.spriteFrame = null;
-        void mk.asset.get(`db://${iconPath}`, SpriteFrame, this.node)
+      sprite.grayscale = row.count === 0;
+      sprite.spriteFrame = portrait ?? null;
+      if (row.itemId && row.iconPath) {
+        void mk.asset.get(`db://${row.iconPath}`, SpriteFrame, this.node)
           .then((frame) => {
             if (revision === this.revision && this.isAvailable() && frame && produce.isValid && this.renderedRows.get(card) === row) {
               produce.getComponent(Sprite)!.spriteFrame = frame;
@@ -428,7 +449,20 @@ export class ColonyProgressView extends ColonyPopupView {
     actionText.node.getComponent(UITransform)!.setContentSize(125, 46);
     skinMarketNode(button, row.enabled ? 'primary' : 'secondary', 18);
     actionText.color = new Color(row.enabled ? MARKET_CREAM : '#6C4E38');
-    this.bind(button, row.enabled, () => this.event.emit('action', row.action));
+    let glyph = button.getChildByName('ClaimCoin');
+    const coinClaim = row.enabled && isCoinClaim(row.action);
+    if (coinClaim && !glyph) {
+      glyph = new Node('ClaimCoin'); glyph.layer = button.layer; glyph.parent = button;
+      drawReceiptCoin(glyph.addComponent(Graphics)); glyph.setPosition(-44, 0, 0); glyph.setScale(.72, .72, 1);
+    }
+    if (glyph) glyph.active = coinClaim;
+    let cost = button.getChildByName('QueenCostIcon');
+    if (row.costCurrency && !cost) {
+      cost = new Node('QueenCostIcon'); cost.layer = button.layer; cost.parent = button; cost.addComponent(Graphics); cost.setPosition(-44, 0, 0);
+    }
+    if (cost) { cost.active = Boolean(row.costCurrency); if (row.costCurrency) marketCurrency(cost.getComponent(Graphics)!, row.costCurrency, 13); }
+    actionText.node.setPosition(coinClaim || row.costCurrency ? 12 : 0, 0, 0);
+    this.bind(button, row.enabled, () => this.event.emit('action', row.action, (coinClaim ? glyph : button)?.worldPosition.clone()));
     actionText.string = row.button;
   }
 }

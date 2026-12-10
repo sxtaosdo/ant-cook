@@ -40,11 +40,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
     view.on('canvas-resize', this.fit, this);
     view.on('design-resolution-changed', this.fit, this);
     for (const name of ['CollectionButton', 'HomeTrackedObject']) this.child(name).active = false;
-    const events = this.child('EventsButton');
-    events.active = true;
-    const caption = new Node('EventsCaption'); caption.layer = events.layer; caption.parent = events;
-    const label = caption.addComponent(Label);
-    label.string = '活动'; label.isBold = true; label.color = new Color('#62412D');
+    this.child('EventsButton').active = true;
     this.fit();
   }
 
@@ -53,8 +49,15 @@ export class ColonyHomeView extends mk.StaticViewBase {
     if (existing) return existing;
     const node = new Node('QueenButton'); node.layer = this.node.layer; node.parent = this.node;
     node.addComponent(UITransform); node.addComponent(Button).transition = Button.Transition.SCALE;
-    const caption = new Node('Caption'); caption.layer = node.layer; caption.parent = node;
-    const text = caption.addComponent(Label); text.string = '蚁后'; text.isBold = true; text.color = new Color('#184438');
+    const icon = new Node('AntQueenIcon'); icon.layer = node.layer; icon.parent = node;
+    const g = icon.addComponent(Graphics);
+    g.strokeColor = new Color('#5F4936'); g.lineWidth = 2.5; g.lineCap = Graphics.LineCap.ROUND;
+    for (const side of [-1, 1]) { g.moveTo(side * 6, 5); g.quadraticCurveTo(side * 12, 23, side * 17, 13); g.stroke(); }
+    g.fillColor = new Color('#5F4936'); g.ellipse(0, -3, 14, 12); g.fill();
+    g.fillColor = new Color('#EFB96B'); g.ellipse(0, -2, 12, 9); g.fill();
+    g.fillColor = new Color('#4D3A27'); for (const side of [-1, 1]) { g.ellipse(side * 5.5, -3, 1.85, 3.1); g.fill(); }
+    g.fillColor = new Color('#FFF2BB'); g.moveTo(0, 6); g.lineTo(2.8, 2.4); g.lineTo(0, -1); g.lineTo(-2.8, 2.4); g.close(); g.fill();
+    node.active = false;
     return node;
   }
 
@@ -76,6 +79,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
   public refresh(progress: PlayerProgress): void {
     const { coins, diamonds } = progress.wallet();
     const level = progress.nextLevel();
+    this.queenButton().active = progress.queenUnlocked?.() ?? false;
     const note = this.child('LeaderboardButton').getChildByName('Notice')!;
     note.active = progress.socialAvailable() && progress.readSocial().unread > 0;
     RollingNumber.write(this.label(this.child('HomeCoin'), 'Amount'), coins);
@@ -176,15 +180,15 @@ export class ColonyHomeView extends mk.StaticViewBase {
     dot.fillColor = new Color('#BC624F'); dot.circle(0, 0, 4.5 * unit); dot.fill();
 
     const dock = bottom + 62 * unit;
-    place('HomeDock', 0, dock, 290, 85);
-    place('NightMarketButton', -83, dock, 62, 68);
-    place('DailyButton', 0, dock, 62, 68);
-    const event = place('EventsButton', 83, dock, 62, 68);
-    const caption = event.getChildByName('EventsCaption');
-    if (caption) {
-      const label = caption.getComponent(Label)!;
-      set(caption, 0, -20 * unit, 56, 16);
-      label.fontSize = 11 * unit; label.lineHeight = 14 * unit;
+    const queen = this.queenButton(), four = queen.active;
+    place('HomeDock', 0, dock, four ? 310 : 290, 85);
+    place('NightMarketButton', four ? -108 : -83, dock, 62, 68);
+    place('DailyButton', four ? -36 : 0, dock, 62, 68);
+    place('EventsButton', four ? 36 : 83, dock, 62, 68);
+    if (four) {
+      set(queen, center + 108 * unit, dock, 62, 64);
+      skinMarketNode(queen, 'paper', 14 * unit);
+      queen.getChildByName('AntQueenIcon')!.setScale(unit, unit, 1);
     }
     place('StartButton', 0, bottom + 166 * unit, 134, 80);
     const extra = Math.max(0, (top - bottom) / unit - 720);
@@ -194,13 +198,6 @@ export class ColonyHomeView extends mk.StaticViewBase {
     const cart = this.child('SupplyCart').getComponent(Sprite)!.spriteFrame!.rect;
     const cartHeight = cartWidth * cart.height / cart.width;
     place('SupplyCart', 3, ground + cartHeight * unit / 2, cartWidth, cartHeight);
-    const queen = this.queenButton();
-    set(queen, center + 117 * unit, ground + 7 * unit, 62, 34);
-    skinMarketNode(queen, 'active', 12 * unit);
-    const queenLabel = queen.getChildByName('Caption')!.getComponent(Label)!;
-    set(queenLabel.node, 0, 0, 62, 34);
-    queenLabel.fontSize = 14 * unit; queenLabel.lineHeight = 19 * unit;
-    queenLabel.horizontalAlign = Label.HorizontalAlign.CENTER; queenLabel.verticalAlign = Label.VerticalAlign.CENTER;
     const item = this.child('NextTargetItem').getComponent(Sprite)!;
     if (item.spriteFrame) {
       const { width: w, height: h } = item.spriteFrame.rect;

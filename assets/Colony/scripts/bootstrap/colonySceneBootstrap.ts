@@ -135,6 +135,7 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
   public hardLevelNoticePrefab: Prefab | null = null;
   public hardLevelQueenFrame: SpriteFrame | null = null;
   public orchardQueenFrame: SpriteFrame | null = null;
+  public greenhouseQueenFrame: SpriteFrame | null = null;
   public boardVisualAssets: { nightMarket: SpriteFrame | null; cell: SpriteFrame | null; mosaic: SpriteFrame | null; stack: SpriteFrame | null; numbers: BitmapFont | null } | null = null;
   public readonly deliveryStations = new Map<import('../application/levelPresentationConfig').DeliveryKind, Prefab>();
   public antTransportHeadings: readonly SpriteFrame[] = [];
@@ -314,6 +315,7 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
 
   /** 标记销毁、关闭结算弹窗并清理测试桥。 */
   protected onDestroy(): void {
+    this.greenhouseQueenFrame?.destroy(); this.greenhouseQueenFrame = null;
     void this.close('recovery').catch(cause => console.error('[Ant] cleanup failed', cause));
   }
 

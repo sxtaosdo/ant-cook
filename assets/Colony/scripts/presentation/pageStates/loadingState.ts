@@ -1,7 +1,7 @@
 import type { IState } from 'db://shidai3/index';
 import mk from 'mk';
 import { ColonyToastView } from '../../../popups/toast/script/toastView';
-import { type Asset, assetManager, BitmapFont, JsonAsset, Prefab, SpriteFrame } from 'cc';
+import { type Asset, assetManager, BitmapFont, JsonAsset, Prefab, SpriteFrame, Texture2D } from 'cc';
 import { PREVIEW } from 'cc/env';
 import { readLevelDifficulty } from '../../application/levelDifficulty';
 import { QUEENS } from '../../application/supplyCatalog';
@@ -126,16 +126,21 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
     }));
   }
   private async preloadHardLevelNotice(session: ColonySceneBootstrap): Promise<void> {
-    const [notice, queen, orchard] = await Promise.allSettled([
+    const [notice, queen, greenhouse, orchard] = await Promise.allSettled([
       mk.asset.get('db://assets/Colony/ui/hardLevelNotice.prefab', Prefab, session.node),
       mk.asset.get(`db://${QUEENS[0].portrait}`, SpriteFrame, session.node),
-      mk.asset.get(`db://${QUEENS[1].portrait}`, SpriteFrame, session.node),
+      mk.asset.get(`db://${QUEENS[1].portrait}`, Texture2D, session.node),
+      mk.asset.get(`db://${QUEENS[2].portrait}`, SpriteFrame, session.node),
     ]);
     if (session.destroyed) return;
     if (notice.status === 'fulfilled') session.hardLevelNoticePrefab = notice.value ?? null;
     else console.warn('Hard-level warning unavailable', notice.reason);
     if (queen.status === 'fulfilled') session.hardLevelQueenFrame = queen.value ?? null;
     else console.warn('Hard-level queen artwork unavailable', queen.reason);
+    if (greenhouse.status === 'fulfilled' && greenhouse.value) {
+      // This portrait uses the full transparent texture; no atlas/frame trimming is needed.
+      const frame = new SpriteFrame(); frame.texture = greenhouse.value; session.greenhouseQueenFrame = frame;
+    } else if (greenhouse.status === 'rejected') console.warn('Greenhouse queen artwork unavailable', greenhouse.reason);
     if (orchard.status === 'fulfilled') session.orchardQueenFrame = orchard.value ?? null;
     else console.warn('Orchard queen artwork unavailable', orchard.reason);
   }

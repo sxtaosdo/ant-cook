@@ -1,4 +1,5 @@
 import mk from 'mk';
+import type { SpriteFrame } from 'cc';
 import type { DailyBoard } from '../../../scripts/application/leaderboard/dailyLeaderboard';
 import type { LeaderboardEntry } from '../../../scripts/application/leaderboard/leaderboard';
 import type { SocialPage } from '../../../scripts/presentation/social/socialPresentation';
@@ -24,9 +25,20 @@ export interface ProgressRow {
   readonly kind?: 'stall' | 'produce' | 'decoration';
   readonly target?: number;
   readonly iconPath?: string;
+  readonly portraitBackground?: string;
+  readonly portraitFrame?: { resolve(): SpriteFrame | null };
+  readonly costCurrency?: 'coins' | 'diamonds';
   readonly shopProduct?: { readonly kind?: 'diamonds'; readonly diamonds: number; readonly priceYuan?: number; readonly claimed: boolean; readonly image: 'diamonds-small' | 'diamonds-bag' | 'diamonds-chest' }
     | { readonly kind: 'tool'; readonly tool: 'trowel' | 'compass'; readonly stock: number; readonly coins: number; readonly claimed: boolean; readonly image: 'trowel' | 'compass' };
   readonly basketItems?: readonly { readonly id: string; readonly name: string; readonly count: number; readonly kind: 'stall' | 'produce' | 'decoration'; readonly target: number; readonly iconPath: string }[];
+}
+
+/** Coin-paying claim actions share a visible button glyph and a saved receipt origin. */
+export function isCoinClaim(action: string): boolean {
+  const [kind, tier] = action.split(':');
+  if (kind === 'weekend') return tier === '0' || tier === '1';
+  if (kind === 'season') return Number(tier) % 5 !== 0;
+  return /^(signin$|(?:daily-task|stage-goal|newcomer|achievement|meal|return):)/.test(action);
 }
 
 export const DELIVERY_HANDBOOK_TABS = [

@@ -14,7 +14,7 @@ import { ToolControl } from '../../popups/tool/script/toolControl';
 import { ColonyToolView } from '../../popups/tool/script/toolView';
 import type { DeliveryHandbookTab, ProgressPage, ProgressRow, SpeedProgressPage } from '../../popups/progress/script/progressModel';
 import { swallowMkInterrupt } from '../../popups/resultPopupNav';
-import { QueuedReceiptCoinFlight } from '../../popups/resultSuccess/script/resultCoinFlight';
+import { QueuedReceiptCoinFlight, type ReceiptCurrency } from '../../popups/resultSuccess/script/resultCoinFlight';
 import { ACHIEVEMENTS, COLLECTIONS, MAIN_LEVEL_COUNT, SEASON_XP_PER_TIER, WEEKEND_THRESHOLDS } from '../application/playerProgress';
 import { dailyGiftId, QUEENS, SUPPLY_BUNDLES } from '../application/supplyCatalog';
 import { dailyGoalRows, honorRows, timedEventRows } from './handbookContent';
@@ -27,9 +27,9 @@ import { PlayState } from './pageStates/playState';
 import { ConstructionState } from './pageStates/constructionState';
 import { SocialPresentation } from './social/socialPresentation';
 import { holdAntPopupBackdrop } from './popupMotion';
-import { beijingDay, WEEKEND_ORDERS, WEEKEND_ORDER_COINS, weekendOrderReceipt } from '../application/timedActivities';
+import { beijingDay, WEEKEND_ORDERS, WEEKEND_ORDER_COINS, WEEKEND_ORDER_PREVIEW, weekendOrderReceipt } from '../application/timedActivities';
 
-export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'collection' | 'achievements' | 'growth-rewards' | 'stage-rewards' | 'legacy-rewards' | 'events' | 'weekend-orders' | 'activity-guide' | 'rush-trial-info' | 'festival-info' | 'queens' | 'weekend' | 'season' | 'return' | 'decorations' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | 'confirm-slot-ad' | `tool-${ToolbarTool}`;
+export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'collection' | 'achievements' | 'growth-rewards' | 'stage-rewards' | 'legacy-rewards' | 'events' | 'weekend-orders' | 'weekend-orders-preview' | 'activity-guide' | 'rush-trial-info' | 'festival-info' | 'queens' | 'weekend' | 'season' | 'return' | 'decorations' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | 'confirm-slot-ad' | `tool-${ToolbarTool}`;
 const row = <Action extends string>(title: string, detail: string, action: Action, button: string, enabled = true): ProgressRow & { readonly action: Action } => ({ title, detail, action, button, enabled });
 const TOOL_COPY = {
   trowel: { name: '小铲子', description: '清除一格外露货物，工蚁继续搬运。' },
@@ -57,6 +57,7 @@ export class ProgressPresentation {
   private shopReturnSection: ProgressSection | null = null;
   private social: SocialPresentation | null = null;
   private partnerCoins: QueuedReceiptCoinFlight | null = null;
+  private readonly rewardFlights = new Map<ReceiptCurrency, QueuedReceiptCoinFlight>();
   private pendingGm: { action: string; level: number } | null = null;
   private cancelled = false;
   private boardMode: 'total' | 'day' = 'day';
@@ -89,6 +90,7 @@ export class ProgressPresentation {
     this.accountGeneration = context.generation;
     this.toolOrigin = { page: context.StateMachine?.current, play: context.play, roundId: context.round?.id ?? null };
     this.section = normalizeSection(this.section);
+    if (this.section === 'weekend-orders-preview') { this.section = 'weekend-orders'; this.activityDetailDay = WEEKEND_ORDER_PREVIEW; }
     if (this.section === 'tracked-object') {
       this.objectId = context.progress?.snapshot().trackedObjectId ?? '';
       this.section = this.objectId ? 'object-detail' : 'themes';
@@ -149,6 +151,7 @@ export class ProgressPresentation {
       act: async (action, origin) => {
         const owner = this.control;
         const generation = this.context.generation;
+        const section = this.section;
         let result: string;
         try { result = await this.act(action, origin); }
         catch (cause) {
@@ -158,6 +161,7 @@ export class ProgressPresentation {
           throw cause;
         }
         if (this.partnerCoins && (this.section !== 'social' || !this.social?.isInbox())) this.cancelPartnerCoins();
+        if (this.section !== section) this.cancelRewardFlights();
         if (owner && owner === this.control && this.context.progressPopup === owner
           && (owner instanceof ToolControl ? !this.section.startsWith('tool-') : owner.viewType !== this.progressViewType())) await this.switchControl();
         if (result && generation === this.context.generation && !this.context.destroyed && !this.context.ads?.hasPendingReward()) {
@@ -178,6 +182,7 @@ export class ProgressPresentation {
         if (this.control === owner) {
           this.cancelled = true;
           if (this.partnerCoins) this.cancelPartnerCoins();
+          this.cancelRewardFlights();
         }
       },
       closed: () => {
@@ -239,11 +244,12 @@ export class ProgressPresentation {
 
   private read(): ProgressPage {
     const p = this.context.progress!;
+    const previewOrders = this.section === 'weekend-orders' && this.activityDetailDay === WEEKEND_ORDER_PREVIEW && this.context.gm?.weekendPreview;
     const currentPeriod = this.section === 'weekend-orders' ? 'weekend' : this.section;
     const activityDetail = currentPeriod === 'season' || currentPeriod === 'weekend'
       ? p.eventWindows().find(item => item.id === currentPeriod && item.phase === 'open'
         && (!this.activityDetailDay || item.day === this.activityDetailDay)) : undefined;
-    if (currentPeriod === 'season' || currentPeriod === 'weekend') {
+    if (!previewOrders && (currentPeriod === 'season' || currentPeriod === 'weekend')) {
       this.activityDetailDay = activityDetail?.day;
       if (!activityDetail) this.section = 'events';
     }
@@ -372,8 +378,12 @@ export class ProgressPresentation {
       case 'events': {
         title = '限时活动';
         summary = '';
+        const gmRow = this.context.gm?.weekendPreview
+          ? { ...row('周末三单 · GM 预览', '不限时段 · 出发时进入隔离档，不发奖励', `section:weekend-orders:${WEEKEND_ORDER_PREVIEW}`, '试单'), emblem: 'weekend' as const }
+          : null;
         if (!unlock.events) {
           rows = [row('活动尚未开放', '完成第20关后开放限时补助和补给季', 'noop', '未开放', false)];
+          if (gmRow) rows.unshift(gmRow);
           break;
         }
         summary = s.clockRolledBack ? '时间回退，领奖暂缓' : '北京时间 · 开场前两小时显示';
@@ -386,6 +396,7 @@ export class ProgressPresentation {
         }
         if (!rows.length) rows.push(row('暂无限时活动', '', 'noop', '', false));
         rows.push(row('活动玩法', '查看三种挑战的玩法说明', 'section:activity-guide', '查看'));
+        if (gmRow) rows.unshift(gmRow);
         if (s.pendingMessages.length) rows.push(row('奖励补发', [...new Set(s.pendingMessages)].join('\n'), 'messages', '知道了'));
         break;
       }
@@ -406,6 +417,11 @@ export class ProgressPresentation {
         break;
       }
       case 'weekend-orders': {
+        if (previewOrders) {
+          title = '周末三单 · GM 预览'; summary = '隔离试玩 · 不计领奖、主线或活动进度';
+          rows = WEEKEND_ORDERS.map(order => ({ ...row(order.title, order.description, `weekend-order:${order.level}:${WEEKEND_ORDER_PREVIEW}`, '试单'), emblem: 'weekend' }));
+          break;
+        }
         if (!activityDetail) break;
         title = '周末三单';
         const day = activityDetail.day, done = new Set(WEEKEND_ORDERS.filter(order => s.rewardLedger.includes(weekendOrderReceipt(day, order.level))).map(order => order.level));
@@ -416,14 +432,17 @@ export class ProgressPresentation {
         break;
       }
       case 'queens': {
-        title = '蚁后工作台'; summary = '接收兔子委托 · 选用后从下一单生效';
+        title = '蚁后工作台'; summary = '每完成一个主题，解锁对应蚁后';
         const roster = p.queenRoster();
-        rows = QUEENS.flatMap<ProgressRow>(queen => {
-          const detail = `${queen.carriage} · 困难关 +${queen.hardSupply} 道具\n急送 ${queen.rushMs / 1000} 秒`;
-          const portrait = { itemId: `queen:${queen.id}`, iconPath: queen.portrait };
-          if (roster.owned.includes(queen.id)) return [{ ...row(queen.title, detail, `queen-select:${queen.id}`, roster.selected === queen.id ? '当班中' : '选用', roster.selected !== queen.id), ...portrait }];
-          return [{ ...row(queen.title, detail, `queen-buy:${queen.id}:coins`, `${queen.coins}金币`), ...portrait },
-            row('同一组合 · 也可用钻石', '两种币任选一种，不重复扣费', `queen-buy:${queen.id}:diamonds`, `${queen.diamonds}钻石`)];
+        rows = QUEENS.map(queen => {
+          const detail = `${queen.habitat} · ${queen.carriage}\n困难 +${queen.hardSupply} · 急送 ${queen.rushMs / 1000} 秒`;
+          const owned = roster.owned.includes(queen.id), unlocked = p.queenUnlocked(queen.id);
+          const frame = queen.id === 'greenhouse' ? this.context.greenhouseQueenFrame : queen.id === 'orchard' ? this.context.orchardQueenFrame : null;
+          const portrait = { itemId: `queen:${queen.id}`, portraitFrame: { resolve: () => frame ?? this.context.hardLevelQueenFrame },
+            portraitBackground: `assets/Colony/art/toy-market/themes/${queen.theme}/collection/stall-street.png` };
+          if (!unlocked) return { ...row(queen.title, detail, 'noop', owned && queen.price ? '已购待开放' : `完成 ${queen.unlockLevel} 关`, false), ...portrait };
+          if (owned || !queen.price) return { ...row(queen.title, detail, `queen-select:${queen.id}`, roster.selected === queen.id ? '当班中' : '选用', roster.selected !== queen.id), ...portrait };
+          return { ...row(queen.title, detail, `queen-buy:${queen.id}:${queen.price.currency}`, `${queen.price.amount}`), costCurrency: queen.price.currency, ...portrait };
         });
         break;
       }
@@ -506,6 +525,7 @@ export class ProgressPresentation {
         const balance = isolated ? '写入隔离档' : '写入当前用户存档';
         rows = [row('下一关', '直接跳转，不领取通关奖励', 'gm:next', '下一关', level < MAIN_LEVEL_COUNT && this.context.round?.mode !== 'daily'),
           row('指定关卡', '从主线关卡列表选择', 'gm:level', '选关'),
+          row('预览周末三单', '限时活动中显示试单入口 · 隔离试玩，无奖励', 'gm-weekend-preview', this.context.gm.weekendPreview ? '☑ 开启' : '☐ 关闭'),
           row('金币 +1000', balance, 'gm:coins', '+1000'),
           row('钻石 +100', balance, 'gm:diamonds', '+100'), row('倍速补足3分钟', '余额超过3分钟时保留', 'gm:speed', '补足'),
           row('胜利弹窗', '仅预览，不结算', 'gm:success', '预览', Boolean(this.context.round)), row('失败弹窗', '仅预览，不结算', 'gm:fail', '预览', Boolean(this.context.round)),
@@ -590,7 +610,7 @@ export class ProgressPresentation {
     }
     const detailTab = this.section === 'object-detail' && this.returnSection === 'social' ? undefined : HANDBOOK_DETAIL_TABS[this.section];
     return { title: activeTab ? '配送手册' : title, summary, rows,
-      layout: this.section === 'events' ? 'activities' : activityDetail || (['activity-guide', 'rush-trial-info', 'festival-info', 'queens'] as ProgressSection[]).includes(this.section) ? 'activity-detail'
+      layout: this.section === 'events' ? 'activities' : activityDetail || previewOrders || (['activity-guide', 'rush-trial-info', 'festival-info', 'queens'] as ProgressSection[]).includes(this.section) ? 'activity-detail'
         : this.section.startsWith('confirm-') ? 'confirm' : this.section === 'themes' || this.section === 'theme-detail' ? 'collection' : undefined,
       showBack: !activeTab && !this.section.startsWith('tool-') && !(['market', 'settings', 'speed', 'queens'] as ProgressSection[]).includes(this.section) && (this.section !== 'events' || this.returnSection === 'achievements'),
       focusAction: this.section === 'events' ? this.focusAction : undefined,
@@ -637,6 +657,12 @@ export class ProgressPresentation {
   private async act(action: string, origin?: Readonly<Vec3>): Promise<string> {
     const p = this.context.progress!;
     const [kind, value, detail] = action.split(':');
+    const receive = <T>(claim: () => T): T => {
+      const before = p.wallet(), result = claim(), after = p.wallet();
+      this.enqueueReward('coins', after.coins - before.coins, origin);
+      this.enqueueReward('diamonds', after.diamonds - before.diamonds, origin);
+      return result;
+    };
     if (this.context.ads?.hasPendingReward() && kind !== 'ad-supply' && kind !== 'ad-speed') {
       if (kind === 'profile-save') throw new Error('奖励待保存，请重试原广告领取，无需再看视频');
       return '奖励待保存，请重试原广告领取，无需再看视频';
@@ -693,6 +719,12 @@ export class ProgressPresentation {
         || context.progress !== p || context.progressPopup || !gm.autoEnabled) return '';
       await gm.startEnabledAuto();
       return '';
+    }
+    if (kind === 'gm-weekend-preview' && this.section === 'gm') {
+      const gm = this.context.gm;
+      if (!gm?.available || this.cancelled || this.context.generation !== this.accountGeneration) return '';
+      gm.toggleWeekendPreview();
+      return gm.weekendPreview ? '返回首页，点底部活动图标试单' : '已关闭周末三单预览';
     }
     if (kind === 'gm-level-info' && this.section === 'gm') {
       const gm = this.context.gm;
@@ -799,8 +831,9 @@ export class ProgressPresentation {
       if (value === 'weekend' || value === 'season' || value === 'weekend-orders') {
         const period = value === 'weekend-orders' ? 'weekend' : value;
         const current = p.eventWindows().find(item => item.id === period && item.phase === 'open' && (!detail || detail === item.day));
-        if (!current) return '活动未开放';
-        this.activityDetailDay = current.day;
+        const gmPreview = value === 'weekend-orders' && detail === WEEKEND_ORDER_PREVIEW && this.context.gm?.weekendPreview;
+        if (!current && !gmPreview) return '活动未开放';
+        this.activityDetailDay = gmPreview ? WEEKEND_ORDER_PREVIEW : current?.day;
         this.focusAction = undefined;
       }
       if (value === 'daily' || value === 'events' || value === 'achievements' || value === 'collection') {
@@ -820,7 +853,7 @@ export class ProgressPresentation {
       }
       const coinsBefore = kind === 'help' ? p.wallet().coins : null;
       const feedback = this.socialPresentation().act(action);
-      const flying = coinsBefore !== null && this.enqueuePartnerCoins(p.wallet().coins - coinsBefore, origin);
+      const flying = coinsBefore !== null && this.enqueueReward('coins', p.wallet().coins - coinsBefore, origin, true);
       this.context.homeView?.refresh(p);
       if (action === 'tab:inbox') this.context.constructionView?.refreshSocialNotice(p.readSocial().unread);
       return flying ? '' : feedback;
@@ -902,29 +935,36 @@ export class ProgressPresentation {
     if (kind === 'queen-buy' && this.section === 'queens' && (detail === 'coins' || detail === 'diamonds')) return p.buyQueen(value, detail) ? '已拥有，可选用' : '已拥有';
     if (kind === 'queen-select' && this.section === 'queens') return p.selectQueen(value) ? '下单起由她带队' : '';
     if (kind === 'weekend-order' && this.section === 'weekend-orders') {
-      if (this.activityDetailDay !== detail || !p.eventWindows().some(w => w.id === 'weekend' && w.day === detail && w.phase === 'open')) return '该届周末三单已结束';
-      if (!WEEKEND_ORDERS.some(order => order.level === Number(value)) || p.snapshot().clockRolledBack) return '当前不可接单';
+      const gm = this.context.gm, preview = detail === WEEKEND_ORDER_PREVIEW && gm?.weekendPreview;
+      if (this.activityDetailDay !== detail || (!preview && !p.eventWindows().some(w => w.id === 'weekend' && w.day === detail && w.phase === 'open'))) return '该届周末三单已结束';
+      if (!WEEKEND_ORDERS.some(order => order.level === Number(value)) || (!preview && p.snapshot().clockRolledBack)) return '当前不可接单';
       await this.close();
-      try { await PlayState.enterWeekendOrder(this.context, Number(value), detail); }
-      catch (cause) { await ProgressPresentation.open(this.context, 'events'); this.context.toast.show(String(cause), 'weekend-order'); }
+      try {
+        if (preview) await gm.enterWeekendPreview();
+        await PlayState.enterWeekendOrder(this.context, Number(value), detail);
+      } catch (cause) {
+        if (preview) await gm.exitWeekendPreview().catch(error => console.warn('Weekend preview cleanup failed', error));
+        await ProgressPresentation.open(this.context, 'events');
+        this.context.toast.show(String(cause), 'weekend-order');
+      }
       return '';
     }
-    if (kind === 'signin') p.claimSignIn();
-    else if (kind === 'daily-task') { p.claimDailyTask(value); return '奖励已领取'; }
-    else if (kind === 'stage-goal') { p.claimStageGoal(value); PlayState.current?.(this.context)?.refreshRailReward(); return '阶段奖励已领取'; }
-    else if (kind === 'newcomer') p.claimNewcomer(Number(value));
+    if (kind === 'signin') receive(() => p.claimSignIn());
+    else if (kind === 'daily-task') { receive(() => p.claimDailyTask(value)); return '奖励已领取'; }
+    else if (kind === 'stage-goal') { receive(() => p.claimStageGoal(value)); PlayState.current?.(this.context)?.refreshRailReward(); return '阶段奖励已领取'; }
+    else if (kind === 'newcomer') receive(() => p.claimNewcomer(Number(value)));
     else if (kind === 'collection') p.redeemCollection(value);
-    else if (kind === 'achievement') p.claimAchievement(value);
+    else if (kind === 'achievement') receive(() => p.claimAchievement(value));
     else if (kind === 'weekend' || kind === 'season') {
       if (this.section !== kind || !p.eventWindows().some(item => item.id === kind && item.day === detail && item.phase === 'open')) return '本期已结束';
-      if (kind === 'weekend') p.claimWeekend(Number(value), detail); else p.claimSeason(Number(value), detail);
-    } else if (kind === 'meal' && this.section === 'events') return p.claimMeal(value, detail) ? '补助已领取' : '本时段已领取';
-    else if (kind === 'return') p.claimReturn(Number(value));
+      receive(() => kind === 'weekend' ? p.claimWeekend(Number(value), detail) : p.claimSeason(Number(value), detail));
+    } else if (kind === 'meal' && this.section === 'events') return receive(() => p.claimMeal(value, detail)) ? '补助已领取' : '本时段已领取';
+    else if (kind === 'return') receive(() => p.claimReturn(Number(value)));
     else if (kind === 'starter-diamonds' && this.section === 'shop' && !this.topUp) {
       if (!p.snapshot().bundleShop.legacyOffer) return '';
-      p.claimStarterDiamonds();
+      receive(() => p.claimStarterDiamonds());
     } else if (kind === 'top-up-close' && this.section === 'shop') { this.topUp = null; return ''; }
-    else if (kind === 'daily-diamonds' && this.section === 'shop' && !this.topUp) return p.claimDailyDiamonds(value) ? '蚁群补给已领取' : '今天已领取';
+    else if (kind === 'daily-diamonds' && this.section === 'shop' && !this.topUp) return receive(() => p.claimDailyDiamonds(value)) ? '蚁群补给已领取' : '今天已领取';
     else if (kind === 'shop-item' && this.section === 'shop' && !this.topUp) {
       const count = /^([1-9]\d?)-(gift|base)$/.exec(detail);
       if (!count || !Object.prototype.hasOwnProperty.call(TOOL_COPY, value)) return '';
@@ -965,14 +1005,17 @@ export class ProgressPresentation {
       await PlayState.current(this.context)?.presentExtraSupply(tool);
       return '';
     } else if (kind === 'confirm-home') {
-      await this.close(); await PlayState.goHome(this.context); return '';
+      const gmOrder = this.context.round?.activityDay === WEEKEND_ORDER_PREVIEW;
+      await this.close();
+      if (!gmOrder || !await this.context.gm?.exitWeekendPreview()) await PlayState.goHome(this.context);
+      return '';
     } else if (kind === 'confirm-restart') {
       const round = this.context.round;
       await this.close();
       if (round?.mode === 'daily') await PlayState.enterDaily(this.context, round.queenId);
       else if (round?.mode === 'weekend-order' && round.activityDay) {
         const day = round.activityDay;
-        if (p.eventWindows().some(w => w.id === 'weekend' && w.day === day && w.phase === 'open'))
+        if (PlayState.weekendOrderOpen(this.context, day))
           await PlayState.enterWeekendOrder(this.context, round.levelId, day, round.queenId);
         else await PlayState.returnToWeekendOrders(this.context, day);
       } else await PlayState.enterLevel(this.context, round?.levelId ?? this.context.play?.snapshot().level ?? 1, undefined, false, round?.legacyCollection, round?.queenId);
@@ -1014,35 +1057,42 @@ export class ProgressPresentation {
     return this.social ??= new SocialPresentation(this.context.progress!, this.context.socialConfig!, this.context.leaderboardConfig!);
   }
 
-  /** Only committed aid reaches this lane; the recycled button's world position was captured by the click. */
-  private enqueuePartnerCoins(amount: number, origin?: Readonly<Vec3>): boolean {
+  /** A claim reaches this lane only after the save succeeds; origin was captured before any list recycle. */
+  private enqueueReward(currency: ReceiptCurrency, amount: number, origin?: Readonly<Vec3>, partner = false): boolean {
     const session = this.context, wallet = session.currencyView, owner = this.control, progress = session.progress;
-    const root = wallet?.node?.parent, target = wallet?.coinFlightTarget()?.node;
+    const root = wallet?.node?.parent, target = currency === 'coins' ? wallet?.coinFlightTarget()?.node : wallet?.diamondFlightTarget();
     if (!(amount > 0) || !wallet || !root?.isValid || !target?.activeInHierarchy || !owner) return false;
-    const generation = session.generation;
+    const generation = session.generation, section = this.section;
     const current = (): boolean => session.generation === generation && !session.destroyed && !this.cancelled
       && session.progress === progress && this.control === owner && session.progressPopup === owner && !owner.isClosing
-      && this.section === 'social' && Boolean(this.social?.isInbox());
+      && this.section === section && (!partner || Boolean(this.social?.isInbox()));
     if (!current()) return false;
-    this.partnerCoins ??= new QueuedReceiptCoinFlight(root, target, current, () => {
+    let lane = partner ? this.partnerCoins : this.rewardFlights.get(currency);
+    if (!lane) lane = new QueuedReceiptCoinFlight(root, target, current, () => {
       const unit = session.audioUnits.get('receipt-coin-shower');
       if (!unit || !current() || session.settings?.snapshot().soundEnabled === false) return;
       let stopped = false;
       void mk.audio.play(unit, { volumeNum: .42, isLoop: true }).then(playing => {
         if (playing && stopped) mk.audio.stop(playing);
-      }).catch(cause => console.warn('Partner coin sound failed', cause));
+      }).catch(cause => console.warn('Wallet receipt sound failed', cause));
       return () => { stopped = true; mk.audio.stop(unit); };
-    });
-    const release = wallet.holdCoinsUntilArrival(amount);
-    this.partnerCoins.enqueue(amount, origin, () => release(true));
+    }, currency);
+    if (partner) this.partnerCoins = lane; else this.rewardFlights.set(currency, lane);
+    const release = wallet.holdRewardUntilArrival(currency, amount);
+    lane.enqueue(amount, origin, () => release(true));
     return true;
   }
 
   private cancelPartnerCoins(): void { this.partnerCoins?.dispose(); this.partnerCoins = null; }
+  private cancelRewardFlights(): void {
+    for (const lane of this.rewardFlights?.values() ?? []) lane.dispose();
+    this.rewardFlights?.clear();
+  }
 
   private async close(): Promise<void> {
     this.cancelled = true;
     if (this.partnerCoins) this.cancelPartnerCoins();
+    this.cancelRewardFlights();
     const control = this.control;
     if (this.context.constructionView) this.context.constructionView.refreshSocialNotice(this.context.progress!.readSocial().unread);
     if (control) {

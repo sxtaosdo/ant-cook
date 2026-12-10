@@ -156,9 +156,9 @@ export class ColonyShopView extends ColonyPopupView {
     this.bind(this.closeButton, true, () => this.event.emit('close'));
     this.bind(this.backButton, true, () => this.event.emit('action', 'back'));
     // The top-up layer owns all input while present. Prices never sit on the card hitbox.
-    const emit = (action: string): void => { if (!this._model.page.shop?.topUp) this.event.emit('action', action); };
+    const emit = (action: string, origin?: Node): void => { if (!this._model.page.shop?.topUp) this.event.emit('action', action, origin?.worldPosition.clone()); };
     for (const [key, button] of this.prices) this.bind(button, !shop.topUp, () => emit(`buy-bundle:${key}`));
-    for (const { node, action, enabled } of this.extraButtons) this.bind(node, enabled && !shop.topUp, () => emit(action));
+    for (const { node, action, enabled } of this.extraButtons) this.bind(node, enabled && !shop.topUp, () => emit(action, node.getChildByName('ClaimDiamond') ?? undefined));
     this.closeButton.getComponent(Button)!.interactable = !shop.topUp;
     this.backButton.getComponent(Button)!.interactable = !shop.topUp;
 
@@ -185,7 +185,8 @@ export class ColonyShopView extends ColonyPopupView {
       amount(card, 'diamonds', legacy ? '+30' : `+${DAILY_GIFT_DIAMONDS}`, w / 2 - 258, 0, 25);
       const enabled = legacy || shop.dailyAvailable;
       const btn = this.action(card, 'Claim', w / 2 - 90, 0, 146, 72, enabled ? '#F3FCFB' : '#EFE8DA', enabled ? SKY_LINE : BORDER);
-      text(btn, 'State', !legacy && shop.dailyClaimed ? '今日已领' : enabled ? '领取' : '暂不可领', 0, 0, 140, 25, enabled ? TEAL : QUIET);
+      if (enabled) marketCurrency(box(btn, 'ClaimDiamond', -41, 0, 27, 27).addComponent(Graphics), 'diamonds', 13);
+      text(btn, 'State', !legacy && shop.dailyClaimed ? '今日已领' : enabled ? '领取' : '暂不可领', enabled ? 12 : 0, 0, enabled ? 103 : 140, 25, enabled ? TEAL : QUIET);
       this.extraButtons.push({ node: btn, action: legacy ? 'starter-diamonds' : shop.dailyAction, enabled });
       return top + h + GAP;
     };

@@ -1,4 +1,7 @@
 import { Color, Game, game, Graphics, Node, tween, UITransform, Vec3 } from 'cc';
+import { marketCurrency } from '../../../scripts/presentation/marketSymbols';
+
+export type ReceiptCurrency = 'coins' | 'diamonds';
 
 const BURST = 0.128;
 const FAST_TRIP = 0.53;
@@ -24,11 +27,12 @@ export function drawReceiptCoin(art: Graphics): void {
   art.strokeColor = LIGHT; art.lineWidth = 1.6; art.arc(0, 0.5, 12.3, 1.32, 2.58, true); art.stroke();
 }
 
-function coin(parent: Node): Node {
-  const node = new Node('ReceiptFlyingCoin');
+function currencyToken(parent: Node, currency: ReceiptCurrency): Node {
+  const node = new Node(currency === 'coins' ? 'ReceiptFlyingCoin' : 'ReceiptFlyingDiamond');
   node.layer = parent.layer; node.parent = parent;
   node.addComponent(UITransform).setContentSize(34, 34);
-  drawReceiptCoin(node.addComponent(Graphics));
+  const art = node.addComponent(Graphics);
+  if (currency === 'coins') drawReceiptCoin(art); else marketCurrency(art, 'diamonds', 15);
   return node;
 }
 
@@ -37,7 +41,7 @@ export class ResultCoinFlight {
   private cancelRun: (() => void) | null = null;
 
   public play(root: Node, originWorld: Readonly<Vec3>, wallet: Node, amount: number,
-    current: () => boolean, startSound?: () => (() => void) | undefined, onAllLanded?: () => void): Promise<boolean> {
+    current: () => boolean, startSound?: () => (() => void) | undefined, onAllLanded?: () => void, currency: ReceiptCurrency = 'coins'): Promise<boolean> {
     this.dispose();
     const count = receiptCoinCount(amount);
     if (!count || !wallet.activeInHierarchy || !current()) return Promise.resolve(false);
@@ -54,7 +58,7 @@ export class ResultCoinFlight {
       const x = (i / (count - 1) * 2 - 1) * Math.min(115, 30 * (count - 1));
       const y = (i % 2 ? -27 : 25) + (1 - Math.abs(x) / 120) * 17;
       const trip = FAST_TRIP + landSpan * i / (count - 1);
-      const node = coin(overlay);
+      const node = currencyToken(overlay, currency);
       node.setPosition(origin);
       node.active = i === 0;
       return { node, x, y, trip, landed: false };
@@ -118,40 +122,38 @@ export class ResultCoinFlight {
   public dispose(): void { this.cancelRun?.(); }
 }
 
-type ReceiptBatch = { origin: Readonly<Vec3>; amount: number; releases: (() => void)[] };
+type ReceiptBatch = { origin: Readonly<Vec3>; amount: number; release: () => void };
 
-/** Fast repeat taps merge the waiting coins into one next burst. No competing wallet tweens or locked input. */
+/** Serialize wallet impacts. Each saved receipt retains its own icon origin, even when buttons are recycled. */
 export class QueuedReceiptCoinFlight {
   private readonly flight = new ResultCoinFlight();
   private active: ReceiptBatch | null = null;
-  private pending: ReceiptBatch | null = null;
+  private readonly pending: ReceiptBatch[] = [];
   private readonly onHide = (): void => this.dispose();
 
   public constructor(private readonly root: Node, private readonly wallet: Node,
-    private readonly current: () => boolean, private readonly startSound: () => (() => void) | undefined) {}
+    private readonly current: () => boolean, private readonly startSound: () => (() => void) | undefined,
+    private readonly currency: ReceiptCurrency = 'coins') {}
 
   public enqueue(amount: number, origin: Readonly<Vec3> | undefined, release: () => void): void {
     if (!this.available()) { release(); return; }
-    if (this.active) {
-      if (this.pending) { this.pending.amount += amount; this.pending.releases.push(release); }
-      else this.pending = { origin: origin ?? this.root.worldPosition.clone(), amount, releases: [release] };
-      return;
-    }
+    const batch = { origin: origin?.clone() ?? this.root.worldPosition.clone(), amount, release };
+    if (this.active) { this.pending.push(batch); return; }
     game.on(Game.EVENT_HIDE, this.onHide);
-    this.play({ origin: origin ?? this.root.worldPosition.clone(), amount, releases: [release] });
+    this.play(batch);
   }
 
   private available(): boolean { return this.current() && this.root.isValid && this.wallet.isValid && this.wallet.activeInHierarchy; }
 
   private play(batch: ReceiptBatch): void {
-    const release = (): void => { for (const done of batch.releases.splice(0)) done(); };
+    const release = (): void => { const done = batch.release; batch.release = () => {}; done(); };
     this.active = batch;
     void (async () => {
-      const arrived = await this.flight.play(this.root, batch.origin, this.wallet, batch.amount, () => this.available(), this.startSound, release);
+      const arrived = await this.flight.play(this.root, batch.origin, this.wallet, batch.amount, () => this.available(), this.startSound, release, this.currency);
       if (this.active !== batch) return;
       if (!arrived || !this.available()) { this.dispose(); return; }
       release();
-      const next = this.pending; this.active = this.pending = null;
+      const next = this.pending.shift(); this.active = null;
       if (next) this.play(next);
       else game.off(Game.EVENT_HIDE, this.onHide);
     })().catch(cause => {
@@ -162,8 +164,8 @@ export class QueuedReceiptCoinFlight {
 
   public dispose(): void {
     game.off(Game.EVENT_HIDE, this.onHide);
-    const active = this.active, pending = this.pending; this.active = this.pending = null;
+    const active = this.active, pending = this.pending.splice(0); this.active = null;
     this.flight.dispose();
-    for (const batch of [active, pending]) for (const release of batch?.releases.splice(0) ?? []) release();
+    for (const batch of [active, ...pending]) batch?.release();
   }
 }

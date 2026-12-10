@@ -5,9 +5,9 @@ import { ResultSuccessModel } from './resultSuccessModel';
 import { RECEIPT_TIME_SCALE, ResultSuccessEntrance } from './resultSuccessEntrance';
 import { hideAntModal, showAntModal } from '../../../scripts/presentation/popupMotion';
 import { IconFlight } from '../../../scripts/presentation/iconFlight';
-import { ResultCoinFlight } from './resultCoinFlight';
+import { drawReceiptCoin, ResultCoinFlight } from './resultCoinFlight';
 import { ColonyUtil } from '../../../scripts/colonyUtil';
-import type { ResultPopupNav } from '../../resultPopupNav';
+import type { ResultCoinReceipt, ResultPopupNav } from '../../resultPopupNav';
 
 const { ccclass, property } = _decorator;
 const INK = new Color('#4B3026');
@@ -151,6 +151,19 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
   public setCoinFlight(flight: ResultPopupNav['coinFlight']): void { this.coinFlight = flight; }
   public async waitForReveal(): Promise<void> { await this.itemReady; }
 
+  public adClaimOrigin(): Vec3 | undefined {
+    return this.node.getChildByName('ResultPanel')?.getChildByName('RewardAd')?.getChildByName('ClaimCoin')?.worldPosition.clone();
+  }
+
+  public async playAdReward(amount: number, receipt: ResultCoinReceipt, origin: Readonly<Vec3> | undefined): Promise<void> {
+    const revision = this.revision;
+    const current = (): boolean => this.revision === revision && this.isAvailable();
+    try {
+      const target = receipt.target(), layer = receipt.layer?.();
+      if (origin && target?.node.activeInHierarchy && current()) await this.rewardCoins.play(layer?.isValid ? layer : this.node, origin, target.node, amount, current, receipt.startSound, receipt.release);
+    } finally { receipt.release(); }
+  }
+
   /** Keep the receipt on screen until both real rewards reach their visual destinations. */
   public async playDeparture(collectToStall: boolean, coinFlight: ResultPopupNav['coinFlight'], playSound?: ResultPopupNav['onCollectionSound']): Promise<void> {
     const revision = this.revision;
@@ -238,9 +251,13 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
       const button = ad.getComponent(Button)!;
       button.interactable = this._model.adAvailable;
       button.transition = Button.Transition.SCALE;
-      if (ad.active) drawResultButton(receiptArt(ad), 270, 60, this._model.adPending ? 'replay' : 'video', false, -76);
+      if (ad.active) {
+        drawResultButton(receiptArt(ad), 270, 60, this._model.adPending ? 'replay' : 'video', false, -86);
+        const coin = this.artAnchor(ad, 'ClaimCoin');
+        coin.setPosition(-34, 0, 0); coin.setScale(.69, .69, 1); drawReceiptCoin(receiptArt(coin));
+      }
       const label = ad.getChildByName('Text')?.getComponent(Label);
-      if (label) this.placeLabel(label, 22, 0, 165, 42, 25, INK, this._model.adPending ? '重试领取' : '视频  +40');
+      if (label) this.placeLabel(label, 46, 0, 144, 42, 25, INK, this._model.adPending ? '重试领取' : '+40');
     }
     if (this.detailLabel) {
       const status = this._model.preview ? '预览 · 不结算' : this._model.rewardText;

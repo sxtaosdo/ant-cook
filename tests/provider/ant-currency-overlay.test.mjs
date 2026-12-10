@@ -43,7 +43,7 @@ function fixture() {
   overlay.bars = { isValid: true, active: true, scale: new Vec3(0.65, 0.65, 1), getComponent: type => type === Widget ? barsWidget : { height: 100, anchorY: 0.5 },
     position: new Vec3(0,548), setPosition(x,y,z) { this.position = typeof x === 'object' ? x.clone() : new Vec3(x,y,z); } };
   overlay.profileStrip = { active: true, getComponent: () => profileWidget };
-  overlay.coins = { string: '', isValid: true }; overlay.diamonds = { string: '' };
+  overlay.coins = { string: '', isValid: true }; overlay.diamonds = { string: '', isValid: true };
   overlay.nicknameLabel = { node: { isValid: true, active: true } };
   overlay.diamondButton = button; overlay.plusButton = button;
   let wallet = { coins: 40, diamonds: 30 }, clicks = 0, cues = 0;
@@ -71,6 +71,20 @@ test('actual manager stack excludes Toast, GM and foreign owners, including a hi
   assert.equal(f.overlay.plusButton.interactable, false);
   assert.deepEqual(f.animations.map(a => [a.duration, a.options.easing]), [[0.24, 'quadOut'], [0.24, 'quadOut']]);
   f.finish(); assert.equal(f.overlay.bars.active, false);
+});
+
+test('coin and diamond holds release only their own committed currency', () => {
+  const f = fixture(); f.stack.push(f.popup()); f.overlay.lateUpdate();
+  f.setWallet({ coins: 70, diamonds: 60 });
+  const coins = f.overlay.holdRewardUntilArrival('coins', 30);
+  const diamonds = f.overlay.holdRewardUntilArrival('diamonds', 30);
+  f.overlay.lateUpdate();
+  assert.deepEqual([f.overlay.coins.string, f.overlay.diamonds.string], ['40', '30']);
+  diamonds(true); f.overlay.lateUpdate();
+  assert.deepEqual([f.overlay.coins.string, f.overlay.diamonds.string], ['40', '60']);
+  coins(true); f.overlay.lateUpdate();
+  assert.deepEqual([f.overlay.coins.string, f.overlay.diamonds.string], ['70', '60']);
+  assert.equal(f.cues(), 0);
 });
 
 test('dedicated speed popup retains the owner wallet while foreign speed and Toast alone stay hidden', () => {

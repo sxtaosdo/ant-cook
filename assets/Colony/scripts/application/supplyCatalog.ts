@@ -17,10 +17,12 @@ export const DAILY_GIFT_DIAMONDS = 30;
 
 /** Ant-local role labels and launch values, not shared character names or real-money SKUs. */
 export const QUEENS = [
-  { id: 'harbor', title: '港口蚁后', carriage: '木推车', portrait: 'assets/Colony/art/toy-market/ui/hard-level-queen.png', canopy: false, hardSupply: 1, rushMs: 8000, coins: 0, diamonds: 0 },
-  { id: 'orchard', title: '果园蚁后', carriage: '果框厢车', portrait: 'assets/Colony/art/toy-market/ui/orchard-queen.png', canopy: true, hardSupply: 2, rushMs: 6000, coins: 900, diamonds: 150 },
+  { id: 'harbor', title: '港口蚁后', theme: 'tropical-fruit', habitat: '热带果港', unlockLevel: 12, carriage: '木推车', cartTrim: 'wood', portrait: 'assets/Colony/art/toy-market/ui/hard-level-queen.png', hardSupply: 1, rushMs: 8000, price: null },
+  { id: 'greenhouse', title: '菜棚蚁后', theme: 'tropical-vegetable', habitat: '夏日菜棚', unlockLevel: 24, carriage: '竹篮棚车', cartTrim: 'basket', portrait: 'assets/Colony/art/toy-market/ui/greenhouse-queen.png', hardSupply: 1, rushMs: 10000, price: { currency: 'coins', amount: 900 } },
+  { id: 'orchard', title: '果园蚁后', theme: 'orchard-fruit', habitat: '四季果园', unlockLevel: 36, carriage: '果框厢车', cartTrim: 'orchard', portrait: 'assets/Colony/art/toy-market/ui/orchard-queen.png', hardSupply: 2, rushMs: 6000, price: { currency: 'diamonds', amount: 150 } },
 ] as const;
 export type QueenId = typeof QUEENS[number]['id'];
+export type QueenCart = typeof QUEENS[number]['cartTrim'];
 export const DEFAULT_QUEEN: QueenId = 'harbor';
 export const queenFor = (id: unknown) => QUEENS.find(queen => queen.id === id);
 export const dailyGiftId = (day: string): string => `shop-gift:${day}`;

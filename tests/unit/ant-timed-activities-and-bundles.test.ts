@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PlayerProgress, PROGRESS_SAVE_KEY, type PlayerProgressSnapshot } from '../../assets/Colony/scripts/application/playerProgress';
-import { eventHonor, eventVisit, MEAL_AIDS, signInRun, visibleActivityWindows, PROGRESS_CALENDAR_START } from '../../assets/Colony/scripts/application/timedActivities';
+import { eventHonor, eventVisit, MEAL_AIDS, signInRun, visibleActivityWindows, PROGRESS_CALENDAR_START, WEEKEND_ORDER_PREVIEW } from '../../assets/Colony/scripts/application/timedActivities';
 import { SUPPLY_BUNDLES } from '../../assets/Colony/scripts/application/supplyCatalog';
 import { DispatchComboManager } from '../../assets/Colony/scripts/application/dispatchCombo';
 import { leaderboardTestConfig, socialTestConfig } from '../ant/support/leaderboardTestConfig';
@@ -170,25 +170,56 @@ test('daily gem claims roll at Beijing midnight, gift gems spend first, and v6 s
   assert.throws(() => f.p.claimStarterDiamonds());
 });
 
-test('queen ownership is saved before equip, either currency buys one copy, and rounds retain their assigned queen', () => {
+test('queens unlock at the matching theme, accept one currency, and rounds retain their assigned queen', () => {
   const f = fixture();
   assert.deepEqual(f.p.queenRoster(), { owned: ['harbor'], selected: 'harbor' });
-  assert.throws(() => f.p.selectQueen('orchard'), /尚未拥有/);
-  assert.throws(() => f.p.buyQueen('orchard', 'coins'), /金币不足/);
-  f.seed(s => { s.coins = 1200; s.diamonds = 150; });
+  assert.equal(f.p.queenUnlocked(), false);
   const initial = f.p.startRound(1);
-  f.fail(true); assert.throws(() => f.p.buyQueen('orchard', 'coins'), /disk full/);
-  assert.equal(f.p.wallet().coins, 1200);
-  assert.equal(f.p.queenRoster().owned.length, 1);
-  f.fail(false); assert.equal(f.p.buyQueen('orchard', 'coins'), true);
-  assert.equal(f.p.buyQueen('orchard', 'diamonds'), false);
-  assert.deepEqual(f.p.wallet(), { coins: 300, diamonds: 150 });
-  f.p.selectQueen('orchard'); f.reload();
+  f.levels(11); assert.equal(f.p.queenUnlocked(), false);
+  f.p.settleRound(f.p.startRound(12).id, 'SUCCESS', 1);
+  assert.equal(f.p.queenUnlocked(), true); assert.equal(f.p.queenUnlocked('greenhouse'), false);
+  f.levels(24); assert.equal(f.p.queenUnlocked('greenhouse'), true); assert.equal(f.p.queenUnlocked('orchard'), false);
+  f.seed(s => { s.coins = 1200; s.diamonds = 180; s.bundleShop.giftDiamonds = 150; });
+  assert.throws(() => f.p.buyQueen('orchard', 'diamonds'), /先完成四季果园/);
+  assert.throws(() => f.p.buyQueen('greenhouse', 'diamonds'), /币种/);
+  f.fail(true); assert.throws(() => f.p.buyQueen('greenhouse', 'coins'), /disk full/);
+  assert.equal(f.p.wallet().coins, 1200); assert.equal(f.p.queenRoster().owned.length, 1);
+  f.fail(false); assert.equal(f.p.buyQueen('greenhouse', 'coins'), true);
+  assert.equal(f.p.buyQueen('greenhouse', 'coins'), false);
+  assert.deepEqual(f.p.wallet(), { coins: 300, diamonds: 180 });
+  assert.throws(() => f.p.selectQueen('orchard'), /主题|拥有/);
+  f.p.selectQueen('greenhouse'); f.reload();
   assert.equal(f.p.snapshot().rounds[initial.id].queenId, 'harbor');
+  assert.equal(f.p.startRound(1).queenId, 'greenhouse');
+  f.levels(36);
+  assert.throws(() => f.p.buyQueen('orchard', 'coins'), /币种/);
+  assert.equal(f.p.buyQueen('orchard', 'diamonds'), true); f.reload();
+  assert.equal(f.p.wallet().diamonds, 30); assert.equal(f.p.snapshot().bundleShop.giftDiamonds, 0);
+});
+
+test('legacy ownership is retained without letting an early old selection bypass the theme gate', () => {
+  const f = fixture();
+  f.seed(s => { s.queens = { owned: ['harbor', 'orchard'], selected: 'orchard' }; });
+  assert.ok(f.p.queenRoster().owned.includes('orchard'));
+  assert.equal(f.p.startRound(1).queenId, 'harbor');
+  f.levels(36);
   assert.equal(f.p.startRound(1).queenId, 'orchard');
-  const g = fixture(); g.seed(s => { s.diamonds = 180; s.bundleShop.giftDiamonds = 150; });
-  assert.equal(g.p.buyQueen('orchard', 'diamonds'), true); g.reload();
-  assert.equal(g.p.wallet().diamonds, 30); assert.equal(g.p.snapshot().bundleShop.giftDiamonds, 0);
+  assert.equal(f.p.buyQueen('orchard', 'diamonds'), false);
+});
+
+test('GM weekend preview works out of hours in isolated storage and cannot reward or use a formal save', () => {
+  const thursday = at('2027-02-18', '15:00:00');
+  const formal = fixture(thursday), f = fixture(thursday, true);
+  assert.throws(() => formal.p.startWeekendOrder(1, WEEKEND_ORDER_PREVIEW), /隔离档/);
+  assert.throws(() => f.p.startWeekendOrder(2, WEEKEND_ORDER_PREVIEW), /未开放/);
+  const w = f.p.wallet(), round = f.p.startWeekendOrder(1, WEEKEND_ORDER_PREVIEW);
+  f.reload();
+  assert.equal(f.p.snapshot().rounds[round.id].activityDay, WEEKEND_ORDER_PREVIEW);
+  const receipt = f.p.settleRound(round.id, 'SUCCESS', 20, []);
+  assert.equal(receipt.coins, 0);
+  assert.deepEqual(f.p.wallet(), w);
+  assert.deepEqual(f.p.snapshot().clearedLevels, []);
+  assert.deepEqual(f.p.snapshot().rewardLedger, []);
 });
 
 test('weekend orders allow free retry, pay two distinct successes, keep a dated seal, and do not advance main/daily/old events', () => {

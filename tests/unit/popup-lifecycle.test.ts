@@ -279,7 +279,7 @@ test('coin shower is tied to actual arrival; cancellation, hide, and a skipped f
   assert.ok(f.coinNodes.every(n=>!n.isValid));assert.equal(f.game.handlers.get('hide').length,0);
 });
 
-test('queued receipts keep the captured anchor, merge quick taps, and release every hold on hide', async()=>{
+test('queued receipts keep each captured anchor for quick taps and release remaining holds on hide', async()=>{
   const f=fixture(),{QueuedReceiptCoinFlight}=f.load(popup('resultSuccess').replace(/resultSuccess$/, 'resultCoinFlight.ts'));
   const root=new f.Node(),wallet=new f.Node(),landings=[],sounds=[];
   root.setPosition(12,10,0);wallet.setPosition(-80,300,0);
@@ -294,10 +294,12 @@ test('queued receipts keep the captured anchor, merge quick taps, and release ev
   f.animations[0].sample(.67);assert.deepEqual(landings,[]);assert.ok(wallet.scale.x>rest.x);
   f.animations[0].finish();await tick();assert.deepEqual(landings,[1]);
   assert.equal(f.animations.length,2);
-  assert.equal(f.coinNodes.filter(node=>node.isValid).length,12);
+  assert.equal(f.coinNodes.filter(node=>node.isValid).length,6);
   assert.deepEqual(f.coinNodes[6].position,root.position,'missing anchor falls back to canvas center');
-  f.animations[1].sample(.67);await f.game.emit('hide');await tick();
-  assert.deepEqual(landings,[1,2,3]);assert.deepEqual(sounds,['start','stop','start','stop']);
+  f.animations[1].sample(.67);f.animations[1].finish();await tick();assert.deepEqual(landings,[1,2]);
+  assert.deepEqual(f.coinNodes[12].position,new f.Vec3(50,-20,0));
+  f.animations[2].sample(.67);await f.game.emit('hide');await tick();
+  assert.deepEqual(landings,[1,2,3]);assert.deepEqual(sounds,['start','stop','start','stop','start','stop']);
   assert.deepEqual(wallet.scale,rest);assert.ok(f.coinNodes.every(node=>!node.isValid));
   assert.equal(f.game.handlers.get('hide').length,0);
   flight.dispose(); assert.deepEqual(landings,[1,2,3]);

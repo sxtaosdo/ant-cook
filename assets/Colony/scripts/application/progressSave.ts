@@ -8,7 +8,7 @@ import { collectionObject, LEGACY_COLLECTION_TARGETS } from './collectionObject'
 import { isPartnerDialogue } from './partnerDialogue';
 import { isGuideProgress } from './guideProgress';
 import { BUNDLE_REQUEST, DEFAULT_QUEEN, freshBundleSave, queenFor, STORED_TOOLS } from './supplyCatalog';
-import { visibleActivityWindows, WEEKEND_ORDERS } from './timedActivities';
+import { visibleActivityWindows, WEEKEND_ORDERS, WEEKEND_ORDER_PREVIEW } from './timedActivities';
 
 const DAY = 86400000;
 const dayOf = (at: number): string => new Date(at + 8 * 3600000).toISOString().slice(0, 10);
@@ -82,7 +82,8 @@ export function parseSave(raw: string | null, config: LeaderboardConfig, socialC
     if (![s.weekends, s.seasons].every(table => record(table) && Object.entries(table).every(([key, p]) => dateKey(key) && record(p) && integer(p.points) && numbers(p.claimed, 30)))) return null;
     if (!record(s.rounds) || !Object.entries(s.rounds).every(([key, r]) => record(r) && key === r.id && /^round-[1-9]\d*$/.test(key) && Number(key.slice(6)) < s.nextRound && integer(r.levelId) && r.levelId >= 1 && r.levelId <= (r.mode === 'main' ? 60 : 30) && ['main', 'daily', 'weekend-order'].includes(r.mode) && typeof r.contentVersion === 'string' && r.contentVersion.length > 0 && dateKey(r.day) && (r.weekend === '' || dateKey(r.weekend)) && (r.season === '' || dateKey(r.season)) && integer(r.startedAt) && typeof r.settled === 'boolean' && (r.settled ? ['SUCCESS', 'FAIL'].includes(r.result ?? '') : r.result === undefined) && typeof r.firstClear === 'boolean' && typeof r.extraSupply === 'boolean' && strings(r.toolsUsed))) return null;
     if (!Object.values(s.rounds).every(r => (r.rankingDayEligible === undefined || (r.rankingDayEligible === true && r.mode !== 'weekend-order'))
-      && (r.mode === 'weekend-order' ? dateKey(r.activityDay) && validTime(r.startedAt) && visibleActivityWindows(r.startedAt).some(w => w.id === 'weekend' && w.day === r.activityDay && w.phase === 'open')
+      && (r.mode === 'weekend-order' ? (r.activityDay === WEEKEND_ORDER_PREVIEW || (dateKey(r.activityDay) && validTime(r.startedAt)
+        && visibleActivityWindows(r.startedAt).some(w => w.id === 'weekend' && w.day === r.activityDay && w.phase === 'open')))
         && !r.weekend && !r.season && !r.firstClear
         && WEEKEND_ORDERS.some(order => order.level === r.levelId) : r.activityDay === undefined)
       && (r.queenId === undefined || r.queenId === DEFAULT_QUEEN || (queenFor(r.queenId) && queens?.owned.includes(r.queenId)))

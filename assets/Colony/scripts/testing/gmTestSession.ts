@@ -13,6 +13,8 @@ export class GmTestSession {
   private transitioning = false;
   private preferences: GmPreferences;
   private automatic = false;
+  private previewOrders = false;
+  private ownsWeekendProfile = false;
   public constructor(private readonly context: ColonySceneBootstrap) {
     this.preferences = new GmPreferences(this.available ? context.developerStorage : undefined);
   }
@@ -22,6 +24,8 @@ export class GmTestSession {
   public get levelInfoVisible(): boolean { return this.available && this.preferences.levelInfoVisible; }
   public get autoEnabled(): boolean { return this.available && this.automatic; }
   public get autoNeedsIsolation(): boolean { return this.autoEnabled && this.isolated && !this.active; }
+  public get weekendPreview(): boolean { return this.available && this.previewOrders; }
+  public toggleWeekendPreview(): void { this.guard(); this.previewOrders = !this.previewOrders; }
   public toggleAuto(): void {
     this.guard();
     this.automatic = !this.automatic;
@@ -88,7 +92,19 @@ export class GmTestSession {
       else await PlayState.goHome(ctx);
     } finally { this.transitioning = false; }
   }
-  public async exit(): Promise<void> {
+  public async enterWeekendPreview(): Promise<void> {
+    this.guard();
+    if (!this.weekendPreview) throw new Error('未开启周末三单预览');
+    if (this.active) return;
+    try { await this.enter(); }
+    finally { this.ownsWeekendProfile = this.active; }
+  }
+  public async exitWeekendPreview(): Promise<boolean> {
+    if (!this.ownsWeekendProfile) return false;
+    await this.exit(true);
+    return true;
+  }
+  public async exit(keepWeekendPreview = false): Promise<void> {
     this.guard();
     if (!this.original) return;
     if (this.transitioning) throw new Error('正在切换测试档');
@@ -101,6 +117,8 @@ export class GmTestSession {
       this.context.ads = this.originalAds;
       this.original = null;
       this.originalAds = null;
+      this.ownsWeekendProfile = false;
+      if (!keepWeekendPreview) this.previewOrders = false;
       await PlayState.goHome(this.context);
     } finally { this.transitioning = false; }
   }
@@ -127,6 +145,7 @@ export class GmTestSession {
       cleared = true;
       this.originalAds?.dispose();
       this.original = this.originalAds = null;
+      this.previewOrders = this.ownsWeekendProfile = false;
       this.preferences = new GmPreferences(ctx.developerStorage);
       await PlayState.goHome(ctx);
       return true;

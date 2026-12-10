@@ -1,6 +1,7 @@
 import { Color, Graphics, Node, Prefab, tween, Tween, UIOpacity, UITransform, Vec3 } from 'cc';
 import type { GameColor } from '../gameModel';
 import type { DeliveryKind } from '../application/levelPresentationConfig';
+import type { QueenCart } from '../application/supplyCatalog';
 import { colonyColor } from './colonyColors';
 import { mountDeliveryStation } from './delivery/deliveryStationView';
 import type { DeliveryReceiver } from './delivery/receivers';
@@ -15,23 +16,29 @@ export class TransportFeedback {
   private lastPick = -Infinity;
   private disposed = false;
 
-  public constructor(board: Node, anchor: Node, kind: DeliveryKind, prefab?: Prefab, orchardCarriage = false) {
+  public constructor(board: Node, anchor: Node, kind: DeliveryKind, prefab?: Prefab, trim: QueenCart = 'wood') {
     this.spark = new Node('PickupSpark'); this.spark.layer = board.layer; this.spark.parent = board;
     this.spark.addComponent(UITransform).setContentSize(100, 100);
     this.sparkArt = this.spark.addComponent(Graphics);
     this.sparkOpacity = this.spark.addComponent(UIOpacity); this.sparkOpacity.opacity = 0;
     const station = mountDeliveryStation(anchor, prefab, kind);
     this.receiver = station.receiver; this.release = station.release;
-    const cart = orchardCarriage && kind === 'cart' ? anchor.getChildByName('DeliveryStation')?.getChildByName('Visual') : null;
+    const cart = trim !== 'wood' && kind === 'cart' ? anchor.getChildByName('DeliveryStation')?.getChildByName('Visual') : null;
     if (cart) {
-      const canopy = new Node('OrchardCarriage'); canopy.layer = cart.layer; canopy.parent = cart;
+      const basket = trim === 'basket';
+      const canopy = new Node(basket ? 'GreenhouseCarriage' : 'OrchardCarriage'); canopy.layer = cart.layer; canopy.parent = cart;
       canopy.addComponent(UITransform).setContentSize(120, 64);
       const g = canopy.addComponent(Graphics);
       // Open-sided produce frame: keep the freight and its existing anchors visible.
-      g.strokeColor = new Color('#466341'); g.lineWidth = 5;
+      g.strokeColor = new Color(basket ? '#9A653F' : '#466341'); g.lineWidth = 5;
       g.moveTo(-55, -14); g.lineTo(-55, 28); g.moveTo(55, -14); g.lineTo(55, 28); g.stroke();
-      g.fillColor = new Color('#364E37'); g.roundRect(-68, 23, 136, 15, 7); g.fill();
-      g.fillColor = new Color('#92AE62'); g.roundRect(-65, 26, 130, 11, 5); g.fill();
+      g.fillColor = new Color(basket ? '#995D39' : '#364E37'); g.roundRect(-68, 23, 136, 15, 7); g.fill();
+      g.fillColor = new Color(basket ? '#E7BA79' : '#92AE62'); g.roundRect(-65, 26, 130, 11, 5); g.fill();
+      if (basket) {
+        g.strokeColor = new Color('#B38150'); g.lineWidth = 2;
+        for (let x = -54; x <= 54; x += 12) { g.moveTo(x, 26); g.lineTo(x + 5, 37); }
+        g.stroke();
+      }
     }
   }
   public get hasExit(): boolean { return this.receiver.hasExit; }

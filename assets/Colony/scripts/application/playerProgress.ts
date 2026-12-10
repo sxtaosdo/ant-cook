@@ -9,7 +9,7 @@ import { claimDailyTask, completeDailyTasks, freshDailyTasks, recordDailyTime, r
 import { AD_BOOST_MS, FREE_BOOST_MS, type SpeedBudget, type SpeedLease } from './speedBoost';
 import { advanceSocial, claimPartnerHelp, followPartner, helpPartner, interactPartner, markSocialRead, readSocial, requestPartnerHelp, socialNeedsAdvance, type SocialConfig, type SocialReadModel, type SocialState } from './social/social';
 import { BUNDLE_REQUEST, DAILY_GIFT_DIAMONDS, dailyGiftId, DEFAULT_QUEEN, freshBundleSave, queenFor, spendDiamonds, STORED_TOOLS, SUPPLY_BUNDLES, type BundleSave, type QueenId, type StoredTool } from './supplyCatalog';
-import { CLEAN_DELIVERY_LEVELS, DELIVERY_COMBO_GOAL, EVENT_HONOR_DAYS, eventHonor, eventVisit, MEAL_AIDS, mealReceipt, PROGRESS_CALENDAR_START, visibleActivityWindows, WEEKEND_ORDERS, WEEKEND_ORDER_COINS, weekendOrderHonor, weekendOrderReceipt } from './timedActivities';
+import { CLEAN_DELIVERY_LEVELS, DELIVERY_COMBO_GOAL, EVENT_HONOR_DAYS, eventHonor, eventVisit, MEAL_AIDS, mealReceipt, PROGRESS_CALENDAR_START, visibleActivityWindows, WEEKEND_ORDERS, WEEKEND_ORDER_COINS, WEEKEND_ORDER_PREVIEW, weekendOrderHonor, weekendOrderReceipt } from './timedActivities';
 export { PROGRESS_CALENDAR_START } from './timedActivities';
 
 /** Product progression is independent of Cocos and the current puzzle board. */
@@ -246,17 +246,25 @@ export class PlayerProgress {
     const roster = this.data.queens;
     return roster ? { owned: [...roster.owned], selected: roster.selected } : { owned: [DEFAULT_QUEEN], selected: DEFAULT_QUEEN };
   }
-  public buyQueen(id: string, currency: 'coins' | 'diamonds'): boolean {
+  public queenUnlocked(id: string = DEFAULT_QUEEN): boolean {
     const queen = queenFor(id);
-    if (!queen || (currency !== 'coins' && currency !== 'diamonds')) throw new Error('蚁后购买选项无效');
+    return Boolean(queen && this.themeCompleted(this.data.clearedLevels, queen.unlockLevel));
+  }
+  private themeCompleted(cleared: readonly number[], end: number): boolean {
+    for (let level = end - 11; level <= end; level++) if (!cleared.includes(level)) return false;
+    return true;
+  }
+  public buyQueen(id: string, currency: 'coins' | 'diamonds'): boolean {
+    const queen = queenFor(id), price = queen?.price;
+    if (!queen || !price || currency !== price.currency) throw new Error('此蚁后只接受标价币种');
+    if (!this.queenUnlocked(id)) throw new Error(`先完成${queen.habitat}`);
     if (this.queenRoster().owned.includes(queen.id)) return false;
     return this.change(s => {
       const roster = s.queens ??= { owned: [DEFAULT_QUEEN], selected: DEFAULT_QUEEN };
       if (roster.owned.includes(queen.id)) return false;
-      const price = queen[currency];
-      if (s[currency] < price) throw new Error(`${currency === 'coins' ? '金币' : '钻石'}不足，未扣费`);
-      if (currency === 'coins') s.coins -= price;
-      else spendDiamonds(s, price);
+      if (s[currency] < price.amount) throw new Error(`${currency === 'coins' ? '金币' : '钻石'}不足，未扣费`);
+      if (currency === 'coins') s.coins -= price.amount;
+      else spendDiamonds(s, price.amount);
       roster.owned.push(queen.id);
       return true;
     });
@@ -264,6 +272,7 @@ export class PlayerProgress {
   public selectQueen(id: string): boolean {
     const queen = queenFor(id), roster = this.queenRoster();
     if (!queen || !roster.owned.includes(queen.id)) throw new Error('尚未拥有该蚁后');
+    if (!this.queenUnlocked(id)) throw new Error(`先完成${queen.habitat}`);
     if (queen.id === roster.selected) return false;
     return this.change(s => { s.queens = { owned: [...roster.owned], selected: queen.id }; return true; });
   }
@@ -485,7 +494,7 @@ export class PlayerProgress {
   }
   private settleWeekendOrder(s: PlayerProgressSnapshot, round: ProgressRound, automated: boolean): Settlement {
     const none = { duplicate: false, firstClear: false, coins: 0, stars: 0 };
-    if (!round.activityDay || round.result !== 'SUCCESS' || automated || this.save.testOnly === true) return none;
+    if (!round.activityDay || round.activityDay === WEEKEND_ORDER_PREVIEW || round.result !== 'SUCCESS' || automated || this.save.testOnly === true) return none;
     const day = round.activityDay, at = round.completedAt ?? round.startedAt;
     const active = visibleActivityWindows(this.activityTime(at, s.maxTime)).some(w => w.id === 'weekend' && w.day === day && w.phase === 'open' && at >= w.start);
     if (!active || s.clockRolledBack) return { ...none, activityExpired: true };
@@ -529,9 +538,14 @@ export class PlayerProgress {
   private createRound(levelId: number, mode: ProgressMode, allowJump: boolean, countsPlayDay: boolean, legacyCollection = false, activityDay?: string, queen?: QueenId): ProgressRound {
     return this.change((s, now) => {
       if (mode === 'weekend-order') {
-        this.timeAllowed(s);
-        const active = visibleActivityWindows(this.activityTime(now, s.maxTime)).find(w => w.id === 'weekend' && w.phase === 'open' && now >= w.start);
-        if (!active || active.day !== activityDay || s.clearedLevels.length < 20 || !WEEKEND_ORDERS.some(item => item.level === levelId)) throw new Error('该届周末三单未开放');
+        if (!WEEKEND_ORDERS.some(item => item.level === levelId)) throw new Error('该届周末三单未开放');
+        if (activityDay === WEEKEND_ORDER_PREVIEW) {
+          if (this.save.testOnly !== true) throw new Error('周末三单预览只能使用隔离档');
+        } else {
+          this.timeAllowed(s);
+          const active = visibleActivityWindows(this.activityTime(now, s.maxTime)).find(w => w.id === 'weekend' && w.phase === 'open' && now >= w.start);
+          if (!active || active.day !== activityDay || s.clearedLevels.length < 20) throw new Error('该届周末三单未开放');
+        }
       }
       if (!integer(levelId) || levelId < 1 || levelId > (mode === 'main' ? MAIN_LEVEL_COUNT : DAILY_CHALLENGE_COUNT)) throw new Error('关卡不存在');
       if (legacyCollection && (mode !== 'main' || !s.legacyCollectionLevels?.includes(levelId))) throw new Error('没有此关的旧版收货记录');
@@ -540,10 +554,11 @@ export class PlayerProgress {
       const p = periods(Math.max(this.now(), s.maxTime));
       if (mode === 'daily' && levelId !== challengeIndex(p.day) + 1) throw new Error('请使用今日挑战棋盘');
       const id = `round-${s.nextRound++}`;
+      const bound = queenFor(queen && (queen === DEFAULT_QUEEN || s.queens?.owned.includes(queen)) ? queen : s.queens?.selected);
       const round: ProgressRound = { id, levelId, mode, contentVersion: PROGRESS_CONTENT_VERSION, day: p.day,
         weekend: mode !== 'weekend-order' && s.clearedLevels.length >= 20 && !s.clockRolledBack ? p.weekend : '', season: mode !== 'weekend-order' && s.clearedLevels.length >= 20 && !s.clockRolledBack ? p.season : '',
         startedAt: now, settled: false, firstClear: false, extraSupply: false, toolsUsed: [], ...(legacyCollection ? { legacyCollection: true } : {}),
-        ...(activityDay ? { activityDay } : {}), queenId: queen && (queen === DEFAULT_QUEEN || s.queens?.owned.includes(queen)) ? queen : s.queens?.selected ?? DEFAULT_QUEEN };
+        ...(activityDay ? { activityDay } : {}), queenId: bound && this.themeCompleted(s.clearedLevels, bound.unlockLevel) ? bound.id : DEFAULT_QUEEN };
       s.rounds[id] = round;
       if (countsPlayDay && this.save.testOnly !== true) {
         round.rankingDayEligible = true;

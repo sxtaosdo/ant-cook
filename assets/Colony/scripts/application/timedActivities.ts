@@ -44,6 +44,8 @@ export const WEEKEND_ORDERS = [
   { level: 19, title: '夜市大单', description: '困难 · 夜市加急委托' },
 ] as const;
 export const WEEKEND_ORDER_COINS = 25;
+/** A dev-only order marker, never a calendar period or a reward source. */
+export const WEEKEND_ORDER_PREVIEW = 'gm-preview';
 export const weekendOrderReceipt = (period: string, level: number): string => `weekend-order:${period}:${level}`;
 export const weekendOrderHonor = (period: string): string => `honor:weekend-orders:${period}`;
 export const CLEAN_DELIVERY_LEVELS = [7, 19, 31] as const;
