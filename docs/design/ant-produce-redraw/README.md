@@ -2,6 +2,8 @@
 
 状态：**待 Owner 美术评审**。仅 Ant 原图候选与平色试转图；不是 P0001 Canon 更新，不是游戏内素材替换，不改原收藏图、棋盘底色、正式格位、队列和蚂蚁路线。
 
+后续评审稿：[先定实际格数的色块，再做 3D](color-blocks/README.md)。以下保留上轮候选供对照。
+
 ## 生成依据
 
 - P0001 `art/master-style-reference.md`（Accepted），视觉参考来自 Owner 指定的 `art/review/`：`visual-directions/direction-b-bright-neo-civic.png`（Review 场景：明亮自然光、柔和反弹光、清爽色彩）和 `canteen-transport/owner-approved-v0.2.png`（已确认角色样本：单体圆厚造型和材质处理；不继承角色身份或外观）。两张原图均实际查看并传入 Codex Image。
