@@ -72,6 +72,8 @@ npm run editor:board
 
 主线统一从玩家在收藏页看到的默认 PNG 原图开始导入：食材用 `*-256.png`，摊位和装饰用各主题的 `*-new.png`。PNG 自带透明背景时，取消“去除外围白色背景”，保留浅色食材和图案内部白色；以原图轮廓生成棋盘，而不是拉伸旧像素稿。重新导图后显式重配待选区并检查各色总数；不要直接覆盖旧队列或把 80×80 一律套给主线。导入证据见 [原图棋盘对照](scripts/antCollectibleBoardEvidence.json)。
 
+新制棋盘按[普通留白／挑战满铺双版规则](docs/design/ant-board-pairs/README.md)成对生成；在「打开草稿」分别载入 `.draft.json`。彩底、深边与阶梯色的同格视觉 PNG 单独评审，编辑器逻辑色不会自动替换 Creator 美术；挑战稿不是该关号的主线导入授权。
+
 ## 4060 主题关卡编译与隔离导入
 
 浏览器可编辑完整初始草稿，也可沿用棋盘JSON、规则JSON和目标关号；编译链将这三项与当前主题元数据合并，生成候选CSV、运行TS、完整60关JSON、差异和搬运见证。目标限制为既有1–60关，只替换该行的 `rows,columns,boardCells,cellOrder,groups`，保留主题、稳定sourceId、奖励、收集身份、图标及背景层。运行入口仍为 `LoadingState → createOperationalCatalog → operationalThemeData.ts → ColonyFlowModel`。

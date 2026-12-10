@@ -1,0 +1,169 @@
+{
+  "schema": "ant-board-pair-v1",
+  "id": "mango",
+  "name": "芒果",
+  "targetLevel": 1,
+  "sourceArt": "assets/Colony/art/toy-market/items/mango-256.png",
+  "plate": "#F8EBD7",
+  "outline": "D",
+  "subject": [
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................",
+    "..............DDDDDDDD...DDD..........",
+    "............DDVVVVVVLLDDDTttD.........",
+    "...........DVVVVVVVVLLLLDTttD.........",
+    "..........DLVVVVVVVVLLllDTttD.........",
+    ".........DLLLLLLLLLLLVlllTttRDD.......",
+    ".........DLLLLLLLLLLVlRRRRtRRRRD......",
+    "........DLLLLLLLLLLVrrRRRRRRRRRRD.....",
+    "........DLLLLLLLLVoorrRRRRRRRRRRD.....",
+    ".......DlLLLLLLVlYoorrRRRRRRRRRRRD....",
+    ".......DlLLLLVlYYYoorrRRRRRRRRRRRD....",
+    ".......DlLVlllYYYYoorrRRRRRRRRRRRRD...",
+    ".......DlllllYYYYYYorrRRRRRRRRRRRRD...",
+    ".......DllllDYYYYYhorrRRRRRRRRRRRRD...",
+    ".......DlllDYYYYYhhorrRRRRRRRRRRRRD...",
+    ".......DlDDDYYYYhhhorrrRRRRRRRRRRRD...",
+    "........D..DYYYhhhhoorrRRRRRRRRRRRD...",
+    "...........DYYhhhhhhorrRRRRRRRRRRRD...",
+    "...........DYYhhhhhhoorrRRRRRRRRRRD...",
+    "..........DYYhhhhhhhoorrrRRRRRRRRRD...",
+    "..........DYYhhhhhhhhoorrrRRRRRRRD....",
+    "..........DYhhhhhhhhhYorrrrRRRRRRD....",
+    ".........DYYhhhhhhhhhYoorrrrrrrrrD....",
+    ".........DYYhhhhhhhhYYYooorrrrrrD.....",
+    ".........DYhhhhhhhhYYYYYooorrrrrD.....",
+    "........DYYhhhhhhhhYYYYGGGooooooD.....",
+    ".......DYYYhhhhhhhYYYYGGGGGooooD......",
+    ".......DYYYhhhhhYYYYYGGGGGoooooD......",
+    "......DYYYYYYYYYYYYYYGGGGoooooD.......",
+    "......DYYYYYYYYYYYYYGGGGGoooooD.......",
+    ".....DYYYYYYYYYYYYYGGGGGoooooD........",
+    ".....DYYYYYYYYYYYYGGGGGoooooD.........",
+    "....DGYYYYYYYYYYYGGGGGoooooD..........",
+    "....DGYYYYYYYYYGGGGGGoooooD...........",
+    "....DGYYYYYYYYGGGGGGooooooD...........",
+    "....DGGYYYYYGGGGGGGooooooD............",
+    "....DGGGGGGGGGGGGGoooooDD.............",
+    "....DGGGGGGGGGGGGoooooD...............",
+    "....DGGGGGGGGGGGoooooD................",
+    ".....DGGGGGGGGGooooDD.................",
+    "......DGGGGGGooooDD...................",
+    ".......DDDDGoDDDD.....................",
+    "...........DD.........................",
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................"
+  ],
+  "palette": {
+    "D": {
+      "hex": "#362534",
+      "color": "charcoal"
+    },
+    "t": {
+      "hex": "#AB6436",
+      "color": "citrus"
+    },
+    "T": {
+      "hex": "#CF9553",
+      "color": "citrus"
+    },
+    "l": {
+      "hex": "#2F7651",
+      "color": "leaf"
+    },
+    "L": {
+      "hex": "#52A459",
+      "color": "leaf"
+    },
+    "V": {
+      "hex": "#A9CE5B",
+      "color": "leaf"
+    },
+    "R": {
+      "hex": "#DC4146",
+      "color": "berry"
+    },
+    "r": {
+      "hex": "#EF6241",
+      "color": "berry"
+    },
+    "o": {
+      "hex": "#F58230",
+      "color": "citrus"
+    },
+    "G": {
+      "hex": "#F9A92F",
+      "color": "citrus"
+    },
+    "Y": {
+      "hex": "#FFD248",
+      "color": "citrus"
+    },
+    "h": {
+      "hex": "#FFE68A",
+      "color": "citrus"
+    },
+    "0": {
+      "hex": "#83CBE0",
+      "color": "blue"
+    },
+    "1": {
+      "hex": "#E18F79",
+      "color": "berry"
+    },
+    "2": {
+      "hex": "#EED188",
+      "color": "cream"
+    },
+    "3": {
+      "hex": "#ABD88D",
+      "color": "leaf"
+    },
+    "4": {
+      "hex": "#81C5AC",
+      "color": "leaf"
+    },
+    "5": {
+      "hex": "#5BA6CB",
+      "color": "blue"
+    },
+    "6": {
+      "hex": "#568DAE",
+      "color": "blue"
+    },
+    "7": {
+      "hex": "#C0A4CE",
+      "color": "plum"
+    },
+    "8": {
+      "hex": "#F3C4A4",
+      "color": "cream"
+    },
+    "9": {
+      "hex": "#F6E2BE",
+      "color": "cream"
+    },
+    "@": {
+      "hex": "#699E9E",
+      "color": "blue"
+    },
+    "%": {
+      "hex": "#A584BB",
+      "color": "plum"
+    }
+  },
+  "backdrop": {
+    "shift": 0.0,
+    "bands": "01234056789@4%781"
+  },
+  "challengeInterior": [
+    "charcoal",
+    "citrus"
+  ]
+}

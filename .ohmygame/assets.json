@@ -296,6 +296,30 @@
     "97f69be5-5f73-4b44-be79-99ef22698828": {
       "name": "mango-density-comparison.png",
       "path": "docs/design/ant-mango-density/mango-density-comparison.png"
+    },
+    "7824dfdf-de72-4fc2-9110-35cfb20eed71": {
+      "name": "mango-challenge.png",
+      "path": "docs/design/ant-board-pairs/mango-challenge.png"
+    },
+    "64b5e5cd-78b8-442b-bf0c-8902f02ef325": {
+      "name": "mango-normal.png",
+      "path": "docs/design/ant-board-pairs/mango-normal.png"
+    },
+    "6a73d34b-5185-4545-bae1-6d8d3f8437e4": {
+      "name": "fruit-stall-challenge.png",
+      "path": "docs/design/ant-board-pairs/fruit-stall-challenge.png"
+    },
+    "94179320-add1-44fa-b04c-95d2f5adb07a": {
+      "name": "fruit-stall-normal.png",
+      "path": "docs/design/ant-board-pairs/fruit-stall-normal.png"
+    },
+    "35acf571-0506-4537-a04d-9762ba852095": {
+      "name": "pineapple-normal.png",
+      "path": "docs/design/ant-board-pairs/pineapple-normal.png"
+    },
+    "2fb2059b-c13b-4182-93bf-a4f07dea9048": {
+      "name": "pineapple-challenge.png",
+      "path": "docs/design/ant-board-pairs/pineapple-challenge.png"
     }
   }
 }

@@ -592,6 +592,118 @@
       "data": {
         "path": "docs/design/ant-mango-density/README.md"
       }
+    },
+    {
+      "id": "ant-board-pairs-first-three",
+      "type": "group",
+      "position": {
+        "x": 4140,
+        "y": 60
+      },
+      "width": 930,
+      "height": 1460,
+      "title": "前三关｜普通留白 × 挑战满铺",
+      "description": "同一母稿必须双出；每行左普通、右挑战。共三对 38×52 棋盘和六份可打开的编辑器草稿；已离线清盘，未接正式入口。",
+      "data": {
+        "name": "前三关｜普通留白 × 挑战满铺"
+      }
+    },
+    {
+      "id": "ant-board-pairs-recipe",
+      "type": "file",
+      "position": {
+        "x": 35,
+        "y": 55
+      },
+      "parentId": "ant-board-pairs-first-three",
+      "title": "规则｜同母稿双版、六份草稿与验证",
+      "data": {
+        "path": "docs/design/ant-board-pairs/README.md"
+      }
+    },
+    {
+      "id": "ant-pair-mango-normal",
+      "type": "asset",
+      "position": {
+        "x": 35,
+        "y": 166
+      },
+      "parentId": "ant-board-pairs-first-three",
+      "title": "Lv1 芒果｜普通 · 留白 938 格",
+      "data": {
+        "assetId": "64b5e5cd-78b8-442b-bf0c-8902f02ef325",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-pair-mango-challenge",
+      "type": "asset",
+      "position": {
+        "x": 465,
+        "y": 166
+      },
+      "parentId": "ant-board-pairs-first-three",
+      "title": "Lv1 芒果｜挑战 · 满铺 1,976 格",
+      "data": {
+        "assetId": "7824dfdf-de72-4fc2-9110-35cfb20eed71",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-pair-stall-normal",
+      "type": "asset",
+      "position": {
+        "x": 35,
+        "y": 596
+      },
+      "parentId": "ant-board-pairs-first-three",
+      "title": "Lv2 热带水果摊｜普通 · 留白 1,018 格",
+      "data": {
+        "assetId": "94179320-add1-44fa-b04c-95d2f5adb07a",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-pair-stall-challenge",
+      "type": "asset",
+      "position": {
+        "x": 465,
+        "y": 596
+      },
+      "parentId": "ant-board-pairs-first-three",
+      "title": "Lv2 热带水果摊｜挑战 · 满铺 1,976 格",
+      "data": {
+        "assetId": "6a73d34b-5185-4545-bae1-6d8d3f8437e4",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-pair-pineapple-normal",
+      "type": "asset",
+      "position": {
+        "x": 35,
+        "y": 1026
+      },
+      "parentId": "ant-board-pairs-first-three",
+      "title": "Lv3 菠萝｜普通 · 留白 1,020 格",
+      "data": {
+        "assetId": "35acf571-0506-4537-a04d-9762ba852095",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-pair-pineapple-challenge",
+      "type": "asset",
+      "position": {
+        "x": 465,
+        "y": 1026
+      },
+      "parentId": "ant-board-pairs-first-three",
+      "title": "Lv3 菠萝｜挑战 · 满铺 1,976 格",
+      "data": {
+        "assetId": "2fb2059b-c13b-4182-93bf-a4f07dea9048",
+        "mediaType": "image"
+      }
     }
   ],
   "edges": [],

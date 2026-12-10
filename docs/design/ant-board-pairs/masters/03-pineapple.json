@@ -1,0 +1,161 @@
+{
+  "schema": "ant-board-pair-v1",
+  "id": "pineapple",
+  "name": "菠萝",
+  "targetLevel": 3,
+  "sourceArt": "assets/Colony/art/toy-market/items/pineapple-256.png",
+  "plate": "#F8EBD7",
+  "outline": "D",
+  "subject": [
+    "......................................",
+    "......................................",
+    "......................................",
+    "..........DDDDDD.........DDDD.........",
+    ".........DggggggD......DDHHHHD........",
+    "..........DggggggD....DHHHHHD.........",
+    ".......DDD.DggggggD..DHHHHHD..........",
+    "......DgggDDDggggggDDHHHHHD...........",
+    ".....DggggggDggggggDHHHHHHD...........",
+    "......DgggggggggggggHHHHHHD.....DD....",
+    "......DDggggggggggggHHHHHD...DDDggD...",
+    ".....DllDggggggggggHHHHHHD..DggggD....",
+    "....DlllllgggggggggHHHHHHD.DgggggD....",
+    "...DlllllllggggggglHHHHHD.DgggggD.....",
+    "....DDDDlllgggggglllHHHHDDgggggD......",
+    "........DHHHgggglllllHHHDgggggD.......",
+    ".......DHHHHHHHgllllllHHgggggDDDD.....",
+    "........DDHHHHHHllllllHDggggDDlllD....",
+    "..........DHHHHHllllHHgggggDllllD.....",
+    "...........DHHHHlllHHHgggggllllD......",
+    "............DHHHlllHHHggggllllD.......",
+    ".............DHhhYYGGoGggllllD........",
+    "............DoYhYYYYoGoGhlllD.........",
+    "...........DGYoYYYYoYYGoGGlD..........",
+    "..........DGYYYoYYoYYYYGoGGD..........",
+    ".........DhhYYYYooYhhYYGGooGD.........",
+    ".........DhhYYYYooYhhYYYGooGhD........",
+    "........DoGYYYYoYYoYYYYYoGGoGD........",
+    "........DGooYYoYYYYooYYoYGGGoaD.......",
+    ".......DGGYYooYhhYYYYooYhhGGGRD.......",
+    ".......DGGYoYoYhYYYYoYoYhGGGGaD.......",
+    ".......DGGoYYYoYYYYoYYYoYGGGoRRD......",
+    ".......DGoYYYYYoYYoYYYYYoGGoGRRD......",
+    "......DooGhhYYYYooYhhYYYYooGhRRD......",
+    "......DooGhhYYYYooYhhYYYYooGhRRD......",
+    "......DGGoYYYYYoYYoYYYYYoGGoGRRD......",
+    "......DGGGoYYYoYYYYoYYYoYGGGoRRD......",
+    "......DGGGGoYoYhYYYYoYoYhGGGGaRD......",
+    "......DhGGGYoYhhhYYYYoYhhhGGGRaD......",
+    ".......DGGGoYoYhYYYYoYoGhGGGRaRD......",
+    ".......DGGoGYYoYYYYoYYYoGGGGaRRD......",
+    ".......DGoGGGYYoYYoYYYGGoGGoRRD.......",
+    ".......DoGhhGGYYooYhhGGGGooRRRD.......",
+    "........DoGGGGGooYoGGGGGooGaRRD.......",
+    ".........DoGGGoGGGGoGGGoGGRRaD........",
+    "..........DoGoGGGGGGoGoGGGRRD.........",
+    "...........DoGGhhGGGGoGGhRRD..........",
+    "............DDGhGGGGoGoGRRD...........",
+    "..............DDDGGoGGDDDD............",
+    ".................DDDDD................",
+    "......................................",
+    "......................................"
+  ],
+  "palette": {
+    "D": {
+      "hex": "#362534",
+      "color": "charcoal"
+    },
+    "l": {
+      "hex": "#2F7651",
+      "color": "leaf"
+    },
+    "g": {
+      "hex": "#5AA759",
+      "color": "leaf"
+    },
+    "H": {
+      "hex": "#B6D461",
+      "color": "leaf"
+    },
+    "Y": {
+      "hex": "#FFD04B",
+      "color": "citrus"
+    },
+    "G": {
+      "hex": "#FFBA37",
+      "color": "citrus"
+    },
+    "R": {
+      "hex": "#EC922C",
+      "color": "citrus"
+    },
+    "h": {
+      "hex": "#FFE48B",
+      "color": "citrus"
+    },
+    "o": {
+      "hex": "#CF6A2D",
+      "color": "cocoa"
+    },
+    "a": {
+      "hex": "#B2512D",
+      "color": "cocoa"
+    },
+    "0": {
+      "hex": "#8CCEE2",
+      "color": "blue"
+    },
+    "1": {
+      "hex": "#DB8EA4",
+      "color": "berry"
+    },
+    "2": {
+      "hex": "#E8B4C1",
+      "color": "berry"
+    },
+    "3": {
+      "hex": "#DAB8D5",
+      "color": "plum"
+    },
+    "4": {
+      "hex": "#9BC9B7",
+      "color": "leaf"
+    },
+    "5": {
+      "hex": "#5BA6CB",
+      "color": "blue"
+    },
+    "6": {
+      "hex": "#568DAE",
+      "color": "blue"
+    },
+    "7": {
+      "hex": "#C0A4CE",
+      "color": "plum"
+    },
+    "8": {
+      "hex": "#EAB3A0",
+      "color": "cream"
+    },
+    "9": {
+      "hex": "#F6E2BE",
+      "color": "cream"
+    },
+    "@": {
+      "hex": "#70A6B6",
+      "color": "blue"
+    },
+    "%": {
+      "hex": "#9F8CC1",
+      "color": "plum"
+    }
+  },
+  "backdrop": {
+    "shift": -2.2,
+    "bands": "01234056789@4%781"
+  },
+  "challengeInterior": [
+    "charcoal",
+    "citrus"
+  ]
+}

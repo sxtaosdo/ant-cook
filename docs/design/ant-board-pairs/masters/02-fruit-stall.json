@@ -1,0 +1,169 @@
+{
+  "schema": "ant-board-pair-v1",
+  "id": "fruit-stall",
+  "name": "热带水果摊",
+  "targetLevel": 2,
+  "sourceArt": "assets/Colony/art/toy-market/themes/tropical-fruit/collection/stall-new.png",
+  "plate": "#F8EBD7",
+  "outline": "D",
+  "subject": [
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................",
+    ".......DDDDDD.............DDDDDD......",
+    "......DbbbbJJDDDDDDDDDDDDDbJJJbbD.....",
+    ".....DbbbbbJJJJbbbbJJJJbbbbJJJJbbD....",
+    "....DbbbbbJJJJbbbbbJJJJbbbbJJJJbbD....",
+    "....DbbbbbJJJJbbbbbJJJJbbbbJJJJbbbD...",
+    "...DbbbbbbJJJJbbbbbJJJJbbbbJJJJbbbD...",
+    "...DbbbbbbJJJJbbbbbJJJJbbbbJJJJJbbbD..",
+    "..DBBBBBBJJJJJBBBBBJJJJBBBBBJJJJBBBD..",
+    ".DBBBBBBBJJJJJBBBBJJJJJBBBBBJJJJBBBBD.",
+    ".DBBBBBBBJJJJJBBBBJJJJJBBBBBJJJJBBBBD.",
+    ".DQQQQQQQCCCCQQQQQCCCCCQQQQQCCCCCQQQD.",
+    ".DQQQQQQCCCCCQQQQQCCCCCQQQQQCCCCCQQQD.",
+    ".DQQQQQQCCCCCQQQQQCCCCCQQQQQQCCCCQQD..",
+    "..DQQQQQCCCCCQQQQQCCCCCCQQQQQCCCCQD...",
+    "...DDDvUvvvvvDDDDDDDDDDDDvvvvvvUvD....",
+    ".....DvUvvvvD............DvvvvvUvD....",
+    ".....DvUvvvD..............DvvvvUvD....",
+    "....DvUUvvD................DvvvUvD....",
+    "....DvUUvD..................DvvUvD....",
+    "....DvUUvDDDDDDDDDDDDDDDDDDDDvUUvD....",
+    "...DUUUUUUUUUUUUUUUUUUUUUUUUUUUUUD....",
+    "..DUJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJD...",
+    "..DUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUD..",
+    "..DUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUD..",
+    "...DnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnD...",
+    "...DsnnnsSSSSSSsnnnnssnnnnsSSSSSSSD...",
+    "..DisssssSSSSSSssssssssssssSSSSSSSiD..",
+    "..DisssssSSSSSSssssssssssssSSSSSSSiD..",
+    "..DiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiD..",
+    "..DisnsSSSSSSsnnnnnssnnnnsSSSSSsnsiD..",
+    "..DisssSSSSSSsssssssssssssSSSSSsssiD..",
+    "..DisssSSSSSSsssssssssssssSSSSSsssD...",
+    "...DiiiiiiiiiiiiiiiiiiiiiiiiiiiiiD....",
+    "....DDDDDDDDDDDDDDDDDDDDDDDDDDDDD.....",
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................",
+    "......................................"
+  ],
+  "palette": {
+    "D": {
+      "hex": "#362534",
+      "color": "charcoal"
+    },
+    "i": {
+      "hex": "#77716F",
+      "color": "cocoa"
+    },
+    "s": {
+      "hex": "#B8A48C",
+      "color": "cream"
+    },
+    "n": {
+      "hex": "#D1BF9F",
+      "color": "cream"
+    },
+    "S": {
+      "hex": "#8F8277",
+      "color": "cocoa"
+    },
+    "v": {
+      "hex": "#A56732",
+      "color": "cocoa"
+    },
+    "U": {
+      "hex": "#E6A74D",
+      "color": "citrus"
+    },
+    "J": {
+      "hex": "#FFE4AE",
+      "color": "cream"
+    },
+    "C": {
+      "hex": "#EAC88B",
+      "color": "cream"
+    },
+    "b": {
+      "hex": "#79C5B5",
+      "color": "leaf"
+    },
+    "B": {
+      "hex": "#4FAE9C",
+      "color": "leaf"
+    },
+    "Q": {
+      "hex": "#277F79",
+      "color": "leaf"
+    },
+    "0": {
+      "hex": "#82B8D7",
+      "color": "blue"
+    },
+    "1": {
+      "hex": "#E99693",
+      "color": "berry"
+    },
+    "2": {
+      "hex": "#EED188",
+      "color": "cream"
+    },
+    "3": {
+      "hex": "#E4BB79",
+      "color": "cream"
+    },
+    "4": {
+      "hex": "#A092C8",
+      "color": "plum"
+    },
+    "5": {
+      "hex": "#5BA6CB",
+      "color": "blue"
+    },
+    "6": {
+      "hex": "#7294C3",
+      "color": "blue"
+    },
+    "7": {
+      "hex": "#C0A4CE",
+      "color": "plum"
+    },
+    "8": {
+      "hex": "#EDC1A6",
+      "color": "cream"
+    },
+    "9": {
+      "hex": "#F6E2BE",
+      "color": "cream"
+    },
+    "@": {
+      "hex": "#9181BA",
+      "color": "plum"
+    },
+    "%": {
+      "hex": "#A584BB",
+      "color": "plum"
+    }
+  },
+  "backdrop": {
+    "shift": 2.6,
+    "bands": "01234056789@4%781"
+  },
+  "challengeInterior": [
+    "charcoal",
+    "citrus"
+  ]
+}
