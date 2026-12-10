@@ -17,9 +17,13 @@ export const GM_PREFERENCES_KEY = 'colony.gm-preferences.v1';
 interface GmPreferenceSnapshot {
   readonly isolated: boolean;
   readonly levelInfoVisible: boolean;
+  readonly autoEnabled: boolean;
+  readonly weekendPreview: boolean;
 }
 
-/** Developer checkboxes only. Never persist a test round, save owner or auto-run state here. */
+const DEFAULT_GM_PREFERENCES: GmPreferenceSnapshot = { isolated: false, levelInfoVisible: false, autoEnabled: false, weekendPreview: false };
+
+/** Developer switches only. Never persist a test round, test save owner or an active auto runner. */
 export class GmPreferences {
   private data: GmPreferenceSnapshot;
 
@@ -29,6 +33,8 @@ export class GmPreferences {
 
   public get isolated(): boolean { return this.data.isolated; }
   public get levelInfoVisible(): boolean { return this.data.levelInfoVisible; }
+  public get autoEnabled(): boolean { return this.data.autoEnabled; }
+  public get weekendPreview(): boolean { return this.data.weekendPreview; }
 
   public update(changes: Partial<GmPreferenceSnapshot>): void {
     const next = { ...this.data, ...changes };
@@ -44,9 +50,11 @@ export class GmPreferences {
       if (saved && typeof saved === 'object') return {
         isolated: 'isolated' in saved && saved.isolated === true,
         levelInfoVisible: 'levelInfoVisible' in saved && saved.levelInfoVisible === true,
+        autoEnabled: 'autoEnabled' in saved && saved.autoEnabled === true,
+        weekendPreview: 'weekendPreview' in saved && saved.weekendPreview === true,
       };
     } catch { /* Unreadable preferences use the same defaults as a new local save. */ }
-    return { isolated: false, levelInfoVisible: false };
+    return DEFAULT_GM_PREFERENCES;
   }
 }
 

@@ -12,8 +12,7 @@ export class GmTestSession {
   private originalAds: RewardedAds | null = null;
   private transitioning = false;
   private preferences: GmPreferences;
-  private automatic = false;
-  private previewOrders = false;
+  private autoPausedForReset = false;
   private ownsWeekendProfile = false;
   public constructor(private readonly context: ColonySceneBootstrap) {
     this.preferences = new GmPreferences(this.available ? context.developerStorage : undefined);
@@ -22,15 +21,18 @@ export class GmTestSession {
   public get active(): boolean { return this.original !== null; }
   public get isolated(): boolean { return this.active || this.preferences.isolated; }
   public get levelInfoVisible(): boolean { return this.available && this.preferences.levelInfoVisible; }
-  public get autoEnabled(): boolean { return this.available && this.automatic; }
+  public get autoEnabled(): boolean { return this.available && !this.autoPausedForReset && this.preferences.autoEnabled; }
   public get autoNeedsIsolation(): boolean { return this.autoEnabled && this.isolated && !this.active; }
-  public get weekendPreview(): boolean { return this.available && this.previewOrders; }
-  public toggleWeekendPreview(): void { this.guard(); this.previewOrders = !this.previewOrders; }
+  public get weekendPreview(): boolean { return this.available && this.preferences.weekendPreview; }
+  public toggleWeekendPreview(): void {
+    this.guard();
+    this.preferences.update({ weekendPreview: !this.preferences.weekendPreview });
+  }
   public toggleAuto(): void {
     this.guard();
-    this.automatic = !this.automatic;
+    this.preferences.update({ autoEnabled: !this.preferences.autoEnabled });
     this.context.syncGmShortcut();
-    if (!this.automatic) PlayState.current(this.context)?.stopGmAutoSelection();
+    if (!this.autoEnabled) PlayState.current(this.context)?.stopGmAutoSelection();
   }
 
   /** Both the overlay shortcut and the sheet start through the same save-owner check. */
@@ -101,10 +103,10 @@ export class GmTestSession {
   }
   public async exitWeekendPreview(): Promise<boolean> {
     if (!this.ownsWeekendProfile) return false;
-    await this.exit(true);
+    await this.exit();
     return true;
   }
-  public async exit(keepWeekendPreview = false): Promise<void> {
+  public async exit(): Promise<void> {
     this.guard();
     if (!this.original) return;
     if (this.transitioning) throw new Error('正在切换测试档');
@@ -118,7 +120,6 @@ export class GmTestSession {
       this.original = null;
       this.originalAds = null;
       this.ownsWeekendProfile = false;
-      if (!keepWeekendPreview) this.previewOrders = false;
       await PlayState.goHome(this.context);
     } finally { this.transitioning = false; }
   }
@@ -130,11 +131,11 @@ export class GmTestSession {
     const adBusy = (): boolean => [ctx.ads, this.originalAds].some(ad => ad?.isShowing() || ad?.hasPendingReward());
     if (adBusy()) throw new Error('请先结束视频或重试领奖');
     this.transitioning = true;
-    const previousAuto = this.automatic;
+    // Stop the runner before teardown without rewriting the saved switch if the reset is cancelled.
     let cleared = false;
-    this.automatic = false;
-    ctx.syncGmShortcut();
+    this.autoPausedForReset = true;
     try {
+      ctx.syncGmShortcut();
       PlayState.current(ctx)?.stopGmAutoSelection();
       if (!await closeConfirmation() || ctx.destroyed) return false;
       if (adBusy()) throw new Error('请先结束视频或重试领奖');
@@ -145,16 +146,16 @@ export class GmTestSession {
       cleared = true;
       this.originalAds?.dispose();
       this.original = this.originalAds = null;
-      this.previewOrders = this.ownsWeekendProfile = false;
+      this.ownsWeekendProfile = false;
       this.preferences = new GmPreferences(ctx.developerStorage);
       await PlayState.goHome(ctx);
       return true;
     } finally {
       this.transitioning = false;
-      if (!cleared) {
-        this.automatic = previousAuto;
+      this.autoPausedForReset = false;
+      if (!ctx.destroyed) {
         ctx.syncGmShortcut();
-        if (!ctx.destroyed && !ctx.progressPopup) PlayState.current(ctx)?.resumeArmedGmAuto();
+        if (!cleared && !ctx.progressPopup) PlayState.current(ctx)?.resumeArmedGmAuto();
       }
     }
   }

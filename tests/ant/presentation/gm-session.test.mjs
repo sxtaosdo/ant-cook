@@ -66,25 +66,30 @@ test('first GM victory preview rebuilds the captured level only after swapping t
   await f.gm.exit();
   assert.equal(f.ctx.progress, f.original); assert.equal(f.ctx.ads, f.realAds); assert.equal(f.gm.active, false); f.unchanged();
 });
-test('both GM preferences default off and survive a new session without writing progress', async () => {
+test('all four GM choices reload without restoring the test save or an active runner', async () => {
   const f = fixture();
   assert.equal(f.gm.levelInfoVisible, false); assert.equal(f.gm.isolated, false);
+  assert.equal(f.gm.autoEnabled, false); assert.equal(f.gm.weekendPreview, false);
   assert.equal(f.preferences.size, 0, 'no writes merely by opening GM');
   f.gm.toggleLevelInfo(); assert.equal(f.gm.levelInfoVisible, true);
   assert.equal(f.gm.isolated, false); assert.equal(f.gm.active, false);
   f.gm.selectSave(true);
   assert.deepEqual(f.calls, []); f.unchanged();
-  await f.gm.enter(); f.gm.toggleAuto();
+  await f.gm.enter(); f.gm.toggleAuto(); f.gm.toggleWeekendPreview();
   const restored = f.reloadGm();
   assert.equal(restored.isolated, true); assert.equal(restored.levelInfoVisible, true);
-  assert.equal(restored.active, false); assert.equal(restored.autoEnabled, false);
-  restored.toggleLevelInfo(); restored.selectSave(false);
+  assert.equal(restored.active, false); assert.equal(restored.autoEnabled, true);
+  assert.equal(restored.weekendPreview, true);
+  await f.gm.exit(); assert.equal(f.gm.weekendPreview, true, 'leaving the test save does not overwrite local switches');
+  restored.toggleLevelInfo(); restored.selectSave(false); restored.toggleAuto(); restored.toggleWeekendPreview();
   const disabled = f.reloadGm();
   assert.equal(disabled.isolated, false); assert.equal(disabled.levelInfoVisible, false);
+  assert.equal(disabled.autoEnabled, false); assert.equal(disabled.weekendPreview, false);
   f.unchanged();
   const release = fixture('main', false);
-  release.preferences.set(GM_PREFERENCES_KEY, '{"isolated":true,"levelInfoVisible":true}');
-  assert.equal(release.reloadGm().levelInfoVisible, false);
+  release.preferences.set(GM_PREFERENCES_KEY, '{"isolated":true,"levelInfoVisible":true,"autoEnabled":true,"weekendPreview":true}');
+  const unavailable = release.reloadGm();
+  assert.deepEqual([unavailable.isolated, unavailable.levelInfoVisible, unavailable.autoEnabled, unavailable.weekendPreview], [false, false, false, false]);
   assert.throws(() => release.gm.toggleLevelInfo(), /仅在开发与Preview/);
 });
 
@@ -240,14 +245,18 @@ test('GM cache reset needs confirmation; old exit command is not offered and can
   await view.act('gm-clear-cache'); await view.act('section:gm');
   assert.equal(view.read().layout, 'gm');
   assert.deepEqual(f.calls, []); f.unchanged();
-  assert.equal(await f.gm.clearLocalCache(async () => false), false);
+  f.gm.toggleAuto(); f.gm.toggleWeekendPreview();
+  const before = f.preferences.get(GM_PREFERENCES_KEY);
+  assert.equal(await f.gm.clearLocalCache(async () => { assert.equal(f.gm.autoEnabled, false); return false; }), false);
+  assert.equal(f.preferences.get(GM_PREFERENCES_KEY), before);
+  assert.equal(f.gm.autoEnabled, true); assert.equal(f.gm.weekendPreview, true);
   assert.equal(f.ctx.progress, f.original); f.unchanged();
   await assert.rejects(fixture('main', false).gm.clearLocalCache(async () => true), /仅在开发与Preview/);
 });
 
 test('confirmed reset leaves the old round before resetting the local player and drops the isolated owner', async () => {
   const f = fixture('main', true, 3), view = gmPresentation(f); f.gm.selectSave(true);
-  await f.gm.run('level', 12); f.gm.toggleAuto(); f.gm.toggleLevelInfo();
+  await f.gm.run('level', 12); f.gm.toggleAuto(); f.gm.toggleLevelInfo(); f.gm.toggleWeekendPreview();
   const isolated = f.ctx.progress;
   f.ctx.resetLocalPlayerCache = () => {
     assert.equal(f.ctx.round, null); assert.equal(f.ctx.progress, isolated); assert.equal(f.ctx.progressPopup, null);
@@ -260,7 +269,7 @@ test('confirmed reset leaves the old round before resetting the local player and
   assert.deepEqual(f.calls, ['level:12', 'stop-auto', 'close', 'home', 'reset-local', 'dispose', 'dispose-formal', 'home', '清除完成，已创建新的本机玩家']);
   assert.equal(f.ctx.progress.nextLevel(), 1);
   assert.equal(f.gm.active, false); assert.equal(f.gm.isolated, false);
-  assert.equal(f.gm.autoEnabled, false); assert.equal(f.gm.levelInfoVisible, false);
+  assert.equal(f.gm.autoEnabled, false); assert.equal(f.gm.levelInfoVisible, false); assert.equal(f.gm.weekendPreview, false);
   assert.equal(f.preferences.size, 0);
 });
 

@@ -227,8 +227,11 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
   private toggleGmAutoShortcut(): void {
     const gm = this.gm;
     if (this.destroyed || this.navigating || this.progressPopup || !gm?.available) return;
-    gm.toggleAuto();
-    if (gm.autoEnabled) void gm.startEnabledAuto().catch(cause => this.toast.show(String(cause), 'gm-auto-error'));
+    const reportError = (cause: unknown): void => this.toast.show(String(cause), 'gm-auto-error');
+    try {
+      gm.toggleAuto();
+      if (gm.autoEnabled) void gm.startEnabledAuto().catch(reportError);
+    } catch (cause) { reportError(cause); }
   }
 
   public syncGmShortcut(): void { this.gmShortcut?.setAutoEnabled(Boolean(this.gm?.autoEnabled)); }
