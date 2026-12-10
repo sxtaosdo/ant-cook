@@ -15,6 +15,7 @@ export interface ProgressRow {
   readonly action: string;
   readonly button: string;
   readonly enabled: boolean;
+  readonly toggle?: boolean;
   readonly stage?: number;
   readonly emblem?: HandbookEmblem;
   readonly rewardCoins?: number;
@@ -63,7 +64,6 @@ export interface ProgressPage {
   readonly layout?: 'activities' | 'activity-detail' | 'confirm' | 'collection' | 'leaderboard' | 'social' | 'settings' | 'shop' | 'speed' | 'gm' | 'gm-levels';
   readonly speed?: { readonly durationText: string; readonly remainingText: string; readonly remainingSeconds: number };
   readonly tool?: ToolPanelDetail;
-  readonly gm?: { readonly isolated: boolean; readonly levelInfoVisible: boolean; readonly autoEnabled: boolean };
   readonly gmLevelPicker?: { readonly current: number; readonly count: number };
   readonly settings?: { readonly soundEnabled: boolean; readonly musicEnabled: boolean; readonly inRound: boolean; readonly version: string; readonly userId: string; readonly gmAvailable: boolean;
     readonly account?: ProductAccountProjection;

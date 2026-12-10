@@ -1,4 +1,4 @@
-import { Button, Color, EventTouch, Node } from 'cc';
+import { Button, Color, EventTouch, Node, Toggle } from 'cc';
 import mk from 'mk';
 import { ProgressModel } from './progressModel';
 import { hideAntModal, showAntModal } from '../../../scripts/presentation/popupMotion';
@@ -31,18 +31,31 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
   public abstract render(): void;
 
   protected bind(node: Node, enabled: boolean, action: () => void): void {
-    this.boundNodes.add(node);
-    node.targetOff(this);
     const button = node.getComponent(Button)!;
     button.disabledColor = new Color(224, 203, 171);
     button.interactable = enabled;
+    this.bindGesture(node, Button.EventType.CLICK, accepted => { if (enabled && accepted) action(); });
+  }
+  protected bindToggle(toggle: Toggle, checked: boolean, enabled: boolean, action: () => void): void {
+    toggle.setIsCheckedWithoutNotify(checked);
+    toggle.interactable = enabled;
+    this.bindGesture(toggle.node, Toggle.EventType.TOGGLE, accepted => {
+      const changed = toggle.isChecked !== checked;
+      // An ignored, failed or asynchronous command must not leave the recycled control out of sync with its model.
+      toggle.setIsCheckedWithoutNotify(checked);
+      if (changed && enabled && accepted) action();
+    });
+  }
+  private bindGesture(node: Node, eventType: string, dispatch: (accepted: boolean) => void): void {
+    this.boundNodes.add(node);
+    node.targetOff(this);
     let dragged = false;
     node.on(Node.EventType.TOUCH_START, () => { dragged = false; }, this);
     node.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => {
       const start = event.getStartLocation(), current = event.getLocation();
       if (Math.hypot(current.x - start.x, current.y - start.y) > 10) dragged = true;
     }, this);
-    node.on(Button.EventType.CLICK, () => { if (!dragged && this.isAvailable() && node.activeInHierarchy) action(); }, this);
+    node.on(eventType, () => dispatch(!dragged && this.isAvailable() && node.activeInHierarchy), this);
   }
   protected unbind(node: Node): void {
     if (node.isValid) node.targetOff(this);

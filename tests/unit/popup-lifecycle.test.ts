@@ -40,6 +40,12 @@ function fixture() {
     moveTo(x,y) {this.current=[[x,y]];} lineTo(x,y) {this.current.push([x,y]);} stroke() {} close() {}
   }
   class Button extends Component { static EventType={CLICK:'click'}; static Transition={NONE:0,SCALE:3}; interactable=true; }
+  class Toggle extends Button {
+    static EventType={...Button.EventType,TOGGLE:'toggle'};
+    isChecked=true;
+    setIsCheckedWithoutNotify(value) { this.isChecked=value; }
+    tap() { this.isChecked=!this.isChecked; return this.node.emit(Toggle.EventType.TOGGLE); }
+  }
   class UITransform extends Component { setContentSize(width, height) { this.width = width; this.height = height; } setAnchorPoint(x,y) { this.anchorX=x; this.anchorY=y; } convertToWorldSpaceAR(point) { return point; } convertToNodeSpaceAR(point, out) { return out ? Object.assign(out, point) : point; } }
   class Widget extends Component { updateAlignment() {} }
   class Vec3 { constructor(x=1,y=1,z=1){Object.assign(this,{x,y,z});} clone(){return new Vec3(this.x,this.y,this.z);} }
@@ -74,7 +80,7 @@ function fixture() {
   class ScrollView extends Component { offset=new Vec2(); scrollToOffset(offset){this.offset=offset;} getScrollOffset(){return this.offset;} }
   class Mask extends Component { static Type={GRAPHICS_RECT:0}; }
   const game=new Events();
-  const cc={Component,Node,Button,Label,Sprite,Graphics,Vec2,ScrollView,Mask,BlockInputEvents:class extends Component {},UIOpacity:class extends Component {},SpriteFrame:class {},EditBox:class {},Layout:class {},UITransform,Widget,Color,Vec3,game,Game:{EVENT_HIDE:'hide'},
+  const cc={Component,Node,Button,Toggle,Label,Sprite,Graphics,Vec2,ScrollView,Mask,BlockInputEvents:class extends Component {},UIOpacity:class extends Component {},SpriteFrame:class {},EditBox:class {},Layout:class {},UITransform,Widget,Color,Vec3,game,Game:{EVENT_HIDE:'hide'},
     _decorator:{ccclass:()=>Class=>Class,property:(_target,key)=>key === undefined ? () => {} : undefined}, Tween:{stopAllByTarget(target){animations.filter(a=>a.target===target).forEach(a=>a.stop());}},
     tween:target=>({target,steps:[],union(){return this;},repeatForever(){this.repeats=true;return this;},to(seconds,values,options){this.steps.push({seconds,values,options});return this;},
       call(callback){this.callback=callback;return this;},start(){animations.push(this);return this;},stop(){this.stopped=true;},
@@ -121,7 +127,7 @@ function fixture() {
     }
     return view;
   }
-  return {load,view,Control,tool,View,Model,Node,Button,Label,Sprite,Events,ui,assets,flights,animations,errors,papers,coinNodes,game,UITransform,UIOpacity:cc.UIOpacity,Vec3};
+  return {load,view,Control,tool,View,Model,Node,Button,Toggle,Label,Sprite,Events,ui,assets,flights,animations,errors,papers,coinNodes,game,UITransform,UIOpacity:cc.UIOpacity,Vec3};
 }
 
 test('actual MK parent-first Settings destruction survives synchronous Cocos field destruction before the child resumes',async()=>{
@@ -152,6 +158,21 @@ test('actual popup late cleanup accepts destructed fields and retains one bindin
     view.boundNodes=missing;assert.doesNotThrow(()=>view.onDisable());assert.doesNotThrow(()=>view.onDestroy());
   }
   assert.equal(f.errors.length,0);
+});
+
+test('native popup switch rolls back unaccepted input, ignores scroll gestures and cleans up on close',async()=>{
+  const f=fixture(),Base=f.load('assets/Colony/popups/progress/script/popupView.ts').ColonyPopupView;
+  const node=new f.Node(),toggle=node.addComponent(f.Toggle);let actions=0,checked=false;
+  class Popup extends Base { render(){this.bindToggle(toggle,checked,true,()=>actions++);} }
+  const view=new Popup();view.node=new f.Node();node.parent=view.node;view.open();
+  assert.equal(toggle.isChecked,false);assert.equal(actions,0);
+  const start=f.Node.EventType.TOUCH_START,move=f.Node.EventType.TOUCH_MOVE;
+  await node.emit(start);await node.emit(move,{getStartLocation:()=>({x:0,y:0}),getLocation:()=>({x:0,y:27})});
+  await toggle.tap();assert.equal(actions,0);assert.equal(toggle.isChecked,false);
+  await node.emit(start);await toggle.tap();assert.equal(actions,1);assert.equal(toggle.isChecked,false);
+  checked=true;view.render();assert.equal(toggle.isChecked,true);assert.equal(actions,1);
+  assert.equal(node.owned(view),3);view.close();assert.equal(node.owned(view),0);
+  await toggle.tap();assert.equal(actions,1);
 });
 
 for(const kind of ['resultSuccess','resultFail']) {

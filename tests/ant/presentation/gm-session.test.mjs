@@ -5,6 +5,8 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { GmTestProfile } from '../../../assets/Colony/scripts/testing/gmTestProfile.ts';
 import { PlayerProgress } from '../../../assets/Colony/scripts/application/playerProgress.ts';
+import { themeForLevel } from '../../../assets/Colony/scripts/application/operationalLevels.ts';
+import { successReceiptRoute, swallowMkInterrupt } from '../../../assets/Colony/popups/resultPopupNav.ts';
 import { GM_PREFERENCES_KEY, GmPreferences } from '../../../assets/Colony/scripts/application/userSettings.ts';
 import { leaderboardTestConfig, socialTestConfig } from '../support/leaderboardTestConfig.ts';
 
@@ -29,7 +31,7 @@ function fixture(mode = 'main', development = true, cleared = 0) {
     syncGmShortcut: () => {} };
   const makePage = () => ({ showResultPreview: async success => { calls.push(success ? 'success' : 'fail'); },
     refreshBoostBalance: () => { calls.push('boost-refresh'); }, stopGmAutoSelection: () => { calls.push('stop-auto'); },
-    resumeArmedGmAuto: () => { calls.push('resume-auto'); } });
+    resumeArmedGmAuto: () => { calls.push('resume-auto'); }, refreshLevelInfo: () => { calls.push('level-info-refresh'); } });
   page = makePage();
   const PlayState = { current: () => page,
     goHome: async context => { calls.push('home'); page = null; context.round = null; },
@@ -117,11 +119,12 @@ test('GM auto is a session checkbox even on Home; armed entry alone creates the 
   const view = gmPresentation(f);
   const status = [];
   f.ctx.syncGmShortcut = () => status.push(f.gm.autoEnabled);
-  assert.equal(view.read().gm.autoEnabled, false);
+  const autoSwitch = () => view.read().rows.find(row => row.action === 'gm-auto').toggle;
+  assert.equal(autoSwitch(), false);
   assert.ok(!view.read().rows.some(row => row.action === 'gm:auto'));
   assert.equal(f.gm.startArmedIsolatedRound(1, 'main'), undefined);
   await view.act('gm-auto');
-  assert.equal(view.read().gm.autoEnabled, true);
+  assert.equal(autoSwitch(), true);
   assert.equal(f.gm.active, false); f.unchanged();
   assert.equal(f.gm.startArmedIsolatedRound(1, 'main').levelId, 1);
   assert.equal(f.gm.active, true); f.unchanged();
@@ -193,20 +196,32 @@ test('GM grid opens on the current main round, backs out without writing, and ju
   assert.deepEqual(f.calls, ['level:40']); assert.equal(f.gm.active, true); f.unchanged();
 });
 
+test('GM projects four stateful switches as list rows while one-shot commands remain buttons', async () => {
+  const f = fixture(), view = gmPresentation(f);
+  const states = () => Object.fromEntries(view.read().rows.filter(row => row.toggle !== undefined).map(row => [row.action, row.toggle]));
+  assert.equal(view.read().rows[0].action, 'gm-save');
+  assert.deepEqual(states(), { 'gm-save': false, 'gm-auto': false, 'gm-level-info': false, 'gm-weekend-preview': false });
+  assert.equal(view.read().rows.find(row => row.action === 'gm:level').button, '选关');
+  await view.act('gm-weekend-preview'); await view.act('gm-level-info');
+  assert.deepEqual(states(), { 'gm-save': false, 'gm-auto': false, 'gm-level-info': true, 'gm-weekend-preview': true });
+  assert.deepEqual(f.calls, ['level-info-refresh']); f.unchanged();
+});
+
 test('GM save toggle is immediate in both directions and exiting an active isolated save restores Home', async () => {
   const f = fixture();
   const view = gmPresentation(f);
-  assert.equal(view.read().layout, 'gm'); assert.equal(view.read().gm.isolated, false);
+  const isolated = () => view.read().rows.find(row => row.action === 'gm-save').toggle;
+  assert.equal(view.read().layout, 'gm'); assert.equal(isolated(), false);
   assert.match(view.read().summary, /写入正式档/); f.unchanged();
   await view.act('gm-save');
-  assert.equal(view.read().gm.isolated, true); assert.equal(view.read().summary, ''); f.unchanged();
+  assert.equal(isolated(), true); assert.equal(view.read().summary, ''); f.unchanged();
   assert.equal(f.reloadGm().isolated, true);
   await view.act('gm-save'); assert.equal(f.reloadGm().isolated, false);
   await view.act('gm-save');
   await f.gm.run('level', 32); await f.gm.run('coins');
   await view.act('gm-save');
   assert.equal(f.ctx.progress, f.original); assert.equal(f.gm.active, false);
-  assert.equal(view.read().gm.isolated, false); assert.equal(f.ctx.round, null);
+  assert.equal(isolated(), false); assert.equal(f.ctx.round, null);
   assert.equal(f.reloadGm().isolated, false);
   assert.deepEqual(f.calls, ['level:32', 'home', 'dispose', 'home', 'popup:gm']); f.unchanged();
 });
@@ -287,8 +302,9 @@ test('actual PlayState result navigation continues a live GM jump without awardi
   const { original: progress, ctx: { ads } } = fixture();
   const entries = [];
   class Board {
-    level = 1; result = 'PLAYING';
-    reset(level) { this.level = level; }
+    result = 'PLAYING';
+    constructor(_catalog, _mode, level = 1) { this.level = level; }
+    reset(level) { this.level = level; this.result = 'PLAYING'; }
     snapshot() { return { level: this.level, result: this.result, transported: 25, slots: [] }; }
     usedToolList() { return []; }
     lastEventList() { return []; }
@@ -303,6 +319,8 @@ test('actual PlayState result navigation continues a live GM jump without awardi
     '../../../popups/resultSuccess/script/resultSuccessControl': { ResultSuccessControl: Result },
     '../../../popups/resultFail/script/resultFailControl': { ResultFailControl: Result },
     '../progressPresentation': { ProgressPresentation: { notifyPartnerUnlock() {} } },
+    '../../application/operationalLevels': { themeForLevel },
+    '../../../popups/resultPopupNav': { successReceiptRoute, swallowMkInterrupt },
     '../gameplayFeedback': { GameplayFeedbackText: { retryAdvice: () => 'retry', status: () => '' } },
     '../constructionPresentation': { readReceiptItem: () => undefined }, '../themePresentation': { refreshThemeCollection() {} },
   });
@@ -356,12 +374,12 @@ test('pending ad receipt blocks GM before changing the profile or cancelling the
 test('extra shovel finishing the last selectable group starts free boost, but stale clear callbacks do not', async () => {
   const { PlayState } = compile('../../../assets/Colony/scripts/presentation/pageStates/playState.ts', { '../hardLevelNotice': { HardLevelNotice: class {} } });
   const page = new PlayState(), calls = [], event = { phase: 'INTERACT', cellId: 'last' };
-  const ctx = { destroyed: false, generation: 1, StateMachine: { current: page }, app: { error: null }, play: {
+  const ctx = { destroyed: false, generation: 1, StateMachine: { current: page }, app: { error: null }, toast: { show() {} }, play: {
     selectableQueueExhausted: true, snapshot: () => ({ result: 'PLAYING' }), usedToolList: () => [], lastEventList: () => [event], lastDispatchRoundList: () => [], suggestedStack: () => null,
   } };
   page.context = ctx; page.collectionFlight = { accept: () => {} }; page.speedBoost = { startFreeFinish: () => { calls.push('free'); } };
   page.board = { clearCell: async () => {}, applyCounts: () => { calls.push('counts'); return new Map(); } };
   await page.presentExtraSupply('trowel'); assert.deepEqual(calls, ['counts', 'free']);
-  calls.length = 0; page.board.clearCell = async () => { ctx.generation++; };
-  await page.presentExtraSupply('trowel'); assert.deepEqual(calls, []);
+  calls.length = 0; page.board.clearCell = async () => { await Promise.resolve(); ctx.generation++; };
+  await page.presentExtraSupply('trowel'); assert.deepEqual(calls, ['counts'], 'the initial count projects, but the stale continuation cannot start a boost');
 });

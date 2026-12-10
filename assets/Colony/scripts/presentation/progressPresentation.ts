@@ -511,18 +511,23 @@ export class ProgressPresentation {
       }
       case 'gm': {
         if (!this.context.gm?.available) throw new Error('GM仅在开发与Preview可用');
-        const { isolated, levelInfoVisible, autoEnabled } = this.context.gm;
+        const { isolated, levelInfoVisible, autoEnabled, weekendPreview } = this.context.gm;
+        const toggle = (title: string, detail: string, action: string, checked: boolean): ProgressRow =>
+          ({ ...row(title, detail, action, ''), toggle: checked });
         const level = this.context.round?.levelId ?? this.context.play?.snapshot().level ?? 1;
         const balance = isolated ? '写入隔离档' : '写入当前用户存档';
-        rows = [row('下一关', '直接跳转，不领取通关奖励', 'gm:next', '下一关', level < MAIN_LEVEL_COUNT && this.context.round?.mode !== 'daily'),
+        rows = [toggle('隔离存档', isolated ? '测试改动不写入正式档，退出后丢弃' : '开启后，GM 测试改动与正式档分开', 'gm-save', isolated),
+          toggle('自动消除', '自动选择可搬运的货物', 'gm-auto', autoEnabled),
+          toggle('显示关卡信息', '在对局中显示关卡调试信息', 'gm-level-info', levelInfoVisible),
+          toggle('预览周末三单', '活动页显示试单 · 隔离试玩，无奖励', 'gm-weekend-preview', weekendPreview),
+          row('下一关', '直接跳转，不领取通关奖励', 'gm:next', '下一关', level < MAIN_LEVEL_COUNT && this.context.round?.mode !== 'daily'),
           row('指定关卡', '从主线关卡列表选择', 'gm:level', '选关'),
-          row('预览周末三单', '限时活动中显示试单入口 · 隔离试玩，无奖励', 'gm-weekend-preview', this.context.gm.weekendPreview ? '☑ 开启' : '☐ 关闭'),
           row('金币 +1000', balance, 'gm:coins', '+1000'),
           row('钻石 +100', balance, 'gm:diamonds', '+100'), row('倍速补足3分钟', '余额超过3分钟时保留', 'gm:speed', '补足'),
           row('胜利弹窗', '仅预览，不结算', 'gm:success', '预览', Boolean(this.context.round)), row('失败弹窗', '仅预览，不结算', 'gm:fail', '预览', Boolean(this.context.round)),
           row('切换玩法', '打开玩法选择，不会修改隔离或正式存档', 'product-navigation', '打开'),
           row('清除缓存', '清空 Ant 本机存档，创建新玩家', 'gm-clear-cache', '清除')];
-        return { title: 'GM', summary: isolated ? '' : '隔离已关闭 · GM 修改将写入正式档', rows, layout: 'gm', gm: { isolated, levelInfoVisible, autoEnabled }, showBack: false };
+        return { title: 'GM', summary: isolated ? '' : '隔离已关闭 · GM 修改将写入正式档', rows, layout: 'gm', showBack: false };
       }
       case 'gm-levels': {
         const gm = this.context.gm;

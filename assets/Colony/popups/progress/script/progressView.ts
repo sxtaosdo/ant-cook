@@ -1,11 +1,11 @@
-import { _decorator, Button, Color, Graphics, instantiate, Label, Node, Sprite, SpriteFrame, UITransform, tween, Tween, Vec3, view } from 'cc';
+import { _decorator, Button, Color, Graphics, instantiate, Label, Node, Sprite, SpriteFrame, Toggle, UITransform, tween, Tween, Vec3, view } from 'cc';
 import { ColonyPopupView } from './popupView';
 import { GmLevelGrid } from './gmLevelGrid';
 import mk from 'mk';
 import { DELIVERY_HANDBOOK_TABS, isCoinClaim, type DeliveryHandbookTab, type ProgressRow } from './progressModel';
 import { drawReceiptCoin } from '../../resultSuccess/script/resultCoinFlight';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
-import { drawMarketPlate, fitMarketDialog, MARKET_CREAM, MARKET_HEADER_CLEARANCE, MARKET_INK, MARKET_LAYOUT, marketType, skinMarketBack, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { fitMarketDialog, MARKET_CREAM, MARKET_HEADER_CLEARANCE, MARKET_INK, MARKET_LAYOUT, marketType, skinMarketBack, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 import { marketViewport } from '../../../scripts/presentation/marketWallet';
 import { ColonyPopupMotion, showAntModal } from '../../../scripts/presentation/popupMotion';
 
@@ -29,7 +29,7 @@ export class ColonyProgressView extends ColonyPopupView {
   private readonly handbookPositions = new Map<string, number>();
   private gmGrid: GmLevelGrid | null = null;
   private pickerVisible = false;
-  private readonly gmToggles = new Map<string, Node>();
+  private readonly rowToggles = new WeakMap<Node, { control: Toggle; track: Graphics; status: Label }>();
   private readonly renderedRows = new WeakMap<Node, ProgressRow>();
   private activitySurface: Node | null = null;
   private activityPosition: number | undefined;
@@ -112,7 +112,7 @@ export class ColonyProgressView extends ColonyPopupView {
     };
     const titleY = activity?.titleY ?? top - 53;
     place('Title', 0, titleY);
-    place('Summary', 0, activity ? titleY - 106 : top - (compact ? 210 : hasTabs ? 238 : 144));
+    place('Summary', 0, activity ? titleY - 106 : top - (hasTabs ? 238 : 144));
     if (!activity) {
       skinMarketDialog(panel);
       const paper = panel.getChildByName('MarketSurface');
@@ -154,7 +154,7 @@ export class ColonyProgressView extends ColonyPopupView {
       });
     } else {
       this.gmGrid?.hide();
-      const listTop = activity ? top - titleY + (hasSummary ? 157 : 62) : compact ? hasSummary ? 251 : 180 : hasTabs ? 298 : hasSummary ? 198 : 110;
+      const listTop = activity ? top - titleY + (hasSummary ? 157 : 62) : hasTabs ? 298 : hasSummary ? 198 : 110;
       const bottom = feedback ? 88 : inset;
       list.node.getComponent(UITransform)!.setContentSize(contentWidth, Math.max(1, height - listTop - bottom));
       const pageKey = page.layout === 'activities' ? 'activities' : `${page.title}:${page.activeTab ?? ''}`;
@@ -186,10 +186,6 @@ export class ColonyProgressView extends ColonyPopupView {
       this.listTitle = pageKey;
     }
     this.pickerVisible = Boolean(picker);
-    const toggleY = top - 133;
-    this.renderGmToggle(panel, 'GmSaveToggle', '隔离存档', 'gm-save', -194, toggleY, 154, page.gm?.isolated);
-    this.renderGmToggle(panel, 'GmAutoToggle', '自动消除', 'gm-auto', -29, toggleY, 154, page.gm?.autoEnabled);
-    this.renderGmToggle(panel, 'GmLevelInfoToggle', '显示关卡信息', 'gm-level-info', 162, toggleY, 206, page.gm?.levelInfoVisible);
     this.bind(close, close.active, () => this.event.emit('close'));
     this.bind(back, back.active, () => {
       if (activity && page.showBack === false) this.event.emit('close');
@@ -249,44 +245,40 @@ export class ColonyProgressView extends ColonyPopupView {
     }));
   }
 
-  private renderGmToggle(panel: Node, name: string, caption: string, action: string, x: number, y: number, width: number, checked: boolean | undefined): void {
-    let node = this.gmToggles.get(name);
-    if (checked === undefined) { if (node) node.active = false; return; }
-    if (!node) {
-      node = new Node(name);
-      node.parent = panel;
-      node.layer = panel.layer;
-      node.addComponent(UITransform).setContentSize(width, 60);
-      node.addComponent(Graphics);
-      node.addComponent(Button).transition = Button.Transition.SCALE;
-      const text = new Node('Text');
-      text.parent = node;
-      text.layer = panel.layer;
-      text.setPosition(25, 0, 0);
-      text.addComponent(UITransform).setContentSize(width - 62, 44);
-      const label = text.addComponent(Label);
-      label.string = caption;
-      label.fontSize = 22;
-      label.lineHeight = 30;
-      label.color = new Color(MARKET_INK);
-      label.horizontalAlign = Label.HorizontalAlign.LEFT;
-      label.verticalAlign = Label.VerticalAlign.CENTER;
-      this.gmToggles.set(name, node);
+  private renderRowToggle(card: Node, row: ProgressRow, x: number, width: number): void {
+    let visual = this.rowToggles.get(card);
+    const checked = row.toggle;
+    if (checked === undefined) {
+      if (visual) { this.unbind(visual.control.node); visual.control.node.active = false; }
+      return;
     }
-    node.active = true;
-    node.setPosition(x, y, 0);
-    const gfx = node.getComponent(Graphics)!;
-    const left = -width / 2, box = left + 14;
-    gfx.clear();
-    drawMarketPlate(gfx, width, 60, checked ? 'active' : 'secondary', 14);
-    gfx.fillColor = checked ? new Color('#327B62') : new Color('#FCF4E3');
-    gfx.roundRect(box, -17, 34, 34, 7); gfx.fill();
-    gfx.strokeColor = new Color(checked ? '#FFFFFF' : '#96764F');
-    gfx.lineWidth = checked ? 4 : 2;
-    if (checked) { gfx.moveTo(box + 7, 0); gfx.lineTo(box + 15, -7); gfx.lineTo(box + 27, 7); }
-    else gfx.roundRect(box, -17, 34, 34, 7);
-    gfx.stroke();
-    this.bind(node, true, () => this.event.emit('action', action));
+    if (!visual) {
+      const node = new Node('Switch'); node.layer = card.layer; node.parent = card;
+      node.addComponent(UITransform).setContentSize(width, 72);
+      const control = node.addComponent(Toggle);
+      control.transition = Button.Transition.SCALE;
+      const track = node.addComponent(Graphics);
+      const text = new Node('State'); text.layer = card.layer; text.parent = node;
+      text.addComponent(UITransform).setContentSize(40, 40);
+      const status = text.addComponent(Label);
+      status.horizontalAlign = Label.HorizontalAlign.CENTER;
+      status.verticalAlign = Label.VerticalAlign.CENTER;
+      marketType(status, 'button');
+      visual = { control, track, status };
+      this.rowToggles.set(card, visual);
+    }
+    const { control, track, status } = visual;
+    control.node.active = true;
+    control.node.setPosition(x, 0, 0);
+    track.clear();
+    track.fillColor = new Color(checked ? '#245540' : '#765C49');
+    track.roundRect(-59, -25, 118, 50, 25); track.fill();
+    track.fillColor = new Color(MARKET_CREAM);
+    track.circle(checked ? 33 : -33, 0, 19); track.fill();
+    status.node.setPosition(checked ? -19 : 19, 0, 0);
+    status.color = new Color(MARKET_CREAM);
+    status.string = checked ? '开' : '关';
+    this.bindToggle(control, checked, row.enabled, () => this.event.emit('action', row.action));
   }
 
   private renderHandbookMarks(card: Node, row: ProgressRow, left: number, width: number, height: number, iconX: number, tall: boolean): void {
@@ -340,7 +332,7 @@ export class ColonyProgressView extends ColonyPopupView {
     detail.active = Boolean(row.detail);
     const hasIcon = Boolean(row.itemId || row.emblem) || row.stage !== undefined;
     const left = -side + (tall ? artWidth + inset : hasIcon ? 110 : 0);
-    const right = !tall && row.button ? side - actionWidth - gap : side;
+    const right = !tall && (row.button || row.toggle !== undefined) ? side - actionWidth - gap : side;
     const textWidth = right - left;
     const short = height <= 118;
     const detailWidth = textWidth - (!tall && row.rewardCoins !== undefined ? 90 : 0);
@@ -479,7 +471,8 @@ export class ColonyProgressView extends ColonyPopupView {
     }
     if (cost) { cost.active = Boolean(row.costCurrency); if (row.costCurrency) marketCurrency(cost.getComponent(Graphics)!, row.costCurrency, 13); }
     actionText.node.setPosition(coinClaim || row.costCurrency ? 12 : 0, 0, 0);
-    this.bind(button, row.enabled, () => this.event.emit('action', row.action, (coinClaim ? glyph : button)?.worldPosition.clone()));
+    this.bind(button, button.active && row.enabled, () => this.event.emit('action', row.action, (coinClaim ? glyph : button)?.worldPosition.clone()));
     actionText.string = row.button;
+    this.renderRowToggle(card, row, actionX, actionWidth);
   }
 }
