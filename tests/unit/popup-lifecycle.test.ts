@@ -404,6 +404,27 @@ for(const kind of ['tool','progress']) {
   });
 }
 
+test('activity expiration during a projection read still refreshes the next frame', async () => {
+  const f = fixture(), { ProgressControl } = f.load(popup('progress') + 'Control.ts');
+  let key = 'open', reads = 0;
+  const control = new ProgressControl(new f.Node(), {
+    timedKey: () => key,
+    read() {
+      const title = key;
+      if (reads++ === 0) key = 'closed';
+      return { title, rows: [] };
+    },
+    act() {}, closed() {},
+  });
+  await control.whenOpened();
+  assert.equal(control._model.page.title, 'open');
+  control.refreshTimedPage();
+  assert.equal(control._model.page.title, 'closed');
+  control.refreshTimedPage();
+  assert.equal(reads, 2);
+  await control.forceClose();
+});
+
 test('actual result advertising preserves confirmed business reward but never writes the reset model or refreshes a closed view',async()=>{
   const f=fixture(), result=deferred();let granted=0;
   const Class=f.load(popup('resultSuccess')+'Control.ts').ResultSuccessControl;

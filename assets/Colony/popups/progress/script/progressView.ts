@@ -1,10 +1,12 @@
-import { _decorator, Button, Color, Graphics, instantiate, Label, Node, Sprite, SpriteFrame, UITransform, tween, Tween, Vec3 } from 'cc';
+import { _decorator, Button, Color, Graphics, instantiate, Label, Node, Sprite, SpriteFrame, UITransform, tween, Tween, Vec3, view } from 'cc';
 import { ColonyPopupView } from './popupView';
 import { GmLevelGrid } from './gmLevelGrid';
 import mk from 'mk';
 import { DELIVERY_HANDBOOK_TABS, type DeliveryHandbookTab, type ProgressRow } from './progressModel';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
-import { drawMarketPlate, fitMarketDialog, MARKET_CREAM, MARKET_INK, skinMarketBack, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { drawMarketPlate, fitMarketDialog, MARKET_CREAM, MARKET_HEADER_CLEARANCE, MARKET_INK, skinMarketBack, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { marketViewport } from '../../../scripts/presentation/marketWallet';
+import { ColonyPopupMotion, showAntModal } from '../../../scripts/presentation/popupMotion';
 
 import { layoutMarketTabs } from '../../../scripts/presentation/marketTabs';
 import { marketCurrency, marketEmblem } from '../../../scripts/presentation/marketSymbols';
@@ -28,6 +30,21 @@ export class ColonyProgressView extends ColonyPopupView {
   private panelRowTemplate: Node | null = null;
   private readonly gmToggles = new Map<string, Node>();
   private readonly renderedRows = new WeakMap<Node, ProgressRow>();
+  private activitySurface: Node | null = null;
+  private activityPosition: number | undefined;
+  private activityMode: boolean | undefined;
+
+  protected override get fullScreen(): boolean {
+    return this._model?.page.layout === 'activities' || this._model?.page.layout === 'activity-detail';
+  }
+  protected override get animateModal(): boolean { return !this.fullScreen; }
+  private readonly resizeActivity = (): void => { if (this.isAvailable() && this.fullScreen) this.render(); };
+  private detachActivityLayout(): void {
+    view.off('canvas-resize', this.resizeActivity, this);
+    view.off('design-resolution-changed', this.resizeActivity, this);
+  }
+  protected override onDisable(): void { this.detachActivityLayout(); super.onDisable(); }
+  protected override onDestroy(): void { this.detachActivityLayout(); super.onDestroy(); }
 
   @property(Node)
   public panel: Node | null = null;
@@ -38,6 +55,11 @@ export class ColonyProgressView extends ColonyPopupView {
   protected prepareOpen(): void {
     this.listTitle = '';
     this.handbookPositions.clear();
+    this.activityPosition = undefined;
+    this.activityMode = undefined;
+    this.detachActivityLayout();
+    view.on('canvas-resize', this.resizeActivity, this);
+    view.on('design-resolution-changed', this.resizeActivity, this);
     this.pickerVisible = false;
     if (!this.list) return;
     if (this.panelRowTemplate) this.list.itemNode = this.panelRowTemplate;
@@ -47,6 +69,7 @@ export class ColonyProgressView extends ColonyPopupView {
   }
 
   public override close(): void {
+    this.detachActivityLayout();
     super.close();
     // Row0 is owned by the panel, not the list. Do not let VirtualScrollView
     // destroy that scene node again when closing this reusable popup.
@@ -69,6 +92,8 @@ export class ColonyProgressView extends ColonyPopupView {
     const { page, feedback } = this._model;
     const list = this.list;
     if (!list) throw new Error('Progress list binding is missing');
+    const fullPage = this.fullScreen;
+    this.setActivityMode(fullPage);
     const compact = page.layout === 'gm';
     const picker = page.gmLevelPicker;
     list.node.active = !picker;
@@ -76,18 +101,27 @@ export class ColonyProgressView extends ColonyPopupView {
     secondaryAction.spriteFrame = this.primaryActionFrame;
     const hasSummary = Boolean(page.summary);
     const hasTabs = Boolean(page.activeTab);
-    const height = compact || picker ? 1050 : HANDBOOK_HEIGHT, top = height / 2;
+    const activity = fullPage ? this.fitActivityPage(panel) : null;
+    const height = activity?.height ?? (compact || picker ? 1050 : HANDBOOK_HEIGHT), top = height / 2;
     panel.getComponent(UITransform)!.setContentSize(PANEL_WIDTH, height);
     const place = (name: string, x: number, y: number): void => {
       panel.getChildByName(name)!.setPosition(x, y, 0);
     };
-    place('Title', 0, top - 53);
-    place('Summary', 0, top - (compact ? 210 : hasTabs ? 238 : 144));
-    skinMarketDialog(panel);
-    fitMarketDialog(panel);
-    skinMarketClose(panel.getChildByName('Close'), PANEL_WIDTH, height);
-    skinMarketBack(panel.getChildByName('Back'), PANEL_WIDTH, height);
-    panel.getChildByName('Back')!.active = page.showBack !== false;
+    const titleY = activity?.titleY ?? top - 53;
+    place('Title', 0, titleY);
+    place('Summary', 0, activity ? titleY - 106 : top - (compact ? 210 : hasTabs ? 238 : 144));
+    if (!activity) {
+      skinMarketDialog(panel);
+      const paper = panel.getChildByName('MarketSurface');
+      if (paper) paper.active = true;
+      fitMarketDialog(panel);
+    }
+    const close = panel.getChildByName('Close')!, back = panel.getChildByName('Back')!;
+    skinMarketClose(close, PANEL_WIDTH, height);
+    skinMarketBack(back, PANEL_WIDTH, height);
+    if (activity) place('Back', -(PANEL_WIDTH / 2 - 51), titleY);
+    close.active = !activity;
+    back.active = Boolean(activity) || page.showBack !== false;
     const tabs = panel.getChildByName('Tabs')!;
     tabs.active = hasTabs;
     if (hasTabs) this.renderTabs(tabs, page.activeTab!, top - 147);
@@ -103,7 +137,7 @@ export class ColonyProgressView extends ColonyPopupView {
     const subtitle = summary.getComponent(Label)!;
     subtitle.string = page.summary;
     title.node.getComponent(UITransform)!.setContentSize(480, 60);
-    title.color = new Color(MARKET_INK); title.fontSize = 39; title.lineHeight = 51; title.isBold = true;
+    title.color = new Color(activity ? MARKET_CREAM : MARKET_INK); title.fontSize = activity ? 44 : 39; title.lineHeight = 51; title.isBold = true;
     title.overflow = Label.Overflow.SHRINK;
     subtitle.fontSize = 23; subtitle.lineHeight = 30;
     skinMarketNotice(subtitle, 610, compact ? 54 : 70);
@@ -117,11 +151,15 @@ export class ColonyProgressView extends ColonyPopupView {
       });
     } else {
       this.gmGrid?.hide();
-      const listTop = compact ? hasSummary ? 251 : 180 : hasTabs ? 298 : hasSummary ? 198 : 110;
-      list.node.getComponent(UITransform)!.setContentSize(610, height - listTop - 88);
-      const pageKey = `${page.title}:${page.activeTab ?? ''}`;
+      const listTop = activity ? top - titleY + (hasSummary ? 157 : 62) : compact ? hasSummary ? 251 : 180 : hasTabs ? 298 : hasSummary ? 198 : 110;
+      const bottom = activity ? feedback ? 88 : 22 : 88;
+      list.node.getComponent(UITransform)!.setContentSize(610, Math.max(1, height - listTop - bottom));
+      const pageKey = page.layout === 'activities' ? 'activities' : `${page.title}:${page.activeTab ?? ''}`;
       const changedPage = this.listTitle !== pageKey;
-      if (changedPage && this.listTitle.startsWith('配送手册:') && list.content) this.handbookPositions.set(this.listTitle, list.content.position.y);
+      if (changedPage && list.content) {
+        if (this.listTitle === 'activities') this.activityPosition = list.content.position.y;
+        else if (this.listTitle.startsWith('配送手册:')) this.handbookPositions.set(this.listTitle, list.content.position.y);
+      }
       const rowHeight = compact ? GM_ROW_HEIGHT : page.rows.some(row => row.basketItems) ? BASKET_ROW_HEIGHT
         : page.activeTab === 'daily' ? 118 : page.activeTab === 'achievements' ? 138 : ROW_HEIGHT;
       if (this.rowHeight !== rowHeight || compact) list.configureFixedItems(rowHeight, compact ? 8 : ROW_SPACING);
@@ -132,7 +170,7 @@ export class ColonyProgressView extends ColonyPopupView {
       list.refreshList(page.rows.length);
       if (changedPage) {
         const focus = page.focusAction ? page.rows.findIndex(item => item.action === page.focusAction) : -1;
-        const restore = this.handbookPositions.get(pageKey);
+        const restore = pageKey === 'activities' ? this.activityPosition : this.handbookPositions.get(pageKey);
         if (focus >= 0) list.scrollToIndex(focus, false, undefined, undefined, true);
         else if (restore !== undefined) list.scrollToPosition(restore, false);
         else list.scrollToTop(false);
@@ -144,8 +182,52 @@ export class ColonyProgressView extends ColonyPopupView {
     this.renderGmToggle(panel, 'GmSaveToggle', '隔离存档', 'gm-save', -194, toggleY, 154, page.gm?.isolated);
     this.renderGmToggle(panel, 'GmAutoToggle', '自动消除', 'gm-auto', -29, toggleY, 154, page.gm?.autoEnabled);
     this.renderGmToggle(panel, 'GmLevelInfoToggle', '显示关卡信息', 'gm-level-info', 162, toggleY, 206, page.gm?.levelInfoVisible);
-    this.bind(panel.getChildByName('Close')!, true, () => this.event.emit('close'));
-    this.bind(panel.getChildByName('Back')!, true, () => this.event.emit('action', 'back'));
+    this.bind(close, close.active, () => this.event.emit('close'));
+    this.bind(back, back.active, () => {
+      if (activity && page.showBack === false) this.event.emit('close');
+      else this.event.emit('action', 'back');
+    });
+  }
+
+  private setActivityMode(fullPage: boolean): void {
+    if (this.activityMode === fullPage) return;
+    const previous = this.activityMode;
+    this.activityMode = fullPage;
+    const mask = this.node.getChildByName('遮罩');
+    if (fullPage) this.node.getComponent(ColonyPopupMotion)?.suspendModal();
+    if (mask) mask.active = !fullPage;
+    if (!fullPage) {
+      if (this.activitySurface) this.activitySurface.active = false;
+      // The handbook returns in place; restore only its backdrop, not its opening tween.
+      if (previous) showAntModal(this.node, { sharedBackdrop: true, fullScreen: true });
+    }
+  }
+
+  private fitActivityPage(panel: Node): { height: number; titleY: number } {
+    const { width, height, left, right, top, bottom } = marketViewport();
+    const scale = Math.min(1, Math.max(1, right - left - 16) / PANEL_WIDTH);
+    const safeHeight = top - bottom;
+    panel.setScale(scale, scale, 1);
+    panel.setPosition((left + right) / 2, (top + bottom) / 2, 0);
+    const titleY = (safeHeight / 2 - MARKET_HEADER_CLEARANCE) / scale - 40;
+    const panelSprite = panel.getComponent(Sprite);
+    if (panelSprite) panelSprite.enabled = false;
+    const paper = panel.getChildByName('MarketSurface');
+    if (paper) paper.active = false;
+    if (!this.activitySurface) {
+      const surface = new Node('ActivityPageBackground');
+      surface.layer = this.node.layer; surface.parent = this.node; surface.setSiblingIndex(0);
+      surface.addComponent(UITransform);
+      this.activitySurface = surface;
+    }
+    this.activitySurface.active = true;
+    const g = this.activitySurface.getComponent(Graphics) ?? this.activitySurface.addComponent(Graphics);
+    const headerEnd = top - MARKET_HEADER_CLEARANCE - 88 * scale;
+    g.clear();
+    g.fillColor = new Color('#F4E9D7'); g.rect(-width / 2, -height / 2, width, height); g.fill();
+    g.fillColor = new Color('#254737'); g.rect(-width / 2, headerEnd, width, Math.max(0, height / 2 - headerEnd)); g.fill();
+    g.fillColor = new Color('#C59553'); g.rect(-width / 2, headerEnd - 4, width, 4); g.fill();
+    return { height: safeHeight / scale, titleY };
   }
 
   private renderTabs(tabs: Node, active: DeliveryHandbookTab, y: number): void {

@@ -27,15 +27,15 @@ const { ProgressPresentation } = moduleFixture('scripts/presentation/progressPre
 });
 
 function fixture(count) {
-  let writes = 0;
+  let writes = 0, now = player.PROGRESS_CALENDAR_START;
   const values = new Map();
   const progress = new player.PlayerProgress({ read: key => values.get(key) ?? null, write: (key, value) => { values.set(key, value); writes++; } },
-    { now: () => player.PROGRESS_CALENDAR_START }, leaderboardTestConfig, socialTestConfig);
+    { now: () => now }, leaderboardTestConfig, socialTestConfig);
   for (let level = 1; level <= count; level++) {
     const round = progress.startRound(level);
     progress.settleRound(round.id, 'SUCCESS', 1);
   }
-  return { progress, writes: () => writes, open: section => new ProgressPresentation({ progress }, section) };
+  return { progress, writes: () => writes, setTime: value => { now = value; }, open: section => new ProgressPresentation({ progress }, section) };
 }
 const normalize = value => JSON.parse(JSON.stringify(value));
 
@@ -66,8 +66,9 @@ test('early handbook access preserves gates and uses the same collection subpage
   assert.ok(menu.read().rows.some(row => row.title === '每日任务尚未开放'));
   const events = open('events').read();
   assert.equal(events.title, '限时活动');
+  assert.equal(events.layout, 'activities');
   assert.equal(events.activeTab, undefined);
-  assert.ok(!events.rows.some(row => row.action === 'section:season'));
+  assert.ok(!events.rows.some(row => row.action.startsWith('section:season')));
   await menu.act('section:collection');
   assert.ok(!menu.read().rows.some(row => row.action.startsWith('collection:')));
   await menu.act('section:themes');
@@ -110,8 +111,9 @@ test('daily tasks stay on the first list; event details and their shop return st
   assert.equal(menu.read().activeTab, 'daily');
   assert.equal(menu.read().showBack, false);
   const events = open('events');
-  await events.act('section:season');
+  await events.act(events.read().rows.find(row => row.action.startsWith('section:season:')).action);
   assert.equal(events.read().title, '28 日补给季');
+  assert.equal(events.read().layout, 'activity-detail');
   assert.equal(events.read().activeTab, undefined);
   assert.equal(events.read().showBack, true);
   await events.act('section:shop');
@@ -123,6 +125,33 @@ test('daily tasks stay on the first list; event details and their shop return st
   assert.equal(events.read().activeTab, undefined);
   assert.equal(events.read().showBack, false);
   assert.equal(writes(), before);
+});
+
+test('activity details stay tied to the selected period and return through the list to the handbook', async () => {
+  const { open, setTime } = fixture(24);
+  const periodEnd = player.PROGRESS_CALENDAR_START + 28 * 86400000;
+  setTime(periodEnd - 3600000);
+  const menu = open('achievements');
+  await menu.act('honor-link:season');
+  const list = menu.read(), seasons = list.rows.filter(row => row.action.startsWith('section:season:'));
+  assert.equal(list.layout, 'activities');
+  assert.equal(list.showBack, true);
+  assert.equal(list.focusAction, seasons[0].action);
+  assert.equal(seasons[0].enabled, true);
+  assert.equal(seasons[1].enabled, false);
+  assert.notEqual(seasons[0].action, seasons[1].action);
+  await menu.act(seasons[1].action);
+  assert.equal(menu.read().layout, 'activities');
+  await menu.act(seasons[0].action);
+  assert.equal(menu.read().layout, 'activity-detail');
+  setTime(periodEnd);
+  const nextList = menu.read();
+  assert.equal(nextList.layout, 'activities');
+  assert.ok(!nextList.rows.some(row => row.action === seasons[0].action));
+  await menu.act(seasons[0].action);
+  assert.equal(menu.read().layout, 'activities');
+  await menu.act('back');
+  assert.equal(menu.read().activeTab, 'achievements');
 });
 
 test('there is no chapter/level list, but each collected object can replay its source', async () => {

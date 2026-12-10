@@ -32,7 +32,8 @@ export class ColonyPopupMotion extends Component {
       release(); this.releaseBackdrop = undefined;
     };
   }
-  protected onDisable(): void { this.releaseBackdrop?.(); this.reset(); }
+  public suspendModal(): void { this.releaseBackdrop?.(); this.reset(); }
+  protected onDisable(): void { this.suspendModal(); }
   protected onDestroy(): void { this.onDisable(); }
 
   private play(exit: boolean): Promise<void> {

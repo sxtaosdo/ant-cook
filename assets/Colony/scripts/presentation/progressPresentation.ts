@@ -63,6 +63,7 @@ export class ProgressPresentation {
   private readonly accountGeneration: number;
   private readonly toolOrigin: { page: unknown; play: ColonySceneBootstrap['play']; roundId: string | null };
   private focusAction: string | undefined;
+  private activityDetailDay: string | undefined;
   private topUp: { title?: string; price: number } | null = null;
   private readonly pendingPurchases = new Map<string, string>();
   private lastBuyAt = -Infinity;
@@ -238,6 +239,13 @@ export class ProgressPresentation {
 
   private read(): ProgressPage {
     const p = this.context.progress!;
+    const activityDetail = this.section === 'season' || this.section === 'weekend'
+      ? p.eventWindows().find(item => item.id === this.section && item.phase === 'open'
+        && (!this.activityDetailDay || item.day === this.activityDetailDay)) : undefined;
+    if (this.section === 'season' || this.section === 'weekend') {
+      this.activityDetailDay = activityDetail?.day;
+      if (!activityDetail) this.section = 'events';
+    }
     if (this.section === 'social') return this.socialPresentation().read();
     if (this.section === 'leaderboard') {
       const entries = this.context.profile?.leaderboard(p.readLeaderboard(), this.context.leaderboardConfig!.avatarColors) ?? p.readLeaderboard();
@@ -374,16 +382,16 @@ export class ProgressPresentation {
         break;
       }
       case 'weekend': {
-        title = '周末补助'; const current = p.eventWindows().find(item => item.id === 'weekend' && item.phase === 'open');
-        if (!current) { title = '限时活动'; rows = timedEventRows(s, p.eventWindows()); break; }
+        if (!activityDetail) break;
+        title = '周末补助'; const current = activityDetail;
         const period = s.weekends[current.day];
         summary = '首胜：主线 +1 · 每日挑战 +5 分\n纪念章：开放期间，任意两天完成有效配送';
         rows = WEEKEND_THRESHOLDS.map((target, i) => row(`累计 ${target} 积分`, `当前 ${period?.points ?? 0} 分 · ${['60金币', '100金币 +1印章', '2印章 +1装饰券'][i]}`, `weekend:${i}:${current.day}`, period?.claimed.includes(i) ? '已领取' : '领取', Boolean(!s.clockRolledBack && period && period.points >= target && !period.claimed.includes(i))));
         break;
       }
       case 'season': {
-        title = '28 日补给季'; const current = p.eventWindows().find(item => item.id === 'season' && item.phase === 'open');
-        if (!current) { title = '限时活动'; rows = timedEventRows(s, p.eventWindows()); break; }
+        if (!activityDetail) break;
+        title = '28 日补给季'; const current = activityDetail;
         const period = s.seasons[current.day];
         summary = `至 ${beijingDay(current.end)} 零点 · 首胜计分\n纪念章：本季任意 12 个有效活动日`;
         rows = Array.from({ length: 30 }, (_, i) => { const tier = i + 1; return row(`第 ${tier} 级 · ${tier * SEASON_XP_PER_TIER} 经验`, `当前 ${period?.points ?? 0} 经验 · ${tier === 30 ? '主题灯饰 +3印章' : tier % 5 === 0 ? '1枚印章' : '30金币'}`, `season:${tier}:${current.day}`, period?.claimed.includes(tier) ? '已领取' : '领取', Boolean(!s.clockRolledBack && period && period.points >= tier * SEASON_XP_PER_TIER && !period.claimed.includes(tier))); });
@@ -535,7 +543,9 @@ export class ProgressPresentation {
       }
     }
     const detailTab = this.section === 'object-detail' && this.returnSection === 'social' ? undefined : HANDBOOK_DETAIL_TABS[this.section];
-    return { title: activeTab ? '配送手册' : title, summary, rows, layout: this.section.startsWith('confirm-') ? 'confirm' : this.section === 'themes' || this.section === 'theme-detail' ? 'collection' : undefined,
+    return { title: activeTab ? '配送手册' : title, summary, rows,
+      layout: this.section === 'events' ? 'activities' : activityDetail ? 'activity-detail'
+        : this.section.startsWith('confirm-') ? 'confirm' : this.section === 'themes' || this.section === 'theme-detail' ? 'collection' : undefined,
       showBack: !activeTab && !this.section.startsWith('tool-') && !(['market', 'settings', 'speed'] as ProgressSection[]).includes(this.section) && (this.section !== 'events' || this.returnSection === 'achievements'),
       focusAction: this.section === 'events' ? this.focusAction : undefined,
       activeTab: activeTab ?? detailTab, ...(toolPanel ? { tool: toolPanel } : {}) };
@@ -741,10 +751,13 @@ export class ProgressPresentation {
         this.shopReturnSection = this.section;
       }
       if (value === 'weekend' || value === 'season') {
-        if (!p.eventWindows().some(item => item.id === value && item.phase === 'open')) return '活动未开放';
+        const current = p.eventWindows().find(item => item.id === value && item.phase === 'open' && (!detail || detail === item.day));
+        if (!current) return '活动未开放';
+        this.activityDetailDay = current.day;
+        this.focusAction = undefined;
       }
       if (value === 'daily' || value === 'events' || value === 'achievements' || value === 'collection') {
-        this.returnSection = null; this.focusAction = undefined;
+        this.returnSection = null; this.focusAction = undefined; this.activityDetailDay = undefined;
       }
       this.section = normalizeSection(value as ProgressSection);
       return '';
@@ -771,7 +784,7 @@ export class ProgressPresentation {
         ?? windows.find(item => !['weekend', 'season'].includes(item.id)) : windows.find(item => item.id === value && item.phase === 'open')
         ?? windows.find(item => item.id === value);
       this.section = 'events'; this.returnSection = 'achievements';
-      this.focusAction = target ? ['weekend', 'season'].includes(target.id) ? `section:${target.id}` : `meal:${target.id}:${target.day}` : undefined;
+      this.focusAction = target ? `${['weekend', 'season'].includes(target.id) ? 'section' : 'meal'}:${target.id}:${target.day}` : undefined;
       return '';
     }
     if (kind === 'theme') { this.themeIndex = Number(value); this.section = 'theme-detail'; return ''; }
@@ -799,12 +812,12 @@ export class ProgressPresentation {
       if (this.section === 'growth-rewards' || this.section === 'legacy-rewards' || this.section === 'stage-rewards') {
         this.section = 'achievements'; return '';
       }
+      if (this.section === 'weekend' || this.section === 'season') { this.activityDetailDay = undefined; this.section = 'events'; return ''; }
       if (this.section === 'shop' && this.shopReturnSection) { this.section = this.shopReturnSection; this.shopReturnSection = null; }
       else this.section = this.section === 'object-detail' ? 'theme-detail'
         : this.section === 'theme-detail' ? 'themes'
         : this.section === 'themes' ? 'collection'
-        : this.section === 'orders' ? 'daily'
-        : this.section === 'season' || this.section === 'weekend' ? 'events' : 'market';
+        : this.section === 'orders' ? 'daily' : 'market';
       if (this.section === 'market') { await this.close(); await ConstructionState.open(this.context); }
       return '';
     }

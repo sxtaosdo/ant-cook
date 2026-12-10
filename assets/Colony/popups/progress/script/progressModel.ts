@@ -47,7 +47,7 @@ export interface ProgressPage {
   readonly title: string;
   readonly summary: string;
   readonly rows: readonly ProgressRow[];
-  readonly layout?: 'confirm' | 'collection' | 'leaderboard' | 'social' | 'settings' | 'shop' | 'speed' | 'gm' | 'gm-levels';
+  readonly layout?: 'activities' | 'activity-detail' | 'confirm' | 'collection' | 'leaderboard' | 'social' | 'settings' | 'shop' | 'speed' | 'gm' | 'gm-levels';
   readonly speed?: { readonly durationText: string; readonly remainingText: string; readonly remainingSeconds: number };
   readonly tool?: ToolPanelDetail;
   readonly gm?: { readonly isolated: boolean; readonly levelInfoVisible: boolean; readonly autoEnabled: boolean };

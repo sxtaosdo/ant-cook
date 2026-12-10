@@ -35,7 +35,7 @@ export function timedEventRows(s: PlayerProgressSnapshot, windows: readonly Acti
     const threshold = EVENT_HONOR_DAYS[weekend ? 'weekend' : 'season'];
     const range = `${shortDay(day)}–${shortDay(beijingDay(end - 1))}`;
     return { title: weekend ? '周末补助' : '28 日补给季', detail: `${range} · ${weekend ? '周五至周日' : '28 日'}${preview ? '\n00:00 开放' : `\n纪念章 ${Math.min(progress, threshold)}/${threshold} 日`}`,
-      action: `section:${id}`, button: preview ? '待开放' : '查看', enabled: !preview, emblem: id, completion: preview ? undefined : progress / threshold };
+      action: `section:${id}:${day}`, button: preview ? '待开放' : '查看', enabled: !preview, emblem: id, completion: preview ? undefined : progress / threshold };
   });
 }
 
