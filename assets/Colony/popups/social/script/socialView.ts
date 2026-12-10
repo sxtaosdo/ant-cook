@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Component, EventTouch, Graphics, Label, Mask, Node, ScrollView, Sprite, SpriteFrame, UITransform, Widget, view, type Vec3 } from 'cc';
+import { _decorator, Button, Color, Component, EventTouch, Game, Graphics, Label, Mask, Node, ScrollView, Sprite, SpriteFrame, UIOpacity, UITransform, Widget, game, view, type Vec3 } from 'cc';
 import mk from 'mk';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import type { SocialCard, SocialPage, SocialProfile } from '../../../scripts/presentation/social/socialPresentation';
@@ -8,9 +8,17 @@ import { MARKET_CREAM, MARKET_INK, skinMarketBack, skinMarketNode } from '../../
 import { layoutMarketSubtabs } from '../../../scripts/presentation/marketTabs';
 
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
+type SocialAction = (value: string, origin?: Readonly<Vec3>) => void;
+type InboxCard = DeepReadonly<SocialCard>;
+type HelpExit = { elapsed: number; index: number };
+type RowSeat = { index: number; x: number; y: number; z: number; pitch: number };
 
 const { ccclass, property } = _decorator;
 const SOCIAL_TABS = [['partners', '伙伴'], ['inbox', '消息']] as const;
+const HELP_CONFIRMED_S = .12;
+const HELP_FADED_S = .26;
+const HELP_RESEATED_S = .43;
+const easeOut = (fraction: number): number => 1 - (1 - Math.min(1, Math.max(0, fraction))) ** 3;
 const STALL_COUNTER = [.30, .255, .28, .267, .30] as const;
 const STALL_HANG = [.58, .62, .57, .58, .62] as const;
 
@@ -53,10 +61,14 @@ export class ColonySocialView extends Component {
   private profileScroll: ScrollView | null = null;
   private inboxStatus: Label | null = null;
   private readonly boundNodes = new Set<Node>();
+  private inbox: { page: DeepReadonly<SocialPage>; action: SocialAction } | null = null;
+  private displayedHelp: InboxCard[] = [];
+  private readonly exits = new Map<string, HelpExit>();
+  private readonly seats = new Map<Node, RowSeat>();
 
   public cancelPending(): void { this.clearBindings(); }
   public hide(): void { this.node.active = false; this.revision++; }
-  public render(page: DeepReadonly<SocialPage>, title: string, summary: string, feedback: string, action: (value: string, origin?: Readonly<Vec3>) => void, close: () => void, ownerAvailable: () => boolean): void {
+  public render(page: DeepReadonly<SocialPage>, title: string, summary: string, feedback: string, action: SocialAction, close: () => void, ownerAvailable: () => boolean): void {
     this.ownerAvailable = ownerAvailable;
     this.node.active = true;
     const revision = ++this.revision;
@@ -84,6 +96,7 @@ export class ColonySocialView extends Component {
     if (this.embeddedMode) this.layoutEmbedded(inProfile, this.backButton.active, Boolean(summary), hasStatus);
     else { this.listWidget.bottom = hasStatus ? 110 : 66; this.listWidget.updateAlignment(); this.summaryWidget.updateAlignment(); }
     const list = this.list;
+    if (page.tab !== 'inbox') this.resetInbox();
     list.node.active = !inProfile;
     if (inProfile) {
       if (this.pageKey !== 'profile' && this.profileScroll) {
@@ -93,13 +106,103 @@ export class ColonySocialView extends Component {
       }
       this.profile(page.profile!, revision, action); this.pageKey = 'profile';
     } else {
-      list.renderItemFn = (node, index) => this.card(node, page.cards[index]!, action);
-      list.refreshList(page.cards.length);
+      if (page.tab === 'inbox') this.renderInbox(page, action);
+      else {
+        list.renderItemFn = (node, index) => this.card(node, page.cards[index]!, action);
+        list.refreshList(page.cards.length);
+      }
       const key = page.tab;
       if (this.pageKey !== key) list.scrollToTop(false);
       this.pageKey = key;
     }
   }
+  private renderInbox(page: DeepReadonly<SocialPage>, action: SocialAction): void {
+    const list = this.list!;
+    const liveHelp = new Map(page.cards.filter(card => card.tone === 'help').map(card => [card.action, card]));
+    const claims = page.cards.filter(card => card.tone === 'claim');
+    const pendingHeading = claims.length || liveHelp.size ? page.cards[0]?.heading : undefined;
+    const help: InboxCard[] = [];
+    this.inbox = { page, action };
+    // A removed/expired request is not a success. Only the saved receipt can start its exit.
+    // Keep the old seat until this presentation has finished, without keeping its button actionable.
+    for (const card of this.displayedHelp) {
+      const live = liveHelp.get(card.action);
+      if (live) { help.push(live); liveHelp.delete(card.action); continue; }
+      if (!page.completedHelpActions?.includes(card.action)) continue;
+      let exit = this.exits.get(card.action);
+      if (!exit) {
+        exit = { elapsed: 0, index: 0 };
+        this.exits.set(card.action, exit);
+      }
+      if (exit.elapsed >= HELP_RESEATED_S) continue;
+      exit.index = claims.length + help.length;
+      help.push(card);
+    }
+    help.push(...liveHelp.values());
+    this.displayedHelp = help;
+    for (const [key, exit] of this.exits) {
+      if (exit.elapsed >= HELP_RESEATED_S || !page.completedHelpActions?.includes(key)) this.exits.delete(key);
+    }
+    const cards = [...claims, ...help.map((card, i) => ({ ...card, heading: i === 0 && !claims.length
+      ? pendingHeading ?? { title: '待处理 0', detail: '已全部处理' } : undefined })),
+    ...page.cards.filter(card => card.tone !== 'claim' && card.tone !== 'help')];
+    this.seats.clear();
+    list.renderItemFn = (node, index) => {
+      const card = cards[index]!;
+      const exiting = this.exits.has(card.action);
+      this.card(node, exiting ? { ...card, detail: '援助已送出', tone: 'complete', button: '已帮助', enabled: false, coinReward: undefined } : card, action);
+      const { x, y, z } = node.position;
+      const seat = { index, x, y, z, pitch: node.getComponent(UITransform)!.height + list.spacing };
+      this.seats.set(node, seat);
+      this.paintInboxSeat(node, seat);
+    };
+    list.refreshList(cards.length);
+  }
+
+  private paintInboxSeat(node: Node, seat: RowSeat): void {
+    let up = 0, slide = 0, alpha = 255;
+    for (const exit of this.exits.values()) {
+      if (exit.index < seat.index) up += seat.pitch * easeOut((exit.elapsed - HELP_FADED_S) / (HELP_RESEATED_S - HELP_FADED_S));
+      if (exit.index === seat.index) {
+        const fade = easeOut((exit.elapsed - HELP_CONFIRMED_S) / (HELP_FADED_S - HELP_CONFIRMED_S));
+        slide = -18 * fade;
+        alpha = Math.round(255 * (1 - fade));
+      }
+    }
+    if (node.position.x !== seat.x + slide || node.position.y !== seat.y + up) node.setPosition(seat.x + slide, seat.y + up, seat.z);
+    const opacity = node.getComponent(UIOpacity) ?? (alpha < 255 ? node.addComponent(UIOpacity) : null);
+    if (opacity && opacity.opacity !== alpha) opacity.opacity = alpha;
+  }
+
+  protected update(dt: number): void {
+    const inbox = this.inbox;
+    if (!inbox || !this.exits.size || !this.ownerAvailable()) return;
+    let compact = false;
+    for (const exit of this.exits.values()) {
+      exit.elapsed += dt;
+      if (exit.elapsed >= HELP_RESEATED_S) compact = true;
+    }
+    // At compaction the moved rows are already seated at their new virtual-list positions.
+    if (compact) this.renderInbox(inbox.page, inbox.action);
+    else for (const [node, seat] of this.seats) if (node.isValid && node.active) this.paintInboxSeat(node, seat);
+  }
+
+  private resetInbox(): void {
+    this.inbox = null;
+    this.displayedHelp = [];
+    this.exits.clear();
+    for (const [node, seat] of this.seats) if (node.isValid) this.paintInboxSeat(node, seat);
+    this.seats.clear();
+  }
+
+  private readonly finishInboxOnHide = (): void => {
+    const inbox = this.inbox;
+    if (inbox && this.exits.size && this.ownerAvailable()) {
+      this.resetInbox();
+      this.renderInbox(inbox.page, inbox.action);
+    }
+  };
+
   private renderTabs(page: DeepReadonly<SocialPage>, action: (value: string) => void): void {
     const buttons = this.tabButtons.slice(0, SOCIAL_TABS.length).map(button => button.node);
     // Keep the existing serialized nodes and bindings; retire the third tab from layout and hit testing.
@@ -187,9 +290,11 @@ export class ColonySocialView extends Component {
     const label = node.getChildByName('Text')?.getComponent(Label);
     if (label) { label.fontSize = 24; label.color = new Color(!enabled ? '#A28769' : skin === 'primary' ? MARKET_CREAM : MARKET_INK); }
   }
-  private card(node: Node, card: DeepReadonly<SocialCard>, action: (value: string, origin?: Readonly<Vec3>) => void): void {
+  private card(node: Node, card: DeepReadonly<SocialCard>, action: SocialAction): void {
     const row = node.getComponent(ColonySocialRow);
     if (!row) throw new Error('Social row component is missing');
+    const opacity = node.getComponent(UIOpacity);
+    if (opacity) opacity.opacity = 255;
     row.render(card);
     if (this.embeddedMode || card.tone) {
       const height = node.getComponent(UITransform)!.height;
@@ -199,8 +304,9 @@ export class ColonySocialView extends Component {
       const buttonSkin = card.tone === 'activity' || card.tone === 'complete' ? 'secondary' : 'primary';
       this.skinButton(row.actionButton!, buttonSkin, card.enabled);
       if (card.tone === 'complete') {
-        skinMarketNode(row.actionButton!, card.button === '已领取' ? 'active' : 'secondary', 15);
-        row.actionLabel!.color = new Color(card.button === '已领取' ? '#255641' : '#8C5D20');
+        const checked = card.button === '已领取' || card.button === '已帮助';
+        skinMarketNode(row.actionButton!, checked ? 'active' : 'secondary', 15);
+        row.actionLabel!.color = new Color(checked ? '#255641' : '#8C5D20');
       }
     }
     this.bind(row.actionButton!, card.enabled, () => action(card.action, row.rewardOrigin()));
@@ -300,11 +406,14 @@ export class ColonySocialView extends Component {
     node.on(Button.EventType.CLICK, () => { if (enabled && !dragged && this.ownerAvailable() && node.activeInHierarchy) action(); }, this);
   }
   private clearBindings(): void {
+    this.resetInbox();
+    if (this.list) this.list.renderItemFn = null;
     this.revision++;
     this.ownerAvailable = () => false;
     for (const node of this.boundNodes) if (node.isValid) node.targetOff(this);
     this.boundNodes.clear();
   }
-  protected onDisable(): void { this.clearBindings(); }
-  protected onDestroy(): void { this.clearBindings(); }
+  protected onEnable(): void { game.on(Game.EVENT_HIDE, this.finishInboxOnHide, this); }
+  protected onDisable(): void { game.off(Game.EVENT_HIDE, this.finishInboxOnHide, this); this.clearBindings(); }
+  protected onDestroy(): void { game.off(Game.EVENT_HIDE, this.finishInboxOnHide, this); this.clearBindings(); }
 }

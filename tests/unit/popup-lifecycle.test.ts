@@ -117,7 +117,7 @@ function fixture() {
     }
     return view;
   }
-  return {load,view,Control,tool,View,Model,Node,Button,Label,Sprite,Events,ui,assets,flights,animations,errors,papers,coinNodes,game,UITransform,Vec3};
+  return {load,view,Control,tool,View,Model,Node,Button,Label,Sprite,Events,ui,assets,flights,animations,errors,papers,coinNodes,game,UITransform,UIOpacity:cc.UIOpacity,Vec3};
 }
 
 test('actual MK parent-first Settings destruction survives synchronous Cocos field destruction before the child resumes',async()=>{
@@ -452,6 +452,53 @@ test('actual social icon resolve and reject during close or after destroy never 
     } else {view.onDestroy();view.isValid=false;view.node=null;}
     if(phase!=='microtask-closing') {if(reject)f.assets[0].reject(Error('cancelled'));else f.assets[0].resolve({});}await task;await tick();assert.equal(f.errors.length,0);assert.equal(view.stallSprite.spriteFrame,frame);
   }
+});
+
+test('only saved help keeps a brief disabled seat; the next row closes the gap before compaction',()=>{
+  const f=fixture(), Class=f.load('assets/Colony/popups/social/script/socialView.ts').ColonySocialView;
+  const view=new Class();view.node=new f.Node();view.ownerAvailable=()=>true;
+  const rows=Array.from({length:4},()=>new f.Node());
+  const cardByNode=new Map();
+  const list=view.list={spacing:12,first:0,count:0,renderItemFn:null,refreshList(count){this.count=count;this.layout();},layout(){
+    rows.forEach((row,i)=>{const index=i+this.first;row.active=index<this.count;if(!row.active)return;
+      row.getComponent(f.UITransform).height=112;row.setPosition(0,index * -124 || 0,0);this.renderItemFn(row,index);});
+  }};
+  view.card=(node,card)=>cardByNode.set(node,card);
+  const a={action:'help:1',tone:'help',button:'帮忙',enabled:true,heading:{title:'待处理 3',detail:''}};
+  const b={...a,action:'help:2',heading:undefined},c={...b,action:'help:3'};
+  const history={action:'noop',tone:'activity',heading:{title:'最近动态',detail:''}};
+  const render=(cards,completedHelpActions=[])=>view.renderInbox({cards,completedHelpActions},()=>{});
+  const buttons=()=>rows.filter(row=>row.active).map(row=>cardByNode.get(row).button);
+  const alpha=row=>row.getComponent(f.UIOpacity).opacity;
+
+  render([a,b,c,history]);
+  render([a,b,c,history]); // Reprojection after save failure must not start a transition.
+  assert.equal(view.exits.size,0);assert.equal(buttons()[0],'帮忙');
+  render([b,c,history],[a.action]);
+  assert.deepEqual(buttons().slice(0,3),['已帮助','帮忙','帮忙']);
+  assert.equal(cardByNode.get(rows[0]).enabled,false);assert.equal(cardByNode.get(rows[1]).enabled,true);
+  view.update(.10);assert.equal(alpha(rows[0]),255);assert.equal(rows[1].position.y,-124);
+  view.update(.10);assert.ok(alpha(rows[0])>0&&alpha(rows[0])<255);assert.equal(rows[1].position.y,-124);
+  list.first=1;list.layout(); // Recycle the faded slot into another action during the exit.
+  assert.equal(alpha(rows[0]),255);assert.equal(cardByNode.get(rows[0]).action,b.action);
+  list.first=0;list.layout();
+  render([c,history],[a.action,b.action]); // A second help can succeed without waiting for the first.
+  view.update(.16);
+  assert.ok(rows[1].position.y>-124&&rows[1].position.y<0);
+  view.update(.071);
+  assert.equal(cardByNode.get(rows[0]).action,b.action);assert.equal(cardByNode.get(rows[1]).action,c.action);
+  assert.equal(buttons()[0],'已帮助');assert.equal(view.exits.size,1);
+  view.update(.20);
+  assert.equal(view.exits.size,0);assert.equal(rows[0].position.y,0);assert.equal(alpha(rows[0]),255);
+  assert.equal(cardByNode.get(rows[0]).action,c.action);
+
+  render([history],[]); // Requests can also vanish at rollover without being completed.
+  assert.equal(view.exits.size,0);assert.equal(cardByNode.get(rows[0]).heading.title,'最近动态');
+  render([c,history]);render([history],[c.action]);view.update(.20);view.onEnable();
+  f.game.emit('hide');assert.equal(view.exits.size,0);assert.equal(alpha(rows[0]),255);
+  render([c,history]);render([history],[c.action]);view.update(.20);view.onDisable();
+  assert.equal(list.renderItemFn,null);assert.equal(view.exits.size,0);assert.equal(alpha(rows[0]),255);assert.equal(rows[0].position.x,0);
+  assert.equal(f.game.owned(view),0);
 });
 
 test('construction fences obsolete theme and destroyed art requests; uses trimmed proportions',async()=>{

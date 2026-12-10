@@ -20,6 +20,7 @@ export interface SocialPage {
   tab: 'partners' | 'inbox' | 'profile' | 'messages' | 'dialogue'; cards: SocialCard[];
   footer: string; profile?: SocialProfile; unread?: boolean;
   requestStatus?: { text: string; enabled: boolean };
+  completedHelpActions?: string[];
 }
 const at = (value: number): string => new Date(value + 8 * 3600000).toISOString().slice(5, 16).replace('T', ' ');
 
@@ -75,6 +76,7 @@ export class SocialPresentation {
     } else if (this.tab === 'inbox') {
       const request = model.request;
       const pending = model.helpRequests.filter(r => !r.done);
+      social.completedHelpActions = model.helpRequests.filter(r => r.done).map(r => `help:${r.id}`);
       if (request?.ready) social.cards.push({ ...card('券', request.actor.avatar, '补给券已到达', `${request.actor.name}送来 1 张`, 'claim', '领取', canInteract), tone: 'claim' });
       social.cards.push(...pending.map(r => ({ ...card(r.actor.name, r.actor.avatar, `${r.actor.name}需要帮忙`, '不消耗补给券', `help:${r.id}`, '帮忙', canInteract),
         tone: 'help' as const, coinReward: this.config.helpCoins })));

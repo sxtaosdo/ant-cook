@@ -67,7 +67,9 @@ test('inbox marks only unread, lists all requests and advances the next pending 
   for (let index = 0; index < actions.length; index++) {
     assert.equal(env.page.read().social!.cards[0]!.action, actions[index]);
     assert.equal(env.page.act(actions[index]!), '援助已送出，获得30金币');
-    assert.deepEqual(env.page.read().social!.cards.filter(card => card.tone === 'help').map(card => card.action), actions.slice(index + 1));
+    const inbox = env.page.read().social!;
+    assert.deepEqual(inbox.cards.filter(card => card.tone === 'help').map(card => card.action), actions.slice(index + 1));
+    assert.deepEqual(inbox.completedHelpActions, actions.slice(0, index + 1));
   }
   const done = env.page.read().social!;
   assert.equal(done.cards[0]!.heading!.title, '最近动态');
