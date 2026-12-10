@@ -292,6 +292,10 @@
     "b5600e08-a9b2-42af-a4b9-8bdb73559412": {
       "name": "mango-outline-decisions.png",
       "path": "docs/design/ant-mango-outline/mango-outline-decisions.png"
+    },
+    "97f69be5-5f73-4b44-be79-99ef22698828": {
+      "name": "mango-density-comparison.png",
+      "path": "docs/design/ant-mango-density/mango-density-comparison.png"
     }
   }
 }

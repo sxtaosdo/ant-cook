@@ -548,6 +548,50 @@
       "data": {
         "path": "docs/design/ant-mango-outline/README.md"
       }
+    },
+    {
+      "id": "ant-mango-density-review",
+      "type": "group",
+      "position": {
+        "x": 3270,
+        "y": 60
+      },
+      "width": 610,
+      "height": 500,
+      "title": "芒果｜38×52 密度对照（待评）",
+      "description": "按 Owner 第 29 关参考，比较同一只芒果在留白与满铺彩底下的视觉效果。整圈深边、果皮阶梯色、格距和颗粒保持不变。仅视觉，不是正式 Lv1。",
+      "data": {
+        "name": "芒果｜38×52 密度对照（待评）"
+      }
+    },
+    {
+      "id": "ant-mango-density-comparison",
+      "type": "asset",
+      "position": {
+        "x": 40,
+        "y": 60
+      },
+      "parentId": "ant-mango-density-review",
+      "title": "01｜同一只芒果：留白 vs 彩色底纹满铺",
+      "description": "38 列 × 52 行；左边 938 格，右边 1,976 格。芒果格位和颜色完全一致，右图只给空位加彩色底纹，无蓝布或其他配件。",
+      "data": {
+        "assetId": "97f69be5-5f73-4b44-be79-99ef22698828",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-mango-density-evidence",
+      "type": "file",
+      "position": {
+        "x": 40,
+        "y": 353
+      },
+      "parentId": "ant-mango-density-review",
+      "title": "02｜格位、参考与范围",
+      "description": "查格位、出图依据和已验证项目；本稿不定义可搬色或队列。",
+      "data": {
+        "path": "docs/design/ant-mango-density/README.md"
+      }
     }
   ],
   "edges": [],
