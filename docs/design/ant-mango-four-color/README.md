@@ -1,6 +1,8 @@
 # Ant｜Lv1 芒果四色试板
 
-**评审候选，不是现用 Lv1。** 按[棋盘玩法色与食材准入](../../../canvas/documents/febb2f5c-a8b2-4f52-9a30-ca57c3a37a97.md)先试一张 28×28 平色板。没有画 3D，没有改运行素材、色表、配置或玩家存档。
+**历史归档：Owner 已否决蓝布，这版不再待评。** 当前看[无蓝布的局部描边候选](../ant-mango-outline/README.md)。以下保留原试板与当时验证，不是现用 Lv1。
+
+按[棋盘玩法色与食材准入](../../../canvas/documents/febb2f5c-a8b2-4f52-9a30-ca57c3a37a97.md)先试一张 28×28 平色板。没有画 3D，没有改运行素材、色表、配置或玩家存档。
 
 - [四色母稿与去蓝布轮廓](mango-master-review.png) · [28×28 原尺寸](mango-28.png) · [格位、色样、队列及出手顺序](trial.json)
 - [同局面两种出手](mango-decisions.png) · [短屏 360×480](mango-phone-short.png) · [常用屏 393×852](mango-phone-tall.png) · [三类色觉模拟](mango-color-check.png)

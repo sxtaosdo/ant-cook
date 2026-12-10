@@ -280,6 +280,18 @@
     "aaf04c3d-7e4d-4719-958a-5ed644d0897d": {
       "name": "mango-color-check.png",
       "path": "docs/design/ant-mango-four-color/mango-color-check.png"
+    },
+    "2047a593-9218-4075-a006-5caf4e08a4c9": {
+      "name": "mango-outline-review.png",
+      "path": "docs/design/ant-mango-outline/mango-outline-review.png"
+    },
+    "a5d23323-f287-4b71-9975-1caeeb4fa032": {
+      "name": "mango-outline-phones.png",
+      "path": "docs/design/ant-mango-outline/mango-outline-phones.png"
+    },
+    "b5600e08-a9b2-42af-a4b9-8bdb73559412": {
+      "name": "mango-outline-decisions.png",
+      "path": "docs/design/ant-mango-outline/mango-outline-decisions.png"
     }
   }
 }

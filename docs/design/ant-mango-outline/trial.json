@@ -1,0 +1,117 @@
+{
+  "schema": "ant-board-review-v1",
+  "scope": "review-only",
+  "palette": {
+    "Y": {
+      "id": "citrus",
+      "hex": "#F4A522"
+    },
+    "R": {
+      "id": "berry",
+      "hex": "#F34F62"
+    },
+    "L": {
+      "id": "leaf",
+      "hex": "#175C46"
+    },
+    "O": {
+      "id": "cocoa",
+      "hex": "#512617"
+    }
+  },
+  "plate": "#F8EBD7",
+  "grid": [
+    "............................",
+    "............................",
+    "...........LLLLL....LL......",
+    ".........LLLLLLLLL.LLL......",
+    ".......LLLLLLLLLLLLLL.......",
+    "......LLLLLLLLLLLRLLLR......",
+    "......LLLLLLLLLYRRRRRRRR....",
+    "......LLLLLLLLYYRRRRRRRRR...",
+    ".....LLLLLLLLYYYRRRRRRRRR...",
+    ".....LLL.YYYYYYYRRRRRRRRRR..",
+    "........YYYYYYYYYRRRRRRRRR..",
+    "........YYYYYYYYYRRRRRRRRR..",
+    "........YYYYYYYYYYRRRRRRRR..",
+    "........YYYYYYYYYYYRRRRRRR..",
+    "........YYYYYYYYYYYRRRRRRR..",
+    ".......YYYYYYYYYYYYYRRRRR...",
+    ".......YYYYYYYYYYYYYYRRRR...",
+    "......YYYYYYYYYYYYYYYYRO....",
+    ".....YYYYYYYYYYYYYYYYYOO....",
+    ".....YYYYYYYYYYYYYYYYOO.....",
+    "....YYYYYYYYYYYYYYYYOO......",
+    "....YYYYYYYYYYYYYYYOO.......",
+    "....YYYYYYYYYYYYYYOO........",
+    ".....YYYYYYYYYYYOOO.........",
+    "......YYYYYYOOOOO...........",
+    ".......YYOOOOO..............",
+    "............................",
+    "............................"
+  ],
+  "piles": [
+    [
+      "O24",
+      "R29",
+      "Y29"
+    ],
+    [
+      "Y29",
+      "L25",
+      "Y29"
+    ],
+    [
+      "L25",
+      "Y29",
+      "R29"
+    ],
+    [
+      "Y29",
+      "Y29",
+      "L25"
+    ],
+    [
+      "Y29",
+      "R30"
+    ]
+  ],
+  "traces": {
+    "openOutline": [
+      "A1"
+    ],
+    "openGold": [
+      "B1"
+    ],
+    "opening": [
+      "A1",
+      "B1",
+      "D1",
+      "E1",
+      "A2",
+      "C1"
+    ],
+    "midRed": [
+      "E2"
+    ],
+    "midLeaf": [
+      "B2"
+    ],
+    "clear": [
+      "A1",
+      "B1",
+      "D1",
+      "E1",
+      "A2",
+      "C1",
+      "E2",
+      "B2",
+      "C2",
+      "A3",
+      "D2",
+      "B3",
+      "D3",
+      "C3"
+    ]
+  }
+}
