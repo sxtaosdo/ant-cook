@@ -355,6 +355,21 @@
         "assetId": "4e61dccb-cd72-49b6-a12a-e3e2442e9d15",
         "mediaType": "image"
       }
+    },
+    {
+      "id": "ant-board-color-and-produce-standard",
+      "type": "document",
+      "position": {
+        "x": 2510,
+        "y": 60
+      },
+      "width": 690,
+      "height": 850,
+      "title": "Ant｜棋盘玩法色与食材准入（待定稿）",
+      "description": "主线 60 关色彩审计、有效玩法色门槛、描边与补色规则，以及 Lv1 芒果／Lv45 莲藕的处置建议。不改变运行时。",
+      "data": {
+        "documentId": "febb2f5c-a8b2-4f52-9a30-ca57c3a37a97"
+      }
     }
   ],
   "edges": [],
