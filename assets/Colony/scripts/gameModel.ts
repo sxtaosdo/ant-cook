@@ -555,8 +555,8 @@ export class ColonyFlowModel {
   }
 
   /** Only independently accessible, known heads may move between columns. */
-  public swapTargets(): string[] {
-    if (this.result !== 'PLAYING' || !this.freeToolCount('swap')) return [];
+  public swapTargets(stored = false): string[] {
+    if (this.result !== 'PLAYING' || !this.toolReady('swap', stored)) return [];
     return this.stacks.filter(stack => stack.accessible && !stack.selected && stack.count > 0
       && !stack.linkId && !stack.locked && (!stack.mystery || stack.revealed)).map(stack => stack.id);
   }
@@ -576,8 +576,8 @@ export class ColonyFlowModel {
   }
 
   /** Outstanding pickup reservations or a dispatchable slot make it ineligible. */
-  public canRecallSlot(index: number): boolean {
-    return this.freeToolCount('recall') > 0 && this.canMoveIdleSlot(index);
+  public canRecallSlot(index: number, stored = false): boolean {
+    return this.toolReady('recall', stored) && this.canMoveIdleSlot(index);
   }
 
   private canMoveIdleSlot(index: number): boolean {
@@ -588,8 +588,8 @@ export class ColonyFlowModel {
     return Boolean(group?.selected && !group.linkId);
   }
 
-  public recallTargets(isBusy: (stackId: string) => boolean = () => false): number[] {
-    return this.slots.flatMap((slot, index) => slot && !isBusy(slot.stackId) && this.canRecallSlot(index) ? [index] : []);
+  public recallTargets(isBusy: (stackId: string) => boolean = () => false, stored = false): number[] {
+    return this.slots.flatMap((slot, index) => slot && !isBusy(slot.stackId) && this.canRecallSlot(index, stored) ? [index] : []);
   }
 
   public recallSlot(index: number): boolean {
@@ -606,8 +606,8 @@ export class ColonyFlowModel {
     return true;
   }
 
-  public clipTargets(): string[] {
-    if (this.result !== 'PLAYING' || !this.freeToolCount('clip') || !this.slots.includes(null)) return [];
+  public clipTargets(stored = false): string[] {
+    if (this.result !== 'PLAYING' || !this.toolReady('clip', stored) || !this.slots.includes(null)) return [];
     const byPile = new Map<number, StackState[]>();
     for (const group of this.stacks) if (!group.selected && group.count > 0) {
       const pile = byPile.get(group.pile) ?? [];
@@ -627,8 +627,8 @@ export class ColonyFlowModel {
     return true;
   }
 
-  public lampHint(): { stackId: string; cells: string[] } | null {
-    if (this.result !== 'PLAYING' || !this.freeToolCount('lamp')) return null;
+  public lampHint(stored = false): { stackId: string; cells: string[] } | null {
+    if (this.result !== 'PLAYING' || !this.toolReady('lamp', stored)) return null;
     const exposed = this.exposedCells(), free = this.slots.filter(slot => !slot).length;
     for (const group of this.stacks) if (group.accessible && (!group.mystery || group.revealed) && this.members(group).length <= free) {
       const cells = exposed.filter(cell => cell.color === group.color).map(cell => cell.id);
@@ -643,8 +643,8 @@ export class ColonyFlowModel {
     return hint;
   }
 
-  public rakeTargets(): string[] {
-    return this.result === 'PLAYING' && this.freeToolCount('rake') > 0 ? this.exposedCells().filter(cell => !cell.keyId).map(cell => cell.id) : [];
+  public rakeTargets(stored = false): string[] {
+    return this.result === 'PLAYING' && this.toolReady('rake', stored) ? this.exposedCells().filter(cell => !cell.keyId).map(cell => cell.id) : [];
   }
 
   public rakeCargo(id: string): boolean {
@@ -665,8 +665,8 @@ export class ColonyFlowModel {
     return true;
   }
 
-  public trayTargets(isBusy: (stackId: string) => boolean = () => false): number[] {
-    return this.parked || !this.freeToolCount('tray') ? [] : this.slots.flatMap((slot, index) => slot && !isBusy(slot.stackId) && this.canMoveIdleSlot(index) ? [index] : []);
+  public trayTargets(isBusy: (stackId: string) => boolean = () => false, stored = false): number[] {
+    return this.parked || !this.toolReady('tray', stored) ? [] : this.slots.flatMap((slot, index) => slot && !isBusy(slot.stackId) && this.canMoveIdleSlot(index) ? [index] : []);
   }
 
   public parkSlot(index: number): boolean {
@@ -717,6 +717,21 @@ export class ColonyFlowModel {
     if (tool === 'rake') return this.rakeTargets().length > 0;
     if (tool === 'tray') return this.trayTargets().length > 0;
     return this.autoSelectableStackId() !== null;
+  }
+
+  private toolReady(tool: TrialTool, stored: boolean): boolean {
+    return this.freeToolCount(tool) > 0 || (stored && !this.extraSupplyUsed);
+  }
+
+  /** Called only after the current target was validated and the shared inventory receipt saved. */
+  public applyStoredTrialTool(tool: TrialTool, apply: () => boolean): boolean {
+    if (this.result !== 'PLAYING' || this.extraSupplyUsed || this.freeToolCount(tool) !== 0) throw new Error('本局无法使用库存');
+    this.usedTools.delete(tool);
+    this.extraSupplyUsed = true;
+    try {
+      if (!apply()) throw new Error('已验证的道具目标发生变化');
+      return true;
+    } finally { this.usedTools.add(tool); }
   }
 
   /** 额外补给只补充已用的非扩槽道具；资产由长期进度先完成事务。 */

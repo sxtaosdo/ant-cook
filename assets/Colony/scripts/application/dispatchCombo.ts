@@ -17,6 +17,8 @@ export interface DispatchComboStatus {
 export class DispatchComboManager {
   private readonly dispatched = new Set<string>();
   private count = 0;
+  private peak = 0;
+  public get peakDispatch(): number { return this.peak; }
   private continuityMs = 0;
   private rushMs = 0;
   private awards = 0;
@@ -27,7 +29,8 @@ export class DispatchComboManager {
     if (this.failed || !cellId || this.dispatched.has(cellId)) return false;
     this.dispatched.add(cellId);
     this.continuityMs = DISPATCH_COMBO_WINDOW_MS;
-    if (++this.count % DISPATCH_COMBO_TARGET !== 0) return false;
+    this.peak = Math.max(this.peak, ++this.count);
+    if (this.count % DISPATCH_COMBO_TARGET !== 0) return false;
     if (legacyMultiplier === 1) { this.rushMs = DISPATCH_RUSH_MS; this.awards++; }
     return true;
   }

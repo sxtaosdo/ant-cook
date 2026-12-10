@@ -7,6 +7,7 @@ import { freshDailyTasks, isDailyTasks } from './dailyTasks';
 import { collectionObject, LEGACY_COLLECTION_TARGETS } from './collectionObject';
 import { isPartnerDialogue } from './partnerDialogue';
 import { isGuideProgress } from './guideProgress';
+import { BUNDLE_REQUEST, freshBundleSave, STORED_TOOLS } from './supplyCatalog';
 
 const DAY = 86400000;
 const dayOf = (at: number): string => new Date(at + 8 * 3600000).toISOString().slice(0, 10);
@@ -25,7 +26,7 @@ export function fresh(now: number, config: LeaderboardConfig): PlayerProgressSna
     totals: { wins: 0, validWins: 0, failures: 0, transported: 0, challenges: 0, builds: 0, orders: 0, events: 0 },
     daily: { day: dayOf(now), orders: ordersFor(dayOf(now), false), rerolled: false, claimed: false, adClears: 0, adSupplies: 0, boostRemainingMs: FREE_BOOST_MS, boostAds: 0, tasks: freshDailyTasks() },
     dailyCompleted: [], weekends: {}, seasons: {}, returnVisit: null, rounds: {}, rewardLedger: [], nextRound: 1,
-    lastSeen: now, maxTime: now, clockRolledBack: false, tutorialDays: {}, pendingMessages: [], trackedObjectId: null, partnerDialogue: null, guide: { status: 'pending', segment: 0 }, toolInventory: { trowel: 0, compass: 0 }, toolTransactions: {}, social: createSocial(now), leaderboard: createLeaderboard(config, now, now, 0, now), playDays: [] };
+    lastSeen: now, maxTime: now, clockRolledBack: false, tutorialDays: {}, pendingMessages: [], trackedObjectId: null, partnerDialogue: null, guide: { status: 'pending', segment: 0 }, toolInventory: { trowel: 0, compass: 0 }, bundleShop: freshBundleSave(), toolTransactions: {}, social: createSocial(now), leaderboard: createLeaderboard(config, now, now, 0, now), playDays: [] };
 }
 const integer = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 const validTime = (value: unknown): value is number => integer(value) && value <= Date.UTC(9999, 11, 31, 15, 59, 59, 999);
@@ -47,10 +48,17 @@ export function parseSave(raw: string | null, config: LeaderboardConfig, socialC
     // Existing v6 archives predate permanent tools; absent fields mean zero stock.
     if (s.toolInventory === undefined) s.toolInventory = { trowel: 0, compass: 0 };
     if (s.toolTransactions === undefined) s.toolTransactions = {};
-    if (!record(s.toolInventory) || !integer(s.toolInventory.trowel) || !integer(s.toolInventory.compass)) return null;
+    if (!record(s.toolInventory) || !integer(s.toolInventory.trowel) || !integer(s.toolInventory.compass)
+      || !Object.entries(s.toolInventory).every(([tool, value]) => STORED_TOOLS.some(id => id === tool) && integer(value))) return null;
+    if (s.bundleShop === undefined) s.bundleShop = freshBundleSave(!s.starterDiamondsClaimed);
+    const shop = s.bundleShop;
+    if (!record(shop) || typeof shop.legacyOffer !== 'boolean' || !integer(shop.giftDiamonds) || shop.giftDiamonds > s.diamonds || !record(shop.receipts)
+      || !Object.entries(shop.receipts).every(([key, r]) => BUNDLE_REQUEST.test(key) && record(r) && typeof r.bundleId === 'string'
+        && /^[a-z0-9-]{1,40}$/.test(r.bundleId) && (r.currency === 'coins' || r.currency === 'diamonds')
+        && integer(r.price) && r.price > 0 && integer(r.giftSpent) && r.giftSpent <= (r.currency === 'coins' ? 0 : r.price))) return null;
     if (!record(s.toolTransactions) || !Object.entries(s.toolTransactions).every(([key, r]) => record(r)
-      && /^(buy:[a-z0-9-]{1,80}|use:round-[1-9]\d*)$/.test(key) && ['trowel', 'compass'].includes(String(r.tool))
-      && r.quantity === 1 && integer(r.coins) && (key.startsWith('buy:') ? r.kind === 'buy' && r.roundId === null
+      && /^(buy:[a-z0-9-]{1,80}|use:round-[1-9]\d*)$/.test(key) && STORED_TOOLS.some(tool => tool === r.tool)
+      && r.quantity === 1 && integer(r.coins) && (key.startsWith('buy:') ? r.kind === 'buy' && r.roundId === null && (r.tool === 'trowel' || r.tool === 'compass')
         : r.kind === 'use' && r.coins === 0 && r.roundId === key.slice(4)))) return null;
     if (typeof s.starterDiamondsClaimed !== 'boolean' || !['coins', 'diamonds', 'stars', 'stamps', 'vouchers', 'supplyTokens', 'signInCount', 'streak', 'nextRound', 'lastSeen', 'maxTime'].every(key => integer((s as unknown as Record<string, unknown>)[key])) || s.nextRound < 1) return null;
     if (!numbers(s.clearedLevels, 60) || s.clearedLevels.some((n, index) => n !== index + 1) || !numbers(s.stalls, 3) || s.stalls.length !== 12 || !numbers(s.districts, 2) || !numbers(s.newcomer, 6)) return null;

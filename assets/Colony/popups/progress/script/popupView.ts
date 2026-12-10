@@ -44,6 +44,10 @@ export abstract class ColonyPopupView extends mk.MVCViewBase<ProgressModel> {
     }, this);
     node.on(Button.EventType.CLICK, () => { if (!dragged && this.isAvailable() && node.activeInHierarchy) action(); }, this);
   }
+  protected unbind(node: Node): void {
+    if (node.isValid) node.targetOff(this);
+    this.boundNodes.delete(node);
+  }
   private clearBindings(): void {
     // MK awaits parent hooks; Cocos may destruct fields before a child hook resumes.
     const nodes = this.boundNodes;

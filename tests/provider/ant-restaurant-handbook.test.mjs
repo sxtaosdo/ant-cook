@@ -7,7 +7,9 @@ import * as player from '../../assets/Colony/scripts/application/playerProgress.
 import * as levels from '../../assets/Colony/scripts/application/operationalLevels.ts';
 import * as objects from '../../assets/Colony/scripts/application/collectionObject.ts';
 import * as dailyTasks from '../../assets/Colony/scripts/application/dailyTasks.ts';
-import * as payment from '../../assets/Colony/scripts/application/payment.ts';
+import * as supplyCatalog from '../../assets/Colony/scripts/application/supplyCatalog.ts';
+import * as timedActivities from '../../assets/Colony/scripts/application/timedActivities.ts';
+import * as handbookContent from '../../assets/Colony/scripts/presentation/handbookContent.ts';
 import { leaderboardTestConfig, socialTestConfig } from '../ant/support/leaderboardTestConfig.ts';
 import { buildRestaurantChapterPreview } from '../../scripts/previewAntRestaurantChapter.mjs';
 
@@ -20,7 +22,8 @@ function moduleFixture(path, imports) {
 }
 const progressModel = moduleFixture('popups/progress/script/progressModel', { mk: { MVCModelBase: class {} } });
 const { ProgressPresentation } = moduleFixture('scripts/presentation/progressPresentation', {
-  progressModel, playerProgress: player, operationalLevels: levels, collectionObject: objects, dailyTasks, payment,
+  progressModel, playerProgress: player, operationalLevels: levels, collectionObject: objects, dailyTasks, supplyCatalog, timedActivities, handbookContent,
+  playState: { PlayState: { current: () => null } },
 });
 
 function fixture(count) {
@@ -50,8 +53,9 @@ test('the delivery handbook exposes one row set for both former achievements rou
   }
   const page = normalize(open('achievements').read());
   assert.deepEqual(normalize(open('task-achievements').read()), page);
-  assert.deepEqual(page.rows.slice(0, 7).map(row => row.action), Array.from({ length: 7 }, (_, i) => `newcomer:${i}`));
-  assert.ok(!page.rows.some(row => row.action === 'section:newcomer'));
+  assert.equal(page.rows[0].title, '餐桌常客');
+  assert.equal(page.rows.filter(row => row.action === 'section:legacy-rewards').length, 1);
+  assert.ok(!page.rows.some(row => /^(?:newcomer|achievement|stage-goal):/.test(row.action)));
   assert.equal(writes(), before);
 });
 
@@ -97,22 +101,23 @@ test('the collection tab keeps existing tracked objects reachable without a Home
   assert.equal(writes(), before);
 });
 
-test('daily details retain their handbook tab; event details and their shop return stay independent', async () => {
+test('daily tasks stay on the first list; event details and their shop return stay independent', async () => {
   const { open, writes } = fixture(24);
   const menu = open('tasks'), before = writes();
-  await menu.act('section:orders');
-  assert.equal(menu.read().title, '每日目标');
+  assert.deepEqual(normalize(menu.read().rows.map(row => row.action)), ['signin', 'challenge', ...dailyTasks.DAILY_TASKS.map(t => `daily-task:${t.id}`)]);
+  await menu.act('section:orders'); // old link goes to the same first-level list
+  assert.equal(menu.read().title, '配送手册');
   assert.equal(menu.read().activeTab, 'daily');
-  assert.equal(menu.read().showBack, true);
+  assert.equal(menu.read().showBack, false);
   const events = open('events');
   await events.act('section:season');
-  assert.equal(events.read().title, '免费补给季');
+  assert.equal(events.read().title, '28 日补给季');
   assert.equal(events.read().activeTab, undefined);
   assert.equal(events.read().showBack, true);
   await events.act('section:shop');
   assert.equal(events.read().layout, 'shop');
   await events.act('back');
-  assert.equal(events.read().title, '免费补给季');
+  assert.equal(events.read().title, '28 日补给季');
   await events.act('back');
   assert.equal(events.read().title, '限时活动');
   assert.equal(events.read().activeTab, undefined);
@@ -131,21 +136,20 @@ test('there is no chapter/level list, but each collected object can replay its s
   assert.ok(!rows.some(row => row.button === '重玩' && row.action === 'level:7'));
 });
 
-test('inline growth and canonical stage claims pay once, without leaving the achievements tab', async () => {
-  const locked = fixture(0).open('achievements');
+test('growth, stage and old achievement claims keep the old qualification and receipt, outside the honor list', async () => {
+  const locked = fixture(0).open('growth-rewards');
   assert.ok(locked.read().rows.slice(0, 7).every(row => !row.enabled && row.button === '第3关开放'));
   const { open, progress } = fixture(6), menu = open('achievements'), gold = progress.wallet().coins;
-  const stage = 'stage-goal:6';
-  const grow = menu.read().rows.slice(0, 7).find(row => row.enabled);
-  assert.ok(grow);
-  for (const action of [grow.action, stage]) {
-    assert.equal(menu.read().rows.find(row => row.action === action).enabled, true);
+  for (const [section, action] of [['growth-rewards', 'newcomer:0'], ['stage-rewards', 'stage-goal:6'], ['legacy-rewards', 'achievement:clear-1']]) {
+    await menu.act(`section:${section}`);
+    assert.equal(menu.read().rows.find(row => row.action === action)?.enabled, true);
     await menu.act(action);
-    assert.equal(menu.read().activeTab, 'achievements');
-    assert.equal(menu.read().rows.find(row => row.action === action).button, '已领取');
+    assert.equal(menu.read().rows.find(row => row.action === action)?.button, '已领取');
     await assert.rejects(menu.act(action));
+    await menu.act('back');
+    assert.equal(menu.read().activeTab, 'achievements');
   }
-  assert.equal(progress.wallet().coins, gold + 70);
+  assert.equal(progress.wallet().coins, gold + 70 + player.ACHIEVEMENTS.find(item => item.id === 'clear-1').coins);
 });
 
 test('the isolated harbor candidate keeps its own boards without overwriting the live difficulty-tuned boards', () => {

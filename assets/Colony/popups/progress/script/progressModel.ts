@@ -5,6 +5,8 @@ import type { SocialPage } from '../../../scripts/presentation/social/socialPres
 import type { PlayerProfileSnapshot } from '../../../scripts/application/playerProfile';
 import type { ProductAccountProjection } from '../../../../shell/contracts';
 import type { TrialTool } from '../../../scripts/gameModel';
+import type { HandbookEmblem } from '../../../scripts/presentation/handbookContent';
+import type { SupplyBundle } from '../../../scripts/application/supplyCatalog';
 
 export interface ProgressRow {
   readonly title: string;
@@ -13,6 +15,9 @@ export interface ProgressRow {
   readonly button: string;
   readonly enabled: boolean;
   readonly stage?: number;
+  readonly emblem?: HandbookEmblem;
+  readonly rewardCoins?: number;
+  readonly completion?: number;
   readonly decoration?: string;
   readonly itemId?: string;
   readonly count?: number;
@@ -55,6 +60,15 @@ export interface ProgressPage {
   readonly social?: SocialPage;
   readonly showBack?: boolean;
   readonly activeTab?: DeliveryHandbookTab;
+  readonly focusAction?: string;
+  readonly shop?: {
+    readonly bundles: readonly SupplyBundle[];
+    readonly dailyAction: string;
+    readonly dailyAvailable: boolean;
+    readonly dailyClaimed: boolean;
+    readonly legacyOffer: boolean;
+    readonly topUp: { readonly title?: string; readonly price: number; readonly short: number } | null;
+  };
 }
 
 /** The fixed speed popup has one video offer and a close action, without a generic back row. */

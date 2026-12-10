@@ -101,13 +101,14 @@ test('an icon with a free use applies immediately; a rapid double tap does not a
  assert.equal(f.state.effects,1);assert.equal(f.state.controls.length,0);assert.equal(f.state.inventory.trowel,3);
 });
 
-test('zero-count trial tools open the same sheet from both hit areas and never offer new inventory',async()=>{
+test('zero-count trial tools open the same sheet, with an unavailable stock action when empty',async()=>{
  for (const tool of ['swap','recall','clip','lamp','rake','tray']) {
   const f=fixture();f.state.used.push(tool);
   for(const details of [false,true]) {
    await f.page.tapTool(tool,details);const offer=f.state.controls.at(-1);
    assert.ok(offer instanceof f.ToolControl);assert.equal(offer.projection.tool.kind,tool);
-   assert.match(offer.projection.tool.status,/下局恢复/);assert.equal(offer.projection.rows.length,0);
+   assert.match(offer.projection.tool.status,/本局免费次数已用完/);
+   assert.equal(offer.projection.rows[0]?.button,'库存使用');assert.equal(offer.projection.rows[0]?.enabled,false);
    await offer.forceClose();assert.equal(f.context.progressPopup,null);assert.equal(f.state.effects,0);
   }
  }

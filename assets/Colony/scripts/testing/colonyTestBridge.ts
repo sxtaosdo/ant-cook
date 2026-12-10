@@ -12,7 +12,6 @@ import { ColonyPopupView } from '../../popups/progress/script/popupView';
 import { ColonyLeaderboardView } from '../../popups/leaderboard/script/leaderboardView';
 import { ColonySocialPopupView } from '../../popups/social/script/socialPopupView';
 import { ColonyShopView } from '../../popups/shop/script/shopView';
-import { ColonyShopRow } from '../../popups/shop/script/shopRow';
 import { ColonySpeedView } from '../../popups/speed/script/speedView';
 import { ColonyCommunityView } from '../../popups/progress/script/communityView';
 import { ColonyToastView } from '../../popups/toast/script/toastView';
@@ -190,8 +189,8 @@ export class ColonyTestBridge {
       wallet: this.ctx.progress?.wallet(), profile: { nickname: overlay?.nicknameLabel?.string, version: overlay?.versionLabel?.string },
       shopCount: shops.length, popups: mk.uiManage.get().map(item => item.constructor.name),
       diamondButton: button(overlay?.diamondButton?.node), plusButton: button(overlay?.plusButton?.node),
-      rows: this.ctx.popupRoot?.getComponentsInChildren(ColonyShopRow).filter(item => item.node.activeInHierarchy).map(item => ({ name: item.nameLabel?.string, quantity: item.quantityLabel?.string, status: item.statusLabel?.string,
-        action: item.actionLabel?.string, enabled: item.actionButton?.getComponent(Button)?.interactable, button: button(item.actionButton) })) ?? [] };
+      rows: shops.flatMap(shop => shop.shopActions().filter(item => item.node.activeInHierarchy).map(item => ({ action: item.action,
+        enabled: item.node.getComponent(Button)?.interactable, button: button(item.node) }))) };
   }
 
   public async currencySwitchEvidencePreview(): Promise<unknown> {

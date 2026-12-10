@@ -8,6 +8,9 @@ import { fresh, ordersFor, parseSave } from './progressSave';
 import { claimDailyTask, completeDailyTasks, freshDailyTasks, recordDailyTime, recordDailyTool, type DailyTasksState, type DailyTimeReceipt } from './dailyTasks';
 import { AD_BOOST_MS, FREE_BOOST_MS, type SpeedBudget, type SpeedLease } from './speedBoost';
 import { advanceSocial, claimPartnerHelp, followPartner, helpPartner, interactPartner, markSocialRead, readSocial, requestPartnerHelp, socialNeedsAdvance, type SocialConfig, type SocialReadModel, type SocialState } from './social/social';
+import { BUNDLE_REQUEST, DAILY_GIFT_DIAMONDS, dailyGiftId, freshBundleSave, spendDiamonds, STORED_TOOLS, SUPPLY_BUNDLES, type BundleSave, type StoredTool } from './supplyCatalog';
+import { CLEAN_DELIVERY_LEVELS, DELIVERY_COMBO_GOAL, EVENT_HONOR_DAYS, eventHonor, eventVisit, MEAL_AIDS, mealReceipt, PROGRESS_CALENDAR_START, visibleActivityWindows } from './timedActivities';
+export { PROGRESS_CALENDAR_START } from './timedActivities';
 
 /** Product progression is independent of Cocos and the current puzzle board. */
 export interface ProgressSavePort { readonly testOnly?: true; readonly allowDeveloperWrites?: boolean; read(key: string): string | null; write(key: string, value: string): void }
@@ -18,7 +21,7 @@ export const TOOL_PRODUCTS = [
   { tool: 'trowel', name: '小铲子', coins: 40 },
   { tool: 'compass', name: '指南针', coins: 60 },
 ] as const;
-export interface ToolTransaction { kind: 'buy' | 'use'; tool: SupplyTool; coins: number; quantity: 1; roundId: string | null }
+export interface ToolTransaction { kind: 'buy' | 'use'; tool: StoredTool; coins: number; quantity: 1; roundId: string | null }
 export interface ProgressRound {
   id: string; levelId: number; mode: ProgressMode; contentVersion: string;
   day: string; weekend: string; season: string; startedAt: number; completedAt?: number;
@@ -45,7 +48,8 @@ export interface PlayerProgressSnapshot {
   trackedObjectId: string | null;
   partnerDialogue: PartnerDialogue | null;
   guide: GuideProgress;
-  toolInventory: Record<SupplyTool, number>;
+  toolInventory: Record<SupplyTool, number> & Partial<Record<StoredTool, number>>;
+  bundleShop: BundleSave;
   toolTransactions: Record<string, ToolTransaction>;
   leaderboard: LeaderboardState;
   playDays: PlayDay[];
@@ -78,8 +82,6 @@ export const EXTRA_SUPPLY_DIAMOND_PRICE = 10;
 const DAY = 86400000;
 const integer = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 const validTime = (value: unknown): value is number => integer(value) && value <= Date.UTC(9999, 11, 31, 15, 59, 59, 999);
-// Fixed local operating calendar: 2026-09-21 00:00 Beijing; each following season lasts 28 days.
-export const PROGRESS_CALENDAR_START = Date.UTC(2026, 8, 20, 16);
 export const WEEKEND_THRESHOLDS = [3, 8, 15];
 export const COLLECTIONS = [
   { id: 'lantern', name: '灯笼印记', cost: 3 }, { id: 'snack', name: '补给印记', cost: 5 },
@@ -119,6 +121,7 @@ export function readThemeCollections(input: CollectionHistory | readonly number[
 export class PlayerProgress {
   private data: PlayerProgressSnapshot;
   private persisted: string;
+  private activitySeenAt = 0;
   public readonly recoveredBackup: boolean;
   public constructor(private readonly save: ProgressSavePort, private readonly clock: ProgressClock, private readonly leaderboardConfig: LeaderboardConfig, private readonly socialConfig: SocialConfig) {
     const primary = save.read(PROGRESS_SAVE_KEY);
@@ -145,7 +148,7 @@ export class PlayerProgress {
     if (!validTime(value)) throw new Error('无效时间');
     return value;
   }
-  private change<T>(action: (s: PlayerProgressSnapshot) => T): T {
+  private change<T>(action: (s: PlayerProgressSnapshot, now: number) => T): T {
     const next = clone(this.data);
     const now = this.now();
     next.clockRolledBack = now + 60000 < next.maxTime;
@@ -156,7 +159,7 @@ export class PlayerProgress {
     if (day !== next.daily.day) next.daily = { day, orders: ordersFor(day, next.clearedLevels.length >= 10), rerolled: false, claimed: false, adClears: 0, adSupplies: 0, boostRemainingMs: FREE_BOOST_MS, boostAds: 0, tasks: freshDailyTasks() };
     this.collectExpired(next, effective);
     if (!next.clockRolledBack && this.hasSocialUnlock(next)) advanceSocial(next.social, next.leaderboard, effective, this.socialConfig);
-    const result = action(next);
+    const result = action(next, now);
     // Quietly retain an already available feature; old archives receive no upgrade toast.
     if (this.hasSocialUnlock(next) && !next.rewardLedger.includes(PARTNER_UNLOCK_FACT)) next.rewardLedger.push(PARTNER_UNLOCK_FACT);
     if (!next.clockRolledBack && this.hasSocialUnlock(next)) advanceSocial(next.social, next.leaderboard, effective, this.socialConfig);
@@ -181,7 +184,7 @@ export class PlayerProgress {
   }
   /** Reads only committed main first-clear facts; unlike snapshot, never rolls a daily save. */
   public promotionMilestoneReached(): boolean { return this.data.clearedLevels.length >= 18; }
-  public readToolSupply(roundId?: string): { inventory: Readonly<Record<SupplyTool, number>>; extraAvailable: boolean } {
+  public readToolSupply(roundId?: string): { inventory: Readonly<PlayerProgressSnapshot['toolInventory']>; extraAvailable: boolean } {
     const round = roundId ? this.data.rounds[roundId] : null;
     return { inventory: { ...this.data.toolInventory }, extraAvailable: Boolean(round && !round.settled && !round.extraSupply) };
   }
@@ -204,14 +207,48 @@ export class PlayerProgress {
       return true;
     });
   }
-  public consumeStoredTool(roundId: string, tool: SupplyTool, validTarget: boolean): boolean {
+  public claimDailyDiamonds(expectedDay: string): boolean {
+    return this.change(s => {
+      this.timeAllowed(s);
+      if (s.daily.day !== expectedDay) throw new Error('已跨日，请重新领取');
+      if (!Number.isSafeInteger(s.diamonds + DAILY_GIFT_DIAMONDS)) throw new Error('钻石数量超出范围');
+      if (!this.reward(s, dailyGiftId(expectedDay), { diamonds: DAILY_GIFT_DIAMONDS })) return false;
+      s.bundleShop.giftDiamonds += DAILY_GIFT_DIAMONDS;
+      return true;
+    });
+  }
+  public buySupplyBundle(bundleId: string, request: string): 'bought' | 'duplicate' | 'short' {
+    const bundle = SUPPLY_BUNDLES.find(item => item.id === bundleId);
+    if (!bundle || !BUNDLE_REQUEST.test(request)) throw new Error('礼包订单无效');
+    // A shortfall is read-only; the outer UI may open a recharge sheet instead.
+    if (!this.data.bundleShop.receipts[request] && this.data[bundle.currency] < bundle.price) return 'short';
+    return this.change(s => {
+      const previous = s.bundleShop.receipts[request];
+      if (previous) {
+        if (previous.bundleId !== bundle.id) throw new Error('购买编号已用于其他礼包');
+        return 'duplicate';
+      }
+      if (s[bundle.currency] < bundle.price) return 'short';
+      for (const { tool, count } of [...bundle.contents, bundle.bonus]) {
+        const total = (s.toolInventory[tool] ?? 0) + count;
+        if (!Number.isSafeInteger(total)) throw new Error('库存已达上限，未扣款');
+        s.toolInventory[tool] = total;
+      }
+      const giftSpent = bundle.currency === 'diamonds' ? spendDiamonds(s, bundle.price) : 0;
+      if (bundle.currency === 'coins') s.coins -= bundle.price;
+      s.bundleShop.receipts[request] = { bundleId, currency: bundle.currency, price: bundle.price, giftSpent };
+      return 'bought';
+    });
+  }
+  public consumeStoredTool(roundId: string, tool: StoredTool, validTarget: boolean): boolean {
     return this.change(s => {
       const key = `use:${roundId}`, receipt = s.toolTransactions[key];
       if (receipt) { if (receipt.kind !== 'use' || receipt.tool !== tool) throw new Error('本局额外补给已用完'); return false; }
       if (!validTarget) throw new Error('当前没有可生效的目标，未消耗库存');
-      const round = this.supplyRound(s, roundId, tool);
-      if (s.toolInventory[tool] < 1) throw new Error('库存不足');
-      s.toolInventory[tool]--; round.extraSupply = true;
+      const round = this.supplyRound(s, roundId, tool, true);
+      const stock = s.toolInventory[tool] ?? 0;
+      if (stock < 1) throw new Error('库存不足');
+      s.toolInventory[tool] = stock - 1; round.extraSupply = true;
       s.toolTransactions[key] = { kind: 'use', tool, coins: 0, quantity: 1, roundId };
       return true;
     });
@@ -393,6 +430,49 @@ export class PlayerProgress {
     if (!message) return null;
     return this.change(s => { s.pendingMessages.splice(s.pendingMessages.indexOf(message), 1); return message; });
   }
+  private activityTime(now: number, savedAt: number): number {
+    // Reading an open activity page must not write the save every second.
+    this.activitySeenAt = Math.max(now, savedAt, this.activitySeenAt);
+    return this.activitySeenAt;
+  }
+  public eventWindows(now = this.now()) {
+    return this.data.clearedLevels.length >= 20 ? visibleActivityWindows(this.activityTime(now, this.data.maxTime)) : [];
+  }
+  public timedKey(): string {
+    const now = this.now();
+    return `${dayOf(now)}:${now + 60000 < this.data.maxTime}:${this.eventWindows(now).map(v => `${v.id}:${v.day}:${v.phase}`).join(',')}`;
+  }
+  public claimMeal(id: string, expectedDay: string): boolean {
+    const meal = MEAL_AIDS.find(item => item.id === id);
+    return this.change((s, now) => {
+      this.timeAllowed(s);
+      // Minor clock corrections must not reopen a window already observed as closed.
+      const window = visibleActivityWindows(this.activityTime(now, s.maxTime))
+        .find(item => item.id === id && item.day === expectedDay && item.phase === 'open' && now >= item.start);
+      if (!meal || !window || s.clearedLevels.length < 20) throw new Error('当前不在该补助的领取时段');
+      if (!Number.isSafeInteger(s.coins + meal.coins)) throw new Error('金币数量超出范围');
+      const claimed = this.reward(s, mealReceipt(id, window.day), { coins: meal.coins });
+      if (claimed) s.totals.events++;
+      return claimed;
+    });
+  }
+  private recordDeliveryHonors(s: PlayerProgressSnapshot, round: ProgressRound, peak: number, automated: boolean): void {
+    if (this.save.testOnly === true || !round.rankingDayEligible || round.legacyCollection || s.clockRolledBack || automated) return;
+    const at = round.completedAt!, today = dayOf(at);
+    if (at < this.activityTime(at, s.maxTime)) return;
+    const mark = (id: string): void => { if (this.reward(s, id, {})) this.reward(s, `${id}:earned:${today}`, {}); };
+    if (!round.extraSupply && !round.toolsUsed.length && round.mode === 'main' && CLEAN_DELIVERY_LEVELS.some(level => level === round.levelId)) {
+      mark(`honor:clean:${round.levelId}`);
+    }
+    if (Number.isSafeInteger(peak) && peak >= DELIVERY_COMBO_GOAL) mark('honor:dispatch-200');
+    if (s.clearedLevels.length < 20) return;
+    for (const { id, day, phase } of visibleActivityWindows(at)) {
+      if (phase !== 'open' || (id !== 'weekend' && id !== 'season')) continue;
+      if (!this.reward(s, eventVisit(id, day, today), {})) continue;
+      if (s.rewardLedger.filter(entry => entry.startsWith(`event-day:${id}:${day}:`)).length >= EVENT_HONOR_DAYS[id])
+        this.reward(s, eventHonor(id, day), {});
+    }
+  }
   public dailyChallengeIndex(): number { return challengeIndex(this.snapshot().daily.day); }
   public calendar(): { day: string; weekend: string; season: string; weekendEnd: number; seasonEnd: number } { return periods(Math.max(this.now(), this.data.maxTime)); }
   public startRound(levelId: number, mode: ProgressMode = 'main', legacyCollection = false): ProgressRound {
@@ -422,7 +502,7 @@ export class PlayerProgress {
       return clone(round);
     });
   }
-  public settleRound(roundId: string, result: 'SUCCESS' | 'FAIL', transported: number, toolsUsed: string[] = []): Settlement {
+  public settleRound(roundId: string, result: 'SUCCESS' | 'FAIL', transported: number, toolsUsed: string[] = [], peakDispatch = 0, assisted = false): Settlement {
     return this.change(s => {
       const round = s.rounds[roundId];
       if (!round) throw new Error('对局不存在');
@@ -438,6 +518,7 @@ export class PlayerProgress {
       if (round.day === s.daily.day && !s.clockRolledBack) this.orderProgress(s, 'transport', transported);
       if (result === 'FAIL') { s.totals.failures++; if (round.mode === 'main') s.streak = 0; return { duplicate: false, firstClear: false, coins: 0, stars: 0 }; }
       s.totals.validWins++;
+      this.recordDeliveryHonors(s, round, peakDispatch, assisted);
       if (!s.clockRolledBack) {
         s.daily.tasks.wins = Math.min(5, s.daily.tasks.wins + 1); completeDailyTasks(s, periods(s.maxTime).season);
       }
@@ -578,16 +659,18 @@ export class PlayerProgress {
   private period(table: Record<string, ProgressPeriod>, key: string): ProgressPeriod { return table[key] ?? (table[key] = { points: 0, claimed: [] }); }
   private weekendReward(tier: number): ProgressReward { return [{ coins: 60 }, { coins: 100, stamps: 1 }, { stamps: 2, vouchers: 1 }][tier]; }
   private seasonReward(tier: number): ProgressReward { return tier === 30 ? { decoration: 'season-lantern', stamps: 3 } : tier % 5 === 0 ? { stamps: 1 } : { coins: 30 }; }
-  public claimWeekend(tier: number): void {
-    this.change(s => {
-      this.timeAllowed(s); const key = periods(Math.max(this.now(), s.maxTime)).weekend;
+  public claimWeekend(tier: number, expectedDay?: string): void {
+    this.change((s, now) => {
+      this.timeAllowed(s); const key = periods(this.activityTime(now, s.maxTime)).weekend;
+      if (periods(now).weekend !== key || (expectedDay !== undefined && key !== expectedDay)) throw new Error('本期未开放或已结束');
       if (!key || !integer(tier) || tier > 2 || !s.weekends[key] || s.weekends[key].points < WEEKEND_THRESHOLDS[tier] || s.weekends[key].claimed.includes(tier)) throw new Error('活动奖励尚不可领取');
       this.reward(s, `weekend:${key}:${tier}`, this.weekendReward(tier)); s.weekends[key].claimed.push(tier); s.totals.events++;
     });
   }
-  public claimSeason(tier: number): void {
-    this.change(s => {
-      this.timeAllowed(s); const key = periods(Math.max(this.now(), s.maxTime)).season;
+  public claimSeason(tier: number, expectedDay?: string): void {
+    this.change((s, now) => {
+      this.timeAllowed(s); const key = periods(this.activityTime(now, s.maxTime)).season;
+      if (periods(now).season !== key || (expectedDay !== undefined && key !== expectedDay)) throw new Error('本期未开放或已结束');
       if (!key || !integer(tier) || tier < 1 || tier > 30 || !s.seasons[key] || s.seasons[key].points < tier * SEASON_XP_PER_TIER || s.seasons[key].claimed.includes(tier)) throw new Error('赛季奖励尚不可领取');
       this.reward(s, `season:${key}:${tier}`, this.seasonReward(tier)); s.seasons[key].claimed.push(tier); s.totals.events++;
     });
@@ -618,8 +701,7 @@ export class PlayerProgress {
         if (s.supplyTokens < 1) throw new Error('补给券不足');
         s.supplyTokens--;
       } else {
-        if (s.diamonds < EXTRA_SUPPLY_DIAMOND_PRICE) throw new Error('钻石不足');
-        s.diamonds -= EXTRA_SUPPLY_DIAMOND_PRICE;
+        spendDiamonds(s, EXTRA_SUPPLY_DIAMOND_PRICE);
       }
       round.extraSupply = true;
     });
@@ -631,9 +713,9 @@ export class PlayerProgress {
       s.starterDiamondsClaimed = true;
     });
   }
-  private supplyRound(s: PlayerProgressSnapshot, roundId: string, tool: SupplyTool): ProgressRound {
+  private supplyRound(s: PlayerProgressSnapshot, roundId: string, tool: StoredTool, stored = false): ProgressRound {
     const round = s.rounds[roundId];
-    if (!round || round.settled || round.extraSupply || !['trowel', 'compass'].includes(tool)) throw new Error('本局无法领取额外补给');
+    if (!round || round.settled || round.extraSupply || !(stored ? STORED_TOOLS.includes(tool) : tool === 'trowel' || tool === 'compass')) throw new Error('本局无法领取额外补给');
     return round;
   }
   public adQuota(roundId: string): { day: string; clears: number; supplies: number } | null {

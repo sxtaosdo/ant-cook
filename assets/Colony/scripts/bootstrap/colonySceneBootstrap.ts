@@ -182,7 +182,9 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
     this.installLocalPlayer(this.createLocalPlayer(this.requireEntry().storage));
     game.on(Game.EVENT_HIDE, this.cancelAd, this);
     game.on(Game.EVENT_SHOW, this.advanceSocial, this);
+    game.on(Game.EVENT_SHOW, this.refreshTimedProgress, this);
     this.schedule(this.advanceSocial, 30);
+    this.schedule(this.refreshTimedProgress, 1);
   }
 
   /** Only the Ant product namespace is visible here, including in a GM-isolated round. */
@@ -263,6 +265,12 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
     if (!profile) return;
     this.hudView?.setProfile(profile.nickname, COLONY_BUILD_VERSION);
     this.currencyView?.setProfile(profile.nickname, COLONY_BUILD_VERSION);
+  }
+
+  private refreshTimedProgress(): void {
+    if (this.destroyed || !(this.progressPopup instanceof ProgressControl)) return;
+    try { this.progressPopup.refreshTimedPage(); }
+    catch (cause) { this.app.setError({ code: 'INVALID_OPERATION', message: String(cause) }); }
   }
 
   private cancelAd(): void { if (!this.ads?.isShowingSpeed() && !this.ads?.isShowingSlot()) this.ads?.cancel(); }
@@ -375,7 +383,7 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
     this.inputLocked = true;
     if (!this.cleanupSteps) this.cleanupSteps = new Map<string, () => void | Promise<void>>([
       ['daily', () => this.dailyActivity?.dispose(false)],
-      ['events', () => { game.off(Game.EVENT_HIDE, this.cancelAd, this); game.off(Game.EVENT_SHOW, this.advanceSocial, this); this.unschedule(this.advanceSocial); }],
+      ['events', () => { game.off(Game.EVENT_HIDE, this.cancelAd, this); game.off(Game.EVENT_SHOW, this.advanceSocial, this); game.off(Game.EVENT_SHOW, this.refreshTimedProgress, this); this.unschedule(this.advanceSocial); this.unschedule(this.refreshTimedProgress); }],
       ['ads', () => this.ads?.dispose()], ['guide', () => this.guide?.cancel()], ['progressPopup', () => this.progressPopup?.forceClose()],
       ['states', () => this.StateMachine.releaseAllStates()],
       ['currency', () => { this.currencyView?.node.destroy(); this.currencyView = null; }],

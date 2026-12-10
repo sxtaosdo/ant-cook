@@ -7,6 +7,7 @@ import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import { drawMarketPlate, fitMarketDialog, MARKET_CREAM, MARKET_INK, skinMarketBack, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 
 import { layoutMarketTabs } from '../../../scripts/presentation/marketTabs';
+import { marketCurrency, marketEmblem } from '../../../scripts/presentation/marketSymbols';
 
 const { ccclass, property } = _decorator;
 const PANEL_WIDTH = 698;
@@ -20,6 +21,7 @@ const ROW_SPACING = 12;
 export class ColonyProgressView extends ColonyPopupView {
   private primaryActionFrame: SpriteFrame | null = null;
   private listTitle = '';
+  private readonly handbookPositions = new Map<string, number>();
   private rowHeight = BASKET_ROW_HEIGHT;
   private gmGrid: GmLevelGrid | null = null;
   private pickerVisible = false;
@@ -35,6 +37,7 @@ export class ColonyProgressView extends ColonyPopupView {
 
   protected prepareOpen(): void {
     this.listTitle = '';
+    this.handbookPositions.clear();
     this.pickerVisible = false;
     if (!this.list) return;
     if (this.panelRowTemplate) this.list.itemNode = this.panelRowTemplate;
@@ -116,15 +119,24 @@ export class ColonyProgressView extends ColonyPopupView {
       this.gmGrid?.hide();
       const listTop = compact ? hasSummary ? 251 : 180 : hasTabs ? 298 : hasSummary ? 198 : 110;
       list.node.getComponent(UITransform)!.setContentSize(610, height - listTop - 88);
-      const rowHeight = compact ? GM_ROW_HEIGHT : page.rows.some(row => row.basketItems) ? BASKET_ROW_HEIGHT : ROW_HEIGHT;
+      const pageKey = `${page.title}:${page.activeTab ?? ''}`;
+      const changedPage = this.listTitle !== pageKey;
+      if (changedPage && this.listTitle.startsWith('配送手册:') && list.content) this.handbookPositions.set(this.listTitle, list.content.position.y);
+      const rowHeight = compact ? GM_ROW_HEIGHT : page.rows.some(row => row.basketItems) ? BASKET_ROW_HEIGHT
+        : page.activeTab === 'daily' ? 118 : page.activeTab === 'achievements' ? 138 : ROW_HEIGHT;
       if (this.rowHeight !== rowHeight || compact) list.configureFixedItems(rowHeight, compact ? 8 : ROW_SPACING);
       this.rowHeight = rowHeight;
       if (page.rows[0]) this.renderRow(template, page.rows[0], compact);
       list.node.setPosition(0, top - listTop, 0);
       list.renderItemFn = (card, index) => this.renderRow(card, this._model.page.rows[index]!, compact);
       list.refreshList(page.rows.length);
-      const pageKey = `${page.title}:${page.activeTab ?? ''}`;
-      if (this.listTitle !== pageKey) list.scrollToTop(false);
+      if (changedPage) {
+        const focus = page.focusAction ? page.rows.findIndex(item => item.action === page.focusAction) : -1;
+        const restore = this.handbookPositions.get(pageKey);
+        if (focus >= 0) list.scrollToIndex(focus, false, undefined, undefined, true);
+        else if (restore !== undefined) list.scrollToPosition(restore, false);
+        else list.scrollToTop(false);
+      }
       this.listTitle = pageKey;
     }
     this.pickerVisible = Boolean(picker);
@@ -187,6 +199,40 @@ export class ColonyProgressView extends ColonyPopupView {
     this.bind(node, true, () => this.event.emit('action', action));
   }
 
+  private renderHandbookMarks(card: Node, row: ProgressRow, left: number, width: number): void {
+    const mark = (name: string, show: boolean): Node | null => {
+      let node = card.getChildByName(name);
+      if (!node && show) { node = new Node(name); node.layer = card.layer; node.parent = card; node.addComponent(UITransform); }
+      if (node) node.active = show;
+      return node;
+    };
+    const emblem = mark('HandbookMark', Boolean(row.emblem));
+    if (row.emblem && emblem) {
+      emblem.setPosition(-220, 0, 0);
+      marketEmblem(emblem.getComponent(Graphics) ?? emblem.addComponent(Graphics), row.emblem);
+    }
+    const price = mark('HandbookReward', row.rewardCoins !== undefined);
+    if (price && row.rewardCoins !== undefined) {
+      price.setPosition(49, -14, 0);
+      marketCurrency(price.getComponent(Graphics) ?? price.addComponent(Graphics), 'coins', 12);
+      let label = price.getChildByName('Amount')?.getComponent(Label);
+      if (!label) {
+        const digits = new Node('Amount'); digits.layer = price.layer; digits.parent = price; digits.setPosition(40, 0, 0);
+        digits.addComponent(UITransform).setContentSize(64, 32); label = digits.addComponent(Label);
+        label.fontSize = 21; label.lineHeight = 27; label.color = new Color('#875423'); label.isBold = true;
+      }
+      label.string = `+${row.rewardCoins}`;
+    }
+    const bar = mark('HandbookCompletion', row.completion !== undefined);
+    if (bar && row.completion !== undefined) {
+      bar.setPosition(left, -this.rowHeight / 2 + 14, 0);
+      const g = bar.getComponent(Graphics) ?? bar.addComponent(Graphics);
+      g.clear(); g.fillColor = new Color('#EADDCA'); g.roundRect(0, 0, width, 5, 2.5); g.fill();
+      const filled = width * Math.min(1, Math.max(0, row.completion));
+      if (filled > 0) { g.fillColor = new Color('#487964'); g.roundRect(0, 0, filled, 5, 2.5); g.fill(); }
+    }
+  }
+
   private renderRow(card: Node, row: ProgressRow, compact: boolean): void {
     const revision = this.revision;
     this.renderedRows.set(card, row);
@@ -196,14 +242,17 @@ export class ColonyProgressView extends ColonyPopupView {
     const detail = card.getChildByName('Detail')!;
     title.active = true;
     detail.active = true;
-    const hasIcon = Boolean(row.itemId) || row.stage !== undefined;
+    const hasIcon = Boolean(row.itemId || row.emblem) || row.stage !== undefined;
     const left = hasIcon ? -163 : -273;
     const right = row.button ? 124 : 266;
     const textWidth = right - left;
-    title.setPosition((left + right) / 2, compact ? 21 : 39, 0);
-    detail.setPosition((left + right) / 2, compact ? -17 : -19, 0);
+    const short = this.rowHeight <= 118;
+    const detailWidth = textWidth - (row.rewardCoins !== undefined ? 93 : 0);
+    title.setPosition((left + right) / 2, compact || short ? 24 : 39, 0);
+    detail.setPosition(left + detailWidth / 2, compact || short ? -14 : -19, 0);
     title.getComponent(UITransform)!.setContentSize(textWidth, 36);
-    detail.getComponent(UITransform)!.setContentSize(textWidth, compact ? 42 : 74);
+    detail.getComponent(UITransform)!.setContentSize(detailWidth, compact || short ? 44 : 74);
+    this.renderHandbookMarks(card, row, left, detailWidth);
     const titleLabel = title.getComponent(Label)!;
     titleLabel.fontSize = 26; titleLabel.lineHeight = 34;
     titleLabel.horizontalAlign = Label.HorizontalAlign.LEFT;

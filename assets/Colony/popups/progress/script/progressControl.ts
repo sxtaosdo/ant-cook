@@ -18,6 +18,7 @@ export interface ProgressNavigation {
   readAccount?(): ProductAccountProjection;
   actAccount?(action: ProductAccountAction): void;
   read(): ProgressPage;
+  timedKey?(): string | null;
   act(action: string, origin?: Readonly<Vec3>): Promise<string | void> | string | void;
   closed(): void;
   closing?(): void;
@@ -34,6 +35,7 @@ export class ProgressControl extends mk.MVCControlBase<ProgressModel, ColonyPopu
   private profileSaveInFlight = false;
   private activeProfileAction: string | null = null;
   private closeAfterProfileSave = false;
+  private lastTimedKey: string | null = null;
 
   public constructor(private readonly parent: Node, private readonly navigation: ProgressNavigation,
     public readonly viewType: ProgressViewType = ColonyProgressView) { super(); }
@@ -41,6 +43,7 @@ export class ProgressControl extends mk.MVCControlBase<ProgressModel, ColonyPopu
   protected async open(): Promise<void> {
     this._model = await ProgressModel.new();
     this._model.page = this.navigation.read();
+    this.lastTimedKey = this.navigation.timedKey?.() ?? null;
     const view = await mk.uiManage.open(this.viewType, { init: this._model, parent: this.parent });
     if (!(view instanceof this.viewType)) throw new Error('Progress popup could not be opened');
     this._view = view;
@@ -92,6 +95,7 @@ export class ProgressControl extends mk.MVCControlBase<ProgressModel, ColonyPopu
       if (this.isClosing || this._model !== model || this._view !== view || !view.isAvailable()) return;
       model.feedback = feedback ?? '';
       model.page = this.navigation.read();
+      this.lastTimedKey = this.navigation.timedKey?.() ?? null;
     } catch (cause) {
       failed = true;
       if (!this.isClosing && view.isAvailable()) model.feedback = cause instanceof Error ? cause.message : String(cause);
@@ -116,7 +120,13 @@ export class ProgressControl extends mk.MVCControlBase<ProgressModel, ColonyPopu
   }
 
   public refresh(): void {
-    if (!this.isClosing && !this.busy && this._view?.isAvailable()) { this._model.page = this.navigation.read(); this._view.render(); }
+    if (!this.isClosing && !this.busy && this._view?.isAvailable()) {
+      this._model.page = this.navigation.read(); this.lastTimedKey = this.navigation.timedKey?.() ?? null; this._view.render();
+    }
+  }
+  public refreshTimedPage(): void {
+    const key = this.navigation.timedKey?.();
+    if (key != null && key !== this.lastTimedKey) this.refresh();
   }
   public async navigateToShop(): Promise<void> {
     try { await this.whenOpened(); } catch { return; }

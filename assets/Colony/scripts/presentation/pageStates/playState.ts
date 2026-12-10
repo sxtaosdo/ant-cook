@@ -55,6 +55,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   private readonly transportTasks = new Set<Promise<void>>();
   private readonly workersByGroup = new Map<string, number>();
   private aimingTool: TrialTool | null = null;
+  private assistedSelection = false;
   private toolInputBusy = false;
   private lampShowing = false;
   private firstSwapTarget: string | null = null;
@@ -77,7 +78,9 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     if (context.ads?.hasPendingReward()) throw new Error('视频奖励待保存，请先重试领取');
     const snapshot = context.play?.snapshot();
     if (!snapshot || snapshot.result === 'PLAYING' || !context.progress || !context.round) return null;
-    return context.progress.settleRound(context.round.id, snapshot.result, snapshot.transported, [...context.play!.usedToolList()]);
+    const owner = this.current(context);
+    return context.progress.settleRound(context.round.id, snapshot.result, snapshot.transported, [...context.play!.usedToolList()],
+      owner?.combo?.peakDispatch ?? 0, owner?.assistedSelection ?? false);
   }
   /** 从 Context 组装只读投影。 */
   public static read(context: ColonySceneBootstrap): ColonyReadModel {
@@ -215,6 +218,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const themeTarget = legacyItem ? { ...target!, item: legacyItem } : target;
     const presentation = resolveLevelPresentation(session.catalog?.presentation, read.currentLevel, themeTarget?.theme.id);
     this.lastSelectedStackIds = [];
+    this.assistedSelection = false;
     const boardView = session.boardView!;
     const slotView = session.slotView!;
     const hudView = session.hudView!;
@@ -323,6 +327,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       }, stop: stopCue,
     });
     this.speedBoost.syncCombo();
+    this.refreshRailReward();
     if (session.gm?.levelInfoVisible) this.refreshLevelInfo();
     if (warning) await warning;
     if (!current()) return;
@@ -428,7 +433,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     if (this.aimingTool) {
       if (!manual) return;
       if (this.aimingTool === 'swap') this.chooseSwapHead(stackId);
-      else if (this.aimingTool === 'clip' && this.canAimTrialTool() && play.clipStack(stackId)) {
+      else if (this.aimingTool === 'clip' && this.canAimTrialTool()
+        && play.clipTargets(this.trialUsesStock('clip')).includes(stackId) && this.applyTrial('clip', () => play.clipStack(stackId))) {
         this.recordTrial('clip'); this.cancelTrialTool(); await this.presentSelection(true);
       } else session.toast.show('请选择亮框目标；再按道具可取消', 'round-feedback', 'trial-target');
       return;
@@ -452,6 +458,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     }
     try {
       play.selectStack(stackId);
+      if (!manual) this.assistedSelection = true;
     } catch {
       if (manual) session.toast.show('数字组状态已变化，请重试', 'stack-locked', stackId);
       return;
@@ -526,6 +533,28 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     this.context.slotView?.setRecallTargets([]);
   }
 
+  private trialUsesStock(tool: TrialTool): boolean {
+    const { progress, round } = this.context;
+    const stock = progress?.readToolSupply(round?.id);
+    return this.freeToolCount(tool) === 0 && Boolean(stock?.extraAvailable && (stock.inventory[tool] ?? 0) > 0);
+  }
+
+  /** Call only after checking the exact target, with no await between validation, save and effect. */
+  private applyTrial(tool: TrialTool, apply: () => boolean): boolean {
+    const { progress, round, play, toast, ads } = this.context;
+    if (!play || ads?.hasPendingReward()) return false;
+    if (this.freeToolCount(tool) > 0) return apply();
+    if (!round || !progress || !this.trialUsesStock(tool)) return false;
+    try {
+      if (!progress.consumeStoredTool(round.id, tool, true)) return false;
+    } catch (cause) {
+      console.warn('Ant tool stock was not saved', cause);
+      toast.show('库存未消耗，请重试', 'round-feedback', `${tool}-save`);
+      return false;
+    }
+    return play.applyStoredTrialTool(tool, apply);
+  }
+
   private beginTrialTool(tool: TrialTool): void {
     const session = this.context, play = session.play;
     if (!this.canAimTrialTool() || !play) return;
@@ -538,7 +567,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       this.board!.restoreParkedSlot(PlayState.read(session), index);
       this.refreshToolCounts(); void this.playSound('click'); void this.runTransportLoop(); return;
     }
-    if (!this.freeToolCount(tool)) {
+    if (!this.toolCount(tool)) {
       session.toast.show('本局已使用，下局恢复 1 次', 'round-feedback', `${tool}-used`);
       return;
     }
@@ -547,7 +576,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       session.toast.show(copy[tool], 'round-feedback', `${tool}-unavailable`); return;
     }
     if (tool === 'lamp') {
-      const hint = play.useLamp(); if (!hint) return;
+      const hint = play.lampHint(this.trialUsesStock(tool));
+      if (!hint || !this.applyTrial(tool, () => play.useLamp() !== null)) return;
       this.lampShowing = true;
       this.board!.setSwapTargets([hint.stackId]); this.board!.setCargoTargets(hint.cells);
       session.toolBarView?.setTargeting(tool);
@@ -569,21 +599,24 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const play = this.context.play;
     if (!play) return [];
     const busy = (id: string): boolean => this.waitingStacks.has(id) || this.workersByGroup.has(id);
-    return tool === 'recall' ? play.recallTargets(busy) : play.trayTargets(busy);
+    const stock = this.trialUsesStock(tool);
+    return tool === 'recall' ? play.recallTargets(busy, stock) : play.trayTargets(busy, stock);
   }
 
   private refreshTrialTargets(): void {
     const play = this.context.play, tool = this.aimingTool;
     if (!play) return;
-    if (tool === 'swap') this.board?.setSwapTargets(play.swapTargets(), this.firstSwapTarget);
-    else if (tool === 'clip') this.board?.setSwapTargets(play.clipTargets());
+    if (tool === 'swap') this.board?.setSwapTargets(play.swapTargets(this.trialUsesStock(tool)), this.firstSwapTarget);
+    else if (tool === 'clip') this.board?.setSwapTargets(play.clipTargets(this.trialUsesStock(tool)));
     else if (tool === 'recall' || tool === 'tray') this.context.slotView?.setRecallTargets(this.idleTargets(tool), index => this.chooseIdleSlot(tool, index));
-    else if (tool === 'rake') this.board?.setCargoTargets(play.rakeTargets(), id => { void this.chooseRakeCell(id); });
+    else if (tool === 'rake') this.board?.setCargoTargets(play.rakeTargets(this.trialUsesStock(tool)), id => { void this.chooseRakeCell(id); });
   }
 
   private async chooseRakeCell(id: string): Promise<void> {
     const session = this.context;
-    if (this.aimingTool !== 'rake' || !this.canAimTrialTool() || !session.play?.rakeCargo(id)) { this.refreshTrialTargets(); return; }
+    const play = session.play;
+    if (this.aimingTool !== 'rake' || !this.canAimTrialTool() || !play?.rakeTargets(this.trialUsesStock('rake')).includes(id)
+      || !this.applyTrial('rake', () => play.rakeCargo(id))) { this.refreshTrialTargets(); return; }
     const read = PlayState.read(session);
     this.cancelTrialTool(); this.recordTrial('rake'); void this.playSound('click');
     await this.presentTrowel(this.board!, read, session.generation, 'rake');
@@ -592,7 +625,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   private chooseSwapHead(id: string): void {
     const session = this.context, play = session.play;
     if (!this.canAimTrialTool() || !play) return;
-    const targets = play.swapTargets();
+    const targets = play.swapTargets(this.trialUsesStock('swap'));
     if (!targets.includes(id)) { session.toast.show('请选择亮框列头', 'round-feedback', 'swap-invalid'); return; }
     const first = this.firstSwapTarget;
     if (!first || !targets.includes(first) || first === id) {
@@ -601,18 +634,21 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       session.toolBarView?.setTargeting('swap', this.firstSwapTarget !== null);
       return;
     }
-    if (play.swapHeads(first, id)) this.finishTrialTool('swap');
+    const groups = play.snapshot().stacks;
+    if (groups.find(item => item.id === first)?.pile !== groups.find(item => item.id === id)?.pile
+      && this.applyTrial('swap', () => play.swapHeads(first, id))) this.finishTrialTool('swap');
   }
 
   private chooseIdleSlot(tool: 'recall' | 'tray', index: number): void {
     const session = this.context;
     if (this.aimingTool !== tool || !this.canAimTrialTool()) return;
-    if (!this.idleTargets(tool).includes(index) || !(tool === 'recall' ? session.play?.recallSlot(index) : session.play?.parkSlot(index))) {
+    if (!this.idleTargets(tool).includes(index)) {
       this.refreshTrialTargets();
       session.toast.show('该槽仍在搬运，未消耗道具', 'round-feedback', 'idle-slot-invalid');
       return;
     }
-    this.finishTrialTool(tool, index);
+    const play = session.play!;
+    if (this.applyTrial(tool, () => tool === 'recall' ? play.recallSlot(index) : play.parkSlot(index))) this.finishTrialTool(tool, index);
   }
 
   private finishTrialTool(tool: TrialTool, recalledIndex?: number): void {
@@ -637,9 +673,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const session = this.context;
     if (!session.play) return 0;
     const free = this.freeToolCount(tool);
-    if (tool !== 'trowel' && tool !== 'compass') return free;
     const supply = session.progress?.readToolSupply(session.round?.id);
-    return free + (supply?.extraAvailable && supply.inventory[tool] > 0 ? 1 : 0);
+    return free + (supply?.extraAvailable && (supply.inventory[tool] ?? 0) > 0 ? 1 : 0);
   }
 
   /** Target legality also feeds the detail sheet, which may own the input lock. */
@@ -647,8 +682,16 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const play = this.context.play;
     if (!play) return false;
     if (tool === 'tray' && play.snapshot().parked) return play.snapshot().slots.includes(null);
-    if (!this.freeToolCount(tool)) return false;
-    return tool === 'recall' || tool === 'tray' ? this.idleTargets(tool).length > 0 : play.canUseTool(tool);
+    if (tool === 'trowel' || tool === 'compass') return play.canUseTool(tool);
+    const stored = this.trialUsesStock(tool);
+    if (!this.freeToolCount(tool) && !stored) return false;
+    switch (tool) {
+      case 'recall': case 'tray': return this.idleTargets(tool).length > 0;
+      case 'swap': return play.swapTargets(stored).length >= 2;
+      case 'clip': return play.clipTargets(stored).length > 0;
+      case 'lamp': return play.lampHint(stored) !== null;
+      case 'rake': return play.rakeTargets(stored).length > 0;
+    }
   }
 
   public async useFreeToolbarTool(tool: SupplyTool | TrialTool): Promise<void> {
@@ -697,6 +740,13 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       }
     }
   }
+  public refreshRailReward(): void {
+    const session = this.context;
+    const ready = session.round?.mode === 'main'
+      ? session.progress?.readStageGoals().filter(goal => !goal.claimed && goal.progress >= goal.target).length ?? 0 : 0;
+    session.hudView?.setRailReward?.(ready, () => { if (this.canAimTrialTool()) void ProgressPresentation.open(session, 'stage-rewards'); });
+  }
+
   public refreshToolCounts(): void {
     const session = this.context, read = PlayState.read(session);
     session.toolBarView?.setUsed(read.usedTools, read.snapshot.slots.length, { trowel: this.toolCount('trowel'),
