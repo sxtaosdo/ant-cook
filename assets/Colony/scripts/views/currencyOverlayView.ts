@@ -134,7 +134,9 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     return this.coins?.node.parent?.getChildByName('WalletCoinIcon')?.getComponent(Sprite) ?? null;
   }
 
-  public diamondFlightTarget(): Node | null { return this.diamonds?.node.parent ?? null; }
+  public diamondFlightTarget(): Node | null {
+    return this.diamonds?.node.parent?.getChildByName('WalletDiamondAnchor') ?? null;
+  }
 
   public holdCoinsUntilArrival(amount: number): (silent?: boolean) => void { return this.holdRewardUntilArrival('coins', amount); }
 

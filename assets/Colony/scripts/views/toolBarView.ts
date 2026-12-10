@@ -3,6 +3,7 @@ import mk from 'mk';
 import type { TrialTool, ColonyTool, SlotStackState } from '../gameModel';
 import { RollingNumber } from '../presentation/rollingNumber';
 import type { RestockGraphics } from '../presentation/restockBridge';
+import { drawMarketPlate, MARKET_CREAM, skinMarketNode } from '../presentation/marketSkin';
 
 const { ccclass, property } = _decorator;
 const BAR_TOOLS = ['trowel', 'swap', 'recall', 'clip', 'lamp', 'rake', 'tray'] as const;
@@ -52,13 +53,16 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       if (legacyBadge) legacyBadge.active = false;
       const badge = this.box(node, 'BadgeArt', 29, 29);
       badge.setPosition(25, -12);
-      const art = badge.addComponent(Graphics); art.fillColor = new Color('#87CB59'); art.circle(0, 0, 14); art.fill();
+      const art = badge.addComponent(Graphics);
+      art.fillColor = new Color(MARKET_CREAM); art.circle(0, 0, 15); art.fill();
+      art.fillColor = new Color('#17695E'); art.circle(0, 0, 13); art.fill();
       const status = node.getChildByName('Status'); status?.setPosition(25, -12);
       // The authored badges used a 4/3 scale; normalize before sizing their separate hit areas.
       status?.setScale(1, 1, 1);
       status?.getComponent(UITransform)?.setContentSize(40, 38);
       status?.setSiblingIndex(node.children.length - 1);
-      const amount = status?.getComponent(Label); if (amount) { amount.fontSize = 19; amount.lineHeight = 24; }
+      const amount = status?.getComponent(Label);
+      if (amount) { amount.fontSize = 19; amount.lineHeight = 24; amount.color = new Color(MARKET_CREAM); amount.enableOutline = false; }
       const focus = this.box(node, 'TrialToolFocus', 92, 104);
       focus.setSiblingIndex(0); focus.active = false;
       const g = focus.addComponent(Graphics); g.fillColor = new Color('#CCEDD3'); g.roundRect(-44, -52, 88, 104, 18); g.fill();
@@ -88,6 +92,7 @@ export class ColonyToolBarView extends mk.StaticViewBase {
     const dock = this.node.getChildByName('ToolDock');
     if (!dock) throw new Error('ToolBar Prefab is missing ToolDock');
     dock.active = enabled; dock.setSiblingIndex(0);
+    if (enabled) skinMarketNode(dock, 'paper', 38);
   }
 
   public supplyTarget(tool: BarTool): Node | null {
@@ -111,7 +116,9 @@ export class ColonyToolBarView extends mk.StaticViewBase {
   }
 
   public get restockArt(): (Node | RestockGraphics | null)[] {
-    return [this.node.getChildByName('ToolDock'), this.button('trowel')?.node.getChildByName('trowelIcon') ?? null,
+    const dock = this.node.getChildByName('ToolDock'), size = dock?.getComponent(UITransform);
+    return [dock && size ? { source: dock, paint: art => drawMarketPlate(art, size.width, size.height, 'paper', 38) } : null,
+      this.button('trowel')?.node.getChildByName('trowelIcon') ?? null,
       ...BAR_TOOLS.flatMap(tool => {
         if (tool === 'trowel') return [];
         const source = this.button(tool)?.node.getChildByName('TrialIcon');

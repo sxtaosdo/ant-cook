@@ -4,7 +4,9 @@ export const WALLET_WIDTH = 91;
 export const WALLET_HEIGHT = 35;
 export const WALLET_PITCH = 100;
 export const COIN_ICON_CENTER = -29.5;
-const INK = '#493328';
+// The gem is baked into its 273 × 105 plate, at x=45 (capsule midpoint 136.5).
+const DIAMOND_ICON_CENTER = -30.5;
+const INK = '#203C3D';
 
 /** Use the same safe-area scale in the page and in the independently mounted popup wallet. */
 export function marketViewport() {
@@ -42,8 +44,8 @@ export function fitWalletCapsule(amount: Label, unit: number, shopMark?: Node): 
   if (!glyph) { glyph = new Node('WalletShopGlyph'); glyph.layer = shopMark.layer; glyph.parent = shopMark; }
   const art = glyph.getComponent(Graphics) ?? glyph.addComponent(Graphics);
   art.clear();
-  art.fillColor = new Color('#DCE6C6'); art.circle(0, 0, 8.3 * unit); art.fill();
-  art.strokeColor = new Color('#255641'); art.lineWidth = 2.1 * unit; art.lineCap = Graphics.LineCap.ROUND;
+  art.fillColor = new Color('#D4EBE2'); art.circle(0, 0, 8.3 * unit); art.fill();
+  art.strokeColor = new Color('#17695E'); art.lineWidth = 2.1 * unit; art.lineCap = Graphics.LineCap.ROUND;
   const arm = 3.8 * unit;
   art.moveTo(-arm, 0); art.lineTo(arm, 0); art.stroke();
   art.moveTo(0, -arm); art.lineTo(0, arm); art.stroke();
@@ -62,4 +64,10 @@ export function fitPopupWallet(row: Node, coins: Label, diamonds: Label, shopMar
   const icon = coins.node.parent!.getChildByName('WalletCoinIcon')!;
   icon.setPosition(COIN_ICON_CENTER * unit, (WALLET_HEIGHT / 210) * unit, 0);
   icon.getComponent(UITransform)!.setContentSize(64 / 3 * unit, 64 / 3 * unit);
+  const capsule = diamonds.node.parent!;
+  let diamondAnchor = capsule.getChildByName('WalletDiamondAnchor');
+  if (!diamondAnchor) {
+    diamondAnchor = new Node('WalletDiamondAnchor'); diamondAnchor.layer = capsule.layer; diamondAnchor.parent = capsule;
+  }
+  diamondAnchor.setPosition(DIAMOND_ICON_CENTER * unit, 0, 0);
 }

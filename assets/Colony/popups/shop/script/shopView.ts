@@ -2,15 +2,15 @@ import { _decorator, BlockInputEvents, Button, Color, Graphics, Label, Mask, Nod
 import { ColonyPopupView } from '../../progress/script/popupView';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import mk from 'mk';
-import { MARKET_HEADER_CLEARANCE, MARKET_LAYOUT, marketType, skinMarketBack, skinMarketClose } from '../../../scripts/presentation/marketSkin';
+import { drawMarketPage, MARKET_CREAM, MARKET_HEADER_CLEARANCE, MARKET_INK, MARKET_LAYOUT, MARKET_MUTED, marketType, skinMarketBack, skinMarketClose, skinMarketNode, type MarketMaterial } from '../../../scripts/presentation/marketSkin';
 import { marketViewport } from '../../../scripts/presentation/marketWallet';
 import { marketCurrency, marketGift, marketPath } from '../../../scripts/presentation/marketSymbols';
 import { ColonyToolBarView, TOOL_NAMES } from '../../../scripts/views/toolBarView';
 import { DAILY_GIFT_DIAMONDS, type BundleItem, type SupplyBundle } from '../../../scripts/application/supplyCatalog';
 import type { ProgressPage } from '../../progress/script/progressModel';
 const { ccclass, property } = _decorator;
-const INK = '#4B3026', TEAL = '#1D5B70', GOLD = '#8C561B', QUIET = '#6D5545';
-const PAPER = '#FFF9ED', BORDER = '#D4B897', SKY = '#E0EFF0', SKY_LINE = '#95BABE', OCHRE = '#F8E8CA';
+const INK = MARKET_INK, TEAL = '#17695E', GOLD = '#865415', QUIET = MARKET_MUTED;
+const PAPER = '#FFFAEF', BORDER = '#DBCFB9', SKY = '#DEEFE8', SKY_LINE = '#95BBAD', OCHRE = '#FFF6E3';
 const GAP = MARKET_LAYOUT.spacing.gap;
 
 type ShopData = NonNullable<ProgressPage['shop']>;
@@ -119,26 +119,26 @@ export class ColonyShopView extends ColonyPopupView {
     const chrome = Math.min(1, (right - left) / 750, (top - bottom) / 1300);
     const start = top - MARKET_HEADER_CLEARANCE;
     size(panel, width, height);
-    const canopy = panel.getChildByName('ShopCanopy')!;
-    canopy.setPosition(0, start - 44 * chrome, 0); size(canopy, width, 88 * chrome);
+    panel.getComponent(Sprite)!.enabled = false;
+    panel.getChildByName('ShopCanopy')!.active = false;
     const sign = panel.getChildByName('ShopWoodSign')!;
+    sign.getComponent(Sprite)!.enabled = false;
     const title = sign.getComponentInChildren(Label);
-    if (title) marketType(title, 'page');
-    const titleY = start - 133 * chrome;
+    if (title) { marketType(title, 'page'); title.color = new Color(MARKET_CREAM); title.enableOutline = false; }
+    const titleY = start - 40 * chrome;
     sign.setPosition(x, titleY, 0); sign.setScale(chrome, chrome, 1);
     skinMarketClose(this.closeButton, right - left, height);
     skinMarketBack(this.backButton, right - left, height);
     this.closeButton.setPosition(right - 49, titleY, 0);
     this.backButton.setPosition(left + 49, titleY, 0);
-    const listTop = titleY - 67 * chrome;
+    const headerEnd = titleY - 48 * chrome;
+    const listTop = headerEnd - 22;
     const inset = this.feedbackLabel.node.active ? 70 * chrome : 20 * chrome;
     if (!this.body) {
       this.body = box(panel, 'ShelfPaper', 0, 0, 1, 1);
       this.body.setSiblingIndex(0);
     }
-    this.body.setPosition(x, (listTop + bottom + 18) / 2, 0);
-    size(this.body, right - left - 20, Math.max(6, listTop - bottom + 14));
-    localPlate(this.body, PAPER, BORDER, 24);
+    drawMarketPage(this.body.getComponent(Graphics) ?? this.body.addComponent(Graphics), width, height, headerEnd);
     this.initializeShelf(panel);
     const safeWidth = right - left;
     const w = Math.floor(Math.min(safeWidth >= 1020 ? 1040 : MARKET_LAYOUT.panelWidth, safeWidth - 2 * MARKET_LAYOUT.spacing.inset)), h = Math.max(1, listTop - bottom - inset);
@@ -166,9 +166,9 @@ export class ColonyShopView extends ColonyPopupView {
 
   };
 
-  private action(parent: Node, name: string, x: number, y: number, w: number, h: number, fill: string, outline: string): Node {
+  private action(parent: Node, name: string, x: number, y: number, w: number, h: number, material: MarketMaterial): Node {
     const node = box(parent, name, x, y, w, h);
-    localPlate(node, fill, outline); node.addComponent(Button).transition = Button.Transition.NONE;
+    skinMarketNode(node, material); node.addComponent(Button).transition = Button.Transition.NONE;
     return node;
   }
 
@@ -186,9 +186,9 @@ export class ColonyShopView extends ColonyPopupView {
       text(card, 'Cadence', legacy ? '一次性' : '每日一次', -w / 2 + 209, -29, 170, 22, QUIET, false, Label.HorizontalAlign.LEFT);
       amount(card, 'diamonds', legacy ? '+30' : `+${DAILY_GIFT_DIAMONDS}`, w / 2 - 258, 0, 25);
       const enabled = legacy || shop.dailyAvailable;
-      const btn = this.action(card, 'Claim', w / 2 - 90, 0, 146, 72, enabled ? '#F3FCFB' : '#EFE8DA', enabled ? SKY_LINE : BORDER);
+      const btn = this.action(card, 'Claim', w / 2 - 90, 0, 146, 72, enabled ? 'primary' : 'disabled');
       if (enabled) marketCurrency(box(btn, 'ClaimDiamond', -41, 0, 27, 27).addComponent(Graphics), 'diamonds', 13);
-      text(btn, 'State', !legacy && shop.dailyClaimed ? '今日已领' : enabled ? '领取' : '暂不可领', enabled ? 12 : 0, 0, enabled ? 103 : 140, 25, enabled ? TEAL : QUIET);
+      text(btn, 'State', !legacy && shop.dailyClaimed ? '今日已领' : enabled ? '领取' : '暂不可领', enabled ? 12 : 0, 0, enabled ? 103 : 140, 25, enabled ? MARKET_CREAM : QUIET);
       this.extraButtons.push({ node: btn, action: legacy ? 'starter-diamonds' : shop.dailyAction, enabled });
       return top + h + GAP;
     };
@@ -228,7 +228,7 @@ export class ColonyShopView extends ColonyPopupView {
       crate(card, w / 2 - 83, iconY + 7, 1.18);
       text(card, 'Pieces', `共 ${pack.contents.reduce((total, item) => total + item.count, pack.bonus?.count ?? 0)} 件`, -w / 2 + 91, -h / 2 + 51, 148, 24, QUIET, false, Label.HorizontalAlign.LEFT);
     }
-    const price = this.action(card, 'Price', featured ? w / 2 - 126 : 0, -h / 2 + 48, featured ? 216 : w - 32, 68, featured ? TEAL : '#F9EDCF', featured ? '#195468' : '#BD955F');
+    const price = this.action(card, 'Price', featured ? w / 2 - 126 : 0, -h / 2 + 48, featured ? 216 : w - 32, 68, featured ? 'primary' : 'secondary');
     amount(price, pack.currency, String(pack.price), pack.price < 100 ? -5 : -10, 0, 32, featured);
     this.prices.set(pack.id, price);
   }
@@ -277,7 +277,7 @@ export class ColonyShopView extends ColonyPopupView {
     const scale = Math.min(1, (right - left - 30) / w, (top - bottom - 38) / h);
     const pane = box(shade, 'RechargeSheet', (left + right) / 2, bottom + h * scale / 2 + 14, w, h);
     pane.setScale(scale, scale, 1); localPlate(pane, PAPER, BORDER, 29);
-    const close = this.action(pane, 'CloseTopUp', w / 2 - 58, h / 2 - 58, 68, 68, PAPER, BORDER);
+    const close = this.action(pane, 'CloseTopUp', w / 2 - 58, h / 2 - 58, 68, 68, 'secondary');
     skinMarketClose(close, w, h); close.setPosition(w / 2 - 58, h / 2 - 58, 0);
     this.bind(close, true, () => this.event.emit('action', 'top-up-close'));
     text(pane, 'Heading', topUp.short > 0 ? '钻石不足' : '钻石充值', -138, h / 2 - 59, 344, 41, TEAL, true, Label.HorizontalAlign.LEFT);

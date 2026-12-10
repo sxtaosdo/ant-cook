@@ -200,6 +200,164 @@
       },
       "title": "Ant｜限时活动 · 全屏实装",
       "description": "Creator 隔离浏览器 393×852 实际截图，周六 19:10。旧稿在上方，现有奖励和开放时段不变；新挑战未上线。"
+    },
+    {
+      "id": "a30a9310-794a-4ec6-b170-b2570b017018",
+      "type": "image",
+      "position": {
+        "x": 2760,
+        "y": 96
+      },
+      "title": "Ant｜港湾补给 · 活动主视觉源稿",
+      "data": {
+        "prompt": "Create an ORIGINAL beautiful high-end video game UI header illustration, art only, for Ant's existing food delivery market, a very wide horizontal banner composition, crop safe to a 3.8:1 banner through its horizontal center. The reference civic street supplies ONLY bright soft natural sunlight, detailed but simplified stylized 3D PBR material rendering, rounded solidity with warm bounced light; the stall reference supplies teal and ivory striped awning and wood/stone forms. Composition: left 58 percent uncluttered, uniform dark deep petrol teal shadow wall for overlay readable ivory headline, painted wall with very subtle soft light and minimal details. Right 42 percent: one lovely crate of golden mangoes and a stack of ivory packing slips with no printing, beneath a cropped teal/ivory awning inside a small cozy sunny modern market corner. Object focal point on right and CENTER vertically (do not have dominant objects cut off by 3.8:1 crop). Sculptural glossy mango shoulders and sewn canopy edge, premium rendered game asset, richly designed but low visual noise. No characters, no insects, no words, no letterforms, no UI, no signs, no watermarks, no coin or gem icons. Edges bleed into canvas, no outer frame. Dark at far left, bright citrus sun at far right; avoid purple and gradients that brighten under text.",
+        "images": [
+          {
+            "type": "library",
+            "assetId": "e01a2def-e51e-4ec8-bda4-3769a781df63"
+          },
+          {
+            "type": "library",
+            "assetId": "96a2fc9b-39e3-414b-91ed-53c60c579eed"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "assetId": "9314bbc3-491d-49c9-9559-a67a565e624d"
+      },
+      "description": "原始生成源稿。只参考 P0001 的渲染与 Ant 摊棚结构；实际游戏使用单独导入的圆角裁切版，不将源稿或参考截图直接当界面。"
+    },
+    {
+      "id": "ant-harbor-ui",
+      "type": "group",
+      "position": {
+        "x": 2770,
+        "y": 490
+      },
+      "width": 1910,
+      "height": 1300,
+      "title": "Ant｜港湾票据 UI · Creator 实装实屏",
+      "data": {
+        "name": "Ant｜港湾票据 UI · Creator 实装实屏"
+      }
+    },
+    {
+      "id": "ant-harbor-ui-core",
+      "type": "asset",
+      "position": {
+        "x": 38,
+        "y": 76
+      },
+      "parentId": "ant-harbor-ui",
+      "title": "01｜首页 · 搬运 · 摊位 · 成功收货票",
+      "data": {
+        "assetId": "cb9163c9-c6be-4ed7-9301-6da05af73939",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-harbor-ui-market",
+      "type": "asset",
+      "position": {
+        "x": 648,
+        "y": 76
+      },
+      "parentId": "ant-harbor-ui",
+      "title": "02｜活动 · 手册 · 商城 · 钻石不足",
+      "data": {
+        "assetId": "e41e0d98-4944-407c-849a-cd78dc646adc",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-harbor-ui-community",
+      "type": "asset",
+      "position": {
+        "x": 1258,
+        "y": 76
+      },
+      "parentId": "ant-harbor-ui",
+      "title": "03｜设置 · 蚁后 · 排行与消息",
+      "data": {
+        "assetId": "b153c548-4774-4997-9ca9-78c5aabc8ad4",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-harbor-ui-compact",
+      "type": "asset",
+      "position": {
+        "x": 38,
+        "y": 430
+      },
+      "parentId": "ant-harbor-ui",
+      "title": "04｜360×480 · 短屏实屏",
+      "data": {
+        "assetId": "51d3426e-a5de-4f72-b978-56091a1c41b4",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-harbor-ui-dialogs",
+      "type": "asset",
+      "position": {
+        "x": 648,
+        "y": 430
+      },
+      "parentId": "ant-harbor-ui",
+      "title": "05｜道具 · 倍速 · 伙伴 · GM",
+      "data": {
+        "assetId": "b7780490-f0c0-41ac-b7d6-bf6af11325b6",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-harbor-ui-states",
+      "type": "asset",
+      "position": {
+        "x": 1258,
+        "y": 430
+      },
+      "parentId": "ant-harbor-ui",
+      "title": "06｜成就 · 收藏 · 活动预告 · 钻石飞行",
+      "data": {
+        "assetId": "9eb6ea3f-c421-4c68-abce-30b699c8f15b",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-harbor-ui-spec",
+      "type": "file",
+      "position": {
+        "x": 38,
+        "y": 795
+      },
+      "parentId": "ant-harbor-ui",
+      "title": "规范 · 参考边界 · 状态与验证",
+      "data": {
+        "path": "docs/design/ant-harbor-ui/README.md"
+      }
+    },
+    {
+      "id": "ant-harbor-ui-runtime-desk",
+      "type": "asset",
+      "position": {
+        "x": 648,
+        "y": 795
+      },
+      "parentId": "ant-harbor-ui",
+      "title": "生产素材｜活动页 1300×396 圆角插画",
+      "description": "Creator AssetDB 导入的运行切图；活动页在可用高度充足时显示，紧凑屏不显示。",
+      "data": {
+        "assetId": "1a342446-0ccd-49a6-95e6-9e503ed07d51",
+        "mediaType": "image"
+      }
     }
   ],
   "edges": [],

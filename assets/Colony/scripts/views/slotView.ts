@@ -50,7 +50,7 @@ export class ColonySlotView extends mk.StaticViewBase {
     ];
   }
 
-  /** One wooden tray, with identical recessed pockets under the normal slots and ad cover. */
+  /** One glazed teal rack, with identical recesses under the normal slots and ad cover. */
   private drawRack(art: Graphics, lastIndex: number): void {
     const anchors = this.fixedSlots.slice(0, lastIndex + 1);
     const left = anchors[0]!.position.x - 54, right = anchors.at(-1)!.position.x + 54;
@@ -59,21 +59,21 @@ export class ColonySlotView extends mk.StaticViewBase {
     const plate = (bottom: number, height: number, color: string): void => {
       art.fillColor = new Color(color); art.roundRect(left, y + bottom, width, height, 19); art.fill();
     };
-    plate(-47, 90, '#60403766');
-    plate(-42, 84, '#8A593E');
-    plate(-33, 76, '#C89460');
-    art.strokeColor = new Color('#F8D7A1'); art.lineWidth = 2.5;
+    plate(-47, 90, '#163A404D');
+    plate(-42, 84, '#183F44');
+    plate(-33, 76, '#45736F');
+    art.strokeColor = new Color('#9EC0AB'); art.lineWidth = 2.5;
     art.roundRect(left + 3, y - 31, width - 6, 71, 17); art.stroke();
     for (const anchor of anchors) {
       const x = anchor.position.x, center = anchor.position.y;
       const pocket = (dx: number, dy: number, w: number, h: number, r: number, color: string): void => {
         art.fillColor = new Color(color); art.roundRect(x + dx, center + dy, w, h, r); art.fill();
       };
-      pocket(-46, -29, 92, 65, 13, '#EFC590');
-      pocket(-44, -26, 88, 61, 12, '#51594F');
-      pocket(-41, -23, 82, 50, 10, '#879486');
-      pocket(-34, -17, 68, 11, 5, '#97A396');
-      pocket(-10, -30, 20, 3, 1.5, '#F9DCAD');
+      pocket(-46, -29, 92, 65, 13, '#ABD0C1');
+      pocket(-44, -26, 88, 61, 12, '#244D4E');
+      pocket(-41, -23, 82, 50, 10, '#839E92');
+      pocket(-34, -17, 68, 11, 5, '#9EB1A0');
+      pocket(-10, -30, 20, 3, 1.5, '#D7C38A');
     }
   }
 

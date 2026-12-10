@@ -73,6 +73,16 @@ test('actual manager stack excludes Toast, GM and foreign owners, including a hi
   f.finish(); assert.equal(f.overlay.bars.active, false);
 });
 
+test('diamond receipts target the icon anchor, not the numeric center of the wallet capsule', () => {
+  const { overlay } = fixture();
+  const icon = { name: 'WalletDiamondAnchor' };
+  const capsule = { getChildByName: name => name === icon.name ? icon : null };
+  overlay.diamonds.node = { parent: capsule };
+  assert.equal(overlay.diamondFlightTarget(), icon);
+  capsule.getChildByName = () => null;
+  assert.equal(overlay.diamondFlightTarget(), null, 'there is no misleading fallback into the numbers');
+});
+
 test('coin and diamond holds release only their own committed currency', () => {
   const f = fixture(); f.stack.push(f.popup()); f.overlay.lateUpdate();
   f.setWallet({ coins: 70, diamonds: 60 });

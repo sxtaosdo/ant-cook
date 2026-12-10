@@ -1,5 +1,6 @@
-import { _decorator, Label, Node } from 'cc';
+import { _decorator, Color, Label, Node, Sprite } from 'cc';
 import mk from 'mk';
+import { MARKET_INK, marketType, skinMarketNotice } from '../presentation/marketSkin';
 
 const { ccclass, property } = _decorator;
 
@@ -16,6 +17,12 @@ export class ColonyLoadingView extends mk.StaticViewBase {
     if (!this.progressLabel || !this.progressFill) {
       throw new Error('Loading Prefab is missing required editor bindings');
     }
+    const title = this.node.getChildByName('LoadingTitle')?.getComponent(Label);
+    if (title) { title.color = new Color(MARKET_INK); title.enableOutline = false; marketType(title, 'page'); }
+    marketType(this.progressLabel, 'meta');
+    skinMarketNotice(this.progressLabel, 508, 58);
+    const fill = this.progressFill.getComponent(Sprite);
+    if (fill) fill.color = new Color('#2E9180');
   }
 
   /** 显示或隐藏加载页。 */

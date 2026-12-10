@@ -320,6 +320,45 @@
     "2fb2059b-c13b-4182-93bf-a4f07dea9048": {
       "name": "pineapple-challenge.png",
       "path": "docs/design/ant-board-pairs/pineapple-challenge.png"
+    },
+    "96a2fc9b-39e3-414b-91ed-53c60c579eed": {
+      "name": "stall-new.png",
+      "path": "assets/Colony/art/toy-market/themes/tropical-fruit/collection/stall-new.png"
+    },
+    "9314bbc3-491d-49c9-9559-a67a565e624d": {
+      "name": "Create-an-ORIGINAL-beautiful-high-end-vi.png",
+      "path": ".ohmygame/media/generated/Create-an-ORIGINAL-beautiful-high-end-vi.png",
+      "origin": "generated",
+      "purpose": "asset",
+      "prompt": "Create an ORIGINAL beautiful high-end video game UI header illustration, art only, for Ant's existing food delivery market, a very wide horizontal banner composition, crop safe to a 3.8:1 banner through its horizontal center. The reference civic street supplies ONLY bright soft natural sunlight, detailed but simplified stylized 3D PBR material rendering, rounded solidity with warm bounced light; the stall reference supplies teal and ivory striped awning and wood/stone forms. Composition: left 58 percent uncluttered, uniform dark deep petrol teal shadow wall for overlay readable ivory headline, painted wall with very subtle soft light and minimal details. Right 42 percent: one lovely crate of golden mangoes and a stack of ivory packing slips with no printing, beneath a cropped teal/ivory awning inside a small cozy sunny modern market corner. Object focal point on right and CENTER vertically (do not have dominant objects cut off by 3.8:1 crop). Sculptural glossy mango shoulders and sewn canopy edge, premium rendered game asset, richly designed but low visual noise. No characters, no insects, no words, no letterforms, no UI, no signs, no watermarks, no coin or gem icons. Edges bleed into canvas, no outer frame. Dark at far left, bright citrus sun at far right; avoid purple and gradients that brighten under text."
+    },
+    "cb9163c9-c6be-4ed7-9301-6da05af73939": {
+      "name": "01-core.jpg",
+      "path": "docs/design/ant-harbor-ui/01-core.jpg"
+    },
+    "e41e0d98-4944-407c-849a-cd78dc646adc": {
+      "name": "02-market.jpg",
+      "path": "docs/design/ant-harbor-ui/02-market.jpg"
+    },
+    "b153c548-4774-4997-9ca9-78c5aabc8ad4": {
+      "name": "03-community.jpg",
+      "path": "docs/design/ant-harbor-ui/03-community.jpg"
+    },
+    "51d3426e-a5de-4f72-b978-56091a1c41b4": {
+      "name": "04-compact.jpg",
+      "path": "docs/design/ant-harbor-ui/04-compact.jpg"
+    },
+    "b7780490-f0c0-41ac-b7d6-bf6af11325b6": {
+      "name": "05-dialogs.jpg",
+      "path": "docs/design/ant-harbor-ui/05-dialogs.jpg"
+    },
+    "9eb6ea3f-c421-4c68-abce-30b699c8f15b": {
+      "name": "06-states.jpg",
+      "path": "docs/design/ant-harbor-ui/06-states.jpg"
+    },
+    "1a342446-0ccd-49a6-95e6-9e503ed07d51": {
+      "name": "activity-desk.png",
+      "path": "assets/Colony/art/toy-market/ui/r04/activity-desk.png"
     }
   }
 }

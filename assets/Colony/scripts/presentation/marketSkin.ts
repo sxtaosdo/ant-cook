@@ -1,8 +1,12 @@
 import { Color, Graphics, Label, Node, Sprite, sys, UITransform, view, Widget } from 'cc';
 
-export type MarketMaterial = 'paper' | 'primary' | 'secondary' | 'active';
-export const MARKET_INK = '#4B3026';
-export const MARKET_CREAM = '#FFF2D6';
+export type MarketMaterial = 'paper' | 'primary' | 'secondary' | 'active' | 'disabled';
+export const MARKET_INK = '#203C3D';
+export const MARKET_MUTED = '#55605B';
+export const MARKET_CREAM = '#FFF7E7';
+export const MARKET_HARBOR = '#123E43';
+export const MARKET_PAGE = '#F3EBDA';
+export const MARKET_BRASS = '#DCA95D';
 export const MARKET_PROFILE_TOP = 4;
 export const MARKET_WALLET_TOP = 38;
 export const MARKET_HEADER_CLEARANCE = 116;
@@ -18,18 +22,35 @@ export function marketType(label: Label, role: keyof typeof MARKET_LAYOUT.type):
   label.isBold = role === 'page' || role === 'section' || role === 'card' || role === 'button';
 }
 const DIALOG_RADIUS = 36;
-const MATERIALS: Record<MarketMaterial, readonly [line: string, fill: string]> = {
-  paper: ['#D1A36E', '#FFF7E7'], primary: ['#164731', '#275A43'],
-  secondary: ['#CBA97B', '#F7EBD6'], active: ['#36795C', '#D9EBD1'],
+// Rim, top lip, and face: all three stay inside the original hit/clip bounds.
+const MATERIALS: Record<MarketMaterial, readonly [rim: string, lip: string, face: string]> = {
+  paper: ['#DBCFB9', '#FFFFFF', '#FFFAEF'],
+  primary: ['#104A46', '#5AB7A4', '#17695E'],
+  secondary: ['#CFC3AD', '#FFF7E6', '#EEE4D1'],
+  active: ['#6A9F8B', '#F1FFF9', '#DAEFE5'],
+  disabled: ['#DAD3C6', '#F6F1E8', '#EBE6DA'],
 };
 
-/** One quiet border, no gloss; use green fill for primary actions, mint for running state. */
 export function drawMarketPlate(art: Graphics, w: number, h: number, material: MarketMaterial, radius: number): void {
-  const [line, fill] = MATERIALS[material];
-  art.fillColor = new Color(line);
-  art.roundRect(-w / 2, -h / 2, w, h, radius); art.fill();
-  art.fillColor = new Color(fill);
-  art.roundRect(2 - w / 2, 2 - h / 2, w - 4, h - 4, Math.max(1, radius - 2)); art.fill();
+  if (w < 6 || h < 6) return;
+  const [rim, lip, face] = MATERIALS[material];
+  const depth = Math.min(h * .09, material === 'primary' ? 8 : material === 'disabled' ? 2 : 4);
+  const r = Math.min(radius, (h - depth) / 2, w / 2);
+  const round = (inset: number, bottom: number, top: number, color: string): void => {
+    art.fillColor = new Color(color);
+    art.roundRect(inset - w / 2, bottom - h / 2, w - inset * 2, h - bottom - top, Math.max(1, r - inset)); art.fill();
+  };
+  round(0, 0, 0, rim);
+  round(1.5, depth, 1.5, lip);
+  round(2, depth, 3.5, face);
+}
+
+/** Full-page chrome is shared by the activities desk and supply counter, not game boards. */
+export function drawMarketPage(art: Graphics, width: number, height: number, headerEnd: number): void {
+  art.clear();
+  art.fillColor = new Color(MARKET_PAGE); art.rect(-width / 2, -height / 2, width, height); art.fill();
+  art.fillColor = new Color(MARKET_HARBOR); art.rect(-width / 2, headerEnd, width, Math.max(0, height / 2 - headerEnd)); art.fill();
+  art.fillColor = new Color(MARKET_BRASS); art.rect(-width / 2, headerEnd - 3, width, 3); art.fill();
 }
 
 /** Paint onto a child layer so existing hitboxes, labels, Widgets and actions remain untouched. */
@@ -56,6 +77,11 @@ export function drawMarketDialog(art: Graphics, width: number, height: number): 
 
 export function skinMarketDialog(panel: Node | null | undefined): void {
   skinMarketNode(panel, 'paper', DIALOG_RADIUS);
+  const size = panel?.getComponent(UITransform);
+  const art = panel?.getChildByName('MarketSurface')?.getComponent(Graphics);
+  if (!size || !art || size.width < 112 || size.height < 112) return;
+  art.fillColor = new Color(MARKET_BRASS);
+  art.roundRect(-29, size.height / 2 - 17, 58, 5, 2.5); art.fill();
 }
 
 /** Fit tall centered panels below the popup wallet without changing layout or hitboxes within them. */

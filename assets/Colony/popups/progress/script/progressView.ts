@@ -5,7 +5,7 @@ import mk from 'mk';
 import { DELIVERY_HANDBOOK_TABS, isCoinClaim, type DeliveryHandbookTab, type ProgressRow } from './progressModel';
 import { drawReceiptCoin } from '../../resultSuccess/script/resultCoinFlight';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
-import { fitMarketDialog, MARKET_CREAM, MARKET_HEADER_CLEARANCE, MARKET_INK, MARKET_LAYOUT, marketType, skinMarketBack, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { drawMarketPage, fitMarketDialog, MARKET_CREAM, MARKET_HARBOR, MARKET_HEADER_CLEARANCE, MARKET_INK, MARKET_LAYOUT, MARKET_MUTED, marketType, skinMarketBack, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 import { marketViewport } from '../../../scripts/presentation/marketWallet';
 import { ColonyPopupMotion, showAntModal } from '../../../scripts/presentation/popupMotion';
 
@@ -20,6 +20,8 @@ const BASKET_ROW_HEIGHT = 224;
 const GM_ROW_HEIGHT = 84;
 const QUEEN_ROW_HEIGHT = 182 * 2;
 const ORDER_ROW_HEIGHT = ROW_HEIGHT * 2;
+const DESK_ART = 'db://assets/Colony/art/toy-market/ui/r04/activity-desk.png';
+const DESK_HEIGHT = 212;
 const { gap, inset, section, tight } = MARKET_LAYOUT.spacing;
 
 @ccclass('ColonyProgressView')
@@ -32,6 +34,7 @@ export class ColonyProgressView extends ColonyPopupView {
   private readonly rowToggles = new WeakMap<Node, { control: Toggle; track: Graphics; status: Label }>();
   private readonly renderedRows = new WeakMap<Node, ProgressRow>();
   private activitySurface: Node | null = null;
+  private desk: Node | null = null;
   private activityPosition: number | undefined;
   private activityMode: boolean | undefined;
 
@@ -111,6 +114,10 @@ export class ColonyProgressView extends ColonyPopupView {
       panel.getChildByName(name)!.setPosition(x, y, 0);
     };
     const titleY = activity?.titleY ?? top - 53;
+    // Short displays give the space back to the real offers, not a scaled-down poster.
+    const showDesk = Boolean(activity && page.layout === 'activities' && height >= 1250);
+    const deskY = titleY - 64 - DESK_HEIGHT / 2;
+    this.renderDesk(panel, showDesk, deskY);
     place('Title', 0, titleY);
     place('Summary', 0, activity ? titleY - 106 : top - (hasTabs ? 238 : 144));
     if (!activity) {
@@ -144,7 +151,16 @@ export class ColonyProgressView extends ColonyPopupView {
     marketType(title, compact || picker ? 'section' : 'page');
     title.overflow = Label.Overflow.SHRINK;
     marketType(subtitle, 'meta');
+    subtitle.horizontalAlign = Label.HorizontalAlign.CENTER;
     skinMarketNotice(subtitle, contentWidth, compact ? 54 : 70);
+    if (showDesk) {
+      panel.getChildByName('SummaryNoticeSurface')!.active = false;
+      place('Summary', -160, deskY - 30);
+      summary.getComponent(UITransform)!.setContentSize(314, 68);
+      subtitle.string = page.summary.replace(' · ', '\n');
+      subtitle.horizontalAlign = Label.HorizontalAlign.LEFT;
+      subtitle.color = new Color(MARKET_CREAM);
+    }
     for (const name of ['Row0', 'Row1']) panel.getChildByName(name)!.active = false;
     if (picker) {
       this.gmGrid ??= new GmLevelGrid(panel, picker.count);
@@ -154,7 +170,8 @@ export class ColonyProgressView extends ColonyPopupView {
       });
     } else {
       this.gmGrid?.hide();
-      const listTop = activity ? top - titleY + (hasSummary ? 157 : 62) : hasTabs ? 298 : hasSummary ? 198 : 110;
+      const listTop = activity ? top - titleY + (showDesk ? 64 + DESK_HEIGHT + gap : hasSummary ? 157 : 62)
+        : hasTabs ? 298 : hasSummary ? 198 : 110;
       const bottom = feedback ? 88 : inset;
       list.node.getComponent(UITransform)!.setContentSize(contentWidth, Math.max(1, height - listTop - bottom));
       const pageKey = page.layout === 'activities' ? 'activities' : `${page.title}:${page.activeTab ?? ''}`;
@@ -227,11 +244,37 @@ export class ColonyProgressView extends ColonyPopupView {
     this.activitySurface.active = true;
     const g = this.activitySurface.getComponent(Graphics) ?? this.activitySurface.addComponent(Graphics);
     const headerEnd = top - MARKET_HEADER_CLEARANCE - 88 * scale;
-    g.clear();
-    g.fillColor = new Color('#F4E9D7'); g.rect(-width / 2, -height / 2, width, height); g.fill();
-    g.fillColor = new Color('#254737'); g.rect(-width / 2, headerEnd, width, Math.max(0, height / 2 - headerEnd)); g.fill();
-    g.fillColor = new Color('#C59553'); g.rect(-width / 2, headerEnd - 4, width, 4); g.fill();
+    drawMarketPage(g, width, height, headerEnd);
     return { height: safeHeight / scale, titleY };
+  }
+
+  private renderDesk(panel: Node, visible: boolean, y: number): void {
+    if (!visible) { if (this.desk) this.desk.active = false; return; }
+    if (!this.desk) {
+      const create = (parent: Node, name: string, w: number, h: number): Node => {
+        const node = new Node(name); node.layer = parent.layer; node.parent = parent;
+        node.addComponent(UITransform).setContentSize(w, h);
+        return node;
+      };
+      const desk = this.desk = create(panel, 'ActivityDesk', PANEL_WIDTH, DESK_HEIGHT);
+      desk.setSiblingIndex(1);
+      const fallback = desk.addComponent(Graphics);
+      fallback.fillColor = new Color(MARKET_HARBOR);
+      fallback.roundRect(-PANEL_WIDTH / 2, -DESK_HEIGHT / 2, PANEL_WIDTH, DESK_HEIGHT, 25); fallback.fill();
+      const banner = create(desk, 'DeskArtwork', PANEL_WIDTH, DESK_HEIGHT).addComponent(Sprite);
+      banner.sizeMode = Sprite.SizeMode.CUSTOM; banner.trim = false;
+      const heading = create(desk, 'DeskHeading', 314, 46);
+      heading.setPosition(-160, 23, 0);
+      const label = heading.addComponent(Label);
+      label.string = '市集补给站'; label.color = new Color(MARKET_CREAM); marketType(label, 'section');
+      label.horizontalAlign = Label.HorizontalAlign.LEFT; label.overflow = Label.Overflow.SHRINK;
+      label.enableWrapText = false;
+      void mk.asset.get(DESK_ART, SpriteFrame, this.node).then(frame => {
+        if (frame && banner.isValid) banner.spriteFrame = frame;
+      }).catch(() => { /* The dark masthead remains readable even without the illustration. */ });
+    }
+    this.desk.active = true;
+    this.desk.setPosition(0, y, 0);
   }
 
   private renderTabs(tabs: Node, active: DeliveryHandbookTab, y: number): void {
@@ -351,7 +394,7 @@ export class ColonyProgressView extends ColonyPopupView {
     if (compact) { detailLabel.fontSize = 18; detailLabel.lineHeight = 21; }
     detailLabel.horizontalAlign = Label.HorizontalAlign.LEFT;
     titleLabel.color = new Color(MARKET_INK);
-    detailLabel.color = new Color('#6C4E38');
+    detailLabel.color = new Color(MARKET_MUTED);
     titleLabel.string = row.title;
     detailLabel.string = row.detail;
     const basket = card.getChildByName('Basket');
@@ -457,8 +500,8 @@ export class ColonyProgressView extends ColonyPopupView {
     const actionText = button.getChildByName('Text')!.getComponent(Label)!;
     actionText.node.getComponent(UITransform)!.setContentSize(actionWidth - gap, 46);
     marketType(actionText, 'button');
-    skinMarketNode(button, row.enabled ? 'primary' : 'secondary', 18);
-    actionText.color = new Color(row.enabled ? MARKET_CREAM : '#6C4E38');
+    skinMarketNode(button, row.enabled ? 'primary' : 'disabled', 18);
+    actionText.color = new Color(row.enabled ? MARKET_CREAM : MARKET_MUTED);
     let glyph = button.getChildByName('ClaimCoin');
     const coinClaim = row.enabled && isCoinClaim(row.action);
     if (coinClaim && !glyph) {

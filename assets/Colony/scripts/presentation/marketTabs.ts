@@ -1,5 +1,5 @@
 import { Button, Color, Graphics, Label, Node, UITransform } from 'cc';
-import { MARKET_CREAM, MARKET_INK, MARKET_LAYOUT, marketType, skinMarketNode } from './marketSkin';
+import { MARKET_INK, MARKET_LAYOUT, MARKET_MUTED, marketType, skinMarketNode } from './marketSkin';
 
 type MarketTabIcon = 'daily' | 'events' | 'achievements' | 'collection' | 'leaderboard' | 'social';
 type MarketTab = { node: Node; title: string; icon: MarketTabIcon; selected: boolean };
@@ -9,12 +9,12 @@ export function layoutMarketTabs(root: Node, width: number, tabs: readonly Marke
   skinMarketNode(root, 'secondary', 24, width, 88);
   const pitch = (width - 22) / tabs.length;
   tabs.forEach(({ node, title, icon, selected }, index) => {
-    const ink = selected ? MARKET_CREAM : '#68523C';
+    const ink = selected ? MARKET_INK : MARKET_MUTED;
     node.setPosition((index - (tabs.length - 1) / 2) * pitch, 0, 0);
     node.getComponent(UITransform)!.setContentSize(pitch - 6, 68);
     const button = node.getComponent(Button);
     if (button) button.transition = Button.Transition.SCALE;
-    skinMarketNode(node, selected ? 'primary' : 'paper', 17);
+    skinMarketNode(node, selected ? 'active' : 'paper', 17);
     const text = node.getChildByName('Text')!;
     const iconX = -(title.length * 25 + 12) / 2;
     text.setPosition(18, 0, 0);
@@ -41,13 +41,13 @@ export function layoutMarketSubtabs(root: Node, nodes: readonly Node[], selected
     node.setPosition(x, 0, 0);
     node.getComponent(UITransform)!.setContentSize(pitch - 10, 58);
     node.getComponent(Button)!.transition = Button.Transition.SCALE;
-    skinMarketNode(node, active ? 'primary' : 'paper', 15);
+    skinMarketNode(node, active ? 'active' : 'paper', 15);
     const text = node.getChildByName('Text')!;
     text.setPosition(0, 0, 0);
     text.getComponent(UITransform)!.setContentSize(pitch - 22, 46);
     const label = text.getComponent(Label)!;
     marketType(label, 'button');
-    label.isBold = active; label.color = new Color(active ? MARKET_CREAM : MARKET_INK);
+    label.isBold = active; label.color = new Color(active ? MARKET_INK : MARKET_MUTED);
   });
 }
 

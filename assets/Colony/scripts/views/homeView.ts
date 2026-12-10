@@ -3,7 +3,7 @@ import mk from 'mk';
 import type { PlayerProgress } from '../application/playerProgress';
 import { themeForLevel } from '../application/operationalLevels';
 import { RollingNumber } from '../presentation/rollingNumber';
-import { skinMarketNode } from '../presentation/marketSkin';
+import { MARKET_CREAM, MARKET_INK, skinMarketNode } from '../presentation/marketSkin';
 import { fitWalletCapsule, marketViewport, WALLET_HEIGHT, WALLET_PITCH, WALLET_WIDTH } from '../presentation/marketWallet';
 
 const { ccclass } = _decorator;
@@ -16,6 +16,7 @@ type HomeSection = typeof ENTRIES[number][1];
 @ccclass('ColonyHomeView')
 export class ColonyHomeView extends mk.StaticViewBase {
   private targetPath: string | null = null;
+  private nextLevel = 1;
   private headerVisible = true;
   private readonly frames = new Map<string, Promise<SpriteFrame | null>>();
   private readonly hideFeedback = (): void => {
@@ -78,7 +79,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
 
   public refresh(progress: PlayerProgress): void {
     const { coins, diamonds } = progress.wallet();
-    const level = progress.nextLevel();
+    const level = this.nextLevel = progress.nextLevel();
     this.queenButton().active = progress.queenUnlocked?.() ?? false;
     const note = this.child('LeaderboardButton').getChildByName('Notice')!;
     note.active = progress.socialAvailable() && progress.readSocial().unread > 0;
@@ -141,6 +142,21 @@ export class ColonyHomeView extends mk.StaticViewBase {
     if (node.active && seconds > 0) this.scheduleOnce(this.hideFeedback, seconds);
   }
 
+  private caption(parent: Node, name: string, copy: string, x: number, y: number, w: number, h: number, size: number, color: string): Label {
+    let node = parent.getChildByName(name);
+    if (!node) {
+      node = new Node(name); node.layer = parent.layer; node.parent = parent;
+      node.addComponent(UITransform); node.addComponent(Label);
+    }
+    node.setPosition(x, y, 0);
+    node.getComponent(UITransform)!.setContentSize(w, h);
+    const label = node.getComponent(Label)!;
+    label.string = copy; label.color = new Color(color); label.isBold = true;
+    label.fontSize = size; label.lineHeight = size * 1.2;
+    label.overflow = Label.Overflow.SHRINK; label.enableWrapText = false;
+    return label;
+  }
+
   private readonly fit = (): void => {
     if (!this.node.activeInHierarchy) return;
     const { width, height, left, right, top, bottom, unit } = marketViewport();
@@ -181,16 +197,36 @@ export class ColonyHomeView extends mk.StaticViewBase {
 
     const dock = bottom + 62 * unit;
     const queen = this.queenButton(), four = queen.active;
-    place('HomeDock', 0, dock, four ? 310 : 290, 85);
-    place('NightMarketButton', four ? -108 : -83, dock, 62, 68);
-    place('DailyButton', four ? -36 : 0, dock, 62, 68);
-    place('EventsButton', four ? 36 : 83, dock, 62, 68);
+    const dockPlate = place('HomeDock', 0, dock, four ? 310 : 290, 94);
+    skinMarketNode(dockPlate, 'paper', 24 * unit);
+    const entry = (name: string, x: number, copy: string): void => {
+      const node = place(name, x, dock, 68, 88);
+      let icon = node.getChildByName('DockIcon');
+      if (!icon) {
+        const old = node.getComponent(Sprite)!;
+        icon = new Node('DockIcon'); icon.layer = node.layer; icon.parent = node;
+        const sprite = icon.addComponent(Sprite); sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+        sprite.spriteFrame = old.spriteFrame; old.enabled = false;
+      }
+      set(icon, 0, 9 * unit, 52, 57);
+      this.caption(node, 'DockCaption', copy, 0, -29 * unit, 66 * unit, 16 * unit, 12 * unit, MARKET_INK);
+    };
+    entry('NightMarketButton', four ? -108 : -83, '摊位');
+    entry('DailyButton', four ? -36 : 0, '手册');
+    entry('EventsButton', four ? 36 : 83, '活动');
     if (four) {
-      set(queen, center + 108 * unit, dock, 62, 64);
-      skinMarketNode(queen, 'paper', 14 * unit);
-      queen.getChildByName('AntQueenIcon')!.setScale(unit, unit, 1);
+      set(queen, center + 108 * unit, dock, 68, 88);
+      skinMarketNode(queen, 'secondary', 13 * unit, 52 * unit, 54 * unit);
+      queen.getChildByName('MarketSurface')!.setPosition(0, 9 * unit, 0);
+      const icon = queen.getChildByName('AntQueenIcon')!;
+      icon.setScale(unit, unit, 1); icon.setPosition(0, 9 * unit, 0);
+      this.caption(queen, 'DockCaption', '蚁后', 0, -29 * unit, 66 * unit, 16 * unit, 12 * unit, MARKET_INK);
     }
-    place('StartButton', 0, bottom + 166 * unit, 134, 80);
+    const start = place('StartButton', 0, bottom + 166 * unit, 215, 71);
+    skinMarketNode(start, 'primary', 23 * unit);
+    this.caption(start, 'DispatchTitle', '开始配送', -8 * unit, 8 * unit, 148 * unit, 29 * unit, 23 * unit, MARKET_CREAM);
+    this.caption(start, 'DispatchLevel', `第 ${this.nextLevel} 关`, -8 * unit, -16 * unit, 148 * unit, 19 * unit, 13 * unit, '#C8E9DC');
+    this.caption(start, 'DispatchArrow', '›', 80 * unit, 1 * unit, 29 * unit, 40 * unit, 34 * unit, MARKET_CREAM);
     const extra = Math.max(0, (top - bottom) / unit - 720);
     const ground = bottom + (281 + Math.min(39, extra * 0.39)) * unit;
     place('CartShadow', 1, ground + 2 * unit, 238, 29);
