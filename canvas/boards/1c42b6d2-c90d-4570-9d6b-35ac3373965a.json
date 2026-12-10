@@ -370,6 +370,110 @@
       "data": {
         "documentId": "febb2f5c-a8b2-4f52-9a30-ca57c3a37a97"
       }
+    },
+    {
+      "id": "ant-mango-four-color-review",
+      "type": "group",
+      "position": {
+        "x": 2510,
+        "y": 975
+      },
+      "width": 1520,
+      "height": 925,
+      "title": "Lv1 芒果｜四色玩法试板（待评）",
+      "description": "同一张 28×28 候选：四色分区、开局与中盘出手分支、两档手机比例、残格与色觉模拟；不是正式棋盘，不含 3D。",
+      "data": {
+        "name": "Lv1 芒果｜四色玩法试板（待评）"
+      }
+    },
+    {
+      "id": "ant-mango-four-color-master",
+      "type": "asset",
+      "position": {
+        "x": 40,
+        "y": 60
+      },
+      "parentId": "ant-mango-four-color-review",
+      "title": "01｜四色母稿与去蓝布轮廓",
+      "description": "母稿 443 货格；蓝布只有右下方 53 格，果梗不作独立颜色。",
+      "data": {
+        "assetId": "8e969be1-f2ce-4da2-959f-c05d0198602a",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-mango-four-color-decisions",
+      "type": "asset",
+      "position": {
+        "x": 530,
+        "y": 60
+      },
+      "parentId": "ant-mango-four-color-review",
+      "title": "02｜同局面两种出手",
+      "description": "原模型同局面分支。先蓝新露 8 格金橙，先金橙新露 4 格蓝布；下排是中盘先红或先绿。细框是评审标注。",
+      "data": {
+        "assetId": "63216312-0559-4471-83e0-d52a15581422",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-mango-four-color-short",
+      "type": "asset",
+      "position": {
+        "x": 1020,
+        "y": 60
+      },
+      "parentId": "ant-mango-four-color-review",
+      "title": "03｜360×480 · 开局／中盘／残格",
+      "description": "6 px/格的静态比例图；同一条离线轨迹的三个阶段与队首配色，不是实机截图。",
+      "data": {
+        "assetId": "eb45e408-3ef4-4c63-a960-140812b3b62d",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-mango-four-color-tall",
+      "type": "asset",
+      "position": {
+        "x": 40,
+        "y": 475
+      },
+      "parentId": "ant-mango-four-color-review",
+      "title": "04｜393×852 · 开局／中盘／残格",
+      "description": "12 px/格的静态比例图，附最后一格的色样。",
+      "data": {
+        "assetId": "1b1969a5-2801-4ba0-9bd5-b5f42a377541",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-mango-four-color-cvd",
+      "type": "asset",
+      "position": {
+        "x": 530,
+        "y": 475
+      },
+      "parentId": "ant-mango-four-color-review",
+      "title": "05｜正常色与三类色觉模拟",
+      "description": "试板与色样用相同线性变换；模拟不是玩家盲测。",
+      "data": {
+        "assetId": "aaf04c3d-7e4d-4719-958a-5ed644d0897d",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-mango-four-color-evidence",
+      "type": "file",
+      "position": {
+        "x": 1020,
+        "y": 475
+      },
+      "parentId": "ant-mango-four-color-review",
+      "title": "06｜货量、队列与复查说明",
+      "description": "443 格、四种颜色、同一局面的两路出手和 24 次离线重放证据；含真人识色待验事项。",
+      "data": {
+        "path": "docs/design/ant-mango-four-color/README.md"
+      }
     }
   ],
   "edges": [],

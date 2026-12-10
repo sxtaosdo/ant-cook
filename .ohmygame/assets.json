@@ -260,6 +260,26 @@
     "4e61dccb-cd72-49b6-a12a-e3e2442e9d15": {
       "name": "lotus-root-comparison.jpg",
       "path": "docs/design/ant-produce-redraw/color-blocks/lotus-root-comparison.jpg"
+    },
+    "8e969be1-f2ce-4da2-959f-c05d0198602a": {
+      "name": "mango-master-review.png",
+      "path": "docs/design/ant-mango-four-color/mango-master-review.png"
+    },
+    "63216312-0559-4471-83e0-d52a15581422": {
+      "name": "mango-decisions.png",
+      "path": "docs/design/ant-mango-four-color/mango-decisions.png"
+    },
+    "eb45e408-3ef4-4c63-a960-140812b3b62d": {
+      "name": "mango-phone-short.png",
+      "path": "docs/design/ant-mango-four-color/mango-phone-short.png"
+    },
+    "1b1969a5-2801-4ba0-9bd5-b5f42a377541": {
+      "name": "mango-phone-tall.png",
+      "path": "docs/design/ant-mango-four-color/mango-phone-tall.png"
+    },
+    "aaf04c3d-7e4d-4719-958a-5ed644d0897d": {
+      "name": "mango-color-check.png",
+      "path": "docs/design/ant-mango-four-color/mango-color-check.png"
     }
   }
 }

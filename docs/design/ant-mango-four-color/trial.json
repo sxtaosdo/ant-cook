@@ -1,0 +1,122 @@
+{
+  "schema": "ant-board-review-v1",
+  "scope": "review-only",
+  "palette": {
+    "Y": {
+      "id": "citrus",
+      "hex": "#F4A522"
+    },
+    "R": {
+      "id": "berry",
+      "hex": "#F34F62"
+    },
+    "L": {
+      "id": "leaf",
+      "hex": "#175C46"
+    },
+    "B": {
+      "id": "blue",
+      "hex": "#467CCC"
+    }
+  },
+  "plate": "#F8EBD7",
+  "grid": [
+    "............................",
+    "............................",
+    "...........LLLLL....LL......",
+    ".........LLLLLLLLL.LLL......",
+    ".......LLLLLLLLLLLLLL.......",
+    "......LLLLLLLLLLLRLLLR......",
+    "......LLLLLLLLLYRRRRRRRR....",
+    "......LLLLLLLLYYRRRRRRRRR...",
+    ".....LLLLLLLLYYYRRRRRRRRR...",
+    ".....LLL.YYYYYYYRRRRRRRRRR..",
+    "........YYYYYYYYYRRRRRRRRR..",
+    "........YYYYYYYYYRRRRRRRRR..",
+    "........YYYYYYYYYYRRRRRRRR..",
+    "........YYYYYYYYYYYRRRRRRR..",
+    "........YYYYYYYYYYYRRRRRRR..",
+    ".......YYYYYYYYYYYYYRRRRR...",
+    ".......YYYYYYYYYYYYYYRRRR...",
+    "......YYYYYYYYYYYYYYYYRRB...",
+    ".....YYYYYYYYYYYYYYYYYYRBB..",
+    ".....YYYYYYYYYYYYYYYYYYBBBB.",
+    "....YYYYYYYYYYYYYYYYYYBBBBB.",
+    "....YYYYYYYYYYYYYYYYYBBBBBB.",
+    "....YYYYYYYYYYYYYYYYBBBBBB..",
+    ".....YYYYYYYYYYYYYYBBBBBB...",
+    "......YYYYYYYYYYYBBBBBBB....",
+    ".......YYYYYYYBBBBBBBBB.....",
+    ".............BBBBBBB........",
+    "............................"
+  ],
+  "piles": [
+    [
+      "B33",
+      "R30",
+      "Y28",
+      "L25"
+    ],
+    [
+      "Y29",
+      "L25",
+      "Y28"
+    ],
+    [
+      "L25",
+      "Y28",
+      "R30"
+    ],
+    [
+      "Y28",
+      "B20",
+      "Y28"
+    ],
+    [
+      "Y28",
+      "R30",
+      "Y28"
+    ]
+  ],
+  "traces": {
+    "openBlue": [
+      "A1"
+    ],
+    "openGold": [
+      "B1"
+    ],
+    "opening": [
+      "A1",
+      "B1",
+      "D1",
+      "D2",
+      "E1",
+      "A2",
+      "C1"
+    ],
+    "midRed": [
+      "E2"
+    ],
+    "midLeaf": [
+      "B2"
+    ],
+    "clear": [
+      "A1",
+      "B1",
+      "D1",
+      "D2",
+      "E1",
+      "A2",
+      "C1",
+      "E2",
+      "B2",
+      "C2",
+      "D3",
+      "B3",
+      "A3",
+      "A4",
+      "E3",
+      "C3"
+    ]
+  }
+}
