@@ -114,8 +114,15 @@ test('replacement and disposal never retain an old clock, duplicate effects or h
   await f.board.animateEntrance(); assert.equal(f.animations.length, 2);
 });
 
-test('large boards still use one clock and only two temporary draw layers', async () => {
-  const f = fixture(1444), finished = f.board.animateEntrance();
+test('large rectangular bead boards still use one clock and coalesce contiguous shadows', async () => {
+  const f = fixture(1444);
+  const pitch = f.board.geometryValue.cellSize * 48 / 42;
+  f.board.geometryValue.cellWidth = pitch;
+  f.cells.forEach((node, index) => {
+    node.setPosition(index % 38 * pitch, node.position.y, node.position.z);
+    f.originals[index][0] = node.position.clone();
+  });
+  const finished = f.board.animateEntrance();
   assert.equal(f.animations.length, 1); assert.equal(f.nodes.length, 1449);
   const shadows = f.nodes.find(node => node.name === 'BoardArrivalShadows');
   assert.equal(shadows.getComponent(f.Graphics).ellipses, 38, 'dense runs tessellate once per row');
@@ -221,7 +228,7 @@ test('empty boards complete immediately without allocating animation nodes', asy
 function themeFixture(getAsset = async () => ({})) {
   let releaseEntrance, owns = true;
   const node = { isValid: true }, component = () => ({ isValid: true, node });
-  const board = { geometry: {}, async resetForEntrance() {}, setCountFont() {}, setSquareTile() {}, setStackTile() {}, setStackChain() {},
+  const board = { geometry: {}, async resetForEntrance() {}, setCountFont() {}, setSquareTile() {}, setMosaic() {}, setStackTile() {}, setStackChain() {},
     setQueueInputAllowed() {}, playBottomBlockEntrance: async () => {},
     animateEntrance: () => new Promise(resolve => { releaseEntrance = resolve; }) };
   const hud = { ...component(), clearTheme() {}, async showLevelRail() {}, setFirstLevelSkin() {}, setDailyChallenge() {}, setResources() {}, setFeedback() {}, setThemeCollected() {} };
@@ -230,10 +237,11 @@ function themeFixture(getAsset = async () => ({})) {
     slotView: { ...component(), setFirstLevelSkin() {} }, toolBarView: { ...component(), setFirstLevelSkin() {} },
     playRoot: node, stackRoot: node, transportRoot: node };
   const { prepareThemePresentation } = load('themePresentation', { mk: { default: { asset: { get: getAsset } } },
+    './boardPresentation': { MOSAIC_ASPECT: 48 / 42 }, './boardGeometry': load('boardGeometry', {}),
     '../application/levelPresentationConfig': { ...config, presentationBackgroundPath } });
   return { session, board, prepareThemePresentation,
     read: { currentLevel: 2, snapshot: { board: [{}], remainingCells: 1 } },
-    transport: { setSquareTile() {}, setBoardGeometry() {}, prepareWorkers() {} }, owns: () => owns,
+    transport: { setSquareTile() {}, setPuzzle() {}, setBoardGeometry() {}, prepareWorkers() {} }, owns: () => owns,
     replace() { owns = false; session.generation++; }, release() { releaseEntrance(); },
     async waitUntilAnimating() { for (let i = 0; i < 32 && !releaseEntrance; i++) await Promise.resolve(); assert.ok(releaseEntrance); } };
 }
@@ -259,8 +267,8 @@ test('a cancelled old level never unlocks the replacement page after its entranc
 });
 
 for (const [mode, level, unavailable, trial] of [
-  ['main', 1, false, true], ['main', 45, false, true], ['main', 2, false, false],
-  ['daily', 45, false, false], ['weekend-order', 1, false, false], ['main', 1, true, false],
+  ['main', 1, false, false], ['main', 45, false, true], ['main', 2, false, false],
+  ['daily', 45, false, false], ['weekend-order', 1, false, false], ['main', 45, true, false],
 ]) test(`board skin: ${mode} Lv${level}${unavailable ? ' falls back when the plate is missing' : ''}`, async () => {
   const requested = [];
   const f = themeFixture(async path => {
@@ -280,6 +288,33 @@ for (const [mode, level, unavailable, trial] of [
   assert.equal(plate, trial ? 'bead-board.png' : undefined);
   assert.equal(carried, 'cargo-cell.png');
   assert.equal(requested.filter(name => name.startsWith('bead-')).length, trial || unavailable ? 2 : 0);
+});
+
+for (const [mode, missing, legacy, expected] of [
+  ['main', false, false, true], ['main', true, false, true], ['main', false, true, false],
+  ['daily', false, false, false], ['weekend-order', false, false, false],
+]) test(`main mosaic isolation: ${mode}, missing ${missing}, legacy ${legacy}`, async () => {
+  const requests = [], atlas = {};
+  const f = themeFixture(async path => {
+    const file = path.split('/').at(-1);
+    requests.push(file);
+    return file === 'pair-beads.png' ? (missing ? null : atlas) : file;
+  });
+  const mosaic = { grid: Array.from({ length: 52 }, () => '.'.repeat(38)) };
+  f.session.catalog = { levels: [{ mosaic }] };
+  f.session.round = { mode, legacyCollection: legacy };
+  f.read.currentLevel = 1;
+  const mosaics = [];
+  let span, plate;
+  f.board.setMosaic = (...args) => mosaics.push(args);
+  f.board.setSquareTile = (_frame, size) => { span = size; };
+  f.session.boardView.setFirstLevelSkin = (_frame, _cover, _trial, size) => { plate = size; };
+  f.board.animateEntrance = async () => {};
+  await f.prepareThemePresentation(f.session, f.board, f.transport, f.read, null, f.owns);
+  assert.equal(requests.includes('pair-beads.png'), expected);
+  assert.equal(span, expected ? 642 : 584);
+  assert.equal(plate?.height, expected ? 674 : undefined);
+  assert.deepEqual(mosaics, expected ? [[mosaic, missing ? null : atlas]] : []);
 });
 
 for (const [level, frame, expected] of [[1, {}, 0.24], [2, {}, 0.51], [2, null, 0.24]]) {

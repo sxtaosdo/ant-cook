@@ -79,13 +79,15 @@ export class TransportPresentation {
   public finishDelivery(): Promise<void> { return this.feedback?.finish() ?? Promise.resolve(); }
 
   /** Use the board's cached slice for each MOVE cellId; null keeps the plain cargo token. */
-  public setPuzzle(resolveCellFrame: ((cellId: string) => SpriteFrame | null) | null): void {
+  private stockColor = colonyColor;
+  public setPuzzle(resolveCellFrame: ((cellId: string) => SpriteFrame | null) | null, stockColor = colonyColor): void {
     this.resolveCargoFrame = resolveCellFrame;
-    this.squareTile = null;
+    this.stockColor = stockColor;
   }
 
   public setSquareTile(frame: SpriteFrame): void {
     this.resolveCargoFrame = null;
+    this.stockColor = colonyColor;
     this.squareTile = frame;
   }
 
@@ -142,7 +144,7 @@ export class TransportPresentation {
     worker.setRotationFromEuler(0, 0, 0);
     worker.getComponent(UIOpacity)!.opacity = 255;
     const sprite = worker.getComponent(Sprite)!;
-    sprite.color = colonyColor(color);
+    sprite.color = this.stockColor(color);
     sprite.spriteFrame = this.headings[2] ?? this.antFrame;
     worker.parent = this.root;
     this.active.add(worker);
@@ -263,14 +265,14 @@ export class TransportPresentation {
 
   private showCargo(cargo: Node, color: GameColor, cellId: string): void {
     const size = this.geometry?.cellSize ?? 28;
-    cargo.getComponent(UITransform)!.setContentSize(size, size);
+    cargo.getComponent(UITransform)!.setContentSize(this.geometry?.cellWidth ?? size, size);
     const picture = this.resolveCargoFrame?.(cellId);
     const hasHeadings = Boolean(this.headings[0]);
     cargo.setPosition(0, size * (hasHeadings ? 0.36 : 0.65), 0);
     cargo.setScale(hasHeadings ? 0.78 : 1, hasHeadings ? 0.78 : 1, 1);
     const sprite = cargo.getComponent(Sprite)!;
-    sprite.color = picture ? Color.WHITE : colonyColor(color);
-    sprite.spriteFrame = this.squareTile ?? picture ?? this.cellFrame;
+    sprite.color = picture ? Color.WHITE : this.stockColor(color);
+    sprite.spriteFrame = picture ?? this.squareTile ?? this.cellFrame;
     cargo.getComponent(UIOpacity)!.opacity = 255;
   }
 

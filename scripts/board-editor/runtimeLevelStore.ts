@@ -141,10 +141,17 @@ export class RuntimeLevelStore {
       const originalData = RuntimeLevelStore.record(current.levels[draft.targetLevel - 1]);
       // Replace the entire gameplay projection. The shared parser omits default queueColumns=5,
       // so spreading its result over an old 3/4-column level would retain stale rules.
-      const changed = { ...originalData, rows: gameplay.rows, columns: gameplay.columns, cells: gameplay.cells, groups: gameplay.groups,
+      const changed: Record<string, unknown> = { ...originalData, rows: gameplay.rows, columns: gameplay.columns, cells: gameplay.cells, groups: gameplay.groups,
         initialSlots: gameplay.initialSlots ?? 5, queueColumns: gameplay.queueColumns ?? 5,
         level: original.level, sourceId: original.sourceId, shape: original.shape,
         ...(original.themeId === undefined ? {} : { themeId: original.themeId, targetItemId: original.targetItemId }) };
+      if (original.mosaic) {
+        // Drafts contain only gameplay colors. Preserve authored shades on queue/order edits,
+        // but never let old artwork cover a changed shape or misrepresent modified cargo.
+        const oldColors = new Map(original.cells.map(cell => [`${cell.row}:${cell.column}`, cell.color]));
+        if (gameplay.rows !== original.rows || gameplay.columns !== original.columns || gameplay.cells.length !== oldColors.size
+          || gameplay.cells.some(cell => oldColors.get(`${cell.row}:${cell.column}`) !== cell.color)) delete changed.mosaic;
+      }
       const document = { ...current.document, levels: current.levels.map((item, index) => index === draft.targetLevel - 1 ? changed : item) };
       RuntimeLevelCatalog.parse(document);
       const bytes = Buffer.from(`${JSON.stringify(document, null, 2)}\n`);

@@ -14,7 +14,10 @@ function load<T>(file: string, modules: Record<string, object>): T {
 class Widget { isAlignVerticalCenter = true; verticalCenter = 0; }
 class UITransform {
   constructor(public width: number, public height: number) {}
-  setContentSize(size: { width: number; height: number }) { this.width = size.width; this.height = size.height; }
+  setContentSize(size: { width: number; height: number } | number, height = 0) {
+    this.width = typeof size === 'number' ? size : size.width;
+    this.height = typeof size === 'number' ? height : size.height;
+  }
 }
 type TestFrame = { originalSize: { width: number; height: number } };
 class Sprite {
@@ -61,7 +64,8 @@ function fixture(height: number, bottomInset = 0, leftInset = 0) {
   const defaultPlate = { originalSize: { width: 1200, height: 1151 } };
   frame.sprite.spriteFrame = defaultPlate;
   frame.box.setContentSize({ width: 678, height: 686 });
-  type BoardHarness = { node: TestNode; contentRoot: TestNode; onLoad(): void; setFirstLevelSkin(art: TestFrame, cover?: boolean, plate?: TestFrame): void };
+  type BoardHarness = { node: TestNode; contentRoot: TestNode; onLoad(): void;
+    setFirstLevelSkin(art: TestFrame, cover?: boolean, plate?: TestFrame, size?: { width: number; height: number }): void };
   const { ColonyBoardView } = load<{ ColonyBoardView: new () => BoardHarness }>('views/boardView', { cc, mk: { default: { StaticViewBase: class {} } } });
   const board = new ColonyBoardView(); board.node = boardNode; board.contentRoot = content; board.onLoad();
   const context = { boardView: board, slotView: { node: new TestNode() }, stackRoot: new TestNode(),
@@ -84,8 +88,13 @@ test('swapping the plate in place keeps its layout and restores the original on 
   assert.equal(f.frame.position, oldPosition);
   assert.equal(f.frame.scale, oldScale);
   assert.deepEqual([f.frame.box.width, f.frame.box.height], [678, 686]);
+  f.boardView.setFirstLevelSkin(art, false, undefined, { width: 568, height: 674 });
+  assert.deepEqual([f.frame.box.width, f.frame.box.height], [568, 674]);
+  assert.equal(f.frame.position, oldPosition);
+  assert.equal(f.frame.scale, oldScale);
   f.boardView.setFirstLevelSkin(art);
   assert.equal(f.frame.sprite.spriteFrame, f.defaultPlate);
+  assert.deepEqual([f.frame.box.width, f.frame.box.height], [678, 686]);
 });
 
 function verifyPlayLanes(height: number, bottomInset = 0, leftInset = 0) {

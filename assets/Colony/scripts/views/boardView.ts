@@ -17,6 +17,7 @@ export class ColonyBoardView extends mk.StaticViewBase {
   private contentVerticalCenter = 0;
   private framePosition = new Vec3();
   private defaultPlate: SpriteFrame | null = null;
+  private plateSize = { width: 0, height: 0 };
 
   protected onLoad(): void {
     if (!this.contentRoot) throw new Error('Board Prefab is missing the Content binding');
@@ -25,6 +26,8 @@ export class ColonyBoardView extends mk.StaticViewBase {
     const plate = this.node.getChildByName('BoardFrame');
     this.framePosition = plate?.position.clone() ?? new Vec3();
     this.defaultPlate = plate?.getComponent(Sprite)?.spriteFrame ?? null;
+    const box = plate?.getComponent(UITransform);
+    if (box) this.plateSize = { width: box.width, height: box.height };
     const background = this.node.getChildByName('BackgroundArt');
     this.defaultBackground = background?.getComponent(Sprite)?.spriteFrame ?? null;
     if (background) this.backgroundPosition = background.position.clone();
@@ -90,9 +93,9 @@ export class ColonyBoardView extends mk.StaticViewBase {
   }
 
   /** 首关使用独立场景与棋盘框；背景保持在屏幕中心，不随棋盘位移。 */
-  public setFirstLevelSkin(background: SpriteFrame, cover = false, plate = this.defaultPlate): void {
+  public setFirstLevelSkin(background = this.defaultBackground, cover = false, plate = this.defaultPlate, size = this.plateSize): void {
     this.setThemeLayers([{ frame: background, x: 0, y: (cover ? 0 : 90) - this.node.position.y }]);
-    if (cover) {
+    if (cover && background) {
       const scenery = this.node.getChildByName('BackgroundArt')!;
       const box = scenery.getComponent(UITransform)!;
       const visible = view.getVisibleSize(), source = background.originalSize;
@@ -114,6 +117,7 @@ export class ColonyBoardView extends mk.StaticViewBase {
       plateSprite.sizeMode = Sprite.SizeMode.CUSTOM;
       plateSprite.spriteFrame = plate;
     }
+    frame.getComponent(UITransform)?.setContentSize(size.width, size.height);
     frame.active = true;
     frame.setSiblingIndex(1);
     this.content.setSiblingIndex(2);

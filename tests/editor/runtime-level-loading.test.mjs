@@ -27,8 +27,16 @@ function fixture({ preview = true, missing = false, downloadError = null } = {})
   return { state, session, calls, optionsSeen, setCurrent: value => {current = value;} };
 }
 
-test('initial JSON is gameplay-equivalent to all existing sixty levels', () => {
-  assert.deepEqual(RuntimeLevelCatalog.parse(seeded), RuntimeLevelCatalog.parse({schema: seeded.schema, levels: createOperationalCatalog().levels}));
+test('only main Lv1–3 change; weekend orders retain the previous gameplay definitions', () => {
+  const before = RuntimeLevelCatalog.parse({ schema: seeded.schema, levels: createOperationalCatalog().levels });
+  const current = RuntimeLevelCatalog.parse(seeded);
+  assert.deepEqual(current.levels.slice(3), before.levels.slice(3));
+  for (const level of [1, 14, 19]) assert.deepEqual(RuntimeLevelCatalog.forWeekendOrder(current, level).levels[level - 1], before.levels[level - 1]);
+  assert.deepEqual(current.levels.slice(0, 3).map(l => [l.columns, l.rows, l.cells.length, l.groups.length]), [
+    [38, 52, 938, 34], [38, 52, 1018, 32], [38, 52, 1020, 29],
+  ]);
+  const invalid = structuredClone(seeded); delete invalid.weekendMango;
+  assert.throws(() => RuntimeLevelCatalog.parse(invalid), /周末芒果盘/);
 });
 test('preview reload reads new JSON rather than cached JsonAsset or static TS', async () => {
   const f = fixture(); await f.state.loadLevelCatalog(f.session);

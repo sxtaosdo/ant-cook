@@ -16,7 +16,7 @@ export class TransportFeedback {
   private lastPick = -Infinity;
   private disposed = false;
 
-  public constructor(board: Node, anchor: Node, kind: DeliveryKind, prefab?: Prefab, trim: QueenCart = 'wood') {
+  public constructor(board: Node, anchor: Node, kind: DeliveryKind, prefab?: Prefab, trim: QueenCart = 'wood', private readonly stockColor = colonyColor) {
     this.spark = new Node('PickupSpark'); this.spark.layer = board.layer; this.spark.parent = board;
     this.spark.addComponent(UITransform).setContentSize(100, 100);
     this.sparkArt = this.spark.addComponent(Graphics);
@@ -60,7 +60,7 @@ export class TransportFeedback {
     const g = this.sparkArt;
     g.clear(); g.lineWidth = 2; g.strokeColor = new Color('#FFEFBA');
     g.circle(0, 0, radius); g.stroke();
-    g.fillColor = colonyColor(color);
+    g.fillColor = this.stockColor(color);
     for (let i = 0; i < 4; i++) {
       const angle = i * Math.PI / 2 + Math.PI / 4;
       g.circle(Math.cos(angle) * (radius + 4), Math.sin(angle) * (radius + 4), 2.4);

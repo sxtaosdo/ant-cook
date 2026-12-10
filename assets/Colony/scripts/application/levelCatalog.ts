@@ -29,6 +29,14 @@ export interface DevelopmentLevelConfig {
   readonly groups: readonly DevelopmentLevelGroup[];
   readonly initialSlots?: 5 | 6;
   readonly queueColumns?: QueueColumns;
+  readonly mosaic?: BoardMosaic;
+}
+
+export const MOSAIC_ATLAS_SIDE = 8;
+export interface BoardMosaic {
+  readonly grid: readonly string[];
+  readonly tiles: Readonly<Record<string, { readonly index: number; readonly color: GameColor }>>;
+  readonly stockColors: Readonly<Partial<Record<GameColor, string>>>;
 }
 
 /** 棋盘单元格配置。 */
@@ -56,6 +64,7 @@ export interface DevelopmentLevelGroup {
 export interface DevelopmentLevelCatalog {
   readonly levels: readonly DevelopmentLevelConfig[];
   readonly presentation?: LevelPresentationConfig;
+  readonly weekendMango?: DevelopmentLevelConfig;
 }
 
 export const PRESENTATION_SCHEMA = 'ant-level-presentation-v1';
@@ -148,12 +157,19 @@ export function parseDevelopmentLevelCatalog(raw: unknown): DevelopmentLevelCata
   }
   const levels = document.levels.map((value, index) => validateDevelopmentLevel(value, index + 1));
   const presentation = document.presentation === undefined ? undefined : parseLevelPresentation(document.presentation);
-  return Object.freeze({ levels: Object.freeze(levels), ...(presentation ? { presentation } : {}) });
+  const weekendMango = document.weekendMango === undefined ? undefined : validateDevelopmentLevel(document.weekendMango, 1);
+  if (weekendMango && (weekendMango.mosaic || weekendMango.sourceId !== levels[0]!.sourceId
+    || weekendMango.themeId !== levels[0]!.themeId || weekendMango.targetItemId !== levels[0]!.targetItemId)) {
+    throw new Error('周末芒果盘必须保留原关卡身份，不使用主线拼豆外观');
+  }
+  return Object.freeze({ levels: Object.freeze(levels), ...(presentation ? { presentation } : {}), ...(weekendMango ? { weekendMango } : {}) });
 }
 
 export function parseRuntimeLevels(raw: unknown): DevelopmentLevelCatalog {
   const catalog = parseDevelopmentLevelCatalog(raw);
   if (catalog.levels.length !== 60) throw new Error('必须包含完整的60关');
+  if (catalog.levels[0]?.mosaic && !catalog.weekendMango) throw new Error('缺少独立的周末芒果盘');
+  if (catalog.weekendMango && (catalog.weekendMango.initialSlots ?? 5) !== 5) throw new Error('周末芒果盘须保留五个基础槽');
   for (const level of catalog.levels) {
     const slots = (MAIN_SUPPLY_LEVELS as readonly number[]).includes(level.level) ? 6 : 5;
     if ((level.initialSlots ?? 5) !== slots) throw new Error(`第${level.level}关工作槽数量应为${slots}`);
@@ -210,7 +226,9 @@ export function validateDevelopmentLevel(raw: unknown, expectedLevel: number): D
       throw new Error(`Level ${level} group count does not match cells for ${color}`);
     }
   }
+  const mosaic = value.mosaic === undefined ? undefined : parseBoardMosaic(value.mosaic, rows, columns, cells);
   const definition = Object.freeze({
+    ...(mosaic ? { mosaic } : {}),
     level,
     sourceId,
     shape: shape as BoardShape,
@@ -224,6 +242,34 @@ export function validateDevelopmentLevel(raw: unknown, expectedLevel: number): D
   });
   validatedImmutableLevels.add(definition);
   return definition;
+}
+
+function parseBoardMosaic(raw: unknown, rows: number, columns: number, cells: readonly DevelopmentLevelCell[]): BoardMosaic {
+  const doc = record(raw, 'mosaic');
+  const grid = array(doc.grid, 'mosaic.grid');
+  if (grid.length !== rows || !grid.every((row): row is string => typeof row === 'string' && row.length === columns && /^[.a-zA-Z0-9]+$/.test(row))) {
+    throw new Error('拼豆网格尺寸或字符无效');
+  }
+  const tiles: Record<string, { index: number; color: GameColor }> = {};
+  for (const [key, raw] of Object.entries(record(doc.tiles, 'mosaic.tiles'))) {
+    const tile = record(raw, 'mosaic tile'), index = integer(tile.index, 'mosaic tile index', 0);
+    if (!/^[a-zA-Z0-9]$/.test(key) || index >= MOSAIC_ATLAS_SIDE ** 2) throw new Error('拼豆图块索引无效');
+    tiles[key] = Object.freeze({ index, color: color(tile.color, 'mosaic tile color') });
+  }
+  let occupied = 0;
+  for (const row of grid) for (const key of row) if (key !== '.') occupied++;
+  if (occupied !== cells.length || cells.some(cell => tiles[grid[cell.row]![cell.column]!]?.color !== cell.color)) {
+    throw new Error('拼豆格必须与货物位置和货色一一对应');
+  }
+  const stockColors: Partial<Record<GameColor, string>> = {};
+  const colors = new Set(cells.map(cell => cell.color));
+  for (const [key, hex] of Object.entries(record(doc.stockColors, 'mosaic.stockColors'))) {
+    const family = color(key, 'mosaic stock color');
+    if (!colors.has(family) || typeof hex !== 'string' || !/^#[0-9A-Fa-f]{6}$/.test(hex)) throw new Error('拼豆货色样本无效');
+    stockColors[family] = hex;
+  }
+  if (Object.keys(stockColors).length !== colors.size) throw new Error('拼豆货色样本不完整');
+  return Object.freeze({ grid: Object.freeze(grid), tiles: Object.freeze(tiles), stockColors: Object.freeze(stockColors) });
 }
 
 /** 解析棋盘格并校验边界。 */

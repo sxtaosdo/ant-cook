@@ -16,7 +16,8 @@ export class CollectionFlightPresentation {
   private readonly pending = new Set<Promise<void>>();
   private displayed = 0;
   private disposed = false;
-  constructor(private readonly hud: ColonyHudView, private readonly frames: { orb: SpriteFrame }, private readonly total: number, private readonly slotOrigin: (index: number) => Readonly<Vec3>) {
+  constructor(private readonly hud: ColonyHudView, private readonly frames: { orb: SpriteFrame }, private readonly total: number,
+    private readonly slotOrigin: (index: number) => Readonly<Vec3>, private readonly stockColor = colonyColor) {
     this.flight = new IconFlight(hud.node);
   }
   public get releaseOrb(): SpriteFrame | null { return this.hud.progressTarget() ? this.frames.orb : null; }
@@ -25,7 +26,7 @@ export class CollectionFlightPresentation {
     onDeparted?: (slotIndex: number, stackId: string) => void): void {
     if (this.disposed) return;
     for (const event of events) if (event.stackId && event.color && (event.phase === 'MOVE' || event.phase === 'COUNT')) {
-      this.groupColors.set(event.stackId, colonyColor(event.color));
+      this.groupColors.set(event.stackId, this.stockColor(event.color));
     }
     const changes = this.ledger.consume(events);
     if (changes.direct) this.advance(changes.direct);

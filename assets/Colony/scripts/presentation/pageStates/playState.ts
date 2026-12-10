@@ -179,7 +179,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       PlayState.current(context)?.prepareNavigation();
       context.ads?.cancel();
       context.round = context.progress.startWeekendOrder(level, day, queen);
-      context.play = new ColonyFlowModel(context.catalog, 'animation', level);
+      context.play = new ColonyFlowModel(RuntimeLevelCatalog.forWeekendOrder(context.catalog, level), 'animation', level);
       context.app.clearError(); context.generation++;
       entered = true; await context.StateMachine.changeState(PlayState);
     } catch (cause) { await HomeState.recover(context, String(cause), entered); throw cause;
@@ -271,7 +271,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       session.antTransportHeadings,
       presentation.transport,
     );
-    this.collectionFlight = new CollectionFlightPresentation(hudView, session.collectionFrames!, read.snapshot.board.length, index => board.getSlotWorldPosition(index));
+    this.collectionFlight = new CollectionFlightPresentation(hudView, session.collectionFrames!, read.snapshot.board.length,
+      index => board.getSlotWorldPosition(index), color => board.stockColor(color));
     this.transport.configureMovement(session.round?.mode === 'daily' ? 'daily' : 'main', read.currentLevel);
     session.homeView!.setVisible(false);
     session.inputLocked = true;
@@ -334,7 +335,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       const hole = boardView.node.getChildByName('AntHole');
       if (!hole) return;
       const kind = hole.activeInHierarchy ? presentation.delivery : 'hole';
-      const feedback = new TransportFeedback(boardView.node, hole, kind, session.deliveryStations?.get(kind), queen.cartTrim);
+      const feedback = new TransportFeedback(boardView.node, hole, kind, session.deliveryStations?.get(kind), queen.cartTrim, color => board.stockColor(color));
       transport.setFeedback(feedback);
       return feedback.enter();
     }, queenLanding);
@@ -447,8 +448,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     this.comboView?.dispose(); this.comboView = null; this.combo = null;
     this.transportTasks.clear();
     this.workersByGroup.clear();
-    this.board?.dispose();
     this.transport?.dispose();
+    this.board?.dispose();
     this.board = null;
     this.transport = null;
     await this.closeResultPopups();

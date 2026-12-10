@@ -5,7 +5,8 @@ import type { CargoEntrance, CargoEntranceContext, CargoEntranceRun } from './ca
 export class RippleCargoEntrance implements CargoEntrance {
   public start({ cells: nodes, geometry, boardRoot, slotRoot, current }: CargoEntranceContext): CargoEntranceRun {
     const center = geometry.toPosition((geometry.minRow + geometry.maxRow) / 2, (geometry.minColumn + geometry.maxColumn) / 2);
-    const radius = Math.max(geometry.cellSize, Math.hypot(geometry.maxColumn - geometry.minColumn, geometry.maxRow - geometry.minRow) * geometry.cellSize / 2);
+    const size = geometry.cellSize, width = geometry.cellWidth ?? size;
+    const radius = Math.max(size, Math.hypot((geometry.maxColumn - geometry.minColumn) * width, (geometry.maxRow - geometry.minRow) * size) / 2);
     const cells = Array.from(nodes, node => ({
       node, position: node.position.clone(), scale: node.scale.clone(), angle: node.angle,
       opacity: node.getComponent(UIOpacity) ?? node.addComponent(UIOpacity),
@@ -25,9 +26,8 @@ export class RippleCargoEntrance implements CargoEntrance {
     const shadows = effect('BoardArrivalShadows');
     shadows.node.setSiblingIndex(0);
     shadows.graphics.fillColor = new Color(64, 42, 24, 24);
-    const size = geometry.cellSize;
     const shadow = (left: number, right: number, y: number): void => {
-      shadows.graphics.ellipse((left + right) * .5, y - size * .24, (right - left) * .5 + size * .38, size * .12);
+      shadows.graphics.ellipse((left + right) * .5, y - size * .24, (right - left) * .5 + width * .38, size * .12);
     };
     if (cells.length <= 480) {
       for (const { position: { x, y } } of cells) shadow(x, x, y);
@@ -36,7 +36,7 @@ export class RippleCargoEntrance implements CargoEntrance {
       const rows = cells.map(cell => cell.position).sort((a, b) => a.y - b.y || a.x - b.x);
       let left = rows[0]!, right = left;
       for (const point of rows.slice(1)) {
-        if (point.y !== right.y || point.x - right.x > size * 1.1) { shadow(left.x, right.x, right.y); left = point; }
+        if (point.y !== right.y || point.x - right.x > width * 1.1) { shadow(left.x, right.x, right.y); left = point; }
         right = point;
       }
       shadow(left.x, right.x, right.y);

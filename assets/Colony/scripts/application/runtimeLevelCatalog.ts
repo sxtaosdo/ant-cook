@@ -3,6 +3,11 @@ import { LEGACY_COLLECTION_TARGETS } from './collectionObject';
 
 /** Shared JSON boundary for the editor and game. Invalid data never falls back to old levels. */
 export class RuntimeLevelCatalog {
+  public static forWeekendOrder(base: DevelopmentLevelCatalog, level: number): DevelopmentLevelCatalog {
+    const original = base.weekendMango;
+    return level === 1 && original ? { ...base, levels: [original, ...base.levels.slice(1)] } : base;
+  }
+
   public static legacyReplay(raw: unknown, base: DevelopmentLevelCatalog, level: number): DevelopmentLevelCatalog {
     const archive = raw as { schema?: unknown; levels?: unknown[] } | null;
     if (archive?.schema !== 'ant-collection-archive-v1' || !Array.isArray(archive.levels)) throw new Error('旧版关卡档案不可用');

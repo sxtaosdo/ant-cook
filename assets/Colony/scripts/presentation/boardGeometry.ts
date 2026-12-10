@@ -12,27 +12,31 @@ export type BoardGeometry = Readonly<{
   minColumn: number;
   maxColumn: number;
   cellSize: number;
+  cellWidth?: number;
   toPosition: (row: number, column: number) => BoardPosition;
   entryPosition: (column: number) => BoardPosition;
 }>;
 
 /** 由当前棋盘快照推导表现层几何。 */
-export function deriveBoardGeometry(board: readonly Readonly<BoardCellState>[], maxSpan = BOARD_MAX_SPAN): BoardGeometry {
+export function deriveBoardGeometry(board: readonly Readonly<BoardCellState>[], maxSpan = BOARD_MAX_SPAN,
+  fixedGrid?: Readonly<{ rows: number; columns: number; aspect: number }>,
+): BoardGeometry {
   const rows = board.map((cell) => cell.row);
   const columns = board.map((cell) => cell.column);
-  const minRow = Math.min(...rows);
-  const maxRow = Math.max(...rows);
-  const minColumn = Math.min(...columns);
-  const maxColumn = Math.max(...columns);
-  const span = Math.max(maxRow - minRow + 1, maxColumn - minColumn + 1);
+  const minRow = fixedGrid ? 0 : Math.min(...rows);
+  const maxRow = fixedGrid ? fixedGrid.rows - 1 : Math.max(...rows);
+  const minColumn = fixedGrid ? 0 : Math.min(...columns);
+  const maxColumn = fixedGrid ? fixedGrid.columns - 1 : Math.max(...columns);
+  const span = Math.max(maxRow - minRow + 1, (maxColumn - minColumn + 1) * (fixedGrid?.aspect ?? 1));
   const cellSize = Math.min(
     span <= 5 ? 84 : span <= 7 ? 64 : 28,
     maxSpan / span,
   );
+  const cellWidth = cellSize * (fixedGrid?.aspect ?? 1);
   const centerRow = (minRow + maxRow) / 2;
   const centerColumn = (minColumn + maxColumn) / 2;
   const toPosition = (row: number, column: number): BoardPosition => ({
-    x: (column - centerColumn) * cellSize,
+    x: (column - centerColumn) * cellWidth,
     y: BOARD_CENTER_Y + (centerRow - row) * cellSize,
   });
   return {
@@ -41,6 +45,7 @@ export function deriveBoardGeometry(board: readonly Readonly<BoardCellState>[], 
     minColumn,
     maxColumn,
     cellSize,
+    ...(fixedGrid ? { cellWidth } : {}),
     toPosition,
     entryPosition: (column: number) => toPosition(maxRow + 1, column),
   };

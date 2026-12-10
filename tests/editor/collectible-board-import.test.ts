@@ -9,13 +9,16 @@ const root = new URL('../../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root));
 const sha = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
 
-test('every main board has the checked-in import of its default displayed collectible image', () => {
+test('the CSV baseline retains the checked-in import evidence and current collectible identities for all levels', () => {
   const evidence = JSON.parse(read('scripts/antCollectibleBoardEvidence.json').toString('utf8'));
   const runtime = JSON.parse(read('assets/Colony/config/runtime-levels.json').toString('utf8')) as DevelopmentLevelCatalog;
   assert.equal(evidence.schema, 'ant-collectible-board-import-v1');
   assert.deepEqual(evidence.levels.map((entry: { level: number }) => entry.level), Array.from({ length: 60 }, (_, i) => i + 1));
-  assert.deepEqual(runtime.levels, createOperationalCatalog().levels);
-  for (const level of runtime.levels) {
+  const baseline = createOperationalCatalog().levels;
+  assert.deepEqual(runtime.levels.slice(3), baseline.slice(3));
+  for (const level of baseline) {
+    const promoted = runtime.levels[level.level - 1]!;
+    assert.deepEqual([promoted.sourceId, promoted.themeId, promoted.targetItemId], [level.sourceId, level.themeId, level.targetItemId]);
     const item = themeForLevel(level.level)!.item;
     const entry = evidence.levels[level.level - 1];
     assert.equal(entry.itemId, item.id, level.sourceId);

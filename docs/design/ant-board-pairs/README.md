@@ -1,6 +1,6 @@
 # Ant｜一张母稿，普通／挑战双版
 
-**Owner 已确认双版生产规则。** 留白版用于普通关，彩色底纹满铺版用于挑战关。以下三对已产出作图和可打开的棋盘草稿；尚未写入正式主线、每日挑战或周末三单。
+**Owner 已确认双版生产规则。** 留白版用于普通关，彩色底纹满铺版用于挑战关。以下三对有评审图和可打开的棋盘草稿。普通 Lv1–Lv3 已接入主线；挑战稿仍只供评审和离线试解，不接每日、周末三单或摊位。
 
 | 关卡 | 普通 · 留白 | 挑战 · 满铺 | 验证记录 |
 |---|---|---|---|
@@ -34,4 +34,17 @@ node --import tsx scripts/ant-board-pairs/drafts.js "$out" docs/design/ant-board
 
 - 已看 Owner 的第 29 关原图（本机 `.ohmygame/local/references/14772e9f0af44fc431196a3c65fc5276.jpg`）：借 38×52 的量级、整体深边、阶梯色、底纹组织，不复制人物或界面。芒果保留[已确认试样](../ant-mango-density/mango-density-comparison.png)两版的逐格视觉色；Lv2 用[当前收藏石座青白棚](../../../assets/Colony/art/toy-market/themes/tropical-fruit/collection/stall-new.png)，Lv3 用[当前收藏菠萝](../../../assets/Colony/art/toy-market/items/pineapple-256.png)的扇形叶冠和菱格果皮。P0001 `art/master-style-reference.md`（Accepted）与方向图 `art/review/visual-directions/direction-b-bright-neo-civic.png`（Review）仅用于明亮、圆厚颗粒方向，不引入其角色或剧情。本批是手定母稿和程序渲染，没有生成正式 3D 原画。
 - 六份草稿均通过编辑器导入格式、逐色守恒、五个基础槽和同一 `LevelPipeline` 的稳定批次编译。九条轨迹（每张普通一条、每张挑战两条）各在八种运输时序复验：**72/72** 清完全部货格。挑战两组先点都不会发蚁；先开路全程峰值分别 2 / 3 / 2 槽（不等于最小槽数）；内层先点三关均曾用到 3 槽。两组路径说明第一手有影响，不代表所有选法都可通关或难度已验收。
-- 已看原图、两版及约 8 px 横格距的静态缩图。未实测新棋盘的 Creator 显示/交互、短屏、真人辨色或正式难度；未写正式素材、队列、存档和活动入口。
+- 评审阶段已看原图、两版及约 8 px 横格距的静态缩图；这些静态图不是实玩记录。
+
+## 前三关普通版实装
+
+- [运行目录](../../../assets/Colony/config/runtime-levels.json)只替换前三关的棋盘、队列与表现数据，原关号、货物目标、五基础槽、收藏、首通和重玩规则不变。原周末芒果棋盘随目录保留为 `weekendMango`，周末另两单与每日不变。Lv4–60 的关卡定义仍与原目录一致。五份 CSV 和旧难度证据继续记录上一套基线，不代表前三关新盘。
+- 实装在同一个完整矩形网格逐格渲染，不裁掉留白，也不贴一张整图。槽、队首、工蚁和进度圆球用同货种的代表色；工蚁搬着实际拾取的颗粒色阶。缺少图块时仍保原格位、盘芯和代表色，用基础货格回退。旧色板并未全局覆盖。
+- 只需更新普通版时，先在**新目录**产出图块和映射，再用正式运行解析器验证离线产物。基线可以是本版本文件；脚本保留已归档周末芒果盘，不向工作区资产目录写入。重新接入时要复验 Creator Web Mobile 和短屏实际搬运，不要用草稿编辑器直接写入挑战稿。
+
+```bash
+out="$(mktemp -d)"
+python3 -B scripts/ant-board-pairs/runtimeAtlas.py "$out/atlas" docs/design/ant-board-pairs/masters/*.json
+node --import tsx scripts/ant-board-pairs/runtime.js assets/Colony/config/runtime-levels.json \
+  "$out/atlas/pair-mosaics.json" "$out/runtime-levels.json"
+```

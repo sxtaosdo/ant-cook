@@ -1,9 +1,10 @@
-import { SpriteFrame } from 'cc';
+import { SpriteFrame, Texture2D } from 'cc';
 import mk from 'mk';
 import type { ColonyReadModel } from '../application/contracts';
 import type { themeForLevel } from '../application/operationalLevels';
 import type { ColonySceneBootstrap } from '../bootstrap/colonySceneBootstrap';
-import type { BoardPresentation } from './boardPresentation';
+import { MOSAIC_ASPECT, type BoardPresentation } from './boardPresentation';
+import { deriveBoardGeometry } from './boardGeometry';
 import type { TransportPresentation } from './transportPresentation';
 import { PRESENTATION_THEMES, presentationBackgroundPath, resolveLevelPresentation, type LevelPresentationOptions } from '../application/levelPresentationConfig';
 
@@ -21,20 +22,25 @@ async function showThemeHud(session: ColonySceneBootstrap, read: ColonyReadModel
   hud.setResources(session.progress?.snapshot().coins ?? 0, session.progress?.snapshot().diamonds ?? 0);
 }
 
-const MOSAIC_TRIAL_LEVELS = new Set([1, 45]);
+const MOSAIC_TRIAL_LEVELS = new Set([45]);
+const PAIRED_MOSAIC_SPAN = 642;
 const BOARD_ART = 'assets/Colony/art/toy-market/ui/r04/gameplay';
 
-/** Apply the shared gameplay skin, with a presentation-only trial on two main levels. */
+/** Apply the authored board only to its main round; other rounds keep the shared skin. */
 async function showThemeLevel(
   session: ColonySceneBootstrap,
   board: BoardPresentation,
   transport: TransportPresentation,
   isCurrent: () => boolean,
-  level: number,
+  read: ColonyReadModel,
   background: NonNullable<LevelPresentationOptions['gameBackground']>,
 ): Promise<void> {
-  const boardView = session.boardView!;
-  const span = session.round?.mode === 'main' && [2, 6, 7].includes(level) ? 544 : 584;
+  const boardView = session.boardView!, level = read.currentLevel;
+  const mosaic = session.round?.mode === 'main' && !session.round.legacyCollection ? session.catalog?.levels[level - 1]?.mosaic : undefined;
+  const grid = mosaic && { rows: mosaic.grid.length, columns: mosaic.grid[0]!.length, aspect: MOSAIC_ASPECT };
+  const span = grid ? PAIRED_MOSAIC_SPAN : session.round?.mode === 'main' && [2, 6, 7].includes(level) ? 544 : 584;
+  const geometry = grid && deriveBoardGeometry(read.snapshot.board, span, grid);
+  const plateSize = geometry && grid ? { width: geometry.cellWidth! * grid.columns + 32, height: geometry.cellSize * grid.rows + 32 } : undefined;
   const loadFrame = async (path: string): Promise<SpriteFrame> => {
     const frame = await mk.asset.get(`db://${path}`, SpriteFrame, boardView.node);
     if (!isCurrent()) throw new Error('Theme presentation superseded');
@@ -53,10 +59,21 @@ async function showThemeLevel(
       return null;
     }
   };
+  const loadMosaicAtlas = async (): Promise<Texture2D | null> => {
+    if (!mosaic) return null;
+    try {
+      const atlas = await mk.asset.get(`db://${BOARD_ART}/pair-beads.png`, Texture2D, boardView.node);
+      if (!atlas) throw new Error('Missing bead atlas');
+      return isCurrent() ? atlas : null;
+    } catch (error) {
+      if (isCurrent()) console.warn('拼豆图块不可用，保留棋盘格位并使用基础货色', error);
+      return null;
+    }
+  };
   try {
     const art = session.boardVisualAssets;
     const nightMarket = (): SpriteFrame | Promise<SpriteFrame> => art?.nightMarket ?? loadFrame(presentationBackgroundPath('night-market'));
-    const [cellFrame, mosaicFrame, backgroundFrame, cardFrame, trial] = await Promise.all([
+    const [cellFrame, mosaicFrame, backgroundFrame, cardFrame, trial, atlas] = await Promise.all([
       art?.cell ?? loadFrame(`${BOARD_ART}/cargo-cell.png`),
       art?.mosaic ?? loadFrame(`${BOARD_ART}/mosaic-cell.png`).catch(() => null),
       background === 'night-market' ? Promise.resolve(nightMarket()).then(frame => ({ frame, cover: false }))
@@ -66,12 +83,21 @@ async function showThemeLevel(
         }),
       art?.stack ?? loadFrame('assets/Colony/art/toy-market/ui/r07/number-card-neutral.png'),
       loadMosaicTrial(),
+      loadMosaicAtlas(),
     ]);
     if (!isCurrent()) return;
     // Let the tile's own soft edge separate neighbors, without exposing channels of plate between them.
     board.setSquareTile(trial?.tile ?? mosaicFrame ?? cellFrame, span, trial ? 0 : boardView.mosaicPixelSize);
     transport.setSquareTile(cellFrame);
-    boardView.setFirstLevelSkin(backgroundFrame.frame, backgroundFrame.cover, trial?.plate);
+    if (mosaic) {
+      try { board.setMosaic(mosaic, atlas); }
+      catch (error) {
+        console.warn('拼豆图块布局不符，保留棋盘格位并使用基础货色', error);
+        board.setMosaic(mosaic, null);
+      }
+      transport.setPuzzle(id => board.pieceForCell(id), color => board.stockColor(color));
+    }
+    boardView.setFirstLevelSkin(backgroundFrame.frame, backgroundFrame.cover, trial?.plate, plateSize);
     session.toolBarView!.setFirstLevelSkin(true);
     board.setStackTile(cardFrame);
     board.setStackChain(session.stackChainFrame);
@@ -80,7 +106,11 @@ async function showThemeLevel(
     console.error('Failed to load gameplay art; using serialized cell visuals', error);
     board.setSquareTile(session.cellFrame!, span, boardView.mosaicPixelSize);
     transport.setSquareTile(session.cellFrame!);
-    boardView.setThemeLayers(null);
+    if (mosaic) {
+      board.setMosaic(mosaic, null);
+      transport.setPuzzle(null, color => board.stockColor(color));
+      boardView.setFirstLevelSkin(undefined, false, undefined, plateSize);
+    } else boardView.setThemeLayers(null);
   }
 }
 
@@ -117,7 +147,7 @@ export async function prepareThemePresentation(
   await showThemeHud(session, read, target, isCurrent);
   if (!isCurrent()) return;
   const presentation = resolveLevelPresentation(session.catalog?.presentation, read.currentLevel, target?.theme.id);
-  await showThemeLevel(session, board, transport, isCurrent, read.currentLevel, presentation.gameBackground);
+  await showThemeLevel(session, board, transport, isCurrent, read, presentation.gameBackground);
   if (!isCurrent()) return;
   board.setCountFont(session.boardVisualAssets?.numbers ?? null);
   transport.prepareWorkers();

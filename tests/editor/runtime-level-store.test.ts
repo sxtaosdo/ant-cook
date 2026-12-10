@@ -69,6 +69,19 @@ test('save changes only target gameplay, preserves art/identity/rewards and manu
   assert.equal(lstatSync(value.path).nlink, 1);
   assert.equal(readdirSync(dirname(value.path)).some(name => name.startsWith('.runtime-levels-') || name === '.runtime-levels.lock'), false);
 });
+test('queue edits keep the main mosaic; changed board coverage drops it without changing weekend mango', () => {
+  const value = fixture();
+  const current = JSON.parse(readFileSync(new URL('../../assets/Colony/config/runtime-levels.json', import.meta.url), 'utf8'));
+  writeFileSync(value.path, JSON.stringify(current));
+  const input = JSON.parse(readFileSync(new URL('../../docs/design/ant-board-pairs/mango-normal.draft.json', import.meta.url), 'utf8'));
+  input.cellOrder.reverse();
+  value.store.save(input, value.store.read().hash);
+  assert.deepEqual(value.store.read().catalog.levels[0]?.mosaic, current.levels[0].mosaic);
+  value.store.save(draft(1), value.store.read().hash);
+  assert.equal(value.store.read().catalog.levels[0]?.mosaic, undefined);
+  assert.deepEqual(saved(value.path).weekendMango, current.weekendMango);
+});
+
 test('empty order uses existing automatic preparation; target 8 gets runtime six-slot rule', () => {
   const value = fixture(), input = draft(8); input.cellOrder = [];
   value.store.save(input, value.store.read().hash);

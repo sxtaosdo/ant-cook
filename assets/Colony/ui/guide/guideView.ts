@@ -47,7 +47,8 @@ export class ColonyGuideView {
     const parentSpace = this.parent.getComponent(UITransform)!;
     const frameSpace = this.frame.getComponent(UITransform)!;
     const rim = parentSpace.convertToNodeSpaceAR(frameSpace.convertToWorldSpaceAR(new Vec3(0, (1 - frameSpace.anchorY) * frameSpace.height)));
-    this.band.setPosition(rim.x, rim.y - 58, 0);
+    // The strip belongs above the rim; on a short screen an inset would cover the fruit silhouette.
+    this.band.setPosition(rim.x, rim.y + 38, 0);
   };
 
   private box(parent: Node, name: string, width: number, height: number): Node {

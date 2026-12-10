@@ -1,4 +1,4 @@
-import { type BitmapFont, Button, Color, director, Director, EventTouch, Graphics, Label, Node, Sprite, SpriteFrame, tween, Tween, UIOpacity, UITransform, Vec3 } from 'cc';
+import { type BitmapFont, Button, Color, director, Director, EventTouch, Graphics, Label, Node, Sprite, SpriteFrame, type Texture2D, tween, Tween, UIOpacity, UITransform, Vec3 } from 'cc';
 import type { ColonyReadModel } from '../application/contracts';
 import { SLOT_ORB_TAKEOFF_SCALE, SLOT_TOKEN_DIAMETER, SLOT_TOKEN_SEAT_Y, SLOT_ZERO_BLEND, SLOT_ZERO_FOLD_S, SLOT_ZERO_GROW_S,
   SLOT_ZERO_ORB_S, SLOT_ZERO_PEAK, SLOT_ZERO_SWAP, slotContraction } from '../application/transportCadence';
@@ -12,8 +12,11 @@ import { RowCargoEntrance } from './entrances/rowCargoEntrance';
 import { RippleCargoEntrance } from './entrances/rippleCargoEntrance';
 import { RestockCargoEntrance } from './entrances/restockCargoEntrance';
 import { QueenCargoEntrance } from './entrances/queenCargoEntrance';
+import { MOSAIC_ATLAS_SIDE, type BoardMosaic } from '../application/levelCatalog';
 import type { EntranceMode } from '../application/levelPresentationConfig';
 
+export const MOSAIC_ASPECT = 48 / 42;
+const MOSAIC_GUTTER = 2;
 const BUILD_CELLS_PER_FRAME = 160;
 const BUILD_BUDGET_MS = 4;
 const CARGO_ENTRANCES = { ripple: () => new RippleCargoEntrance(), 'rows-top-down': () => new RowCargoEntrance(), restock: () => new RestockCargoEntrance() };
@@ -28,6 +31,7 @@ export class BoardPresentation {
     this.factory.dispose();
     this.puzzle?.dispose(); this.puzzle = null;
     this.produce?.dispose(); this.produce = null;
+    this.clearMosaic();
   }
   private readonly factory = new NodeFactory();
   private readonly cellPool = this.factory.pool('board-cell');
@@ -62,6 +66,9 @@ export class BoardPresentation {
   private latestReadModel: ColonyReadModel | null = null;
   private puzzle: PuzzleFrames | null = null;
   private produce: PuzzleFrames | null = null;
+  private mosaic: BoardMosaic | null = null;
+  private mosaicFrames: PuzzleFrames | null = null;
+  private readonly mosaicPieces = new Map<string, SpriteFrame>();
   private squareTile: SpriteFrame | null = null;
   private squareSpan = 560;
   private squarePixel = 1;
@@ -102,7 +109,7 @@ export class BoardPresentation {
     cells: readonly Readonly<{ id: string; row: number; column: number }>[],
     produceFrame: SpriteFrame | null = null,
   ): void {
-    this.puzzle?.dispose(); this.produce?.dispose();
+    this.puzzle?.dispose(); this.produce?.dispose(); this.clearMosaic();
     this.squareTile = null;
     this.puzzle = frame ? new PuzzleFrames(frame, rows, columns) : null;
     this.produce = produceFrame ? new PuzzleFrames(produceFrame, rows, columns) : null;
@@ -116,7 +123,7 @@ export class BoardPresentation {
   }
 
   public setSquareTile(frame: SpriteFrame, span = 560, pixelSize = 1): void {
-    this.puzzle?.dispose(); this.produce?.dispose();
+    this.puzzle?.dispose(); this.produce?.dispose(); this.clearMosaic();
     this.puzzle = null;
     this.produce = null;
     this.puzzleCells.clear();
@@ -125,8 +132,30 @@ export class BoardPresentation {
     this.squarePixel = pixelSize;
   }
 
+  /** Plain fallback still uses the same authored grid and stock colors. */
+  public setMosaic(config: BoardMosaic, atlas: Texture2D | null): void {
+    this.clearMosaic();
+    this.mosaic = config;
+    if (!atlas) return;
+    if (atlas.width !== MOSAIC_ATLAS_SIDE * (48 + 2 * MOSAIC_GUTTER)
+      || atlas.height !== MOSAIC_ATLAS_SIDE * (42 + 2 * MOSAIC_GUTTER)) throw new Error('Unsupported bead atlas size');
+    this.mosaicFrames = new PuzzleFrames(atlas, MOSAIC_ATLAS_SIDE, MOSAIC_ATLAS_SIDE, MOSAIC_GUTTER);
+  }
+
+  private clearMosaic(): void {
+    this.mosaic = null;
+    this.mosaicFrames?.dispose(); this.mosaicFrames = null;
+    this.mosaicPieces.clear();
+  }
+
+  public stockColor(color: GameColor): Color {
+    const hex = this.mosaic?.stockColors[color];
+    return hex ? Color.fromHEX(new Color(), hex) : colonyColor(color);
+  }
+
   /** Return the exact cell image even after its board node has been cleared. */
   public pieceForCell(cellId: string): SpriteFrame | null {
+    if (this.mosaic) return this.mosaicPieces.get(cellId) ?? null;
     const cell = this.puzzleCells.get(cellId);
     return cell ? (this.produce ?? this.puzzle)?.piece(cell.row, cell.column) ?? null : null;
   }
@@ -663,20 +692,29 @@ export class BoardPresentation {
 
   /** 创建棋盘格节点并设置暴露高亮。 */
   private *buildCells(readModel: ColonyReadModel): Generator<void> {
-    const geometry = deriveBoardGeometry(readModel.snapshot.board, this.squareTile ? this.squareSpan : undefined);
+    const grid = this.mosaic?.grid;
+    const geometry = deriveBoardGeometry(readModel.snapshot.board, this.squareTile ? this.squareSpan : undefined,
+      grid && { rows: grid.length, columns: grid[0]!.length, aspect: MOSAIC_ASPECT });
     this.geometryValue = geometry;
     const cellSize = geometry.cellSize;
-    // Leave one display pixel between the faces, but don't hollow out very small cells.
-    const faceSize = cellSize - (this.squareTile ? Math.min(this.squarePixel, cellSize / 4) : 0);
+    // Leave one display pixel between plain faces, but let the authored bead shape supply its own edge.
+    const gap = this.squareTile && !this.mosaicFrames ? Math.min(this.squarePixel, cellSize / 4) : 0;
+    const faceSize = cellSize - gap;
+    const faceWidth = (geometry.cellWidth ?? cellSize) - gap;
+    this.mosaicPieces.clear();
     for (const cell of readModel.snapshot.board) {
       const { x, y } = geometry.toPosition(cell.row, cell.column);
-      const node = this.factory.acquire(this.cellPool, cell.id, x, y, faceSize, faceSize, this.boardRoot);
+      const node = this.factory.acquire(this.cellPool, cell.id, x, y, faceWidth, faceSize, this.boardRoot);
+      if (this.mosaic && this.mosaicFrames) {
+        const index = this.mosaic.tiles[this.mosaic.grid[cell.row]![cell.column]!]!.index;
+        this.mosaicPieces.set(cell.id, this.mosaicFrames.piece(Math.floor(index / MOSAIC_ATLAS_SIDE), index % MOSAIC_ATLAS_SIDE));
+      }
       const puzzleFrame = this.pieceForCell(cell.id);
       if (this.puzzle && !puzzleFrame) throw new Error(`Puzzle image has no cell ${cell.id}`);
-      const color = colonyColor(cell.color);
+      const color = this.mosaic && puzzleFrame ? Color.WHITE : this.stockColor(cell.color);
       this.factory.token(node, this.produce
         ? new Color(Math.round(166 + color.r * 0.35), Math.round(166 + color.g * 0.35), Math.round(166 + color.b * 0.35))
-        : color, this.squareTile ?? puzzleFrame ?? this.cellFrame);
+        : color, puzzleFrame ?? this.squareTile ?? this.cellFrame);
       let keyBadge = node.getChildByName('KeyBadge');
       if (cell.keyId && !keyBadge) { keyBadge = this.factory.label('钥', node, cellSize, cellSize, Math.max(12, Math.min(20, cellSize * 0.65)), Color.WHITE).node; keyBadge.name = 'KeyBadge'; }
       if (keyBadge) keyBadge.active = Boolean(cell.keyId);
@@ -754,7 +792,7 @@ export class BoardPresentation {
       this.stackPool, `stack-${stack.id}`, x, y,
       this.stackTile ? 100 : 82, this.stackTile ? 100 : 94, this.stackRoot,
     );
-    this.factory.token(node, colonyColor(stack.color), this.stackTile ?? this.stackFrame);
+    this.factory.token(node, this.stockColor(stack.color), this.stackTile ?? this.stackFrame);
     this.factory.bindButton(node, this, () => {
       if (!this.queueInputAllowed() || this.cancelBottomEntrance || Date.now() < this.suppressQueueClickUntil || this.moving.has(stack.id)) return;
       const current = this.latestReadModel?.snapshot.stacks.find(value => value.id === stack.id);
@@ -837,7 +875,7 @@ export class BoardPresentation {
       this.slotTokens[index] = null;
       if (!hasUnits) return;
       const token = this.factory.acquire(this.slotTokenPool, `slot-token-${index}`, 0, SLOT_TOKEN_SEAT_Y, SLOT_TOKEN_DIAMETER, SLOT_TOKEN_DIAMETER, node);
-      this.factory.token(token, colonyColor(occupant.color), frame);
+      this.factory.token(token, this.stockColor(occupant.color), frame);
       const label = token.getChildByName('SlotCountLabel')?.getComponent(Label)
         ?? this.factory.label(String(occupant.remaining), token, 76, 34, 28, Color.WHITE);
       label.node.name = 'SlotCountLabel';
@@ -880,7 +918,7 @@ export class BoardPresentation {
     }
     const display = this.parkedStack;
     if (display.color !== occupant.color) {
-      this.factory.token(display.token, colonyColor(occupant.color), this.stackTile ?? this.stackFrame);
+      this.factory.token(display.token, this.stockColor(occupant.color), this.stackTile ?? this.stackFrame);
       this.styleCount(display.label, occupant.color, 30);
       display.color = occupant.color;
     }
@@ -960,7 +998,7 @@ export class BoardPresentation {
       const enabled = stack.accessible && !this.moving.has(stackId);
       if (button) button.interactable = true;
       const sprite = node.getComponent(Sprite);
-      const color = stack.mystery && !stack.revealed ? new Color('#6D777A') : colonyColor(stack.color);
+      const color = stack.mystery && !stack.revealed ? new Color('#6D777A') : this.stockColor(stack.color);
       if (sprite) sprite.color = color;
       const lockBadge = node.getChildByName('LockBadge');
       if (lockBadge) lockBadge.active = Boolean(stack.locked);
