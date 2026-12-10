@@ -144,6 +144,17 @@ test('hard bonus grants one free use only and preserves the shovel inventory pat
   play.reset(); assert.equal(play.freeToolCount('trowel'), 1);
 });
 
+test('the orchard queen rolls one tool type and adds two uses without expanding the stored supply path', () => {
+  const play = rules();
+  assert.equal(play.grantHardSupply('trowel', 2), true);
+  assert.equal(play.grantHardSupply('trowel', 2), false);
+  assert.equal(play.freeToolCount('swap'), 1);
+  for (const left of [2, 1, 0]) { play.useTrowel(); assert.equal(play.freeToolCount('trowel'), left); }
+  assert.throws(() => play.useTrowel());
+  assert.deepEqual(play.usedToolList(), ['trowel']);
+  play.reset(); assert.equal(play.freeToolCount('trowel'), 1);
+});
+
 test('a bonus tray never replaces a parked order; returning it is not another use', () => {
   const play = rules(); assert.equal(play.grantHardSupply('tray'), true);
   play.selectStack('blue'); play.completeTransport(play.dispatchOne().find(e => e.phase === 'SPAWN')!.cellId!);

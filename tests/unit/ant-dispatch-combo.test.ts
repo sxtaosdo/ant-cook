@@ -6,93 +6,92 @@ function dispatch(combo: DispatchComboManager, from: number, through: number, ex
   for (let i = from; i <= through; ++i) combo.recordDispatch(`cell-${i}`, existing);
 }
 
-test('only unique actual worker launches count; the hundredth starts an automatic eight-second rush', () => {
+test('only unique actual worker launches count; the 50th starts the default eight-second rush', () => {
   const combo = new DispatchComboManager();
-  dispatch(combo, 1, 99);
+  dispatch(combo, 1, 49);
   combo.recordDispatch('cell-2', 1);
   combo.recordDispatch('', 1);
-  assert.equal(combo.snapshot().count, 99);
+  assert.equal(combo.snapshot().count, 49);
   assert.equal(combo.active, false);
-  dispatch(combo, 100, 105);
-  assert.deepEqual(combo.snapshot(), { count: 105, target: 100, continuityMs: 2500, windowMs: 2500, durationMs: 8000, remainingMs: 8000, awards: 1 });
+  dispatch(combo, 50, 55);
+  assert.deepEqual(combo.snapshot(), { count: 55, target: 110, milestone: 50, continuityMs: 2500, windowMs: 2500, durationMs: 8000, remainingMs: 8000, awards: 1 });
 });
 
 test('valid launches inside the window keep the streak; duplicates do not refresh it', () => {
-  const combo = new DispatchComboManager(); dispatch(combo, 1, 97);
+  const combo = new DispatchComboManager(); dispatch(combo, 1, 47);
   combo.advance(2499);
-  assert.equal(combo.snapshot().count, 97);
-  dispatch(combo, 98, 98);
-  combo.advance(2000);
-  combo.recordDispatch('cell-98', 1);
-  combo.advance(500);
+  assert.equal(combo.snapshot().count, 47);
+  dispatch(combo, 48, 48);
+  combo.advance(2000); combo.recordDispatch('cell-48', 1); combo.advance(500);
   assert.equal(combo.snapshot().count, 0);
   assert.equal(combo.snapshot().continuityMs, 0);
-  assert.equal(combo.recordDispatch('cell-98', 1), false, 'dedup survives streak breaks');
-  dispatch(combo, 99, 102);
+  assert.equal(combo.recordDispatch('cell-48', 1), false, 'dedup survives streak breaks');
+  dispatch(combo, 49, 52);
   assert.equal(combo.snapshot().count, 4);
   assert.equal(combo.active, false);
 });
 
-test('earned rush survives a broken streak only through its fixed eight seconds, then a new streak can earn it', () => {
-  const combo = new DispatchComboManager(); dispatch(combo, 1, 100);
+test('earned rush survives a broken streak through its fixed duration; a new streak starts at 50', () => {
+  const combo = new DispatchComboManager(6000); dispatch(combo, 1, 110);
   combo.advance(2500);
   assert.equal(combo.snapshot().count, 0);
-  assert.equal(combo.snapshot().remainingMs, 5500);
-  combo.advance(5499);
-  assert.equal(combo.active, true);
-  combo.advance(1);
-  assert.equal(combo.active, false);
-  dispatch(combo, 101, 199);
-  assert.equal(combo.recordDispatch('cell-200', 1), true);
-  assert.equal(combo.snapshot().count, 100);
+  assert.equal(combo.snapshot().target, 50);
+  assert.equal(combo.snapshot().remainingMs, 3500);
+  combo.advance(3499); assert.equal(combo.active, true);
+  combo.advance(1); assert.equal(combo.active, false);
+  dispatch(combo, 111, 159);
+  assert.equal(combo.recordDispatch('cell-160', 1), true);
+  assert.equal(combo.snapshot().count, 50);
+  assert.equal(combo.snapshot().remainingMs, 6000);
 });
 
-test('a continuous 200 and 300 refresh the rush to 8 seconds without stacking', () => {
-  const combo = new DispatchComboManager(); dispatch(combo, 1, 100);
-  for (let i = 101; i <= 300; i++) {
+test('50, then 60 more, then 70 more, then 80 more refresh one rush without stacking', () => {
+  const combo = new DispatchComboManager(), seen = [];
+  for (let i = 1; i <= 300; i++) {
     combo.advance(60);
     const crossed = combo.recordDispatch(`cell-${i}`, 1);
-    assert.equal(crossed, i % 100 === 0);
-    if (crossed) assert.equal(combo.snapshot().remainingMs, 8000);
+    if (crossed) { seen.push(i); assert.equal(combo.snapshot().remainingMs, 8000); }
   }
-  assert.equal(combo.snapshot().count, 300);
+  assert.deepEqual(seen, [50, 110, 180, 260]);
+  assert.equal(combo.snapshot().target, 350);
 });
 
-test('crossing 100 during either existing speed mode is visible but never deferred', () => {
+test('crossing a milestone in an existing speed mode is visible, advances the threshold, and is never deferred', () => {
   for (const existing of [2, 3] as const) {
     const combo = new DispatchComboManager();
-    dispatch(combo, 1, 99);
-    assert.equal(combo.recordDispatch('cell-100', existing), true);
-    dispatch(combo, 101, 199);
-    assert.equal(combo.snapshot().count, 199);
+    dispatch(combo, 1, 49);
+    assert.equal(combo.recordDispatch('cell-50', existing), true);
+    assert.equal(combo.snapshot().milestone, 50);
+    dispatch(combo, 51, 109);
+    assert.equal(combo.snapshot().count, 109);
     assert.equal(combo.active, false);
-    dispatch(combo, 200, 200);
+    dispatch(combo, 110, 110);
     assert.equal(combo.active, true);
   }
 });
 
-test('the sound ladder counts only actual awards and resets on the first true streak break', () => {
-  const combo = new DispatchComboManager(); dispatch(combo, 1, 100);
+test('the sound ladder only counts actual awards and resets on the first true streak break', () => {
+  const combo = new DispatchComboManager(); dispatch(combo, 1, 50);
   assert.equal(combo.snapshot().awards, 1);
-  dispatch(combo, 101, 200, 2); assert.equal(combo.snapshot().awards, 1);
-  dispatch(combo, 201, 300); assert.equal(combo.snapshot().awards, 2);
-  dispatch(combo, 301, 400); assert.equal(combo.snapshot().awards, 3);
+  dispatch(combo, 51, 110, 2); assert.equal(combo.snapshot().awards, 1);
+  dispatch(combo, 111, 180); assert.equal(combo.snapshot().awards, 2);
+  dispatch(combo, 181, 260); assert.equal(combo.snapshot().awards, 3);
   combo.advance(2500); assert.equal(combo.snapshot().awards ?? 0, 0); assert.ok(combo.active);
-  dispatch(combo, 401, 500); assert.equal(combo.snapshot().awards, 1);
+  dispatch(combo, 261, 310); assert.equal(combo.snapshot().awards, 1);
 });
 
 test('takeover ends only the current rush, while failure clears and fences the whole attempt', () => {
   const combo = new DispatchComboManager();
-  dispatch(combo, 1, 100); combo.endRush(); dispatch(combo, 101, 199);
+  dispatch(combo, 1, 50); combo.endRush(); dispatch(combo, 51, 109);
   assert.equal(combo.active, false);
-  dispatch(combo, 200, 200); assert.equal(combo.active, true);
+  dispatch(combo, 110, 110); assert.equal(combo.active, true);
   combo.fail();
   assert.equal(combo.active, false);
   assert.equal(combo.snapshot().count, 0);
-  dispatch(combo, 201, 300);
+  dispatch(combo, 111, 210);
   assert.equal(combo.snapshot().count, 0);
   const retry = new DispatchComboManager();
   assert.equal(retry.snapshot().count, 0);
-  dispatch(retry, 1, 100);
+  dispatch(retry, 1, 50);
   assert.equal(retry.active, true);
 });

@@ -46,7 +46,7 @@ export function honorRows(s: PlayerProgressSnapshot, eventsAvailable: boolean): 
   const earnedOn = (id: string): string => s.rewardLedger.find(key => key.startsWith(`${id}:earned:`))?.slice(-10) ?? '';
   const run = signInRun(s.signInDays, s.daily.day);
   const periodKeys = (kind: 'weekend' | 'season'): string[] => s.rewardLedger.filter(key => key.startsWith(`honor:${kind}:`)).map(key => key.slice(-10)).sort().reverse();
-  const weekend = periodKeys('weekend'), seasons = periodKeys('season');
+  const weekend = periodKeys('weekend'), orders = s.rewardLedger.filter(key => key.startsWith('honor:weekend-orders:')).map(key => key.slice(-10)).sort().reverse(), seasons = periodKeys('season');
   const clean = CLEAN_DELIVERY_LEVELS.filter(level => ledger.has(`honor:clean:${level}`));
   const rows: ProgressRow[] = [];
   const honor = (title: string, detail: string, emblem: HandbookEmblem, progress: number, goal: number, action: string, label: string, available: boolean): void => {
@@ -68,6 +68,7 @@ export function honorRows(s: PlayerProgressSnapshot, eventsAvailable: boolean): 
   const comboDate = earnedOn('honor:dispatch-200');
   honor('百连进阶', `单局 ${DELIVERY_COMBO_GOAL} 连并通关${comboDate ? `\n${comboDate} 获得` : ''}`, 'skill', Number(ledger.has('honor:dispatch-200')), 1, 'level:2', '去挑战', s.clearedLevels.length >= 1);
   honor('三个赛季的信使', `集齐 3 个不同补给季的章 · ${Math.min(seasons.length, 3)}/3`, 'honor', seasons.length, 3, 'honor-link:season', '去活动', eventsAvailable);
+  for (const day of orders) honor('周末三单纪念章', `${day} 开始的一届 · 三单全部送达`, 'weekend', 1, 1, 'noop', '', false);
   for (const day of seasons) honor('补给季纪念章', `${day} 开始的一季 · 12 个有效活动日`, 'season', 1, 1, 'noop', '', false);
   return rows;
 }

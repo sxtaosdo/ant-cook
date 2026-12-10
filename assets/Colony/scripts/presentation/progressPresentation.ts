@@ -16,7 +16,7 @@ import type { DeliveryHandbookTab, ProgressPage, ProgressRow, SpeedProgressPage 
 import { swallowMkInterrupt } from '../../popups/resultPopupNav';
 import { QueuedReceiptCoinFlight } from '../../popups/resultSuccess/script/resultCoinFlight';
 import { ACHIEVEMENTS, COLLECTIONS, MAIN_LEVEL_COUNT, SEASON_XP_PER_TIER, WEEKEND_THRESHOLDS } from '../application/playerProgress';
-import { dailyGiftId, SUPPLY_BUNDLES } from '../application/supplyCatalog';
+import { dailyGiftId, QUEENS, SUPPLY_BUNDLES } from '../application/supplyCatalog';
 import { dailyGoalRows, honorRows, timedEventRows } from './handbookContent';
 import type { SupplyTool } from '../application/playerProgress';
 import { COLONY_BUILD_VERSION } from '../application/buildInfo';
@@ -27,9 +27,9 @@ import { PlayState } from './pageStates/playState';
 import { ConstructionState } from './pageStates/constructionState';
 import { SocialPresentation } from './social/socialPresentation';
 import { holdAntPopupBackdrop } from './popupMotion';
-import { beijingDay } from '../application/timedActivities';
+import { beijingDay, WEEKEND_ORDERS, WEEKEND_ORDER_COINS, weekendOrderReceipt } from '../application/timedActivities';
 
-export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'collection' | 'achievements' | 'growth-rewards' | 'stage-rewards' | 'legacy-rewards' | 'events' | 'weekend' | 'season' | 'return' | 'decorations' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | 'confirm-slot-ad' | `tool-${ToolbarTool}`;
+export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'collection' | 'achievements' | 'growth-rewards' | 'stage-rewards' | 'legacy-rewards' | 'events' | 'weekend-orders' | 'activity-guide' | 'rush-trial-info' | 'festival-info' | 'queens' | 'weekend' | 'season' | 'return' | 'decorations' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | 'confirm-slot-ad' | `tool-${ToolbarTool}`;
 const row = <Action extends string>(title: string, detail: string, action: Action, button: string, enabled = true): ProgressRow & { readonly action: Action } => ({ title, detail, action, button, enabled });
 const TOOL_COPY = {
   trowel: { name: '小铲子', description: '清除一格外露货物，工蚁继续搬运。' },
@@ -144,7 +144,7 @@ export class ProgressPresentation {
     let owner: ProgressControl | ToolControl | CommunityControl;
     const navigation: ProgressNavigation = {
       read: () => this.read(),
-      timedKey: () => (['events', 'weekend', 'season', 'daily', 'achievements', 'shop'] as ProgressSection[]).includes(this.section)
+      timedKey: () => (['events', 'weekend', 'weekend-orders', 'activity-guide', 'season', 'daily', 'achievements', 'shop'] as ProgressSection[]).includes(this.section)
         ? this.context.progress?.timedKey?.() ?? null : null,
       act: async (action, origin) => {
         const owner = this.control;
@@ -239,10 +239,11 @@ export class ProgressPresentation {
 
   private read(): ProgressPage {
     const p = this.context.progress!;
-    const activityDetail = this.section === 'season' || this.section === 'weekend'
-      ? p.eventWindows().find(item => item.id === this.section && item.phase === 'open'
+    const currentPeriod = this.section === 'weekend-orders' ? 'weekend' : this.section;
+    const activityDetail = currentPeriod === 'season' || currentPeriod === 'weekend'
+      ? p.eventWindows().find(item => item.id === currentPeriod && item.phase === 'open'
         && (!this.activityDetailDay || item.day === this.activityDetailDay)) : undefined;
-    if (this.section === 'season' || this.section === 'weekend') {
+    if (currentPeriod === 'season' || currentPeriod === 'weekend') {
       this.activityDetailDay = activityDetail?.day;
       if (!activityDetail) this.section = 'events';
     }
@@ -376,9 +377,54 @@ export class ProgressPresentation {
           break;
         }
         summary = s.clockRolledBack ? '时间回退，领奖暂缓' : '北京时间 · 开场前两小时显示';
-        rows = timedEventRows(s, p.eventWindows());
+        const windows = p.eventWindows(), weekend = windows.find(w => w.id === 'weekend');
+        rows = timedEventRows(s, windows);
+        if (weekend) {
+          const done = WEEKEND_ORDERS.filter(order => s.rewardLedger.includes(weekendOrderReceipt(weekend.day, order.level))).length;
+          rows.unshift({ ...row('周末三单', `${weekend.day.slice(5)} 起 · 周五至周日\n${weekend.phase === 'preview' ? '周五 00:00 开放' : `${done}/3 单已送达 · 任选两单领奖`}`,
+            `section:weekend-orders:${weekend.day}`, weekend.phase === 'preview' ? '待开放' : '接单', weekend.phase === 'open' && !s.clockRolledBack), emblem: 'weekend' });
+        }
         if (!rows.length) rows.push(row('暂无限时活动', '', 'noop', '', false));
+        rows.push(row('活动玩法', '查看三种挑战的玩法说明', 'section:activity-guide', '查看'));
         if (s.pendingMessages.length) rows.push(row('奖励补发', [...new Set(s.pendingMessages)].join('\n'), 'messages', '知道了'));
+        break;
+      }
+      case 'activity-guide': {
+        title = '活动玩法'; summary = '玩法介绍不代表开放 · 当期活动见上一页';
+        rows = [row('周末三单', '任选订单，送满两单拿齐实用奖励', 'noop', '', false),
+          row('急送试车场', '单局连击与成功送达', 'section:rush-trial-info', '介绍'),
+          row('节庆配餐图鉴', '配送主题餐、集齐当届纪念图', 'section:festival-info', '介绍')];
+        const weekend = p.eventWindows().find(w => w.id === 'weekend' && w.phase === 'open');
+        if (weekend && !s.clockRolledBack) rows[0] = row('周末三单', '任选订单，送满两单拿齐实用奖励', `section:weekend-orders:${weekend.day}`, '接单');
+        break;
+      }
+      case 'rush-trial-info':
+      case 'festival-info': {
+        const rush = this.section === 'rush-trial-info';
+        title = rush ? '急送试车场' : '节庆配餐图鉴'; summary = '仅玩法介绍 · 暂未安排档期';
+        rows = [row(rush ? '连续出蚁' : '挑选主题餐', rush ? '用同一张图挑战连击，再把货物都送达。' : '完成指定配送订单，收集当届配餐图样。', 'noop', '', false)];
+        break;
+      }
+      case 'weekend-orders': {
+        if (!activityDetail) break;
+        title = '周末三单';
+        const day = activityDetail.day, done = new Set(WEEKEND_ORDERS.filter(order => s.rewardLedger.includes(weekendOrderReceipt(day, order.level))).map(order => order.level));
+        summary = s.clockRolledBack ? '时间回退，暂不能接单' : `至 ${beijingDay(activityDetail.end)} 零点 · 已送达 ${done.size}/3\n两单领满金币 · 三单获当届印记`;
+        rows = WEEKEND_ORDERS.map(order => ({ ...row(order.title, `${order.description}${done.has(order.level) ? '\n本期已送达' : ''}`,
+          `weekend-order:${order.level}:${day}`, done.has(order.level) ? '重玩' : '出发', !s.clockRolledBack),
+          emblem: 'weekend', ...(done.size < 2 && !done.has(order.level) ? { rewardCoins: WEEKEND_ORDER_COINS } : {}) }));
+        break;
+      }
+      case 'queens': {
+        title = '蚁后工作台'; summary = '接收兔子委托 · 选用后从下一单生效';
+        const roster = p.queenRoster();
+        rows = QUEENS.flatMap<ProgressRow>(queen => {
+          const detail = `${queen.carriage} · 困难关 +${queen.hardSupply} 道具\n急送 ${queen.rushMs / 1000} 秒`;
+          const portrait = { itemId: `queen:${queen.id}`, iconPath: queen.portrait };
+          if (roster.owned.includes(queen.id)) return [{ ...row(queen.title, detail, `queen-select:${queen.id}`, roster.selected === queen.id ? '当班中' : '选用', roster.selected !== queen.id), ...portrait }];
+          return [{ ...row(queen.title, detail, `queen-buy:${queen.id}:coins`, `${queen.coins}金币`), ...portrait },
+            row('同一组合 · 也可用钻石', '两种币任选一种，不重复扣费', `queen-buy:${queen.id}:diamonds`, `${queen.diamonds}钻石`)];
+        });
         break;
       }
       case 'weekend': {
@@ -544,9 +590,9 @@ export class ProgressPresentation {
     }
     const detailTab = this.section === 'object-detail' && this.returnSection === 'social' ? undefined : HANDBOOK_DETAIL_TABS[this.section];
     return { title: activeTab ? '配送手册' : title, summary, rows,
-      layout: this.section === 'events' ? 'activities' : activityDetail ? 'activity-detail'
+      layout: this.section === 'events' ? 'activities' : activityDetail || (['activity-guide', 'rush-trial-info', 'festival-info', 'queens'] as ProgressSection[]).includes(this.section) ? 'activity-detail'
         : this.section.startsWith('confirm-') ? 'confirm' : this.section === 'themes' || this.section === 'theme-detail' ? 'collection' : undefined,
-      showBack: !activeTab && !this.section.startsWith('tool-') && !(['market', 'settings', 'speed'] as ProgressSection[]).includes(this.section) && (this.section !== 'events' || this.returnSection === 'achievements'),
+      showBack: !activeTab && !this.section.startsWith('tool-') && !(['market', 'settings', 'speed', 'queens'] as ProgressSection[]).includes(this.section) && (this.section !== 'events' || this.returnSection === 'achievements'),
       focusAction: this.section === 'events' ? this.focusAction : undefined,
       activeTab: activeTab ?? detailTab, ...(toolPanel ? { tool: toolPanel } : {}) };
   }
@@ -750,8 +796,9 @@ export class ProgressPresentation {
         if (this.section === 'shop') { this.topUp ??= { price: 0 }; return ''; }
         this.shopReturnSection = this.section;
       }
-      if (value === 'weekend' || value === 'season') {
-        const current = p.eventWindows().find(item => item.id === value && item.phase === 'open' && (!detail || detail === item.day));
+      if (value === 'weekend' || value === 'season' || value === 'weekend-orders') {
+        const period = value === 'weekend-orders' ? 'weekend' : value;
+        const current = p.eventWindows().find(item => item.id === period && item.phase === 'open' && (!detail || detail === item.day));
         if (!current) return '活动未开放';
         this.activityDetailDay = current.day;
         this.focusAction = undefined;
@@ -812,7 +859,9 @@ export class ProgressPresentation {
       if (this.section === 'growth-rewards' || this.section === 'legacy-rewards' || this.section === 'stage-rewards') {
         this.section = 'achievements'; return '';
       }
-      if (this.section === 'weekend' || this.section === 'season') { this.activityDetailDay = undefined; this.section = 'events'; return ''; }
+      if (this.section === 'weekend' || this.section === 'season' || this.section === 'weekend-orders') { this.activityDetailDay = undefined; this.section = 'events'; return ''; }
+      if (this.section === 'rush-trial-info' || this.section === 'festival-info') { this.section = 'activity-guide'; return ''; }
+      if (this.section === 'activity-guide') { this.section = 'events'; return ''; }
       if (this.section === 'shop' && this.shopReturnSection) { this.section = this.shopReturnSection; this.shopReturnSection = null; }
       else this.section = this.section === 'object-detail' ? 'theme-detail'
         : this.section === 'theme-detail' ? 'themes'
@@ -849,6 +898,16 @@ export class ProgressPresentation {
         return '';
       }
       return status === 'pending' ? '奖励待保存，请重试领取，无需再看视频' : status === 'unavailable' ? '视频暂不可用' : status === 'failed' ? '视频加载失败，请稍后重试' : '视频未完成，未增加时间';
+    }
+    if (kind === 'queen-buy' && this.section === 'queens' && (detail === 'coins' || detail === 'diamonds')) return p.buyQueen(value, detail) ? '已拥有，可选用' : '已拥有';
+    if (kind === 'queen-select' && this.section === 'queens') return p.selectQueen(value) ? '下单起由她带队' : '';
+    if (kind === 'weekend-order' && this.section === 'weekend-orders') {
+      if (this.activityDetailDay !== detail || !p.eventWindows().some(w => w.id === 'weekend' && w.day === detail && w.phase === 'open')) return '该届周末三单已结束';
+      if (!WEEKEND_ORDERS.some(order => order.level === Number(value)) || p.snapshot().clockRolledBack) return '当前不可接单';
+      await this.close();
+      try { await PlayState.enterWeekendOrder(this.context, Number(value), detail); }
+      catch (cause) { await ProgressPresentation.open(this.context, 'events'); this.context.toast.show(String(cause), 'weekend-order'); }
+      return '';
     }
     if (kind === 'signin') p.claimSignIn();
     else if (kind === 'daily-task') { p.claimDailyTask(value); return '奖励已领取'; }
@@ -910,8 +969,13 @@ export class ProgressPresentation {
     } else if (kind === 'confirm-restart') {
       const round = this.context.round;
       await this.close();
-      if (round?.mode === 'daily') await PlayState.enterDaily(this.context);
-      else await PlayState.enterLevel(this.context, round?.levelId ?? this.context.play?.snapshot().level ?? 1, undefined, false, round?.legacyCollection);
+      if (round?.mode === 'daily') await PlayState.enterDaily(this.context, round.queenId);
+      else if (round?.mode === 'weekend-order' && round.activityDay) {
+        const day = round.activityDay;
+        if (p.eventWindows().some(w => w.id === 'weekend' && w.day === day && w.phase === 'open'))
+          await PlayState.enterWeekendOrder(this.context, round.levelId, day, round.queenId);
+        else await PlayState.returnToWeekendOrders(this.context, day);
+      } else await PlayState.enterLevel(this.context, round?.levelId ?? this.context.play?.snapshot().level ?? 1, undefined, false, round?.legacyCollection, round?.queenId);
       return '';
     }
     else if (kind === 'messages') p.acknowledgeMessages();

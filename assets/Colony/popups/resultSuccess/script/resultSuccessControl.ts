@@ -35,6 +35,8 @@ export class ResultSuccessControl extends mk.MVCControlBase<ResultSuccessModel, 
     this._model.preview = this._seed.preview ?? false;
     this._model.adPending = this._nav.isAdPending?.() ?? false;
     this._model.daily = this._seed.daily ?? false;
+    this._model.activityTitle = this._seed.activityTitle;
+    this._model.activityExpired = this._seed.activityExpired ?? false;
     this._model.adAvailable = this._seed.adAvailable ?? false;
     this._model.route = successReceiptRoute(this._seed);
     this._model.collection = this._seed.collection;

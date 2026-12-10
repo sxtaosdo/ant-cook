@@ -141,7 +141,7 @@ export class ColonyFlowModel {
   private reservations = new Map<string, { slotIndex: number; color: GameColor; stackId: string }>();
   private readonly usedTools = new Set<ColonyTool>();
   private hardSupply: HardSupplyTool | null = null;
-  private hardSupplySpent = false;
+  private hardSupplyRemaining = 0;
   private extraSupplyUsed = false;
   private lastEvents: ObservableEvent[] = [];
   private lastDispatchRound: ObservableEvent[][] = [];
@@ -185,7 +185,7 @@ export class ColonyFlowModel {
     this.reservations.clear();
     this.usedTools.clear();
     this.hardSupply = null;
-    this.hardSupplySpent = false;
+    this.hardSupplyRemaining = 0;
     this.extraSupplyUsed = false;
     this.clearTransient();
     this.refreshQueue([]);
@@ -688,7 +688,7 @@ export class ColonyFlowModel {
   }
 
   public freeToolCount(tool: ColonyTool): number {
-    return Number(!this.usedTools.has(tool)) + Number(this.hardSupply === tool && !this.hardSupplySpent);
+    return Number(!this.usedTools.has(tool)) + (this.hardSupply === tool ? this.hardSupplyRemaining : 0);
   }
 
   /** Candidates come from the fresh board, not spin frames or the tool inventory. */
@@ -700,9 +700,9 @@ export class ColonyFlowModel {
     return ready;
   }
 
-  public grantHardSupply(tool: HardSupplyTool): boolean {
-    if (this.hardSupply !== null || this.usedTools.size || !this.hardSupplyPool().includes(tool)) return false;
-    this.hardSupply = tool;
+  public grantHardSupply(tool: HardSupplyTool, amount: 1 | 2 = 1): boolean {
+    if ((amount !== 1 && amount !== 2) || this.hardSupply !== null || this.usedTools.size || !this.hardSupplyPool().includes(tool)) return false;
+    this.hardSupply = tool; this.hardSupplyRemaining = amount;
     return true;
   }
 
@@ -752,7 +752,7 @@ export class ColonyFlowModel {
   private consumeTool(tool: ColonyTool): void {
     if (this.result !== "PLAYING") throw new Error('Gameplay requires PLAYING result');
     if (!this.usedTools.has(tool)) this.usedTools.add(tool);
-    else if (this.hardSupply === tool && !this.hardSupplySpent) this.hardSupplySpent = true;
+    else if (this.hardSupply === tool && this.hardSupplyRemaining > 0) this.hardSupplyRemaining--;
     else throw new Error(`${tool} was already used`);
   }
 

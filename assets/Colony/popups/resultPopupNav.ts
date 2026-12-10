@@ -16,14 +16,16 @@ export interface ResultPopupSeed {
   readonly daily?: boolean;
   readonly adAvailable?: boolean;
   readonly themeBoundary?: boolean;
+  readonly activityTitle?: string;
+  readonly activityExpired?: boolean;
   readonly collection?: CollectionFeedback;
 }
 
 export type SuccessReceiptRoute = 'next' | 'stall' | 'replay';
 
 /** Opening or lighting a stall celebrates the delivery without interrupting the chapter. */
-export function successReceiptRoute(seed: Pick<ResultPopupSeed, 'daily' | 'hasNextLevel' | 'themeBoundary' | 'collection'>): SuccessReceiptRoute {
-  if (seed.daily) return 'replay';
+export function successReceiptRoute(seed: Pick<ResultPopupSeed, 'daily' | 'hasNextLevel' | 'themeBoundary' | 'collection' | 'activityTitle'>): SuccessReceiptRoute {
+  if (seed.daily || seed.activityTitle) return 'replay';
   if (!seed.hasNextLevel || (seed.themeBoundary && seed.collection?.milestone === 'complete')) return 'stall';
   return 'next';
 }

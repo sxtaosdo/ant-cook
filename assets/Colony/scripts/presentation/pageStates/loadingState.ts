@@ -4,6 +4,7 @@ import { ColonyToastView } from '../../../popups/toast/script/toastView';
 import { type Asset, assetManager, BitmapFont, JsonAsset, Prefab, SpriteFrame } from 'cc';
 import { PREVIEW } from 'cc/env';
 import { readLevelDifficulty } from '../../application/levelDifficulty';
+import { QUEENS } from '../../application/supplyCatalog';
 import GlobalConfig from 'GlobalConfig';
 import { readLeaderboardConfig } from '../../application/leaderboard/leaderboard';
 import { readSocialConfig } from '../../application/social/social';
@@ -125,15 +126,18 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
     }));
   }
   private async preloadHardLevelNotice(session: ColonySceneBootstrap): Promise<void> {
-    const [notice, queen] = await Promise.allSettled([
+    const [notice, queen, orchard] = await Promise.allSettled([
       mk.asset.get('db://assets/Colony/ui/hardLevelNotice.prefab', Prefab, session.node),
-      mk.asset.get('db://assets/Colony/art/toy-market/ui/hard-level-queen.png', SpriteFrame, session.node),
+      mk.asset.get(`db://${QUEENS[0].portrait}`, SpriteFrame, session.node),
+      mk.asset.get(`db://${QUEENS[1].portrait}`, SpriteFrame, session.node),
     ]);
     if (session.destroyed) return;
     if (notice.status === 'fulfilled') session.hardLevelNoticePrefab = notice.value ?? null;
     else console.warn('Hard-level warning unavailable', notice.reason);
     if (queen.status === 'fulfilled') session.hardLevelQueenFrame = queen.value ?? null;
     else console.warn('Hard-level queen artwork unavailable', queen.reason);
+    if (orchard.status === 'fulfilled') session.orchardQueenFrame = orchard.value ?? null;
+    else console.warn('Orchard queen artwork unavailable', orchard.reason);
   }
   private async preloadBoardArt(session: ColonySceneBootstrap): Promise<void> {
     const load = async <T extends Asset>(path: string, type: new () => T): Promise<T | null> => {

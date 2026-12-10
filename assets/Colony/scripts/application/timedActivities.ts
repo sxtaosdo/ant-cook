@@ -36,6 +36,16 @@ export const mealReceipt = (meal: string, day: string): string => `meal:${meal}:
 export const eventVisit = (kind: 'weekend' | 'season', period: string, day: string): string => `event-day:${kind}:${period}:${day}`;
 export const eventHonor = (kind: 'weekend' | 'season', period: string): string => `honor:${kind}:${period}`;
 export const EVENT_HONOR_DAYS = { weekend: 2, season: 12 } as const;
+
+/** Reuse certified boards but settle these attempts in a separate ledger. */
+export const WEEKEND_ORDERS = [
+  { level: 1, title: '港口小单', description: '入门 · 热带果港' },
+  { level: 14, title: '菜棚拼单', description: '调度 · 带双联块的夏日菜棚' },
+  { level: 19, title: '夜市大单', description: '困难 · 夜市加急委托' },
+] as const;
+export const WEEKEND_ORDER_COINS = 25;
+export const weekendOrderReceipt = (period: string, level: number): string => `weekend-order:${period}:${level}`;
+export const weekendOrderHonor = (period: string): string => `honor:weekend-orders:${period}`;
 export const CLEAN_DELIVERY_LEVELS = [7, 19, 31] as const;
 export const DELIVERY_COMBO_GOAL = 200;
 

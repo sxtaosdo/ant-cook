@@ -103,14 +103,14 @@ test('leaving the foreground clears combo state and dispatches while hidden do n
   assert.equal(f.state.order.count, 1); assert.equal(f.state.remainingMs, 180000);
 });
 
-test('the next hundred refreshes the visible rush at once and real failure clears count and rate', () => {
+test('the next 60 launches refresh the visible rush at once and real failure clears count and rate', () => {
   const f = fixture(180000, true);
-  f.dispatch(1, 100);
-  for (let i = 101; i < 200; i++) { f.frame(70); f.dispatch(i, i); }
-  assert.equal(f.state.order.remainingMs, 1070);
-  assert.deepEqual(f.state.draws.at(-1), [1.5, 1070, 'rush']);
-  f.dispatch(200, 200);
-  assert.equal(f.state.order.count, 200);
+  f.dispatch(1, 50);
+  for (let i = 51; i < 110; i++) { f.frame(70); f.dispatch(i, i); }
+  assert.equal(f.state.order.remainingMs, 3870);
+  assert.deepEqual(f.state.draws.at(-1), [1.5, 3870, 'rush']);
+  f.dispatch(110, 110);
+  assert.equal(f.state.order.count, 110);
   assert.equal(f.state.order.remainingMs, 8000);
   assert.deepEqual(f.state.draws.at(-1), [1.5, 8000, 'rush']);
   f.state.result = 'FAIL'; f.presentation.finishRound(true);
@@ -133,10 +133,10 @@ test('manual and free-finish speeds take over without combining, and used rush n
 
 test('manual and auto acceleration keep their original cue; earned rush goes to the bolt presenter', () => {
   const f = fixture(180000, true);
-  f.dispatch(1, 100); f.frame(100); f.dispatch(101, 200);
+  f.dispatch(1, 50); f.frame(100); f.dispatch(51, 110);
   assert.deepEqual(f.cues, [], 'earned rush never uses the old manual cue');
   assert.equal(f.state.order.awards, 2);
-  f.state.cycle(); f.dispatch(201, 300); f.state.cycle();
+  f.state.cycle(); f.dispatch(111, 180); f.state.cycle();
   assert.deepEqual(f.cues, [2, 3]);
   f.hide(); f.show(); f.frame(); f.presentation.startFreeFinish(); f.presentation.startFreeFinish(); f.state.cycle();
   assert.deepEqual(f.cues, [2, 3], 'already at 3×, including after foreground resume');

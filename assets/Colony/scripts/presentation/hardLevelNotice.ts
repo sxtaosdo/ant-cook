@@ -1,4 +1,4 @@
-import { Color, Game, game, Graphics, instantiate, Node, Prefab, Sprite, type SpriteFrame, tween, Tween, UIOpacity, UITransform, Vec3, Widget } from 'cc';
+import { Color, Game, game, Graphics, instantiate, Label, Node, Prefab, Sprite, type SpriteFrame, tween, Tween, UIOpacity, UITransform, Vec3, Widget } from 'cc';
 import type { HardSupplyTool } from '../gameModel';
 import type { HardSoundName } from './colonyViews';
 import { ColonyToolBarView } from '../views/toolBarView';
@@ -17,6 +17,7 @@ const REEL_STEPS = [0, .072, .144, .217, .296, .387, .493, .631, .795].map(step 
 
 export interface HardSupplyCue {
   readonly tool: HardSupplyTool;
+  readonly amount?: 1 | 2;
   readonly pool: readonly HardSupplyTool[];
   readonly shovel: SpriteFrame | null;
   target(): Node | null;
@@ -61,7 +62,7 @@ export class HardLevelNotice {
     shine.node.setSiblingIndex(0);
     const clock = { time: 0 };
     const duration = reward ? END : REEL_START + CAST_EXIT;
-    const { cast: queen, halo, aid } = this.makeQueen(node, queenFrame, Boolean(reward));
+    const { cast: queen, halo, aid } = this.makeQueen(node, queenFrame, reward?.amount ?? (reward ? 1 : 0));
     // The moving token is a sibling of the notice so the fading shade never fades it.
     const token = reward && this.layer(parent, 'HardSupplyFlight');
     if (token) token.node.active = false;
@@ -247,7 +248,7 @@ export class HardLevelNotice {
     return node.addComponent(Graphics);
   }
 
-  private makeQueen(parent: Node, frame: SpriteFrame | null | undefined, offersSupply: boolean):
+  private makeQueen(parent: Node, frame: SpriteFrame | null | undefined, amount: number):
     { cast: UIOpacity; halo: UIOpacity | null; aid: UIOpacity | null } {
     const root = new Node('HardLevelQueen');
     root.layer = parent.layer; root.parent = parent; root.active = false;
@@ -268,12 +269,12 @@ export class HardLevelNotice {
       const sprite = portrait.addComponent(Sprite);
       sprite.sizeMode = Sprite.SizeMode.CUSTOM; sprite.spriteFrame = frame;
     }
-    const aid = offersSupply ? this.makeAidBadge(root, halo !== null) : null;
+    const aid = amount > 0 ? this.makeAidBadge(root, halo !== null, amount) : null;
     return { cast: root.addComponent(UIOpacity), halo, aid };
   }
 
   /** A supply parcel with a plus seal, rather than a caption or an added button. */
-  private makeAidBadge(parent: Node, hasPortrait: boolean): UIOpacity {
+  private makeAidBadge(parent: Node, hasPortrait: boolean, amount: number): UIOpacity {
     const art = this.layer(parent, 'QueenAidBadge');
     art.node.setPosition(hasPortrait ? 156 : 0, hasPortrait ? -144 : 0, 0);
     art.fillColor = new Color('#263F37'); art.circle(0, 0, 38); art.fill();
@@ -285,6 +286,13 @@ export class HardLevelNotice {
     art.fillColor = new Color('#A5E7C3'); art.circle(27, 25, 15); art.fill();
     art.lineWidth = 3.5; art.strokeColor = new Color('#244338');
     art.moveTo(20, 25); art.lineTo(34, 25); art.moveTo(27, 18); art.lineTo(27, 32); art.stroke();
+    if (amount > 1) {
+      const node = new Node('QueenAidQuantity'); node.layer = art.node.layer; node.parent = art.node;
+      node.setPosition(0, -10); node.addComponent(UITransform).setContentSize(45, 30);
+      const label = node.addComponent(Label); label.string = `×${amount}`; label.fontSize = 23; label.lineHeight = 27;
+      label.isBold = true; label.color = new Color('#3E291C');
+      label.horizontalAlign = Label.HorizontalAlign.CENTER;
+    }
     art.node.active = false;
     const opacity = art.node.addComponent(UIOpacity); opacity.opacity = 0;
     return opacity;

@@ -1,11 +1,14 @@
-export const DISPATCH_COMBO_TARGET = 100;
+export const DISPATCH_COMBO_TARGET = 50;
+const DISPATCH_COMBO_STEP = 10;
 export const DISPATCH_COMBO_WINDOW_MS = 2500;
 export const DISPATCH_RUSH_MS = 8000;
 export const DISPATCH_RUSH_MULTIPLIER = 1.5 as const;
 
 export interface DispatchComboStatus {
   readonly count: number;
+  /** Absolute count of the next milestone within this streak. */
   readonly target: number;
+  readonly milestone?: number;
   readonly continuityMs: number;
   readonly windowMs: number;
   readonly remainingMs: number;
@@ -22,16 +25,24 @@ export class DispatchComboManager {
   private continuityMs = 0;
   private rushMs = 0;
   private awards = 0;
+  private interval = DISPATCH_COMBO_TARGET;
+  private target = DISPATCH_COMBO_TARGET;
+  private milestone = 0;
   private failed = false;
 
-  /** True on each new hundred; legacy boosts can own the speed for that milestone. */
+  public constructor(private readonly rushDurationMs = DISPATCH_RUSH_MS) {}
+
+  /** Streak milestones are 50, 110, 180, 260… even when legacy speed wins priority. */
   public recordDispatch(cellId: string, legacyMultiplier: 1 | 2 | 3): boolean {
     if (this.failed || !cellId || this.dispatched.has(cellId)) return false;
     this.dispatched.add(cellId);
     this.continuityMs = DISPATCH_COMBO_WINDOW_MS;
     this.peak = Math.max(this.peak, ++this.count);
-    if (this.count % DISPATCH_COMBO_TARGET !== 0) return false;
-    if (legacyMultiplier === 1) { this.rushMs = DISPATCH_RUSH_MS; this.awards++; }
+    if (this.count !== this.target) return false;
+    this.milestone = this.count;
+    this.interval += DISPATCH_COMBO_STEP;
+    this.target += this.interval;
+    if (legacyMultiplier === 1) { this.rushMs = this.rushDurationMs; this.awards++; }
     return true;
   }
 
@@ -50,13 +61,17 @@ export class DispatchComboManager {
     this.rushMs = Math.max(0, this.rushMs - ms);
   }
 
-  public breakStreak(): void { this.count = 0; this.continuityMs = 0; this.awards = 0; }
+  public breakStreak(): void {
+    this.count = 0; this.continuityMs = 0; this.awards = 0; this.milestone = 0;
+    this.interval = this.target = DISPATCH_COMBO_TARGET;
+  }
 
   /** Existing manual speed or auto-finish takes over immediately; never suspend and resume a rush. */
   public endRush(): void { this.rushMs = 0; }
   public get active(): boolean { return this.rushMs > 0; }
   public snapshot(): DispatchComboStatus {
-    return { count: this.count, target: DISPATCH_COMBO_TARGET, continuityMs: this.continuityMs, windowMs: DISPATCH_COMBO_WINDOW_MS,
-      remainingMs: this.rushMs, durationMs: DISPATCH_RUSH_MS, ...(this.awards ? { awards: this.awards } : {}) };
+    return { count: this.count, target: this.target, continuityMs: this.continuityMs, windowMs: DISPATCH_COMBO_WINDOW_MS,
+      remainingMs: this.rushMs, durationMs: this.rushDurationMs, ...(this.milestone ? { milestone: this.milestone } : {}),
+      ...(this.awards ? { awards: this.awards } : {}) };
   }
 }

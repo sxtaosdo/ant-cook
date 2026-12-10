@@ -7,7 +7,8 @@ import { freshDailyTasks, isDailyTasks } from './dailyTasks';
 import { collectionObject, LEGACY_COLLECTION_TARGETS } from './collectionObject';
 import { isPartnerDialogue } from './partnerDialogue';
 import { isGuideProgress } from './guideProgress';
-import { BUNDLE_REQUEST, freshBundleSave, STORED_TOOLS } from './supplyCatalog';
+import { BUNDLE_REQUEST, DEFAULT_QUEEN, freshBundleSave, queenFor, STORED_TOOLS } from './supplyCatalog';
+import { visibleActivityWindows, WEEKEND_ORDERS } from './timedActivities';
 
 const DAY = 86400000;
 const dayOf = (at: number): string => new Date(at + 8 * 3600000).toISOString().slice(0, 10);
@@ -56,6 +57,9 @@ export function parseSave(raw: string | null, config: LeaderboardConfig, socialC
       || !Object.entries(shop.receipts).every(([key, r]) => BUNDLE_REQUEST.test(key) && record(r) && typeof r.bundleId === 'string'
         && /^[a-z0-9-]{1,40}$/.test(r.bundleId) && (r.currency === 'coins' || r.currency === 'diamonds')
         && integer(r.price) && r.price > 0 && integer(r.giftSpent) && r.giftSpent <= (r.currency === 'coins' ? 0 : r.price))) return null;
+    const queens = s.queens;
+    if (queens !== undefined && (!record(queens) || !strings(queens.owned) || !queens.owned.includes(DEFAULT_QUEEN)
+      || queens.owned.some(id => !queenFor(id)) || new Set(queens.owned).size !== queens.owned.length || !queens.owned.includes(queens.selected))) return null;
     if (!record(s.toolTransactions) || !Object.entries(s.toolTransactions).every(([key, r]) => record(r)
       && /^(buy:[a-z0-9-]{1,80}|use:round-[1-9]\d*)$/.test(key) && STORED_TOOLS.some(tool => tool === r.tool)
       && r.quantity === 1 && integer(r.coins) && (key.startsWith('buy:') ? r.kind === 'buy' && r.roundId === null && (r.tool === 'trowel' || r.tool === 'compass')
@@ -76,8 +80,12 @@ export function parseSave(raw: string | null, config: LeaderboardConfig, socialC
     if (!s.daily || !dateKey(s.daily.day) || typeof s.daily.rerolled !== 'boolean' || typeof s.daily.claimed !== 'boolean' || !integer(s.daily.adClears) || !integer(s.daily.adSupplies) || s.daily.adClears > 5 || s.daily.adSupplies > 3 || !Array.isArray(s.daily.orders) || s.daily.orders.length !== 3) return null;
     if (!s.daily.orders.every(o => ['wins', 'transport', 'challenge', 'build'].includes(o.kind) && integer(o.target) && o.target > 0 && integer(o.progress))) return null;
     if (![s.weekends, s.seasons].every(table => record(table) && Object.entries(table).every(([key, p]) => dateKey(key) && record(p) && integer(p.points) && numbers(p.claimed, 30)))) return null;
-    if (!record(s.rounds) || !Object.entries(s.rounds).every(([key, r]) => record(r) && key === r.id && /^round-[1-9]\d*$/.test(key) && Number(key.slice(6)) < s.nextRound && integer(r.levelId) && r.levelId >= 1 && r.levelId <= (r.mode === 'main' ? 60 : 30) && ['main', 'daily'].includes(r.mode) && typeof r.contentVersion === 'string' && r.contentVersion.length > 0 && dateKey(r.day) && (r.weekend === '' || dateKey(r.weekend)) && (r.season === '' || dateKey(r.season)) && integer(r.startedAt) && typeof r.settled === 'boolean' && (r.settled ? ['SUCCESS', 'FAIL'].includes(r.result ?? '') : r.result === undefined) && typeof r.firstClear === 'boolean' && typeof r.extraSupply === 'boolean' && strings(r.toolsUsed))) return null;
-    if (!Object.values(s.rounds).every(r => (r.rankingDayEligible === undefined || r.rankingDayEligible === true)
+    if (!record(s.rounds) || !Object.entries(s.rounds).every(([key, r]) => record(r) && key === r.id && /^round-[1-9]\d*$/.test(key) && Number(key.slice(6)) < s.nextRound && integer(r.levelId) && r.levelId >= 1 && r.levelId <= (r.mode === 'main' ? 60 : 30) && ['main', 'daily', 'weekend-order'].includes(r.mode) && typeof r.contentVersion === 'string' && r.contentVersion.length > 0 && dateKey(r.day) && (r.weekend === '' || dateKey(r.weekend)) && (r.season === '' || dateKey(r.season)) && integer(r.startedAt) && typeof r.settled === 'boolean' && (r.settled ? ['SUCCESS', 'FAIL'].includes(r.result ?? '') : r.result === undefined) && typeof r.firstClear === 'boolean' && typeof r.extraSupply === 'boolean' && strings(r.toolsUsed))) return null;
+    if (!Object.values(s.rounds).every(r => (r.rankingDayEligible === undefined || (r.rankingDayEligible === true && r.mode !== 'weekend-order'))
+      && (r.mode === 'weekend-order' ? dateKey(r.activityDay) && validTime(r.startedAt) && visibleActivityWindows(r.startedAt).some(w => w.id === 'weekend' && w.day === r.activityDay && w.phase === 'open')
+        && !r.weekend && !r.season && !r.firstClear
+        && WEEKEND_ORDERS.some(order => order.level === r.levelId) : r.activityDay === undefined)
+      && (r.queenId === undefined || r.queenId === DEFAULT_QUEEN || (queenFor(r.queenId) && queens?.owned.includes(r.queenId)))
       && (r.legacyCollection === undefined || (r.legacyCollection === true && r.mode === 'main' && !r.firstClear && legacy.includes(r.levelId)))
       && validTime(r.startedAt) && (r.settled ? validTime(r.completedAt) : r.completedAt === undefined))) return null;
     if (!strings(s.equippedDecorations) || s.equippedDecorations.length !== 12 || !s.equippedDecorations.every(v => ['base', 'lantern', 'season'].includes(v)) || !record(s.adDays) || !Object.entries(s.adDays).every(([key, v]) => dateKey(key) && record(v) && integer(v.clears) && v.clears <= 5 && integer(v.supplies) && v.supplies <= 3)) return null;

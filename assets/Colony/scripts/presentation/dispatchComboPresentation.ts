@@ -104,7 +104,7 @@ export class DispatchComboPresentation {
   public render(combo: DispatchComboStatus, rate: EffectiveSpeedMultiplier, visualDeltaMs = 0): void {
     this.count = combo.count;
     const active = rate === DISPATCH_RUSH_MULTIPLIER;
-    const milestone = combo.count - combo.count % combo.target;
+    const milestone = combo.milestone ?? 0;
     const crossed = milestone > this.lastMilestone;
     this.lastMilestone = milestone;
     if (this.badge.active !== (combo.count > 0)) this.badge.active = combo.count > 0;

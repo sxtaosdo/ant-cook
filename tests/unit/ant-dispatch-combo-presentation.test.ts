@@ -101,7 +101,8 @@ function fixture() {
     digits: badge.getChildByName('ComboCaption'), suffix: badge.getChildByName('ComboSuffix'), UITransform, Graphics,
     play, frame, scenery, audio,
     render: (count, continuityMs, remainingMs = 0, rate = remainingMs > 0 ? 1.5 : 1, visualDeltaMs = 0, awards = 0) =>
-      view.render({ count, target: 100, windowMs: 2500, continuityMs, remainingMs, durationMs: 8000, awards }, rate, visualDeltaMs),
+      view.render({ count, milestone: count - count % 100, target: count - count % 100 + 100,
+        windowMs: 2500, continuityMs, remainingMs, durationMs: 8000, awards }, rate, visualDeltaMs),
     badgeAnimation: () => animations.findLast(a => a.target === badge.getChildByName('ComboCaption')), animations, viewport,
     drift: () => scenery.getChildByName('SpeedBackgroundGlow')?.children.map(node => ({ node, sprite: node.getComponent(Sprite), size: node.getComponent(UITransform) })),
     screen: kind => {

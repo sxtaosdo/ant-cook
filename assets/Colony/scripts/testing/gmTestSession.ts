@@ -32,7 +32,7 @@ export class GmTestSession {
   /** Both the overlay shortcut and the sheet start through the same save-owner check. */
   public async startEnabledAuto(): Promise<void> {
     const ctx = this.context, page = PlayState.current(ctx), round = ctx.round;
-    if (!this.autoEnabled || !page || !round || ctx.destroyed || ctx.navigating || ctx.progressPopup
+    if (!this.autoEnabled || !page || !round || round.mode === 'weekend-order' || ctx.destroyed || ctx.navigating || ctx.progressPopup
       || ctx.play?.snapshot().result !== 'PLAYING') return;
     if (!this.autoNeedsIsolation) { page.resumeArmedGmAuto(); return; }
     // Legacy collection replay is bound to its owning archive. Arm the next entry instead of restarting it on the live save.
@@ -44,7 +44,7 @@ export class GmTestSession {
   }
 
   /** Called inside normal round entry, after outgoing-round settlement and ad cancellation. */
-  public startArmedIsolatedRound(level: number, mode: ProgressRound['mode']): ProgressRound | undefined {
+  public startArmedIsolatedRound(level: number, mode: Exclude<ProgressRound['mode'], 'weekend-order'>): ProgressRound | undefined {
     if (!this.autoNeedsIsolation) return undefined;
     this.guard();
     const profile = this.makeProfile();

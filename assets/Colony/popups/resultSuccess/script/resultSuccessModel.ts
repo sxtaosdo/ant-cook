@@ -12,6 +12,8 @@ export class ResultSuccessModel extends mk.MVCModelBase {
   public rewardText = '';
   public adPending = false;
   public daily = false;
+  public activityTitle?: string;
+  public activityExpired = false;
   public adAvailable = false;
   public route: SuccessReceiptRoute = 'next';
   public collection: CollectionFeedback | undefined;

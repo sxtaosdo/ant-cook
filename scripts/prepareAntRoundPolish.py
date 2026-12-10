@@ -87,7 +87,7 @@ def thin_board_frame():
     art.resize((w, h), Image.Resampling.LANCZOS).save(UI / 'r04/gameplay/board-frame.png', optimize=True)
 
 
-def queen(source):
+def queen(source, output=UI / 'hard-level-queen.png'):
     im = Image.open(source).convert('RGBA')
     result = []
     for r, g, b, _ in im.getdata():
@@ -122,7 +122,7 @@ def queen(source):
     im.putalpha(Image.frombytes('L', im.size, bytes(mask)))
     im = im.crop(im.getbbox())
     im.thumbnail((540, 720), Image.Resampling.LANCZOS)
-    im.save(UI / 'hard-level-queen.png', optimize=True)
+    im.save(output, optimize=True)
 
 
 def victory(source):

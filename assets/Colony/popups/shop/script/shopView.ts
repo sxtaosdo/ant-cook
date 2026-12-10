@@ -6,7 +6,7 @@ import { MARKET_HEADER_CLEARANCE, skinMarketBack, skinMarketClose } from '../../
 import { marketViewport } from '../../../scripts/presentation/marketWallet';
 import { marketCurrency, marketGift, marketPath } from '../../../scripts/presentation/marketSymbols';
 import { ColonyToolBarView, TOOL_NAMES } from '../../../scripts/views/toolBarView';
-import type { BundleItem, SupplyBundle } from '../../../scripts/application/supplyCatalog';
+import { DAILY_GIFT_DIAMONDS, type BundleItem, type SupplyBundle } from '../../../scripts/application/supplyCatalog';
 import type { ProgressPage } from '../../progress/script/progressModel';
 const { ccclass, property } = _decorator;
 const INK = '#4B3026', TEAL = '#1D5B70', GOLD = '#8C561B', QUIET = '#6D5545';
@@ -182,7 +182,7 @@ export class ColonyShopView extends ColonyPopupView {
       crate(card, -w / 2 + 69, 2, .84);
       text(card, 'Name', legacy ? '旧版体验礼包' : '蚁群补给', -w / 2 + 233, 25, 216, 32, TEAL, true, Label.HorizontalAlign.LEFT);
       text(card, 'Cadence', legacy ? '一次性' : '每日一次', -w / 2 + 209, -29, 170, 22, QUIET, false, Label.HorizontalAlign.LEFT);
-      amount(card, 'diamonds', legacy ? '+30' : '+1', w / 2 - 258, 0, 25);
+      amount(card, 'diamonds', legacy ? '+30' : `+${DAILY_GIFT_DIAMONDS}`, w / 2 - 258, 0, 25);
       const enabled = legacy || shop.dailyAvailable;
       const btn = this.action(card, 'Claim', w / 2 - 90, 0, 146, 72, enabled ? '#F3FCFB' : '#EFE8DA', enabled ? SKY_LINE : BORDER);
       text(btn, 'State', !legacy && shop.dailyClaimed ? '今日已领' : enabled ? '领取' : '暂不可领', 0, 0, 140, 25, enabled ? TEAL : QUIET);
@@ -216,12 +216,14 @@ export class ColonyShopView extends ColonyPopupView {
     const left = -w / 2 + 17;
     const step = tile + (featured ? 12 : 7), iconY = featured ? 15 : 21;
     pack.contents.forEach((item, index) => this.item(card, item, left + tile / 2 + step * index, iconY, tile, featured, false));
-    const plusX = left + step * pack.contents.length + (featured ? 15 : 3);
-    text(card, 'Plus', '+', plusX, iconY, featured ? 38 : 23, featured ? 30 : 23, featured ? TEAL : GOLD, true);
-    this.item(card, pack.bonus, plusX + (featured ? 29 : 13) + tile / 2, iconY, tile, featured, true);
+    if (pack.bonus) {
+      const plusX = left + step * pack.contents.length + (featured ? 15 : 3);
+      text(card, 'Plus', '+', plusX, iconY, featured ? 38 : 23, featured ? 30 : 23, featured ? TEAL : GOLD, true);
+      this.item(card, pack.bonus, plusX + (featured ? 29 : 13) + tile / 2, iconY, tile, featured, true);
+    }
     if (featured) {
       crate(card, w / 2 - 83, iconY + 7, 1.18);
-      text(card, 'Pieces', `共 ${pack.contents.reduce((total, item) => total + item.count, pack.bonus.count)} 件`, -w / 2 + 91, -h / 2 + 51, 148, 24, QUIET, false, Label.HorizontalAlign.LEFT);
+      text(card, 'Pieces', `共 ${pack.contents.reduce((total, item) => total + item.count, pack.bonus?.count ?? 0)} 件`, -w / 2 + 91, -h / 2 + 51, 148, 24, QUIET, false, Label.HorizontalAlign.LEFT);
     }
     const price = this.action(card, 'Price', featured ? w / 2 - 126 : 0, -h / 2 + 48, featured ? 216 : w - 32, 68, featured ? TEAL : '#F9EDCF', featured ? '#195468' : '#BD955F');
     amount(price, pack.currency, String(pack.price), pack.price < 100 ? -5 : -10, 0, 32, featured);

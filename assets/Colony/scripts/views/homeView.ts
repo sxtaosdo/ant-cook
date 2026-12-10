@@ -9,7 +9,7 @@ import { fitWalletCapsule, marketViewport, WALLET_HEIGHT, WALLET_PITCH, WALLET_W
 const { ccclass } = _decorator;
 const ENTRIES = [
   ['NightMarketButton', 'market'], ['DailyButton', 'tasks'], ['EventsButton', 'events'],
-  ['HomeGem', 'shop'], ['LeaderboardButton', 'leaderboard'], ['SettingsButton', 'settings'],
+  ['HomeGem', 'shop'], ['LeaderboardButton', 'leaderboard'], ['SettingsButton', 'settings'], ['QueenButton', 'queens'],
 ] as const;
 type HomeSection = typeof ENTRIES[number][1];
 
@@ -48,7 +48,18 @@ export class ColonyHomeView extends mk.StaticViewBase {
     this.fit();
   }
 
+  private queenButton(): Node {
+    const existing = this.node.getChildByName('QueenButton');
+    if (existing) return existing;
+    const node = new Node('QueenButton'); node.layer = this.node.layer; node.parent = this.node;
+    node.addComponent(UITransform); node.addComponent(Button).transition = Button.Transition.SCALE;
+    const caption = new Node('Caption'); caption.layer = node.layer; caption.parent = node;
+    const text = caption.addComponent(Label); text.string = '蚁后'; text.isBold = true; text.color = new Color('#184438');
+    return node;
+  }
+
   public bind(onStart: () => void, onOpen?: (section: HomeSection) => void): void {
+    this.queenButton();
     const gem = this.child('HomeGem');
     const shop = gem.getComponent(Button) ?? gem.addComponent(Button);
     shop.transition = Button.Transition.SCALE;
@@ -183,6 +194,13 @@ export class ColonyHomeView extends mk.StaticViewBase {
     const cart = this.child('SupplyCart').getComponent(Sprite)!.spriteFrame!.rect;
     const cartHeight = cartWidth * cart.height / cart.width;
     place('SupplyCart', 3, ground + cartHeight * unit / 2, cartWidth, cartHeight);
+    const queen = this.queenButton();
+    set(queen, center + 117 * unit, ground + 7 * unit, 62, 34);
+    skinMarketNode(queen, 'active', 12 * unit);
+    const queenLabel = queen.getChildByName('Caption')!.getComponent(Label)!;
+    set(queenLabel.node, 0, 0, 62, 34);
+    queenLabel.fontSize = 14 * unit; queenLabel.lineHeight = 19 * unit;
+    queenLabel.horizontalAlign = Label.HorizontalAlign.CENTER; queenLabel.verticalAlign = Label.VerticalAlign.CENTER;
     const item = this.child('NextTargetItem').getComponent(Sprite)!;
     if (item.spriteFrame) {
       const { width: w, height: h } = item.spriteFrame.rect;

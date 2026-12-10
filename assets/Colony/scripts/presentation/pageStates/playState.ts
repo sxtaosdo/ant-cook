@@ -9,6 +9,8 @@ import { ColonyUtil } from '../../colonyUtil';
 import { ColonyFlowModel, EMPTY_GAME_SNAPSHOT, type ObservableEvent, type TrialTool } from '../../gameModel';
 import { createChallengeCatalog, themeForLevel } from '../../application/operationalLevels';
 import type { PlayerProgress, ProgressRound, Settlement, SupplyTool } from '../../application/playerProgress';
+import { queenFor, QUEENS, type QueenId } from '../../application/supplyCatalog';
+import { WEEKEND_ORDERS } from '../../application/timedActivities';
 import { ProgressPresentation } from '../progressPresentation';
 import { ConstructionState } from './constructionState';
 import { readReceiptItem } from '../constructionPresentation';
@@ -98,7 +100,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     };
   }
   /** 重置指定关卡并进入 PlayState。 */
-  public static async enterLevel(context: ColonySceneBootstrap, level: number, developer?: DeveloperLevelEntry, restock = false, legacy = false): Promise<void> {
+  public static async enterLevel(context: ColonySceneBootstrap, level: number, developer?: DeveloperLevelEntry, restock = false, legacy = false, queen?: QueenId): Promise<void> {
     if (context.destroyed || !context.play || context.navigating || (developer && !context.gm?.available)) return;
     context.navigating = true; let entered = false;
     let bridge: RestockBridge | undefined;
@@ -117,9 +119,9 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       // Only switch owners after settlement, boost refund and ad cancellation on the outgoing round.
       const fromLevel = context.round?.mode === 'main' && context.round.levelId + 1 === level ? context.round.levelId : null;
       const owner = context.progress;
-      context.round = legacy ? owner.startRound(level, 'main', true) : developer?.kind === 'isolated' ? developer.startRound(level)
+      context.round = legacy ? owner.startRound(level, 'main', true, queen) : developer?.kind === 'isolated' ? developer.startRound(level)
         : context.gm?.startArmedIsolatedRound?.(level, 'main')
-          ?? (developer?.kind === 'live' ? owner.startDeveloperRound(level) : owner.startRound(level, 'main'));
+          ?? (developer?.kind === 'live' ? owner.startDeveloperRound(level) : owner.startRound(level, 'main', false, queen));
       if (developer?.kind === 'live' && context.progress === owner) PlayState.liveDeveloperRounds.set(context.round, owner);
       context.play = new ColonyFlowModel(catalog, 'animation', level);
       if (restock && context.playRoot && context.popupRoot) {
@@ -145,7 +147,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       PlayState.current(context)?.resumeArmedGmAuto();
     }
   }
-  public static async enterDaily(context: ColonySceneBootstrap): Promise<void> {
+  public static async enterDaily(context: ColonySceneBootstrap, queen?: QueenId): Promise<void> {
     if (!context.progress || context.destroyed || context.navigating) return;
     context.navigating = true; let entered = false;
     try {
@@ -153,7 +155,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     PlayState.current(context)?.prepareNavigation();
     context.ads?.cancel();
     const level = context.progress.dailyChallengeIndex() + 1;
-    context.round = context.gm?.startArmedIsolatedRound?.(level, 'daily') ?? context.progress.startRound(level, 'daily');
+    context.round = context.gm?.startArmedIsolatedRound?.(level, 'daily') ?? context.progress.startRound(level, 'daily', false, queen);
     context.play = new ColonyFlowModel(createChallengeCatalog(context.round.day), 'animation');
     context.generation += 1;
     context.app.clearError();
@@ -162,6 +164,27 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     } finally {
       context.navigating = false;
       PlayState.current(context)?.resumeArmedGmAuto();
+    }
+  }
+  public static async enterWeekendOrder(context: ColonySceneBootstrap, level: number, day: string, queen?: QueenId): Promise<void> {
+    if (!context.progress || !context.catalog || context.destroyed || context.navigating) return;
+    context.navigating = true; let entered = false;
+    try {
+      PlayState.settleCurrent(context);
+      PlayState.current(context)?.prepareNavigation();
+      context.ads?.cancel();
+      context.round = context.progress.startWeekendOrder(level, day, queen);
+      context.play = new ColonyFlowModel(context.catalog, 'animation', level);
+      context.app.clearError(); context.generation++;
+      entered = true; await context.StateMachine.changeState(PlayState);
+    } catch (cause) { await HomeState.recover(context, String(cause), entered); throw cause;
+    } finally { context.navigating = false; }
+  }
+  public static async returnToWeekendOrders(context: ColonySceneBootstrap, day: string): Promise<void> {
+    await PlayState.goHome(context);
+    if (!context.destroyed && context.round === null) {
+      const stillOpen = context.progress?.eventWindows().some(w => w.id === 'weekend' && w.day === day && w.phase === 'open');
+      await ProgressPresentation.open(context, stillOpen ? 'weekend-orders' : 'events');
     }
   }
   /** 重置后返回 HomeState。 */
@@ -213,7 +236,9 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     // Keep serialized placeholders behind the old stall until the next art and entrance are ready.
     if (bridge?.node.isValid) session.playRoot!.setSiblingIndex(bridge.node.getSiblingIndex());
     const read = PlayState.read(session);
-    const target = session.round?.mode === 'main' ? themeForLevel(read.currentLevel) : null;
+    const activity = session.round?.mode === 'weekend-order';
+    const queen = queenFor(session.round?.queenId) ?? QUEENS[0];
+    const target = session.round?.mode === 'main' || activity ? themeForLevel(read.currentLevel) : null;
     const legacyItem = target && session.round?.legacyCollection && target.theme.items.find(item => item.id === LEGACY_COLLECTION_TARGETS[read.currentLevel]);
     const themeTarget = legacyItem ? { ...target!, item: legacyItem } : target;
     const presentation = resolveLevelPresentation(session.catalog?.presentation, read.currentLevel, themeTarget?.theme.id);
@@ -242,18 +267,18 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       presentation.transport,
     );
     this.collectionFlight = new CollectionFlightPresentation(hudView, session.collectionFrames!, read.snapshot.board.length, index => board.getSlotWorldPosition(index));
-    this.transport.configureMovement(session.round?.mode ?? 'main', read.currentLevel);
+    this.transport.configureMovement(session.round?.mode === 'daily' ? 'daily' : 'main', read.currentLevel);
     session.homeView!.setVisible(false);
     session.inputLocked = true;
     session.playRoot!.active = true;
-    session.setGmShortcutVisible(true);
+    session.setGmShortcutVisible(!activity);
     layoutPlay(session);
     hudView.mountLevelInfo(slotView.node, message => session.toast.show(message, 'round-feedback', message));
     hudView.setLevel(read.currentLevel);
     session.refreshProfile();
     toolBarView.setFirstLevelSkin(false);
     this.refreshToolCounts();
-    this.combo = new DispatchComboManager();
+    this.combo = new DispatchComboManager(queen.rushMs);
     this.lastDispatchAt = -Infinity;
     this.speedBoost = new SpeedBoostPresentation(session, this.transport, this.combo,
       (status, rate, delta) => this.comboView?.render(status, rate, delta),
@@ -264,7 +289,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const transport = this.transport;
     const generation = session.generation;
     const current = (): boolean => !session.destroyed && session.generation === generation && this.board === board && this.transport === transport;
-    const hard = session.round?.mode === 'main' && session.difficultyKinds.get(read.currentLevel) === 'H';
+    const hard = (session.round?.mode === 'main' || activity) && session.difficultyKinds.get(read.currentLevel) === 'H';
     const hardPlay = hard ? session.play : null;
     const pool = hardPlay?.hardSupplyPool() ?? [];
     // Stable across retries, different per local player and level. Reel frames never choose the reward.
@@ -286,9 +311,10 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const queenLanding = hard && session.hardLevelNoticePrefab && session.hardLevelQueenFrame
       ? new Promise<boolean>(resolve => { revealQueenCargo = resolve; }) : undefined;
     const warning = hard ? this.hardNotice.show(session.hardLevelNoticePrefab, session.popupRoot!, current, tool ? {
-      tool, pool, shovel: toolBarView.supplyShovel, target: () => toolBarView.supplyTarget(tool),
-      onLanding: () => { supplyGranted = current() && session.play === hardPlay && (hardPlay?.grantHardSupply(tool) ?? false); },
-    } : undefined, session.hardLevelQueenFrame, playHardCue, () => revealQueenCargo?.(true)).then(complete => {
+      tool, pool, amount: queen.hardSupply, shovel: toolBarView.supplyShovel, target: () => toolBarView.supplyTarget(tool),
+      onLanding: () => { supplyGranted = current() && session.play === hardPlay && (hardPlay?.grantHardSupply(tool, queen.hardSupply) ?? false); },
+    } : undefined, queen.id === 'orchard' ? session.orchardQueenFrame ?? session.hardLevelQueenFrame : session.hardLevelQueenFrame,
+    playHardCue, () => revealQueenCargo?.(true)).then(complete => {
       // If the visual was skipped or cancelled before the queen arrived, do not leave tiles hidden.
       revealQueenCargo?.(false);
       // The old count stays visible while the receiving icon pulses.
@@ -298,11 +324,11 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       if (bridge.fromLevel !== null) hudView.playRailAdvance(bridge.fromLevel);
       bridge.release();
     }), () => {
-      slotView.showRewardedSlot(read.snapshot.slots.length, () => { void this.tapRewardedSlot(); });
+      if (!activity) slotView.showRewardedSlot(read.snapshot.slots.length, () => { void this.tapRewardedSlot(); });
       const hole = boardView.node.getChildByName('AntHole');
       if (!hole) return;
       const kind = hole.activeInHierarchy ? presentation.delivery : 'hole';
-      const feedback = new TransportFeedback(boardView.node, hole, kind, session.deliveryStations?.get(kind));
+      const feedback = new TransportFeedback(boardView.node, hole, kind, session.deliveryStations?.get(kind), queen.canopy);
       transport.setFeedback(feedback);
       return feedback.enter();
     }, queenLanding);
@@ -344,7 +370,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   /** Preview automation uses the regular input path, including real animations and slot checks. */
   public startGmAutoSelection(): void {
     const session = this.context, play = session.play, board = this.board, generation = session.generation;
-    if (!session.gm?.available || !play || !board || this.gmAuto || play.planningResult !== 'PLAYING') return;
+    if (session.round?.mode === 'weekend-order' || !session.gm?.available || !play || !board || this.gmAuto || play.planningResult !== 'PLAYING') return;
     if (this.gmAutoStalledAt !== null && this.gmAutoStalledAt === play.planningKey()) return;
     const run = this.gmAuto = {};
     const ownsRound = (): boolean => this.gmAuto === run && !session.destroyed && !session.navigating
@@ -868,6 +894,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       this.speedBoost?.finishRound(read.result === 'FAIL');
       void session.guide?.cancel();
     }
+    const activityRound = session.round?.mode === 'weekend-order' ? session.round : null;
     let reward: Settlement | null = null;
     let collection: ReturnType<typeof readReceiptItem>;
     let coinFlight: ResultPopupNav['coinFlight'];
@@ -876,7 +903,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       try {
         reward = PlayState.settleCurrent(session);
         if (success) {
-          collection = readReceiptItem(session.progress.snapshot(), read.currentLevel, Boolean(reward?.firstClear), session.round.mode === 'daily', session.catalog?.presentation,
+          if (!activityRound) collection = readReceiptItem(session.progress.snapshot(), read.currentLevel, Boolean(reward?.firstClear), session.round.mode === 'daily', session.catalog?.presentation,
             session.round.legacyCollection, reward?.collectedReplacement);
           const wallet = session.currencyView;
           if (wallet && reward && reward.coins > 0) {
@@ -928,6 +955,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       hasNextLevel: session.round?.mode !== 'daily' && read.currentLevel < read.maxLevel,
       coins: reward?.coins ?? 0,
       preview,
+      activityTitle: activityRound ? WEEKEND_ORDERS.find(order => order.level === activityRound.levelId)?.title ?? '周末三单' : undefined,
+      activityExpired: reward?.activityExpired,
       daily: session.round?.mode === 'daily',
       adAvailable: Boolean(session.round && session.clearAdUnitId && session.progress?.isAdEligible(session.round.id, 'clear')),
       themeBoundary: Boolean(theme && themeForLevel(read.currentLevel + 1)?.themeIndex !== theme.themeIndex),
@@ -959,19 +988,26 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       },
       onContinue: async () => {
         release();
+        if (activityRound?.activityDay) {
+          const day = activityRound.activityDay;
+          if (!success && session.progress?.eventWindows().some(w => w.id === 'weekend' && w.day === day && w.phase === 'open')) {
+            await PlayState.enterWeekendOrder(session, activityRound.levelId, day, activityRound.queenId);
+          } else await PlayState.returnToWeekendOrders(session, day);
+          return;
+        }
         if (success && route === 'stall') { await openReceiptStall(); return; }
         if (session.round?.mode === 'daily') {
-          await PlayState.enterDaily(session);
+          await PlayState.enterDaily(session, !success ? session.round.queenId : undefined);
           return;
         }
         const round = session.round;
         const continueGm = round && session.progress && session.gm?.available && PlayState.liveDeveloperRounds.get(round) === session.progress;
         const target = success ? Math.min(seed.level + 1, read.maxLevel) : seed.level;
-        await PlayState.enterLevel(session, target, continueGm ? { kind: 'live' } : undefined, success && !preview, !success && session.round?.legacyCollection);
+        await PlayState.enterLevel(session, target, continueGm ? { kind: 'live' } : undefined, success && !preview, !success && session.round?.legacyCollection, !success ? round?.queenId : undefined);
       },
       onHome: async () => {
         release();
-        if (success && route === 'next') await openReceiptStall();
+        if (success && route === 'next' && !activityRound) await openReceiptStall();
         else await PlayState.goHome(session);
       },
       onAd: async (): Promise<string> => {

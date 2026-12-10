@@ -10,13 +10,14 @@ import { PRESENTATION_THEMES, presentationBackgroundPath, resolveLevelPresentati
 async function showThemeHud(session: ColonySceneBootstrap, read: ColonyReadModel, target: ReturnType<typeof themeForLevel>, isCurrent: () => boolean): Promise<void> {
   const hud = session.hudView!;
   const config = session.catalog?.presentation;
+  const single = !target || session.round?.mode === 'weekend-order';
   const art = Object.fromEntries(PRESENTATION_THEMES.map(theme => [theme, config?.themes[theme]?.railBackground ?? theme]));
   if (target) art[target.theme.id] = resolveLevelPresentation(config, read.currentLevel, target.theme.id).railBackground ?? art[target.theme.id];
   await hud.showLevelRail(read.currentLevel, target?.item.name ?? '', target?.theme.id ?? 'tropical-fruit',
-    read.snapshot.board.length, read.snapshot.remainingCells, isCurrent, !target, target ? config?.rail : undefined, target ? art : undefined);
+    read.snapshot.board.length, read.snapshot.remainingCells, isCurrent, single, single ? undefined : config?.rail, target ? art : undefined);
   if (!isCurrent()) return;
   hud.setFirstLevelSkin(true, read.currentLevel);
-  if (session.round?.mode === 'daily') hud.setDailyChallenge(read.snapshot.board.length, read.snapshot.remainingCells);
+  if (session.round?.mode === 'daily' || session.round?.mode === 'weekend-order') hud.setDailyChallenge(read.snapshot.board.length, read.snapshot.remainingCells);
   hud.setResources(session.progress?.snapshot().coins ?? 0, session.progress?.snapshot().diamonds ?? 0);
 }
 

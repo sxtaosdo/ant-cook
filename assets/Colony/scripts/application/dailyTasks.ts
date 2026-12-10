@@ -35,7 +35,7 @@ export function recordDailyTool(s: PlayerProgressSnapshot, roundId: string, tool
   if (!round || !['slot', 'trowel', 'compass'].includes(tool) || !Number.isSafeInteger(occurredAt) || occurredAt < 0) throw new Error('无效道具记录');
   const id = `${roundId}:${tool}`;
   const day = new Date(occurredAt + 8 * 3600000).toISOString().slice(0, 10);
-  if (s.clockRolledBack || occurredAt < round.startedAt || day !== s.daily.day || state.tools === 1 || state.toolEvents.includes(id)) return;
+  if (round.mode === 'weekend-order' || s.clockRolledBack || occurredAt < round.startedAt || day !== s.daily.day || state.tools === 1 || state.toolEvents.includes(id)) return;
   state.toolEvents.push(id); state.tools = 1;
 }
 export function recordDailyTime(s: PlayerProgressSnapshot, receipt: DailyTimeReceipt): void {
