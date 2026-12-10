@@ -25,6 +25,7 @@ export interface ProgressRow {
   readonly kind?: 'stall' | 'produce' | 'decoration';
   readonly target?: number;
   readonly iconPath?: string;
+  readonly cardStyle?: 'queen' | 'order' | 'heading';
   readonly portraitBackground?: string;
   readonly portraitFrame?: { resolve(): SpriteFrame | null };
   readonly costCurrency?: 'coins' | 'diamonds';

@@ -2,7 +2,7 @@ import { _decorator, Button, Color, Label, Node } from 'cc';
 import mk from 'mk';
 import { hideAntModal, showAntModal } from '../../../scripts/presentation/popupMotion';
 import { ResultFailModel } from './resultFailModel';
-import { MARKET_CREAM, MARKET_INK, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { MARKET_CREAM, MARKET_INK, marketType, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 
 const { ccclass, property } = _decorator;
 
@@ -49,11 +49,12 @@ export class ColonyResultFailView extends mk.MVCViewBase<ResultFailModel> {
     skinMarketNode(this.homeButton.node, 'secondary', 20);
     this.titleLabel.color = this.detailLabel.color = new Color(MARKET_INK);
     this.primaryLabel.color = new Color(MARKET_CREAM);
+    marketType(this.titleLabel, 'page'); marketType(this.detailLabel, 'body'); marketType(this.primaryLabel, 'button');
     this.titleLabel.string = '补给路线受阻';
     this.detailLabel.string = this._model.failureMessage;
     this.primaryLabel.string = '免费重试';
     const home = this.homeButton.node.getChildByName('HomeButtonText')!.getComponent(Label)!;
-    home.color = new Color(MARKET_INK); home.string = '回夜市';
+    marketType(home, 'button'); home.color = new Color(MARKET_INK); home.string = '回夜市';
     this.bind(this.primaryButton.node, 'primary');
     this.bind(this.homeButton.node, 'home');
     showAntModal(this.node);

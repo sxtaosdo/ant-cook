@@ -1,7 +1,7 @@
 import { _decorator, Color, Label, Node, UITransform, view } from 'cc';
 import { ColonyPopupView } from '../../progress/script/popupView';
 import { ToolPanelHeader, TOOL_ACTION_Y, TOOL_PANEL_WIDTH } from '../../tool/script/toolPanelHeader';
-import { fitMarketDialog, MARKET_CREAM, MARKET_INK, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { fitMarketDialog, MARKET_CREAM, MARKET_INK, marketType, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 
 const TOOL_CONFIRM_HEIGHT = 569;
 
@@ -60,6 +60,9 @@ export class ColonyConfirmView extends ColonyPopupView {
       this.restoreConfirmSize?.(); this.restoreConfirmSize = null;
       this.toolHeader?.hide();
       this.titleLabel.color = this.headingLabel.color = this.detailLabel.color = new Color(MARKET_INK);
+      marketType(this.titleLabel, 'page');
+      marketType(this.headingLabel, 'section');
+      marketType(this.detailLabel, 'body');
       this.titleLabel.string = page.title;
       this.headingLabel.string = confirm.title;
       this.detailLabel.string = confirm.detail;
@@ -73,6 +76,7 @@ export class ColonyConfirmView extends ColonyPopupView {
     this.cancelLabel.color = new Color(MARKET_INK);
     this.confirmLabel.color = new Color(primaryStyled ? MARKET_CREAM : MARKET_INK);
     this.confirmLabel.string = confirm.button;
+    marketType(this.confirmLabel, 'button'); marketType(this.cancelLabel, 'button');
     this.cancelLabel.string = !page.tool && cancel ? cancel.button : '';
     this.bind(this.closeButton, true, () => this.event.emit('close'));
     this.bind(this.confirmButton, confirm.enabled, () => this.event.emit('action', confirm.action));

@@ -1,4 +1,5 @@
-import { _decorator, Color, Component, Label, Node, Sprite } from 'cc';
+import { _decorator, Color, Component, Label, Node, Sprite, UITransform } from 'cc';
+import { marketType } from '../../../scripts/presentation/marketSkin';
 import type { LeaderboardEntry } from '../../../scripts/application/leaderboard/leaderboard';
 
 const { ccclass, property } = _decorator;
@@ -14,10 +15,15 @@ export class ColonyLeaderboardRow extends Component {
   @property(Label) public change: Label | null = null;
   @property(Node) public visitName: Node | null = null;
 
-  public render(entry: LeaderboardEntry): void {
+  public render(entry: LeaderboardEntry, width = 570): void {
     if (!this.background || !this.rank || !this.avatar || !this.initial || !this.playerName || !this.progress || !this.change || !this.visitName) {
       throw new Error('Leaderboard row binding is missing');
     }
+    const extra = (width - 570) / 2;
+    this.node.getComponent(UITransform)!.width = width;
+    this.rank.node.setPosition(-247 - extra, 0); this.avatar.node.setPosition(-178 - extra, 0);
+    this.progress.node.setPosition(180 + extra, 10); this.change.node.setPosition(180 + extra, -28);
+    marketType(this.playerName, 'card'); marketType(this.progress, 'body'); marketType(this.change, 'meta');
     this.background.color = new Color(entry.isSelf ? '#FFE2A7' : '#FFF9EB');
     this.rank.string = entry.rank > 0 ? String(entry.rank) : '—';
     this.rank.color = new Color(entry.rank === 1 ? '#B77B17' : entry.rank === 2 ? '#7E8992' : entry.rank === 3 ? '#A76836' : '#654632');

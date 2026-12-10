@@ -1639,23 +1639,21 @@ export class VirtualScrollView extends Component {
       }
     }
     if (this.useDynamicSize) {
-      const oldLength = this._itemSizes.length;
-      if (this.totalCount > oldLength) {
+      // A refreshed projection can replace short rows with tall rows without changing its length.
+      this._viewportSize = this._getViewportMainSize();
+      const heightForItem = this.getItemHeightFn;
+      if (heightForItem) {
+        this._itemSizes = Array.from({ length: this.totalCount }, (_, i) => heightForItem(i));
+      } else {
+        const oldLength = this._itemSizes.length;
         for (let i = oldLength; i < this.totalCount; i++) {
-          let size = 100;
-          if (this.getItemHeightFn) {
-            size = this.getItemHeightFn(i);
-          } else if (this.getItemTypeIndexFn && this._prefabSizeCache.size > 0) {
-            const typeIndex = this.getItemTypeIndexFn(i);
-            size = this._prefabSizeCache.get(typeIndex) || 100;
-          }
-          this._itemSizes.push(size);
+          const typeIndex = this.getItemTypeIndexFn?.(i) ?? 0;
+          this._itemSizes.push(this._prefabSizeCache.get(typeIndex) || 100);
         }
-      } else if (this.totalCount < oldLength) {
-        this._itemSizes.length = this.totalCount;
+        if (this.totalCount < oldLength) this._itemSizes.length = this.totalCount;
       }
       this._buildPrefixSum();
-      if (this.totalCount > oldCount) this._expandSlotsIfNeeded();
+      if (this._isStarted) this._expandSlotsIfNeeded();
     } else {
       this._recomputeContentSize();
     }

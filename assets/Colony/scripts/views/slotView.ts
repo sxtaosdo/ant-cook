@@ -86,6 +86,13 @@ export class ColonySlotView extends mk.StaticViewBase {
   /** Six serialized anchors and one matching runtime anchor for six-slot boards. */
   public get slots(): readonly Node[] { return this.fixedSlots; }
 
+  /** Paint the base rack even when the mode does not offer an ad slot. */
+  public showBaseSlots(count: number): void {
+    this.hideRewardedSlot();
+    this.rackLast = Math.min(this.fixedSlots.length, Math.max(1, count)) - 1;
+    if (this.tray) this.drawRack(this.tray, this.rackLast);
+  }
+
   public showRewardedSlot(index: number, onOpen: () => void): void {
     const anchor = this.fixedSlots[index];
     if (!anchor || anchor.active) return;

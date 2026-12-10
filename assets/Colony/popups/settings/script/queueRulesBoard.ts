@@ -3,7 +3,7 @@ import mk from 'mk';
 import { ColonyPopupMotion, hideAntModal, showAntModal } from '../../../scripts/presentation/popupMotion';
 import type { GameColor } from '../../../scripts/gameModel';
 import { colonyColor } from '../../../scripts/presentation/colonyColors';
-import { drawMarketPlate, MARKET_CREAM, MARKET_HEADER_CLEARANCE, MARKET_INK, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { drawMarketPlate, MARKET_CREAM, MARKET_HEADER_CLEARANCE, MARKET_INK, marketType, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 
 const ART = 'db://assets/Colony/art/toy-market/ui';
 const FRAME_PATHS = {
@@ -129,7 +129,8 @@ export class QueueRulesBoard {
     diagram.moveTo(4, 14); diagram.lineTo(28, -2); diagram.lineTo(4, -17); diagram.close(); diagram.fill();
 
     const paper = box(this.root, 'Explanation', 0, -115, CARD_W - 22, 126);
-    this.detail = label(paper, 'RuleDetail', '', 0, 0, CARD_W - 64, 108, 28, MARKET_INK, false);
+    this.detail = label(paper, 'RuleDetail', '', 0, 0, CARD_W - 48, 108, 24, MARKET_INK, false);
+    marketType(this.title, 'page'); marketType(this.detail, 'body');
     skinMarketNotice(this.detail, CARD_W - 22, 126);
     this.previous = button(this.root, 'PreviousRule', '‹', -101, -222, 66, 60);
     const pagePlate = box(this.root, 'PagePlate', 0, -222, 106, 48).addComponent(Graphics);

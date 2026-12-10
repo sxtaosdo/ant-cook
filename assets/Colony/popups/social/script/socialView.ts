@@ -4,7 +4,7 @@ import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import type { SocialCard, SocialPage, SocialProfile } from '../../../scripts/presentation/social/socialPresentation';
 
 import { ColonySocialRow } from './socialRow';
-import { MARKET_CREAM, MARKET_INK, skinMarketBack, skinMarketNode } from '../../../scripts/presentation/marketSkin';
+import { MARKET_CREAM, MARKET_INK, MARKET_LAYOUT, marketType, skinMarketBack, skinMarketNode } from '../../../scripts/presentation/marketSkin';
 import { layoutMarketSubtabs } from '../../../scripts/presentation/marketTabs';
 
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
@@ -82,6 +82,10 @@ export class ColonySocialView extends Component {
     if (!this.embeddedMode) this.panel.height = Math.min(this.maximumHeight, view.getVisibleSize().height - this.viewportMargin);
     this.rootWidget.updateAlignment();
     this.listWidget.updateAlignment();
+    this.list.node.getComponent(UITransform)!.width = Math.min(MARKET_LAYOUT.panelWidth - 2 * MARKET_LAYOUT.spacing.inset, this.panel.width);
+    marketType(this.titleLabel, this.embeddedMode ? 'section' : 'page');
+    marketType(this.summaryLabel, 'meta');
+    marketType(this.footerLabel, 'meta');
     this.titleLabel.string = title;
     this.summaryLabel.string = summary;
     this.summaryLabel.node.active = Boolean(summary);
@@ -267,15 +271,15 @@ export class ColonySocialView extends Component {
     this.titleLabel!.node.active = hasBack;
     const title = this.titleLabel!.node.getComponent(Widget)!;
     title.top = 2; title.updateAlignment();
-    this.titleLabel!.fontSize = 31; this.titleLabel!.color = new Color(MARKET_INK);
+    this.titleLabel!.color = new Color(MARKET_INK);
     skinMarketBack(this.backButton, 648, this.panel!.height + 30);
     const tabs = this.tabsRoot!.getComponent(Widget)!;
     tabs.top = 1; tabs.updateAlignment();
     this.summaryWidget!.top = hasBack ? 69 : 78;
-    this.summaryWidget!.updateAlignment(); this.summaryLabel!.fontSize = 21;
+    this.summaryWidget!.updateAlignment();
     const footer = this.footerLabel!.node.getComponent(Widget)!;
     footer.bottom = 0; footer.updateAlignment();
-    this.footerLabel!.fontSize = 21; this.footerLabel!.color = new Color('#74573E');
+    this.footerLabel!.color = new Color('#74573E');
     const top = (hasBack ? 73 : 78) + (hasSummary ? 52 : 2);
     this.listWidget!.top = top; this.listWidget!.bottom = hasStatus ? 105 : 66; this.listWidget!.updateAlignment();
     if (inProfile && !this.profileScroll) this.mountProfileScroll(root);
@@ -290,7 +294,7 @@ export class ColonySocialView extends Component {
   }
   private mountProfileScroll(parent: Node): void {
     const root = new Node('ProfileViewport'); root.layer = parent.layer; root.parent = parent;
-    root.addComponent(UITransform).setContentSize(590, 0);
+    root.addComponent(UITransform).setContentSize(this.list!.node.getComponent(UITransform)!.width, 0);
     const layout = root.addComponent(Widget); layout.isAlignTop = layout.isAlignBottom = true;
     layout.top = 0; layout.bottom = 66;
     root.addComponent(Mask).type = Mask.Type.GRAPHICS_RECT;
@@ -307,7 +311,7 @@ export class ColonySocialView extends Component {
   private skinButton(node: Node, skin: 'primary' | 'secondary' | 'paper', enabled: boolean): void {
     skinMarketNode(node, enabled ? skin : 'secondary', 15);
     const label = node.getChildByName('Text')?.getComponent(Label);
-    if (label) { label.fontSize = 24; label.color = new Color(!enabled ? '#A28769' : skin === 'primary' ? MARKET_CREAM : MARKET_INK); }
+    if (label) { marketType(label, 'button'); label.color = new Color(!enabled ? '#A28769' : skin === 'primary' ? MARKET_CREAM : MARKET_INK); }
   }
   private card(node: Node, card: DeepReadonly<SocialCard>, action: SocialAction): Node {
     const row = node.getComponent(ColonySocialRow);
@@ -317,6 +321,8 @@ export class ColonySocialView extends Component {
     if (opacity) opacity.opacity = 255;
     const inset = card.heading ? INBOX_HEADING_INSET : 0;
     body.setPosition(0, -inset / 2, 0);
+    const transform = node.getComponent(UITransform)!;
+    transform.width = this.list!.node.getComponent(UITransform)!.width;
     row.render(card);
     if (this.embeddedMode || card.tone) {
       const { width, height } = node.getComponent(UITransform)!;

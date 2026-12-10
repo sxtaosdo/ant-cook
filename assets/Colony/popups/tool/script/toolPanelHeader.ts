@@ -1,7 +1,7 @@
 import { Color, Graphics, Label, Node, Sprite, SpriteFrame, UITransform } from 'cc';
 import mk from 'mk';
 import type { ToolPanelDetail } from '../../progress/script/progressModel';
-import { MARKET_INK, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { MARKET_INK, marketType, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 import { ColonyToolBarView } from '../../../scripts/views/toolBarView';
 
 export const TOOL_PANEL_WIDTH = 620;
@@ -67,6 +67,7 @@ export class ToolPanelHeader {
     this.diagram.node.setPosition(0, top - 218, 0);
     layoutToolLabel(this.description, detail.description, W, 63, 26, top - 363);
     layoutToolLabel(this.notice, '', W, 53, 22, top - 425);
+    marketType(this.title, 'page'); marketType(this.description, 'body'); marketType(this.notice, 'meta');
     this.showStatus(feedback || detail.status);
     const returning = detail.returning === true;
     if (this.kind === detail.kind && this.returning === returning) return;

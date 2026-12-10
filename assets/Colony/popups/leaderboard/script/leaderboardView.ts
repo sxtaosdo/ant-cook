@@ -4,7 +4,7 @@ import { ColonyPopupView } from '../../progress/script/popupView';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import type { DailyBoard } from '../../../scripts/application/leaderboard/dailyLeaderboard';
 import type { LeaderboardEntry } from '../../../scripts/application/leaderboard/leaderboard';
-import { MARKET_INK } from '../../../scripts/presentation/marketSkin';
+import { MARKET_INK, MARKET_LAYOUT, marketType } from '../../../scripts/presentation/marketSkin';
 import { layoutMarketSubtabs } from '../../../scripts/presentation/marketTabs';
 import { ColonyLeaderboardRow } from './leaderboardRow';
 
@@ -42,8 +42,10 @@ export class ColonyLeaderboardView extends ColonyPopupView {
     if (!this.embeddedMode) {
       this.panel.getComponent(UITransform)!.height = Math.min(this.maximumHeight, view.getVisibleSize().height - this.viewportMargin);
       this.title!.string = this._model.page.title;
+      marketType(this.title!, 'page');
       this.bind(this.closeButton!, true, () => this.event.emit('close'));
     }
+    this.leaderboardList.node.getComponent(UITransform)!.width = Math.min(MARKET_LAYOUT.panelWidth - 2 * MARKET_LAYOUT.spacing.inset, this.panel.getComponent(UITransform)!.width);
     if (!board.readDay) { this.rows(board.entries, board.self, true, true); return; }
     this.constructHeader();
     const day = board.mode === 'day' ? board.readDay() : null;
@@ -93,7 +95,7 @@ export class ColonyLeaderboardView extends ColonyPopupView {
 
   private renderRow(row: ColonyLeaderboardRow, entry: LeaderboardEntry, visit: boolean): void {
     if (!row) throw new Error('Leaderboard row component is missing');
-    row.render(entry);
+    row.render(entry, this.leaderboardList!.node.getComponent(UITransform)!.width);
     for (const node of [row.avatar!.node, row.visitName!]) {
       this.bind(node, visit && !entry.isSelf, () => this.event.emit('action', `partner:${entry.id}`));
     }
@@ -116,7 +118,8 @@ export class ColonyLeaderboardView extends ColonyPopupView {
     this.choiceRoot!.setPosition(0, origin - inset - 36);
     this.status!.node.active = daily; this.status!.node.setPosition(0, origin - inset - 87);
     this.headers.forEach((label, i) => {
-      label.node.setPosition([-248, -72, 204][i]!, origin - inset - (daily ? 125 : 84));
+      const extra = Math.max(0, (this.leaderboardList!.node.getComponent(UITransform)!.width - 570) / 2);
+      label.node.setPosition([-248 - extra, -72, 204 + extra][i]!, origin - inset - (daily ? 125 : 84));
       if (i === 2) label.string = daily ? '当日主线首通' : '累计主线首通';
     });
     this.empty!.node.setPosition(0, origin - inset - 193);
@@ -134,7 +137,7 @@ export class ColonyLeaderboardView extends ColonyPopupView {
   private text(parent: Node, name: string, copy: string, w: number, h: number): Label {
     const node = new Node(name); node.layer = parent.layer; node.parent = parent;
     node.addComponent(UITransform).setContentSize(w, h);
-    const label = node.addComponent(Label); label.string = copy; label.fontSize = 23; label.lineHeight = 26;
+    const label = node.addComponent(Label); label.string = copy; marketType(label, 'meta');
     label.color = new Color(MARKET_INK); label.overflow = Label.Overflow.SHRINK;
     label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;
     return label;

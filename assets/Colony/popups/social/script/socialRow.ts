@@ -1,5 +1,5 @@
 import { _decorator, Color, Component, Graphics, Label, Node, Sprite, UITransform } from 'cc';
-import { MARKET_CREAM, MARKET_INK } from '../../../scripts/presentation/marketSkin';
+import { MARKET_CREAM, MARKET_INK, marketType } from '../../../scripts/presentation/marketSkin';
 import { drawReceiptCoin } from '../../resultSuccess/script/resultCoinFlight';
 import type { SocialCard } from '../../../scripts/presentation/social/socialPresentation';
 const { ccclass, property } = _decorator;
@@ -38,19 +38,21 @@ export class ColonySocialRow extends Component {
     const inbox = Boolean(card.tone);
     this.titleLabel.string = card.title; this.detailLabel.string = card.detail; this.badgeLabel.string = card.badge;
     this.badgeLabel.node.active = hasBadge;
+    const extra = Math.max(0, (this.node.getComponent(UITransform)!.width - 570) / 2);
+    marketType(this.titleLabel, 'card'); marketType(this.detailLabel, 'meta'); marketType(this.actionLabel, 'button');
     // A fixed virtual row can carry a compact section heading above its card; reset every recycled field.
     const avatar = this.avatar.node;
     avatar.active = Boolean(card.name);
-    avatar.setPosition(-239, hasBadge ? 14 : 0, 0);
+    avatar.setPosition(-239 - extra, hasBadge ? 14 : 0, 0);
     this.avatar.color = new Color(card.tone === 'claim' ? '#B47F2A' : card.avatarColor);
     this.initialLabel.string = [...card.name][0] ?? '';
     this.titleLabel.node.setPosition(inbox ? -59 : -42, inbox ? 23 : 48, 0);
-    this.titleLabel.node.getComponent(UITransform)!.setContentSize(inbox ? 275 : 300, 38);
-    this.titleLabel.isBold = card.tone === 'claim' || card.tone === 'help';
+    this.titleLabel.node.getComponent(UITransform)!.setContentSize((inbox ? 275 : 300) + 2 * extra, 38);
+    this.badgeLabel.node.setPosition(-230 - extra, -48, 0);
     this.detailLabel.node.setPosition(inbox ? -59 : -36, inbox ? -22 : -14, 0);
-    this.detailLabel.node.getComponent(UITransform)!.setContentSize(inbox ? 275 : 312, inbox ? 40 : 78);
+    this.detailLabel.node.getComponent(UITransform)!.setContentSize((inbox ? 275 : 312) + 2 * extra, inbox ? 40 : 78);
     this.detailLabel.enableWrapText = !inbox;
-    this.actionButton.setPosition(inbox ? 194 : 206, inbox ? 0 : -7, 0);
+    this.actionButton.setPosition((inbox ? 194 : 206) + extra, inbox ? 0 : -7, 0);
     this.actionButton.getComponent(UITransform)!.setContentSize(inbox ? 154 : 130, inbox ? 66 : 58);
     this.actionLabel.node.setPosition(card.coinReward ? -43 : 0, 0, 0);
     this.actionLabel.node.getComponent(UITransform)!.setContentSize(card.coinReward ? 64 : inbox ? 146 : 130, 48);
@@ -63,7 +65,7 @@ export class ColonySocialRow extends Component {
   private renderHeading(heading: DeepReadonly<NonNullable<SocialCard['heading']>> | undefined): void {
     if (heading && !this.heading) {
       const root = this.heading = new Node('InboxHeading'); root.layer = this.node.layer; root.parent = this.node;
-      this.makeLabel(root, 'HeadingTitle', -207, 154, 26).isBold = true;
+      marketType(this.makeLabel(root, 'HeadingTitle', -207, 170, 32), 'section');
       const detail = this.makeLabel(root, 'HeadingDetail', 188, 180, 20);
       detail.horizontalAlign = Label.HorizontalAlign.RIGHT; detail.color = new Color('#74573E');
     }
@@ -72,8 +74,11 @@ export class ColonySocialRow extends Component {
     root.active = Boolean(heading);
     if (!heading) return;
     root.setPosition(0, 58, 0);
-    root.getChildByName('HeadingTitle')!.getComponent(Label)!.string = heading.title;
-    root.getChildByName('HeadingDetail')!.getComponent(Label)!.string = heading.detail;
+    const extra = Math.max(0, (this.node.getComponent(UITransform)!.width - 570) / 2);
+    const title = root.getChildByName('HeadingTitle')!, detail = root.getChildByName('HeadingDetail')!;
+    title.setPosition(-192 - extra, 0, 0); detail.setPosition(188 + extra, 0, 0);
+    title.getComponent(Label)!.string = heading.title;
+    detail.getComponent(Label)!.string = heading.detail;
   }
 
   private renderReward(coins: number | undefined, enabled: boolean): void {

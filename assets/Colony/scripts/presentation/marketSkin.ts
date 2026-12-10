@@ -6,6 +6,17 @@ export const MARKET_CREAM = '#FFF2D6';
 export const MARKET_PROFILE_TOP = 4;
 export const MARKET_WALLET_TOP = 38;
 export const MARKET_HEADER_CLEARANCE = 116;
+/** Ant design units (750-wide reference), shared by scrollable business surfaces. */
+export const MARKET_LAYOUT = {
+  spacing: { tight: 8, gap: 16, inset: 24, group: 32, section: 48 },
+  type: { page: [44, 56], section: [32, 40], card: [28, 36], body: [24, 32], meta: [22, 30], button: [26, 32] },
+  panelWidth: 698,
+} as const;
+
+export function marketType(label: Label, role: keyof typeof MARKET_LAYOUT.type): void {
+  [label.fontSize, label.lineHeight] = MARKET_LAYOUT.type[role];
+  label.isBold = role === 'page' || role === 'section' || role === 'card' || role === 'button';
+}
 const DIALOG_RADIUS = 36;
 const MATERIALS: Record<MarketMaterial, readonly [line: string, fill: string]> = {
   paper: ['#D1A36E', '#FFF7E7'], primary: ['#164731', '#275A43'],

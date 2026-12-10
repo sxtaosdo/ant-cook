@@ -1,7 +1,7 @@
 import { _decorator, Color, Label, Node, UITransform } from 'cc';
 import { ColonyPopupView } from '../../progress/script/popupView';
 import { RollingNumber } from '../../../scripts/presentation/rollingNumber';
-import { fitMarketDialog, MARKET_CREAM, MARKET_INK, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { fitMarketDialog, MARKET_CREAM, MARKET_INK, marketType, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 
 const { ccclass, property } = _decorator;
 
@@ -54,6 +54,9 @@ export class ColonySpeedView extends ColonyPopupView {
       throw new Error('Speed popup binding is missing');
     }
     for (const label of [this.titleLabel, this.summaryLabel, this.durationLabel, this.remainingLabel, this.offerDetailLabel]) label.color = new Color(MARKET_INK);
+    marketType(this.titleLabel, 'page'); marketType(this.summaryLabel, 'body');
+    marketType(this.durationLabel, 'section'); marketType(this.offerDetailLabel, 'body');
+    marketType(this.actionLabel, 'button');
     this.titleLabel.string = page.title;
     this.summaryLabel.string = page.summary;
     this.durationLabel.string = page.speed.durationText;

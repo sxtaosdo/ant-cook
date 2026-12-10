@@ -1,8 +1,8 @@
 import { Color, Graphics, Label, Mask, Node, ScrollView, Sprite, sys, UITransform, Vec2, view } from 'cc';
-import { MARKET_CREAM, MARKET_HEADER_CLEARANCE, MARKET_INK, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { MARKET_CREAM, MARKET_HEADER_CLEARANCE, MARKET_INK, MARKET_LAYOUT, marketType, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 import type { ColonySettingsView } from './settingsView';
 
-const WIDTH = 654, BODY = 566, HEADER = 102, INSET = 14;
+const WIDTH = MARKET_LAYOUT.panelWidth, BODY = WIDTH - 2 * MARKET_LAYOUT.spacing.inset, HEADER = 102, INSET = 16;
 const MUTED = '#795B47', LINE = '#DCC09C', GREEN = '#327457';
 const resizeEvents = ['canvas-resize', 'design-resolution-changed'] as const;
 
@@ -60,7 +60,9 @@ export class SettingsLayout {
 
   public constructor(private readonly root: Node, private readonly frame: Node, private readonly bindings: ColonySettingsView, rule: Node) {
     this.title = root.getChildByName('Title')!;
-    textStyle(this.title.getComponent(Label)!, 41, Label.HorizontalAlign.CENTER, MARKET_INK, true);
+    const heading = this.title.getComponent(Label)!;
+    textStyle(heading, 44, Label.HorizontalAlign.CENTER, MARKET_INK, true);
+    marketType(heading, 'page');
     const scrollNode = box(root, 'SettingsScroll');
     this.scroller = scrollNode.addComponent(ScrollView);
     this.scroller.horizontal = false; this.scroller.elastic = false; this.scroller.cancelInnerEvents = true;
@@ -187,7 +189,7 @@ export class SettingsLayout {
 
   private group(name: string, caption: string): Node {
     const group = box(this.content, name);
-    text(group, 'Heading', caption, 0, -17, BODY, 34, 24, Label.HorizontalAlign.LEFT, MUTED);
+    marketType(text(group, 'Heading', caption, 0, -17, BODY, 40, 32, Label.HorizontalAlign.LEFT, MUTED), 'section');
     return group;
   }
 

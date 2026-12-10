@@ -31,7 +31,7 @@ function fixture() {
   const modules = { cc, mk: { default: { asset: { get: () => new Promise(resolve => pending.push(resolve)) } } },
     '../../../scripts/presentation/popupMotion': { ColonyPopupMotion: class {}, showAntModal() {}, hideAntModal: async () => {} },
     '../../../scripts/presentation/marketSkin': {
-      skinMarketNode() {}, drawMarketPlate() {}, skinMarketDialog() {}, skinMarketClose() {}, skinMarketNotice() {}, MARKET_HEADER_CLEARANCE: 116,
+      marketType() {}, skinMarketNode() {}, drawMarketPlate() {}, skinMarketDialog() {}, skinMarketClose() {}, skinMarketNotice() {}, MARKET_HEADER_CLEARANCE: 116,
     },
     '../../../scripts/presentation/colonyColors': { colonyColor: () => new cc.Color() } };
   const exports = {};

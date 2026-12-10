@@ -1,5 +1,5 @@
 import { Button, Color, Graphics, Label, Node, UITransform } from 'cc';
-import { MARKET_CREAM, MARKET_INK, skinMarketNode } from './marketSkin';
+import { MARKET_CREAM, MARKET_INK, MARKET_LAYOUT, marketType, skinMarketNode } from './marketSkin';
 
 type MarketTabIcon = 'daily' | 'events' | 'achievements' | 'collection' | 'leaderboard' | 'social';
 type MarketTab = { node: Node; title: string; icon: MarketTabIcon; selected: boolean };
@@ -20,7 +20,7 @@ export function layoutMarketTabs(root: Node, width: number, tabs: readonly Marke
     text.setPosition(18, 0, 0);
     text.getComponent(UITransform)!.setContentSize(Math.min(pitch - 50, title.length * 25 + 13), 44);
     const heading = text.getComponent(Label)!;
-    heading.string = title; heading.fontSize = 25; heading.lineHeight = 34;
+    heading.string = title; marketType(heading, 'button');
     heading.isBold = selected; heading.color = new Color(ink);
     let glyph = node.getChildByName('TabIcon');
     if (!glyph) { glyph = new Node('TabIcon'); glyph.layer = node.layer; glyph.parent = node; }
@@ -31,7 +31,8 @@ export function layoutMarketTabs(root: Node, width: number, tabs: readonly Marke
 
 /** Text-only subtabs share a track, type and selected state across both community pages. */
 export function layoutMarketSubtabs(root: Node, nodes: readonly Node[], selected: number): void {
-  const width = 590, pitch = (width - 14) / nodes.length;
+  const width = MARKET_LAYOUT.panelWidth - 2 * MARKET_LAYOUT.spacing.inset;
+  const pitch = (width - MARKET_LAYOUT.spacing.gap) / nodes.length;
   root.getComponent(UITransform)!.setContentSize(width, 70);
   skinMarketNode(root, 'secondary', 20);
   nodes.forEach((node, index) => {
@@ -45,7 +46,7 @@ export function layoutMarketSubtabs(root: Node, nodes: readonly Node[], selected
     text.setPosition(0, 0, 0);
     text.getComponent(UITransform)!.setContentSize(pitch - 22, 46);
     const label = text.getComponent(Label)!;
-    label.fontSize = 24; label.lineHeight = 30;
+    marketType(label, 'button');
     label.isBold = active; label.color = new Color(active ? MARKET_CREAM : MARKET_INK);
   });
 }

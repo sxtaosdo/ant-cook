@@ -127,6 +127,24 @@ test('daily tasks stay on the first list; event details and their shop return st
   assert.equal(writes(), before);
 });
 
+test('weekend orders are inline, read-only in preview, open on Friday, and removed at the cutoff', () => {
+  const { open, setTime } = fixture(24);
+  const events = open('events');
+  const orders = () => normalize(events.read().rows.filter(row => row.cardStyle === 'order'));
+  setTime(Date.parse('2027-02-18T13:59:59Z'));
+  assert.deepEqual(orders(), []);
+  setTime(Date.parse('2027-02-18T14:00:00Z'));
+  assert.deepEqual(orders().map(row => [row.title, row.button, row.enabled]), [
+    ['港口小单', '待开放', false], ['菜棚拼单', '待开放', false], ['夜市大单', '待开放', false],
+  ]);
+  setTime(Date.parse('2027-02-18T16:00:00Z'));
+  assert.equal(events.read().title, '限时活动');
+  assert.deepEqual(orders().map(row => row.action), [1, 14, 19].map(level => `weekend-order:${level}:2027-02-19`));
+  assert.ok(orders().every(row => row.enabled && row.rewardCoins === 25));
+  setTime(Date.parse('2027-02-21T16:00:00Z'));
+  assert.deepEqual(orders(), []);
+});
+
 test('activity details stay tied to the selected period and return through the list to the handbook', async () => {
   const { open, setTime } = fixture(24);
   const periodEnd = player.PROGRESS_CALENDAR_START + 28 * 86400000;

@@ -495,7 +495,8 @@ test('help fades only the card body, keeps the pending heading, and seats the ne
     return node;
   });
   const cardByNode=new Map();
-  const list=view.list={spacing:12,first:0,count:0,renderItemFn:null,refreshList(count){this.count=count;this.layout();},layout(){
+  const listNode=new f.Node();listNode.getComponent(f.UITransform).width=650;
+  const list=view.list={node:listNode,spacing:12,first:0,count:0,renderItemFn:null,refreshList(count){this.count=count;this.layout();},layout(){
     rows.forEach((row,i)=>{const index=i+this.first;row.active=index<this.count;if(!row.active)return;
       row.getComponent(f.UITransform).setContentSize(590,112);row.setPosition(0,index * -124 || 0,0);this.renderItemFn(row,index);});
   }};
@@ -516,6 +517,7 @@ test('help fades only the card body, keeps the pending heading, and seats the ne
   const title=row=>heading(row).getChildByName('HeadingTitle').getComponent(f.Label).string;
 
   render([a,b,c,history]);
+  assert.equal(rows[0].getComponent(f.UITransform).width,650);
   render([a,b,c,history]); // Reprojection after save failure must not start a transition.
   assert.equal(view.exits.size,0);assert.equal(buttons()[0],'帮忙');
   render([b,c,history],[a.action]);

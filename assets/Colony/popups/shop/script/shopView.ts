@@ -2,7 +2,7 @@ import { _decorator, BlockInputEvents, Button, Color, Graphics, Label, Mask, Nod
 import { ColonyPopupView } from '../../progress/script/popupView';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import mk from 'mk';
-import { MARKET_HEADER_CLEARANCE, skinMarketBack, skinMarketClose } from '../../../scripts/presentation/marketSkin';
+import { MARKET_HEADER_CLEARANCE, MARKET_LAYOUT, marketType, skinMarketBack, skinMarketClose } from '../../../scripts/presentation/marketSkin';
 import { marketViewport } from '../../../scripts/presentation/marketWallet';
 import { marketCurrency, marketGift, marketPath } from '../../../scripts/presentation/marketSymbols';
 import { ColonyToolBarView, TOOL_NAMES } from '../../../scripts/views/toolBarView';
@@ -11,7 +11,7 @@ import type { ProgressPage } from '../../progress/script/progressModel';
 const { ccclass, property } = _decorator;
 const INK = '#4B3026', TEAL = '#1D5B70', GOLD = '#8C561B', QUIET = '#6D5545';
 const PAPER = '#FFF9ED', BORDER = '#D4B897', SKY = '#E0EFF0', SKY_LINE = '#95BABE', OCHRE = '#F8E8CA';
-const GAP = 14;
+const GAP = MARKET_LAYOUT.spacing.gap;
 
 type ShopData = NonNullable<ProgressPage['shop']>;
 
@@ -122,6 +122,8 @@ export class ColonyShopView extends ColonyPopupView {
     const canopy = panel.getChildByName('ShopCanopy')!;
     canopy.setPosition(0, start - 44 * chrome, 0); size(canopy, width, 88 * chrome);
     const sign = panel.getChildByName('ShopWoodSign')!;
+    const title = sign.getComponentInChildren(Label);
+    if (title) marketType(title, 'page');
     const titleY = start - 133 * chrome;
     sign.setPosition(x, titleY, 0); sign.setScale(chrome, chrome, 1);
     skinMarketClose(this.closeButton, right - left, height);
@@ -139,7 +141,7 @@ export class ColonyShopView extends ColonyPopupView {
     localPlate(this.body, PAPER, BORDER, 24);
     this.initializeShelf(panel);
     const safeWidth = right - left;
-    const w = Math.floor(Math.min(safeWidth >= 1020 ? 1040 : 700, safeWidth - 36)), h = Math.max(1, listTop - bottom - inset);
+    const w = Math.floor(Math.min(safeWidth >= 1020 ? 1040 : MARKET_LAYOUT.panelWidth, safeWidth - 2 * MARKET_LAYOUT.spacing.inset)), h = Math.max(1, listTop - bottom - inset);
     const offset = this.scroller!.getScrollOffset().y;
     this.shelf!.setPosition(x, listTop, 0); size(this.shelf!, w, h); size(this.content!.parent!, w, h);
     const key = `${w}:${shop.dailyAction}:${shop.dailyAvailable}:${shop.dailyClaimed}:${shop.legacyOffer}`;
@@ -180,7 +182,7 @@ export class ColonyShopView extends ColonyPopupView {
       const card = box(parent, legacy ? 'LegacyGift' : 'DailyGift', 0, -top - h / 2, w, h);
       localPlate(card, SKY, SKY_LINE);
       crate(card, -w / 2 + 69, 2, .84);
-      text(card, 'Name', legacy ? '旧版体验礼包' : '蚁群补给', -w / 2 + 233, 25, 216, 32, TEAL, true, Label.HorizontalAlign.LEFT);
+      marketType(text(card, 'Name', legacy ? '旧版体验礼包' : '蚁群补给', -w / 2 + 233, 25, 216, 28, TEAL, true, Label.HorizontalAlign.LEFT), 'card');
       text(card, 'Cadence', legacy ? '一次性' : '每日一次', -w / 2 + 209, -29, 170, 22, QUIET, false, Label.HorizontalAlign.LEFT);
       amount(card, 'diamonds', legacy ? '+30' : `+${DAILY_GIFT_DIAMONDS}`, w / 2 - 258, 0, 25);
       const enabled = legacy || shop.dailyAvailable;
@@ -195,7 +197,7 @@ export class ColonyShopView extends ColonyPopupView {
     if (featured) { this.bundle(parent, featured, 0, top, w, 292, true); top += 292 + GAP; }
     const title = box(parent, 'CoinBundles', 0, -top - 24, w, 48);
     marketCurrency(box(title, 'Coins', -w / 2 + 18, 0, 32, 32).addComponent(Graphics), 'coins', 14);
-    text(title, 'Title', '补给礼包', -w / 2 + 125, 0, 160, 28, GOLD, true, Label.HorizontalAlign.LEFT);
+    marketType(text(title, 'Title', '补给礼包', -w / 2 + 125, 0, 160, 32, GOLD, true, Label.HorizontalAlign.LEFT), 'section');
     top += 53;
     const offers = shop.bundles.filter(item => item.currency === 'coins');
     const columns = w >= 960 ? 3 : 2;

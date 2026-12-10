@@ -189,8 +189,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const returned = day === WEEKEND_ORDER_PREVIEW && await context.gm?.exitWeekendPreview();
     if (!returned) await PlayState.goHome(context);
     if (!context.destroyed && context.round === null) {
-      const stillOpen = day === WEEKEND_ORDER_PREVIEW ? context.gm?.weekendPreview : PlayState.weekendOrderOpen(context, day);
-      await ProgressPresentation.open(context, !stillOpen ? 'events' : day === WEEKEND_ORDER_PREVIEW ? 'weekend-orders-preview' : 'weekend-orders');
+      await ProgressPresentation.open(context, 'events');
     }
   }
   /** 重置后返回 HomeState。 */
@@ -330,7 +329,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       if (bridge.fromLevel !== null) hudView.playRailAdvance(bridge.fromLevel);
       bridge.release();
     }), () => {
-      if (!activity) slotView.showRewardedSlot(read.snapshot.slots.length, () => { void this.tapRewardedSlot(); });
+      slotView.showBaseSlots(read.snapshot.slots.length);
+      slotView.showRewardedSlot(read.snapshot.slots.length, () => { void this.tapRewardedSlot(); });
       const hole = boardView.node.getChildByName('AntHole');
       if (!hole) return;
       const kind = hole.activeInHierarchy ? presentation.delivery : 'hole';

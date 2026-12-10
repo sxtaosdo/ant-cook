@@ -5,7 +5,7 @@ import mk from 'mk';
 import { DELIVERY_HANDBOOK_TABS, isCoinClaim, type DeliveryHandbookTab, type ProgressRow } from './progressModel';
 import { drawReceiptCoin } from '../../resultSuccess/script/resultCoinFlight';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
-import { drawMarketPlate, fitMarketDialog, MARKET_CREAM, MARKET_HEADER_CLEARANCE, MARKET_INK, skinMarketBack, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
+import { drawMarketPlate, fitMarketDialog, MARKET_CREAM, MARKET_HEADER_CLEARANCE, MARKET_INK, MARKET_LAYOUT, marketType, skinMarketBack, skinMarketClose, skinMarketDialog, skinMarketNode, skinMarketNotice } from '../../../scripts/presentation/marketSkin';
 import { marketViewport } from '../../../scripts/presentation/marketWallet';
 import { ColonyPopupMotion, showAntModal } from '../../../scripts/presentation/popupMotion';
 
@@ -13,22 +13,22 @@ import { layoutMarketTabs } from '../../../scripts/presentation/marketTabs';
 import { marketCurrency, marketEmblem } from '../../../scripts/presentation/marketSymbols';
 
 const { ccclass, property } = _decorator;
-const PANEL_WIDTH = 698;
+const PANEL_WIDTH = MARKET_LAYOUT.panelWidth;
 const HANDBOOK_HEIGHT = 1112;
 const ROW_HEIGHT = 156;
 const BASKET_ROW_HEIGHT = 224;
 const GM_ROW_HEIGHT = 112;
-const ROW_SPACING = 12;
+const QUEEN_ROW_HEIGHT = 182 * 2;
+const ORDER_ROW_HEIGHT = ROW_HEIGHT * 2;
+const { gap, inset, section, tight } = MARKET_LAYOUT.spacing;
 
 @ccclass('ColonyProgressView')
 export class ColonyProgressView extends ColonyPopupView {
   private primaryActionFrame: SpriteFrame | null = null;
   private listTitle = '';
   private readonly handbookPositions = new Map<string, number>();
-  private rowHeight = BASKET_ROW_HEIGHT;
   private gmGrid: GmLevelGrid | null = null;
   private pickerVisible = false;
-  private panelRowTemplate: Node | null = null;
   private readonly gmToggles = new Map<string, Node>();
   private readonly renderedRows = new WeakMap<Node, ProgressRow>();
   private activitySurface: Node | null = null;
@@ -39,7 +39,7 @@ export class ColonyProgressView extends ColonyPopupView {
     return this._model?.page.layout === 'activities' || this._model?.page.layout === 'activity-detail';
   }
   protected override get animateModal(): boolean { return !this.fullScreen; }
-  private readonly resizeActivity = (): void => { if (this.isAvailable() && this.fullScreen) this.render(); };
+  private readonly resizeActivity = (): void => { if (this.isAvailable()) this.render(); };
   private detachActivityLayout(): void {
     view.off('canvas-resize', this.resizeActivity, this);
     view.off('design-resolution-changed', this.resizeActivity, this);
@@ -63,22 +63,20 @@ export class ColonyProgressView extends ColonyPopupView {
     view.on('design-resolution-changed', this.resizeActivity, this);
     this.pickerVisible = false;
     if (!this.list) return;
-    if (this.panelRowTemplate) this.list.itemNode = this.panelRowTemplate;
-    const template = this.list.itemNode;
-    // The panel owns Row0. Keep the pool's source alive when a GM toggle expands the list.
-    if (template && template === this.panel?.getChildByName('Row0')) this.list.provideNodeFn = () => template;
+    // A separate pool-owned template lets one scroll contain section headings, tall cards and compact rows.
+    if (!this.list.itemNodes.length) {
+      const template = instantiate(this.panel!.getChildByName('Row0')!);
+      template.active = false;
+      this.list.itemNodes = [template];
+    }
+    this.list.itemNode = null;
+    this.list.useDynamicSize = true;
+    this.list.getItemTypeIndexFn = () => 0;
   }
 
   public override close(): void {
     this.detachActivityLayout();
     super.close();
-    // Row0 is owned by the panel, not the list. Do not let VirtualScrollView
-    // destroy that scene node again when closing this reusable popup.
-    const template = this.list?.itemNode;
-    if (this.list && template && template === this.panel?.getChildByName('Row0')) {
-      this.panelRowTemplate = template;
-      this.list.itemNode = null;
-    }
   }
 
   public countsAsBusinessPopup(): boolean {
@@ -103,7 +101,11 @@ export class ColonyProgressView extends ColonyPopupView {
     const hasSummary = Boolean(page.summary);
     const hasTabs = Boolean(page.activeTab);
     const activity = fullPage ? this.fitActivityPage(panel) : null;
-    const height = activity?.height ?? (compact || picker ? 1050 : HANDBOOK_HEIGHT), top = height / 2;
+    const safe = marketViewport();
+    const availableHeight = safe.top - safe.bottom - MARKET_HEADER_CLEARANCE - gap;
+    const height = activity?.height ?? (compact || picker ? 1050 : Math.min(HANDBOOK_HEIGHT, Math.max(440, availableHeight))), top = height / 2;
+    const contentWidth = compact ? 610 : activity ? PANEL_WIDTH : PANEL_WIDTH - inset * 2;
+    const cardWidth = compact ? 594 : contentWidth;
     panel.getComponent(UITransform)!.setContentSize(PANEL_WIDTH, height);
     const place = (name: string, x: number, y: number): void => {
       panel.getChildByName(name)!.setPosition(x, y, 0);
@@ -130,7 +132,7 @@ export class ColonyProgressView extends ColonyPopupView {
     const notice = panel.getChildByName('Feedback')!;
     notice.active = Boolean(feedback);
     notice.getComponent(Label)!.string = feedback;
-    skinMarketNotice(notice.getComponent(Label), 610, 52);
+    skinMarketNotice(notice.getComponent(Label), contentWidth, 52);
     const title = panel.getChildByName('Title')!.getComponent(Label)!;
     title.string = page.title;
     const summary = panel.getChildByName('Summary')!;
@@ -138,12 +140,12 @@ export class ColonyProgressView extends ColonyPopupView {
     const subtitle = summary.getComponent(Label)!;
     subtitle.string = page.summary;
     title.node.getComponent(UITransform)!.setContentSize(480, 60);
-    title.color = new Color(activity ? MARKET_CREAM : MARKET_INK); title.fontSize = activity ? 44 : 39; title.lineHeight = 51; title.isBold = true;
+    title.color = new Color(activity ? MARKET_CREAM : MARKET_INK);
+    marketType(title, compact || picker ? 'section' : 'page');
     title.overflow = Label.Overflow.SHRINK;
-    subtitle.fontSize = 23; subtitle.lineHeight = 30;
-    skinMarketNotice(subtitle, 610, compact ? 54 : 70);
+    marketType(subtitle, 'meta');
+    skinMarketNotice(subtitle, contentWidth, compact ? 54 : 70);
     for (const name of ['Row0', 'Row1']) panel.getChildByName(name)!.active = false;
-    const template = panel.getChildByName('Row0')!;
     if (picker) {
       this.gmGrid ??= new GmLevelGrid(panel, picker.count);
       this.gmGrid.node.setPosition(0, 52, 0);
@@ -153,21 +155,26 @@ export class ColonyProgressView extends ColonyPopupView {
     } else {
       this.gmGrid?.hide();
       const listTop = activity ? top - titleY + (hasSummary ? 157 : 62) : compact ? hasSummary ? 251 : 180 : hasTabs ? 298 : hasSummary ? 198 : 110;
-      const bottom = activity ? feedback ? 88 : 22 : 88;
-      list.node.getComponent(UITransform)!.setContentSize(610, Math.max(1, height - listTop - bottom));
+      const bottom = feedback ? 88 : inset;
+      list.node.getComponent(UITransform)!.setContentSize(contentWidth, Math.max(1, height - listTop - bottom));
       const pageKey = page.layout === 'activities' ? 'activities' : `${page.title}:${page.activeTab ?? ''}`;
       const changedPage = this.listTitle !== pageKey;
       if (changedPage && list.content) {
         if (this.listTitle === 'activities') this.activityPosition = list.content.position.y;
         else if (this.listTitle.startsWith('配送手册:')) this.handbookPositions.set(this.listTitle, list.content.position.y);
       }
-      const rowHeight = compact ? GM_ROW_HEIGHT : page.rows.some(row => row.portraitBackground) ? 182 : page.rows.some(row => row.basketItems) ? BASKET_ROW_HEIGHT
-        : page.activeTab === 'daily' ? 118 : page.activeTab === 'achievements' ? 138 : ROW_HEIGHT;
-      if (this.rowHeight !== rowHeight || compact) list.configureFixedItems(rowHeight, compact ? 8 : ROW_SPACING);
-      this.rowHeight = rowHeight;
-      if (page.rows[0]) this.renderRow(template, page.rows[0], compact);
+      const heightFor = (row: ProgressRow | undefined): number => {
+        if (compact) return GM_ROW_HEIGHT;
+        if (row?.cardStyle === 'queen') return QUEEN_ROW_HEIGHT;
+        if (row?.cardStyle === 'order') return ORDER_ROW_HEIGHT;
+        if (row?.cardStyle === 'heading') return 116;
+        if (row?.basketItems) return BASKET_ROW_HEIGHT;
+        return page.activeTab === 'daily' ? 118 : page.activeTab === 'achievements' ? 138 : ROW_HEIGHT;
+      };
+      list.spacing = compact ? tight : gap;
+      list.getItemHeightFn = index => heightFor(page.rows[index]);
       list.node.setPosition(0, top - listTop, 0);
-      list.renderItemFn = (card, index) => this.renderRow(card, this._model.page.rows[index]!, compact);
+      list.renderItemFn = (card, index) => this.renderRow(card, page.rows[index]!, compact, cardWidth, heightFor(page.rows[index]));
       list.refreshList(page.rows.length);
       if (changedPage) {
         const focus = page.focusAction ? page.rows.findIndex(item => item.action === page.focusAction) : -1;
@@ -233,7 +240,7 @@ export class ColonyProgressView extends ColonyPopupView {
 
   private renderTabs(tabs: Node, active: DeliveryHandbookTab, y: number): void {
     tabs.setPosition(0, y, 0);
-    layoutMarketTabs(tabs, 610, DELIVERY_HANDBOOK_TABS.map(({ section, title, node: name }) => {
+    layoutMarketTabs(tabs, PANEL_WIDTH - inset * 2, DELIVERY_HANDBOOK_TABS.map(({ section, title, node: name }) => {
       let tab = tabs.getChildByName(name);
       if (!tab) { tab = instantiate(tabs.getChildByName('TabDaily')!); tab.name = name; tab.parent = tabs; }
       const selected = active === section;
@@ -282,7 +289,7 @@ export class ColonyProgressView extends ColonyPopupView {
     this.bind(node, true, () => this.event.emit('action', action));
   }
 
-  private renderHandbookMarks(card: Node, row: ProgressRow, left: number, width: number): void {
+  private renderHandbookMarks(card: Node, row: ProgressRow, left: number, width: number, height: number, iconX: number, tall: boolean): void {
     const mark = (name: string, show: boolean): Node | null => {
       let node = card.getChildByName(name);
       if (!node && show) { node = new Node(name); node.layer = card.layer; node.parent = card; node.addComponent(UITransform); }
@@ -291,12 +298,12 @@ export class ColonyProgressView extends ColonyPopupView {
     };
     const emblem = mark('HandbookMark', Boolean(row.emblem));
     if (row.emblem && emblem) {
-      emblem.setPosition(-220, 0, 0);
+      emblem.setPosition(iconX, 0, 0);
       marketEmblem(emblem.getComponent(Graphics) ?? emblem.addComponent(Graphics), row.emblem);
     }
     const price = mark('HandbookReward', row.rewardCoins !== undefined);
     if (price && row.rewardCoins !== undefined) {
-      price.setPosition(49, -14, 0);
+      price.setPosition(tall ? left + 14 : left + width + 14, tall ? -height / 2 + 56 : -14, 0);
       marketCurrency(price.getComponent(Graphics) ?? price.addComponent(Graphics), 'coins', 12);
       let label = price.getChildByName('Amount')?.getComponent(Label);
       if (!label) {
@@ -308,7 +315,7 @@ export class ColonyProgressView extends ColonyPopupView {
     }
     const bar = mark('HandbookCompletion', row.completion !== undefined);
     if (bar && row.completion !== undefined) {
-      bar.setPosition(left, -this.rowHeight / 2 + 14, 0);
+      bar.setPosition(left, -height / 2 + gap, 0);
       const g = bar.getComponent(Graphics) ?? bar.addComponent(Graphics);
       g.clear(); g.fillColor = new Color('#EADDCA'); g.roundRect(0, 0, width, 5, 2.5); g.fill();
       const filled = width * Math.min(1, Math.max(0, row.completion));
@@ -316,37 +323,44 @@ export class ColonyProgressView extends ColonyPopupView {
     }
   }
 
-  private renderRow(card: Node, row: ProgressRow, compact: boolean): void {
+  private renderRow(card: Node, row: ProgressRow, compact: boolean, width: number, height: number): void {
     const revision = this.revision;
     this.renderedRows.set(card, row);
-    card.getComponent(UITransform)!.setContentSize(594, this.rowHeight);
-    skinMarketNode(card, 'paper', 22);
+    const tall = row.cardStyle === 'queen' || row.cardStyle === 'order';
+    const heading = row.cardStyle === 'heading';
+    const side = width / 2 - inset;
+    const artWidth = 216;
+    const iconX = -side + (tall ? artWidth / 2 : 52);
+    const actionWidth = tall ? 174 : 142, actionX = side - actionWidth / 2;
+    card.getComponent(UITransform)!.setContentSize(width, height);
+    skinMarketNode(card, heading ? 'secondary' : 'paper', 22);
     const title = card.getChildByName('Title')!;
     const detail = card.getChildByName('Detail')!;
     title.active = true;
-    detail.active = true;
+    detail.active = Boolean(row.detail);
     const hasIcon = Boolean(row.itemId || row.emblem) || row.stage !== undefined;
-    const left = hasIcon ? -163 : -273;
-    const right = row.button ? 124 : 266;
+    const left = -side + (tall ? artWidth + inset : hasIcon ? 110 : 0);
+    const right = !tall && row.button ? side - actionWidth - gap : side;
     const textWidth = right - left;
-    const short = this.rowHeight <= 118;
-    const detailWidth = textWidth - (row.rewardCoins !== undefined ? 93 : 0);
-    title.setPosition((left + right) / 2, compact || short ? 24 : 39, 0);
-    detail.setPosition(left + detailWidth / 2, compact || short ? -14 : -19, 0);
-    title.getComponent(UITransform)!.setContentSize(textWidth, 36);
-    detail.getComponent(UITransform)!.setContentSize(detailWidth, compact || short ? 44 : 74);
-    this.renderHandbookMarks(card, row, left, detailWidth);
+    const short = height <= 118;
+    const detailWidth = textWidth - (!tall && row.rewardCoins !== undefined ? 90 : 0);
+    const titleY = tall ? height / 2 - section : heading || compact || short ? 30 : 39;
+    title.setPosition(left + textWidth / 2, row.detail ? titleY : 0, 0);
+    detail.setPosition(left + detailWidth / 2, tall ? titleY - 84 : heading || compact || short ? -16 : -19, 0);
+    title.getComponent(UITransform)!.setContentSize(textWidth, tall || heading ? 46 : 38);
+    detail.getComponent(UITransform)!.setContentSize(detailWidth, tall ? 92 : heading ? 64 : compact || short ? 48 : 74);
+    this.renderHandbookMarks(card, row, left, detailWidth, height, iconX, tall);
     const titleLabel = title.getComponent(Label)!;
-    titleLabel.fontSize = 26; titleLabel.lineHeight = 34;
+    marketType(titleLabel, heading || tall ? 'section' : 'card');
     titleLabel.horizontalAlign = Label.HorizontalAlign.LEFT;
     const detailLabel = detail.getComponent(Label)!;
-    detailLabel.fontSize = compact ? 18 : 22;
-    detailLabel.lineHeight = compact ? 21 : 27;
+    marketType(detailLabel, tall ? 'body' : 'meta');
+    if (compact) { detailLabel.fontSize = 18; detailLabel.lineHeight = 21; }
     detailLabel.horizontalAlign = Label.HorizontalAlign.LEFT;
-    titleLabel.isBold = true; titleLabel.color = new Color(MARKET_INK);
+    titleLabel.color = new Color(MARKET_INK);
     detailLabel.color = new Color('#6C4E38');
-    title.getComponent(Label)!.string = row.title;
-    detail.getComponent(Label)!.string = row.detail;
+    titleLabel.string = row.title;
+    detailLabel.string = row.detail;
     const basket = card.getChildByName('Basket');
     if (basket) basket.active = false;
     const produceItems = row.basketItems?.filter(item => item.kind === 'produce');
@@ -380,13 +394,15 @@ export class ColonyProgressView extends ColonyPopupView {
     let scene = card.getChildByName('PortraitScene');
     if (row.portraitBackground && !scene && produce) {
       scene = new Node('PortraitScene'); scene.layer = card.layer; scene.parent = card;
-      scene.setPosition(-221, 0, 0); scene.addComponent(UITransform).setContentSize(114, 145);
+      scene.addComponent(UITransform);
       scene.addComponent(Sprite).sizeMode = Sprite.SizeMode.CUSTOM;
       scene.setSiblingIndex(produce.getSiblingIndex());
     }
     if (scene) {
       const background = scene.getComponent(Sprite)!;
       scene.active = Boolean(row.portraitBackground);
+      scene.setPosition(iconX, 0, 0);
+      scene.getComponent(UITransform)!.setContentSize(artWidth, height - inset * 2);
       background.spriteFrame = null;
       if (row.portraitBackground) void mk.asset.get(`db://${row.portraitBackground}`, SpriteFrame, this.node).then(frame => {
         if (revision === this.revision && this.isAvailable() && scene?.isValid && this.renderedRows.get(card) === row) background.spriteFrame = frame;
@@ -396,10 +412,10 @@ export class ColonyProgressView extends ColonyPopupView {
       const artSize = produce.getComponent(UITransform)!;
       const portrait = row.portraitFrame?.resolve(), sprite = produce.getComponent(Sprite)!;
       if (portrait) {
-        const size = portrait.rect, scale = Math.min(98 / size.width, 126 / size.height);
+        const size = portrait.rect, scale = Math.min(186 / size.width, (height - 72) / size.height);
         artSize.setContentSize(size.width * scale, size.height * scale);
-      } else artSize.setContentSize(88, 88);
-      produce.setPosition(-220, row.basketItems ? 55 : 0, 0);
+      } else artSize.setContentSize(tall ? 154 : 88, tall ? 154 : 88);
+      produce.setPosition(iconX, row.basketItems ? 55 : 0, 0);
       produce.active = Boolean(row.itemId);
       sprite.grayscale = row.count === 0;
       sprite.spriteFrame = portrait ?? null;
@@ -419,7 +435,7 @@ export class ColonyProgressView extends ColonyPopupView {
       lantern.active = false;
       lantern.setRotationFromEuler(0, 0, 0);
     }
-    emblem.setPosition(compact ? -205 : -220, 0, 0);
+    emblem.setPosition(iconX, 0, 0);
     emblem.active = row.stage !== undefined;
     if (row.stage !== undefined) {
       const colors = [new Color(92, 91, 107), new Color(147, 111, 81), new Color(227, 174, 99), new Color(255, 225, 120)];
@@ -443,10 +459,11 @@ export class ColonyProgressView extends ColonyPopupView {
     const button = card.getChildByName('Action')!;
     button.active = Boolean(row.button);
     button.getComponent(Sprite)!.spriteFrame = this.primaryActionFrame;
-    button.setPosition(201, row.basketItems ? 76 : 0, 0);
-    button.getComponent(UITransform)!.setContentSize(142, compact ? 72 : 56);
+    button.setPosition(actionX, tall ? -height / 2 + inset + 40 : row.basketItems ? 76 : 0, 0);
+    button.getComponent(UITransform)!.setContentSize(actionWidth, tall ? 80 : compact ? 72 : 60);
     const actionText = button.getChildByName('Text')!.getComponent(Label)!;
-    actionText.node.getComponent(UITransform)!.setContentSize(125, 46);
+    actionText.node.getComponent(UITransform)!.setContentSize(actionWidth - gap, 46);
+    marketType(actionText, 'button');
     skinMarketNode(button, row.enabled ? 'primary' : 'secondary', 18);
     actionText.color = new Color(row.enabled ? MARKET_CREAM : '#6C4E38');
     let glyph = button.getChildByName('ClaimCoin');
