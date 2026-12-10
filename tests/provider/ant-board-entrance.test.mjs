@@ -218,18 +218,18 @@ test('empty boards complete immediately without allocating animation nodes', asy
   assert.equal(f.animations.length, 0); assert.equal(f.nodes.length, 3);
 });
 
-function themeFixture() {
+function themeFixture(getAsset = async () => ({})) {
   let releaseEntrance, owns = true;
   const node = { isValid: true }, component = () => ({ isValid: true, node });
   const board = { geometry: {}, async resetForEntrance() {}, setCountFont() {}, setSquareTile() {}, setStackTile() {}, setStackChain() {},
     setQueueInputAllowed() {}, playBottomBlockEntrance: async () => {},
     animateEntrance: () => new Promise(resolve => { releaseEntrance = resolve; }) };
-  const hud = { ...component(), clearTheme() {}, async showLevelRail() {}, setFirstLevelSkin() {}, setResources() {}, setFeedback() {}, setThemeCollected() {} };
+  const hud = { ...component(), clearTheme() {}, async showLevelRail() {}, setFirstLevelSkin() {}, setDailyChallenge() {}, setResources() {}, setFeedback() {}, setThemeCollected() {} };
   const session = { generation: 1, destroyed: false, isValid: true, node, round: { mode: 'main' }, inputLocked: true,
-    boardView: { ...component(), setFirstLevelSkin() {} }, hudView: hud,
+    boardView: { ...component(), mosaicPixelSize: 2, setFirstLevelSkin() {} }, hudView: hud,
     slotView: { ...component(), setFirstLevelSkin() {} }, toolBarView: { ...component(), setFirstLevelSkin() {} },
     playRoot: node, stackRoot: node, transportRoot: node };
-  const { prepareThemePresentation } = load('themePresentation', { mk: { default: { asset: { get: async () => ({}) } } },
+  const { prepareThemePresentation } = load('themePresentation', { mk: { default: { asset: { get: getAsset } } },
     '../application/levelPresentationConfig': { ...config, presentationBackgroundPath } });
   return { session, board, prepareThemePresentation,
     read: { currentLevel: 2, snapshot: { board: [{}], remainingCells: 1 } },
@@ -256,6 +256,30 @@ test('a cancelled old level never unlocks the replacement page after its entranc
   assert.deepEqual(steps, [['cargo','restock'], ['queue',2,0.13], ['release']]);
   f.replace(); f.release(); await pending;
   assert.equal(f.session.inputLocked, true);
+});
+
+for (const [mode, level, unavailable, trial] of [
+  ['main', 1, false, true], ['main', 45, false, true], ['main', 2, false, false],
+  ['daily', 45, false, false], ['weekend-order', 1, false, false], ['main', 1, true, false],
+]) test(`board skin: ${mode} Lv${level}${unavailable ? ' falls back when the plate is missing' : ''}`, async () => {
+  const requested = [];
+  const f = themeFixture(async path => {
+    const file = path.split('/').at(-1);
+    requested.push(file);
+    return unavailable && file === 'bead-board.png' ? null : file;
+  });
+  f.session.round.mode = mode;
+  f.read.currentLevel = level;
+  let tile, plate, carried;
+  f.board.setSquareTile = (...args) => { tile = args; };
+  f.session.boardView.setFirstLevelSkin = (_scenery, _cover, frame) => { plate = frame; };
+  f.transport.setSquareTile = frame => { carried = frame; };
+  f.board.animateEntrance = async () => {};
+  await f.prepareThemePresentation(f.session, f.board, f.transport, f.read, null, f.owns);
+  assert.deepEqual(tile, trial ? ['bead-cell.png', 584, 0] : ['mosaic-cell.png', mode === 'main' && level === 2 ? 544 : 584, 2]);
+  assert.equal(plate, trial ? 'bead-board.png' : undefined);
+  assert.equal(carried, 'cargo-cell.png');
+  assert.equal(requested.filter(name => name.startsWith('bead-')).length, trial || unavailable ? 2 : 0);
 });
 
 for (const [level, frame, expected] of [[1, {}, 0.24], [2, {}, 0.51], [2, null, 0.24]]) {

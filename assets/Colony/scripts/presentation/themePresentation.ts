@@ -21,7 +21,10 @@ async function showThemeHud(session: ColonySceneBootstrap, read: ColonyReadModel
   hud.setResources(session.progress?.snapshot().coins ?? 0, session.progress?.snapshot().diamonds ?? 0);
 }
 
-/** Every main and daily board uses the approved first-level presentation. */
+const MOSAIC_TRIAL_LEVELS = new Set([1, 45]);
+const BOARD_ART = 'assets/Colony/art/toy-market/ui/r04/gameplay';
+
+/** Apply the shared gameplay skin, with a presentation-only trial on two main levels. */
 async function showThemeLevel(
   session: ColonySceneBootstrap,
   board: BoardPresentation,
@@ -38,23 +41,37 @@ async function showThemeLevel(
     if (!frame) throw new Error(`Missing theme image: ${path}`);
     return frame;
   };
+  const loadMosaicTrial = async (): Promise<{ tile: SpriteFrame; plate: SpriteFrame } | null> => {
+    if (session.round?.mode !== 'main' || !MOSAIC_TRIAL_LEVELS.has(level)) return null;
+    try {
+      const [tile, plate] = await Promise.all([
+        loadFrame(`${BOARD_ART}/bead-cell.png`), loadFrame(`${BOARD_ART}/bead-board.png`),
+      ]);
+      return { tile, plate };
+    } catch (error) {
+      if (isCurrent()) console.warn('Optional mosaic skin unavailable; keeping the original board', error);
+      return null;
+    }
+  };
   try {
     const art = session.boardVisualAssets;
     const nightMarket = (): SpriteFrame | Promise<SpriteFrame> => art?.nightMarket ?? loadFrame(presentationBackgroundPath('night-market'));
-    const [cellFrame, mosaicFrame, backgroundFrame, cardFrame] = await Promise.all([
-      art?.cell ?? loadFrame('assets/Colony/art/toy-market/ui/r04/gameplay/cargo-cell.png'),
-      art?.mosaic ?? loadFrame('assets/Colony/art/toy-market/ui/r04/gameplay/mosaic-cell.png').catch(() => null),
+    const [cellFrame, mosaicFrame, backgroundFrame, cardFrame, trial] = await Promise.all([
+      art?.cell ?? loadFrame(`${BOARD_ART}/cargo-cell.png`),
+      art?.mosaic ?? loadFrame(`${BOARD_ART}/mosaic-cell.png`).catch(() => null),
       background === 'night-market' ? Promise.resolve(nightMarket()).then(frame => ({ frame, cover: false }))
         : loadFrame(presentationBackgroundPath(background)).then(frame => ({ frame, cover: true })).catch(async error => {
           if (!isCurrent()) throw error;
           return { frame: await nightMarket(), cover: false };
         }),
       art?.stack ?? loadFrame('assets/Colony/art/toy-market/ui/r07/number-card-neutral.png'),
+      loadMosaicTrial(),
     ]);
     if (!isCurrent()) return;
-    board.setSquareTile(mosaicFrame ?? cellFrame, span, boardView.mosaicPixelSize);
+    // Let the tile's own soft edge separate neighbors, without exposing channels of plate between them.
+    board.setSquareTile(trial?.tile ?? mosaicFrame ?? cellFrame, span, trial ? 0 : boardView.mosaicPixelSize);
     transport.setSquareTile(cellFrame);
-    boardView.setFirstLevelSkin(backgroundFrame.frame, backgroundFrame.cover);
+    boardView.setFirstLevelSkin(backgroundFrame.frame, backgroundFrame.cover, trial?.plate);
     session.toolBarView!.setFirstLevelSkin(true);
     board.setStackTile(cardFrame);
     board.setStackChain(session.stackChainFrame);

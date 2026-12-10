@@ -16,12 +16,15 @@ export class ColonyBoardView extends mk.StaticViewBase {
   private contentPosition = new Vec3();
   private contentVerticalCenter = 0;
   private framePosition = new Vec3();
+  private defaultPlate: SpriteFrame | null = null;
 
   protected onLoad(): void {
     if (!this.contentRoot) throw new Error('Board Prefab is missing the Content binding');
     this.contentPosition = this.contentRoot.position.clone();
     this.contentVerticalCenter = this.contentRoot.getComponent(Widget)?.verticalCenter ?? 0;
-    this.framePosition = this.node.getChildByName('BoardFrame')?.position.clone() ?? new Vec3();
+    const plate = this.node.getChildByName('BoardFrame');
+    this.framePosition = plate?.position.clone() ?? new Vec3();
+    this.defaultPlate = plate?.getComponent(Sprite)?.spriteFrame ?? null;
     const background = this.node.getChildByName('BackgroundArt');
     this.defaultBackground = background?.getComponent(Sprite)?.spriteFrame ?? null;
     if (background) this.backgroundPosition = background.position.clone();
@@ -87,7 +90,7 @@ export class ColonyBoardView extends mk.StaticViewBase {
   }
 
   /** 首关使用独立场景与棋盘框；背景保持在屏幕中心，不随棋盘位移。 */
-  public setFirstLevelSkin(background: SpriteFrame, cover = false): void {
+  public setFirstLevelSkin(background: SpriteFrame, cover = false, plate = this.defaultPlate): void {
     this.setThemeLayers([{ frame: background, x: 0, y: (cover ? 0 : 90) - this.node.position.y }]);
     if (cover) {
       const scenery = this.node.getChildByName('BackgroundArt')!;
@@ -105,6 +108,12 @@ export class ColonyBoardView extends mk.StaticViewBase {
     }
     const frame = this.node.getChildByName('BoardFrame');
     if (!frame) throw new Error('Board Prefab is missing BoardFrame');
+    const plateSprite = frame.getComponent(Sprite);
+    if (plateSprite && plateSprite.spriteFrame !== plate) {
+      // Preserve the prefab's authored bounds; Cocos can otherwise resize to the new texture.
+      plateSprite.sizeMode = Sprite.SizeMode.CUSTOM;
+      plateSprite.spriteFrame = plate;
+    }
     frame.active = true;
     frame.setSiblingIndex(1);
     this.content.setSiblingIndex(2);

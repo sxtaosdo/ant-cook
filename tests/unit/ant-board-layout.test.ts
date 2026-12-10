@@ -16,7 +16,18 @@ class UITransform {
   constructor(public width: number, public height: number) {}
   setContentSize(size: { width: number; height: number }) { this.width = size.width; this.height = size.height; }
 }
-class Sprite { static SizeMode = { CUSTOM: 0 }; spriteFrame = null; }
+type TestFrame = { originalSize: { width: number; height: number } };
+class Sprite {
+  static SizeMode = { CUSTOM: 0 };
+  sizeMode = 1;
+  private frame: TestFrame | null = null;
+  constructor(private readonly box: UITransform) {}
+  get spriteFrame() { return this.frame; }
+  set spriteFrame(value: TestFrame | null) {
+    this.frame = value;
+    if (value && this.sizeMode !== Sprite.SizeMode.CUSTOM) this.box.setContentSize(value.originalSize);
+  }
+}
 class Vec3 {
   constructor(public x = 0, public y = 0, public z = 0) {}
   clone() { return new Vec3(this.x, this.y, this.z); }
@@ -26,9 +37,9 @@ class TestNode {
   position = new Vec3();
   scale = new Vec3(1, 1, 1);
   widget = new Widget();
-  sprite = new Sprite();
+  sprite: Sprite;
   children: Record<string, TestNode> = {};
-  constructor(public box = new UITransform(0, 0)) {}
+  constructor(public box = new UITransform(0, 0)) { this.sprite = new Sprite(box); }
   getComponent(type: unknown) { return type === Widget ? this.widget : type === Sprite ? this.sprite : type === UITransform ? this.box : null; }
   getChildByName(name: string) { return this.children[name] ?? null; }
   setPosition(x: number, y: number, z = 0) { this.position = new Vec3(x, y, z); }
@@ -47,7 +58,10 @@ function fixture(height: number, bottomInset = 0, leftInset = 0) {
   boardNode.setPosition(0, 0, 3);
   content.position.y = -90; content.widget.verticalCenter = -90; background.position.y = -90;
   boardNode.children = { BoardFrame: frame, BackgroundArt: background, AntHole: hole, ThemeMid: new TestNode(), ThemeNear: new TestNode() };
-  type BoardHarness = { node: TestNode; contentRoot: TestNode; onLoad(): void; setFirstLevelSkin(art: { originalSize: { width: number; height: number } }): void };
+  const defaultPlate = { originalSize: { width: 1200, height: 1151 } };
+  frame.sprite.spriteFrame = defaultPlate;
+  frame.box.setContentSize({ width: 678, height: 686 });
+  type BoardHarness = { node: TestNode; contentRoot: TestNode; onLoad(): void; setFirstLevelSkin(art: TestFrame, cover?: boolean, plate?: TestFrame): void };
   const { ColonyBoardView } = load<{ ColonyBoardView: new () => BoardHarness }>('views/boardView', { cc, mk: { default: { StaticViewBase: class {} } } });
   const board = new ColonyBoardView(); board.node = boardNode; board.contentRoot = content; board.onLoad();
   const context = { boardView: board, slotView: { node: new TestNode() }, stackRoot: new TestNode(),
@@ -57,8 +71,22 @@ function fixture(height: number, bottomInset = 0, leftInset = 0) {
   // Creator's Widgets reapply centering. Theme setup must not overwrite the new receiver transform.
   content.position.y = content.widget.verticalCenter;
   board.setFirstLevelSkin({ originalSize: { width: 750, height: 1667 } });
-  return { ...context, cc, boardNode, content, frame, hole, background };
+  return { ...context, cc, boardNode, content, frame, hole, background, defaultPlate };
 }
+
+test('swapping the plate in place keeps its layout and restores the original on the next round', () => {
+  const f = fixture(1000);
+  const art = { originalSize: { width: 750, height: 1667 } };
+  const trial = { originalSize: f.defaultPlate.originalSize };
+  const oldPosition = f.frame.position, oldScale = f.frame.scale;
+  f.boardView.setFirstLevelSkin(art, false, trial);
+  assert.equal(f.frame.sprite.spriteFrame, trial);
+  assert.equal(f.frame.position, oldPosition);
+  assert.equal(f.frame.scale, oldScale);
+  assert.deepEqual([f.frame.box.width, f.frame.box.height], [678, 686]);
+  f.boardView.setFirstLevelSkin(art);
+  assert.equal(f.frame.sprite.spriteFrame, f.defaultPlate);
+});
 
 function verifyPlayLanes(height: number, bottomInset = 0, leftInset = 0) {
   const f = fixture(height, bottomInset, leftInset);
