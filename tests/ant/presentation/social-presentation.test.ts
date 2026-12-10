@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PlayerProgress } from '../../assets/Colony/scripts/application/playerProgress';
-import { SocialPresentation } from '../../assets/Colony/scripts/presentation/social/socialPresentation';
+import { PlayerProgress } from '../../../assets/Colony/scripts/application/playerProgress';
+import { SocialPresentation } from '../../../assets/Colony/scripts/presentation/social/socialPresentation';
 import { leaderboardTestConfig, socialTestConfig } from '../support/leaderboardTestConfig';
 
 function setup(count = 3) {
@@ -34,25 +34,46 @@ test('visiting a partner projects their own collection prefix without changing t
 test('fixed messages, follow and request actions update button states and return feedback', () => {
   const env = setup(); const id = env.progress.readSocial().partners[0]!.id;
   env.page.act(`profile:${id}`); env.page.act('follow'); env.page.act('like'); env.page.act('messages');
-  assert.equal(env.page.read().social!.cards.length, 6); env.page.act('message:1');
+  assert.equal(env.page.read().social!.cards.filter(card => card.action.startsWith('message:')).length, 6);
+  env.page.act('message:1');
   const profile = env.page.read().social!.profile!;
   assert.equal(profile.partner.followed, true); assert.equal(profile.liked, true); assert.equal(profile.commented, true);
   env.page.act('request'); assert.equal(env.page.read().social!.profile!.canRequest, false);
-  env.page.act('tab:help'); assert.equal(env.page.read().social!.cards[0]!.enabled, false);
-  env.hours(31); env.progress.advanceSocial(); env.page.act('tab:help');
-  assert.equal(env.page.read().social!.cards[0]!.action, 'claim'); assert.equal(env.page.read().social!.cards[0]!.enabled, true);
+  env.page.act('tab:inbox'); assert.match(env.page.read().social!.requestStatus!.text, /等待.*回应/);
+  assert.equal(env.page.read().social!.requestStatus!.enabled, false);
+  assert.ok(env.page.read().social!.cards.every(card => card.action !== 'claim'));
+  env.hours(31); env.progress.advanceSocial();
+  const balance = env.progress.wallet();
+  env.page.act('tab:inbox'); assert.equal(env.progress.readSocial().unread, 0);
+  assert.equal(env.progress.snapshot().supplyTokens, 0);
+  const ready = env.page.read().social!;
+  assert.equal(ready.cards[0]!.action, 'claim'); assert.equal(ready.cards[0]!.enabled, true);
+  assert.equal(ready.cards[1]!.tone, 'help'); assert.equal(ready.requestStatus, undefined);
   env.page.act('claim'); assert.equal(env.progress.snapshot().supplyTokens, 1);
+  assert.deepEqual(env.progress.wallet(), balance);
+  const receipts = env.page.read().social!.cards.filter(card => card.button === '已领取');
+  assert.equal(receipts.length, 1); assert.equal(receipts[0]!.enabled, false);
+  assert.throws(() => env.page.act('claim'), /已领取/);
 });
 
-test('the help page uses actual daily requests and history read acknowledgement clears only the unread badge', () => {
+test('inbox marks only the unread flag, expands real requests and keeps completed help in recent activity', () => {
   const env = setup(); const id = env.progress.readSocial().partners[0]!.id;
   env.page.act(`profile:${id}`); env.page.act('message:0'); env.hours(31); env.progress.advanceSocial();
-  assert.ok(env.progress.readSocial().unread > 0);
-  const history = env.progress.readSocial().history; env.page.act('tab:history');
-  assert.equal(env.progress.readSocial().unread, 0); assert.deepEqual(env.progress.readSocial().history, history);
-  env.page.act('tab:help'); const request = env.progress.readSocial().helpRequests[0]!;
-  assert.equal(env.page.act(`help:${request.id}`), '援助已送出，获得10金币');
-  assert.equal(env.page.read().social!.cards.find(card => card.action === `help:${request.id}`)!.enabled, false);
+  const before = env.progress.readSocial(); assert.ok(before.unread > 0); assert.equal(env.page.read().social!.unread, true);
+  env.page.act('tab:inbox');
+  assert.deepEqual(env.progress.readSocial(), { ...before, unread: 0 });
+  assert.equal(env.page.read().social!.cards.filter(card => card.tone === 'help').length, 1);
+  env.page.act('toggle-help');
+  assert.equal(env.page.read().social!.cards.filter(card => card.tone === 'help').length, 10);
+  for (const request of before.helpRequests) assert.equal(env.page.act(`help:${request.id}`), '援助已送出，获得30金币');
+  const done = env.page.read().social!;
+  assert.equal(done.cards[0]!.heading!.title, '最近动态');
+  assert.equal(done.cards.some(card => card.tone === 'help'), false);
+  assert.equal(done.cards.filter(card => card.button === '+30 金币' && !card.enabled).length, 10);
+  assert.match(done.footer, /10\/10.*300\/300/);
+  const returnCard = done.cards.find(card => card.button === '回访')!;
+  env.page.act(returnCard.action); env.page.act('back');
+  assert.equal(env.page.read().social!.tab, 'inbox');
 });
 
 test('clock rollback permits profile, theme and history browsing while disabling all write actions', () => {
@@ -61,6 +82,7 @@ test('clock rollback permits profile, theme and history browsing while disabling
   env.page.openPartner(id); const profile = env.page.read().social!.profile!;
   assert.equal(profile.partner.id, id); assert.equal(profile.canInteract, false);
   assert.equal(profile.canRequest, false); assert.equal(profile.canFollow, false);
-  env.page.act('theme:0'); env.page.act('back'); env.page.act('tab:history');
-  assert.equal(env.writes, writes); assert.equal(env.page.read().social!.tab, 'history');
+  env.page.act('theme:0'); env.page.act('back'); env.page.act('tab:inbox');
+  assert.equal(env.writes, writes); assert.equal(env.page.read().social!.tab, 'inbox');
+  assert.ok(env.page.read().social!.cards.filter(card => card.tone === 'help').every(card => !card.enabled));
 });

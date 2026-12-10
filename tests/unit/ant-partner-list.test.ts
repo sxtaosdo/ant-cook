@@ -42,11 +42,13 @@ function checkRemainingPages(): void {
   const partner = progress.readSocial().partners[0]!;
   progress.beginPartnerDialogue(partner.id);
   assert.equal(page.read().social!.cards[0]!.action, 'dialogue-resume');
-  page.act('tab:history');
-  assert.match(page.read().summary, /最近100条互动/);
-  page.act('tab:help');
-  assert.equal(page.read().summary, '');
-  assert.equal(page.read().social!.cards.filter(card => card.action.startsWith('help:')).length, 3);
+  page.act('tab:inbox');
+  const inbox = page.read().social!;
+  assert.ok(inbox.cards.some(card => card.heading?.title === '最近动态'));
+  assert.equal(inbox.cards.filter(card => card.action.startsWith('help:')).length, 1);
+  assert.equal(inbox.requestStatus!.enabled, true);
+  page.act('toggle-help');
+  assert.equal(page.read().social!.cards.filter(card => card.action.startsWith('help:')).length, 10);
 }
 
 test('removing the generic partner subtitle leaves the unlock hint, activity, help and fixed dialogue intact', checkRemainingPages);

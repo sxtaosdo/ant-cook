@@ -313,16 +313,15 @@ export class PlayerProgress {
   }
   public helpPartner(requestId: number): boolean {
     return this.change(s => {
-      this.socialAllowed(s); const id = helpPartner(s.social, requestId, this.now(), this.socialConfig);
-      if (id === null) return false;
-      this.reward(s, `social-help:${id}`, { coins: this.socialConfig.helpCoins }); return true;
+      this.socialAllowed(s); const id = helpPartner(s.social, requestId, s.maxTime, this.socialConfig);
+      return id !== null && this.reward(s, `social-help:${id}`, { coins: this.socialConfig.helpCoins });
     });
   }
   public requestPartnerHelp(id: string): void {
     this.change(s => { this.socialAllowed(s); requestPartnerHelp(s.social, s.leaderboard, id, this.now(), this.socialConfig); });
   }
   public claimPartnerHelp(): void {
-    this.change(s => { this.socialAllowed(s); const id = claimPartnerHelp(s.social); this.reward(s, `social-aid:${id}`, { supplyTokens: 1 }); });
+    this.change(s => { this.socialAllowed(s); const id = claimPartnerHelp(s.social, s.maxTime, this.socialConfig); this.reward(s, `social-aid:${id}`, { supplyTokens: 1 }); });
   }
   public markSocialRead(): void {
     if (this.socialCanInteract() && this.readSocial().unread) this.change(s => { this.socialAllowed(s); markSocialRead(s.social); });

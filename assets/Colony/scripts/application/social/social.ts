@@ -9,12 +9,14 @@ export interface SocialConfig {
 export type SocialKind = 'visit' | 'like' | 'comment' | 'help' | 'request' | 'aid' | 'thanks';
 export interface SocialEvent {
   id: number; actor: LeaderboardOpponent; kind: SocialKind; at: number; incoming: boolean; message: string;
+  /** Present on new help receipts; older receipts awarded 10 coins. */
+  coins?: number;
 }
 export interface SocialPending {
   id: number; actor: LeaderboardOpponent; kind: 'return' | 'natural' | 'thanks';
   day: string; dueAt: number; like: boolean; reply: string;
 }
-export interface SocialHelp { id: number; actor: LeaderboardOpponent; done: boolean }
+export interface SocialHelp { id: number; actor: LeaderboardOpponent; done: boolean; coins?: number }
 export interface SocialRequest { id: number; actor: LeaderboardOpponent; dueAt: number; ready: boolean }
 export interface SocialState {
   seed: number; nextEvent: number; follows: LeaderboardOpponent[]; day: string;
@@ -25,10 +27,16 @@ export interface SocialState {
 export interface SocialPartner extends LeaderboardOpponent { followed: boolean; ranked: boolean }
 export interface SocialReadModel {
   partners: SocialPartner[]; day: string; visited: string[]; liked: string[]; commented: string[];
-  helpRequests: SocialHelp[]; helped: number; requested: boolean; request: SocialRequest | null;
+  helpRequests: SocialHelp[]; helped: number; helpCoinsEarned: number; requested: boolean; request: SocialRequest | null;
   history: SocialEvent[]; unread: number;
 }
 const DAY = 86400000;
+const LEGACY_HELP_COINS = 10;
+// A 30-hour delay can span parts of three Beijing dates (returns, natural visits and help thanks).
+const MAX_SOCIAL_PENDING = 220;
+export const socialHelpCoins = (receipt: Pick<SocialHelp, 'coins'>): number => receipt.coins ?? LEGACY_HELP_COINS;
+export const isOutstandingAid = (event: SocialEvent, request: SocialRequest | null): boolean =>
+  Boolean(request?.ready && event.kind === 'aid' && event.incoming && event.actor.id === request.actor.id && event.at === request.dueAt);
 export const socialDay = (at: number): string => new Date(at + 8 * 3600000).toISOString().slice(0, 10);
 const start = (day: string): number => Date.parse(`${day}T00:00:00+08:00`);
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -40,7 +48,7 @@ const ids = (value: unknown): value is string[] => Array.isArray(value) && value
 const validDay = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(start(value)) && socialDay(start(value)) === value;
 
 export function readSocialConfig(value: unknown): SocialConfig {
-  if (!record(value) || !integer(value.unlockClears) || value.unlockClears < 1 || value.unlockClears > 60 || value.maxFollows !== 5 || value.dailyHelpCount !== 3 || value.helpCoins !== 10
+  if (!record(value) || !integer(value.unlockClears) || value.unlockClears < 1 || value.unlockClears > 60 || value.maxFollows !== 5 || value.dailyHelpCount !== 10 || value.helpCoins !== 30
     || !Array.isArray(value.responseHours) || value.responseHours.length !== 2 || value.responseHours[0] !== 18 || value.responseHours[1] !== 30
     || value.returnChance !== 0.5 || !Array.isArray(value.naturalVisits) || value.naturalVisits.length !== 2 || value.naturalVisits[0] !== 2 || value.naturalVisits[1] !== 4
     || value.historyLimit !== 100 || !Array.isArray(value.messages) || value.messages.length !== 6 || !value.messages.every(text)
@@ -58,20 +66,22 @@ export function isSocialState(value: unknown, config: SocialConfig, leaderboard:
   if (!record(value) || !integer(value.seed) || value.seed > 0xffffffff || !integer(value.nextEvent) || value.nextEvent < 1
     || !integer(value.readThrough) || value.readThrough >= value.nextEvent || !(value.day === '' || validDay(value.day) && value.day <= socialDay(maxTime))
     || !ids(value.visited) || !ids(value.liked) || !ids(value.commented) || typeof value.requested !== 'boolean'
-    || !Array.isArray(value.follows) || value.follows.length > config.maxFollows || !Array.isArray(value.pending) || value.pending.length > 160
+    || !Array.isArray(value.follows) || value.follows.length > config.maxFollows || !Array.isArray(value.pending) || value.pending.length > MAX_SOCIAL_PENDING
     || !Array.isArray(value.history) || value.history.length > config.historyLimit || !Array.isArray(value.helpRequests) || value.helpRequests.length > config.dailyHelpCount) return false;
   const actor = (v: unknown): v is LeaderboardOpponent => record(v) && typeof v.id === 'string' && /^bot-\d+$/.test(v.id)
     && Number(v.id.slice(4)) < leaderboard.nextId && text(v.name) && v.name.length <= 12 && integer(v.avatar) && v.avatar < avatarCount
     && integer(v.pace) && v.pace < 3 && integer(v.cleared) && v.cleared <= 60 && integer(v.reachedAt) && v.reachedAt <= maxTime;
   const id = (v: unknown): v is number => integer(v) && v > 0 && v < (value.nextEvent as number);
   if (!value.follows.every(actor) || !unique(value.follows.map(v => v.id))
-    || !value.helpRequests.every(v => record(v) && id(v.id) && actor(v.actor) && typeof v.done === 'boolean')
+    || !value.helpRequests.every(v => record(v) && id(v.id) && actor(v.actor) && typeof v.done === 'boolean'
+      && (v.coins === undefined || (v.done && v.coins === config.helpCoins)))
     || !unique(value.helpRequests.map(v => v.actor.id))
     || !value.pending.every(v => record(v) && id(v.id) && actor(v.actor) && ['return', 'natural', 'thanks'].includes(v.kind as string)
       && validDay(v.day) && v.day <= socialDay(maxTime) && integer(v.dueAt) && v.dueAt <= maxTime + config.responseHours[1] * 3600000
       && typeof v.like === 'boolean' && typeof v.reply === 'string' && v.reply.length <= 60)
     || !value.history.every(v => record(v) && id(v.id) && actor(v.actor) && ['visit', 'like', 'comment', 'help', 'request', 'aid', 'thanks'].includes(v.kind as string)
-      && integer(v.at) && v.at <= maxTime && typeof v.incoming === 'boolean' && typeof v.message === 'string' && v.message.length <= 60)
+      && integer(v.at) && v.at <= maxTime && typeof v.incoming === 'boolean' && typeof v.message === 'string' && v.message.length <= 60
+      && (v.coins === undefined || (v.kind === 'help' && !v.incoming && v.coins === config.helpCoins)))
     || (value.request !== null && !(record(value.request) && id(value.request.id) && actor(value.request.actor) && integer(value.request.dueAt)
       && value.request.dueAt <= maxTime + config.responseHours[1] * 3600000 && typeof value.request.ready === 'boolean'
       && (!value.request.ready || value.request.dueAt <= maxTime)))) return false;
@@ -88,8 +98,8 @@ function random(state: SocialState): number {
 }
 function pick(state: SocialState, min: number, max: number): number { return min + Math.floor(random(state) * (max - min + 1)); }
 function due(state: SocialState, now: number, config: SocialConfig): number { return now + pick(state, config.responseHours[0] * 3600, config.responseHours[1] * 3600) * 1000; }
-function append(state: SocialState, actor: LeaderboardOpponent, kind: SocialKind, at: number, incoming: boolean, message: string, config: SocialConfig): void {
-  state.history.push({ id: state.nextEvent++, actor: copy(actor), kind, at, incoming, message });
+function append(state: SocialState, actor: LeaderboardOpponent, kind: SocialKind, at: number, incoming: boolean, message: string, config: SocialConfig, coins?: number): void {
+  state.history.push({ id: state.nextEvent++, actor: copy(actor), kind, at, incoming, message, ...(coins === undefined ? {} : { coins }) });
   state.history = state.history.sort((a,b) => a.at - b.at || a.id - b.id).slice(-config.historyLimit);
 }
 export function readSocial(state: SocialState, leaderboard: LeaderboardState): SocialReadModel {
@@ -97,7 +107,9 @@ export function readSocial(state: SocialState, leaderboard: LeaderboardState): S
   for (const bot of state.follows) if (!partners.some(p => p.id === bot.id)) partners.push({ ...bot, followed: true, ranked: false });
   partners.sort((a, b) => Number(b.followed) - Number(a.followed) || b.cleared - a.cleared || a.reachedAt - b.reachedAt);
   return copy({ partners, day: state.day, visited: state.visited, liked: state.liked, commented: state.commented,
-    helpRequests: state.helpRequests, helped: state.helpRequests.filter(r => r.done).length, requested: state.requested, request: state.request,
+    helpRequests: state.helpRequests, helped: state.helpRequests.filter(r => r.done).length,
+    helpCoinsEarned: state.helpRequests.reduce((total, r) => total + (r.done ? socialHelpCoins(r) : 0), 0),
+    requested: state.requested, request: state.request,
     history: [...state.history].sort((a,b) => b.at - a.at || b.id - a.id), unread: state.history.filter(e => e.incoming && e.id > state.readThrough).length });
 }
 function partner(state: SocialState, leaderboard: LeaderboardState, id: string): LeaderboardOpponent {
@@ -115,20 +127,16 @@ export function advanceSocial(state: SocialState, leaderboard: LeaderboardState,
   const day = socialDay(now);
   if (day > state.day) {
     state.day = day; state.visited = []; state.liked = []; state.commented = []; state.requested = false;
-    const pool = readSocial(state, leaderboard).partners;
-    const priority = pool.filter(p => p.followed); const others = pool.filter(p => !p.followed);
-    const requests: SocialHelp[] = [];
-    while (requests.length < config.dailyHelpCount) {
-      const choices = priority.length ? priority : others;
-      const bot = choices.splice(pick(state, 0, choices.length - 1), 1)[0]!;
-      requests.push({ id: state.nextEvent++, actor: copy(bot), done: false });
-    }
-    state.helpRequests = requests;
+    state.helpRequests = [];
+    fillHelpRequests(state, leaderboard, config);
     const natural = [...readSocial(state, leaderboard).partners];
     for (let n = pick(state, ...config.naturalVisits); n > 0; n--) {
       const bot = natural.splice(pick(state, 0, natural.length - 1), 1)[0]!;
       state.pending.push({ id: state.nextEvent++, actor: copy(bot), kind: 'natural', day, dueAt: Math.max(0, start(day)) + pick(state, 0, DAY - 1), like: random(state) < 0.5, reply: '' });
     }
+  } else if (day === state.day && state.helpRequests.length < config.dailyHelpCount) {
+    // Same-day upgrade: add new partners without rerolling or repricing any old receipt.
+    fillHelpRequests(state, leaderboard, config);
   }
   for (const event of state.pending.filter(e => e.dueAt <= now)) {
     if (event.kind === 'thanks') append(state, event.actor, 'thanks', event.dueAt, true, event.reply, config);
@@ -144,6 +152,18 @@ export function advanceSocial(state: SocialState, leaderboard: LeaderboardState,
     append(state, state.request.actor, 'aid', state.request.dueAt, true, '', config);
   }
 }
+function fillHelpRequests(state: SocialState, leaderboard: LeaderboardState, config: SocialConfig): void {
+  const existing = new Set(state.helpRequests.map(r => r.actor.id));
+  const pool = readSocial(state, leaderboard).partners.filter(p => !existing.has(p.id));
+  const priority = pool.filter(p => p.followed); const others = pool.filter(p => !p.followed);
+  while (state.helpRequests.length < config.dailyHelpCount) {
+    const choices = priority.length ? priority : others;
+    if (!choices.length) break;
+    const bot = choices.splice(pick(state, 0, choices.length - 1), 1)[0]!;
+    state.helpRequests.push({ id: state.nextEvent++, actor: copy(bot), done: false });
+  }
+}
+
 export function socialNeedsAdvance(state: SocialState, now: number): boolean {
   return socialDay(now) > state.day || state.pending.some(e => e.dueAt <= now) || Boolean(state.request && !state.request.ready && state.request.dueAt <= now);
 }
@@ -179,8 +199,8 @@ export function helpPartner(state: SocialState, requestId: number, now: number, 
   const request = state.helpRequests.find(r => r.id === requestId);
   if (!request) throw new Error('援助请求已过期，请查看今天的请求');
   if (request.done) return null;
-  request.done = true;
-  append(state, request.actor, 'help', now, false, '', config);
+  request.done = true; request.coins = config.helpCoins;
+  append(state, request.actor, 'help', now, false, '', config, request.coins);
   state.pending.push({ id: state.nextEvent++, actor: copy(request.actor), kind: 'thanks', day: state.day, dueAt: due(state, now, config), like: false, reply: config.thankYou });
   return request.id;
 }
@@ -192,9 +212,13 @@ export function requestPartnerHelp(state: SocialState, leaderboard: LeaderboardS
   state.request = { id: state.nextEvent++, actor: copy(bot), dueAt: due(state, now, config), ready: false };
   append(state, bot, 'request', now, false, '', config);
 }
-export function claimPartnerHelp(state: SocialState): number {
-  if (!state.request?.ready) throw new Error('援助尚未到达或已领取');
-  const id = state.request.id; state.request = null;
-  return id;
+export function claimPartnerHelp(state: SocialState, now: number, config: SocialConfig): number {
+  const request = state.request;
+  if (!request?.ready) throw new Error('援助尚未到达或已领取');
+  // Replace the arrival with a dated receipt, even if the arrival aged out of history.
+  state.history = state.history.filter(event => !isOutstandingAid(event, request));
+  append(state, request.actor, 'aid', now, false, '', config);
+  state.request = null;
+  return request.id;
 }
 export function markSocialRead(state: SocialState): void { state.readThrough = state.nextEvent - 1; }

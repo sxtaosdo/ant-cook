@@ -729,6 +729,7 @@ export class ProgressPresentation {
       }
       const feedback = this.socialPresentation().act(action);
       this.context.homeView?.refresh(p);
+      if (action === 'tab:inbox') this.context.constructionView?.refreshSocialNotice(p.readSocial().unread);
       return feedback;
     }
     if (kind === 'theme') { this.themeIndex = Number(value); this.section = 'theme-detail'; return ''; }

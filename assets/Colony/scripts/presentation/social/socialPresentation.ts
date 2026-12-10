@@ -1,6 +1,6 @@
 import { readThemeCollections, type PlayerProgress, type ThemeBasketProgress } from '../../application/playerProgress';
 import type { LeaderboardConfig } from '../../application/leaderboard/leaderboard';
-import type { SocialConfig, SocialEvent, SocialPartner } from '../../application/social/social';
+import { isOutstandingAid, socialHelpCoins, type SocialConfig, type SocialEvent, type SocialPartner } from '../../application/social/social';
 import type { ProgressPage } from '../../../popups/progress/script/progressModel';
 import { readCollectionObject } from '../../application/collectionObject';
 import { PARTNER_DIALOGUE_LINES } from '../../application/partnerDialogue';
@@ -8,20 +8,25 @@ import { PARTNER_DIALOGUE_LINES } from '../../application/partnerDialogue';
 export interface SocialCard {
   title: string; detail: string; name: string; avatarColor: string; badge: string;
   action: string; button: string; enabled: boolean;
+  tone?: 'claim' | 'help' | 'activity' | 'complete';
+  heading?: { title: string; detail: string; toggle?: string };
 }
 export interface SocialProfile {
   partner: SocialPartner; avatarColor: string; theme: ThemeBasketProgress;
   previous: boolean; next: boolean; canFollow: boolean; liked: boolean; commented: boolean; canRequest: boolean; canInteract: boolean;
 }
 export interface SocialPage {
-  tab: 'partners' | 'history' | 'help' | 'profile' | 'messages' | 'dialogue'; cards: SocialCard[];
-  footer: string; profile?: SocialProfile;
+  tab: 'partners' | 'inbox' | 'profile' | 'messages' | 'dialogue'; cards: SocialCard[];
+  footer: string; profile?: SocialProfile; unread?: boolean;
+  requestStatus?: { text: string; enabled: boolean };
 }
 const at = (value: number): string => new Date(value + 8 * 3600000).toISOString().slice(5, 16).replace('T', ' ');
 
 /** Product commands and read projections; the MK popup never owns a player or puzzle model. */
 export class SocialPresentation {
   private tab: SocialPage['tab'] = 'partners';
+  private profileFrom: 'partners' | 'inbox' = 'partners';
+  private expandedHelp = false;
   private partnerId = '';
   private themeIndex = -1;
   public constructor(private readonly progress: PlayerProgress, private readonly config: SocialConfig, private readonly leaderboard: LeaderboardConfig) {}
@@ -31,6 +36,7 @@ export class SocialPresentation {
   public openPartner(id: string): void {
     if (!this.progress.readSocial().partners.some(p => p.id === id)) throw new Error('这位伙伴已离榜，历史记录仍然保留');
     if (this.progress.socialCanInteract()) this.progress.interactPartner(id, 'visit');
+    this.profileFrom = this.tab === 'inbox' ? 'inbox' : 'partners';
     this.partnerId = id; this.themeIndex = -1; this.tab = 'profile';
   }
   public read(): ProgressPage {
@@ -40,7 +46,9 @@ export class SocialPresentation {
     const card = (name: string, avatar: number, title: string, detail: string, action: string, button: string, enabled = true, badge = ''): SocialCard =>
       ({ name, avatarColor: color(avatar), title, detail, action, button, enabled, badge });
     let title = '伙伴中心'; let summary = '';
-    const social: SocialPage = { tab: this.tab, cards: [], footer: `常客 ${model.partners.filter(p => p.followed).length}/5 · 今日互助 ${model.helped}/3 · 已获 ${model.helped * this.config.helpCoins}/30 金币` };
+    const cap = this.config.dailyHelpCount * this.config.helpCoins;
+    const social: SocialPage = { tab: this.tab, cards: [], unread: model.unread > 0,
+      footer: `常客 ${model.partners.filter(p => p.followed).length}/${this.config.maxFollows} · 今日互助 ${model.helped}/${this.config.dailyHelpCount} · 已获 ${model.helpCoinsEarned}/${cap} 金币` };
     if (!this.progress.socialAvailable()) {
       summary = this.progress.socialUnlockHint(); social.footer = '继续收集，认识夜市伙伴';
     } else if (this.tab === 'partners') {
@@ -63,19 +71,32 @@ export class SocialPresentation {
         card(actor.name, actor.avatar, '收集已完成', `${PARTNER_DIALOGUE_LINES[4]}\n${detail.item.name} ${detail.count}/${detail.item.target}`, 'noop', '已完成', false),
       ];
       social.cards = [steps[dialogue.step]!, ...PARTNER_DIALOGUE_LINES.slice(0, dialogue.step).map((line, index) => card(actor.name, actor.avatar, `对话记录 ${index + 1}`, line, 'noop', '', false))];
-    } else if (this.tab === 'history') {
-      social.cards = model.history.map(event => {
-        const p = model.partners.find(bot => bot.id === event.actor.id);
-        const label = this.eventText(event);
-        return card(event.actor.name, event.actor.avatar, `${event.incoming ? event.actor.name : '我'} · ${label}`, `${at(event.at)} 北京时间\n${event.message || (event.incoming ? '点击回访这位伙伴' : `对象：${event.actor.name}`)}`, `profile:${event.actor.id}`, p ? '回访' : '已离榜', Boolean(p), event.incoming ? '收到' : '送出');
-      });
-      summary = '最近100条互动 · 北京时间';
-      if (!social.cards.length) social.footer = '还没有来访记录，先去拜访一个伙伴吧';
-    } else if (this.tab === 'help') {
+    } else if (this.tab === 'inbox') {
       const request = model.request;
-      if (request) social.cards.push(card(request.actor.name, request.actor.avatar, request.ready ? '伙伴援助已到达' : '正在等待伙伴援助', `${request.actor.name} · 1张补给券\n${request.ready ? '领取后沿用每局额外补给一次限制' : `预计 ${at(request.dueAt)} 北京时间回应`}`, 'claim', request.ready ? '领取' : '等待中', request.ready && canInteract, '我的求助'));
-      else social.cards.push(card('我', 0, model.requested ? '今日已求助' : '向伙伴求助', '每天一次 · 18–30小时后收到\n1张补给券，手动领取', 'tab:partners', model.requested ? '明日再来' : '选伙伴', !model.requested, '我的求助'));
-      social.cards.push(...model.helpRequests.map(r => card(r.actor.name, r.actor.avatar, `${r.actor.name}请求援助`, '免费援助，不扣补给券\n奖励10金币 · 每日最多30', `help:${r.id}`, r.done ? '已帮助' : '送出援助', !r.done && canInteract, '伙伴求助')));
+      const pending = model.helpRequests.filter(r => !r.done);
+      if (request?.ready) social.cards.push({ ...card('券', request.actor.avatar, '补给券已到达', `${request.actor.name}送来 1 张`, 'claim', '领取', canInteract), tone: 'claim' });
+      const visible = this.expandedHelp ? pending : pending.slice(0, 1);
+      social.cards.push(...visible.map(r => ({ ...card(r.actor.name, r.actor.avatar, `${r.actor.name}需要帮忙`, '不消耗补给券', `help:${r.id}`, `帮忙 +${this.config.helpCoins}`, canInteract), tone: 'help' as const })));
+      if (social.cards.length) social.cards[0]!.heading = { title: `待处理 ${pending.length + Number(Boolean(request?.ready))}`,
+        detail: `今日已帮助 ${model.helped}/${this.config.dailyHelpCount}`,
+        ...(pending.length > 1 ? { toggle: this.expandedHelp ? '收起' : `展开全部 ${pending.length} 条` } : {}) };
+      if (!request?.ready) {
+        social.requestStatus = request ? { text: `等待 ${request.actor.name} 回应 · 预计 ${at(request.dueAt)}`, enabled: false }
+          : model.requested ? { text: '我的求助 · 今天已求助', enabled: false }
+          : { text: '向伙伴求助 · 领取补给券  ›', enabled: canInteract };
+      }
+      const history: SocialCard[] = model.history.filter(event => !isOutstandingAid(event, request)).map(event => {
+        const { name, avatar, id } = event.actor;
+        const time = at(event.at);
+        if (event.kind === 'help') return { ...card(name, avatar, `我帮助了${name}`, time, 'noop', `+${socialHelpCoins(event)} 金币`, false), tone: 'complete' };
+        if (event.kind === 'aid') return { ...card(name, avatar, `${name}送来补给券`, `${time} · 已存入 1 张`, 'noop', '已领取', false), tone: 'complete' };
+        const available = model.partners.some(bot => bot.id === id);
+        return { ...card(name, avatar, event.incoming ? `${name} · ${this.eventText(event)}` : `我 · ${this.eventText(event)} · ${name}`,
+          event.message ? `${time} · ${event.message}` : time, `profile:${id}`, available ? '回访' : '已离榜', available), tone: 'activity' };
+      });
+      if (!history.length) history.push({ ...card('', 0, '还没有动态', '去拜访伙伴，看看他们的摊位吧', 'noop', '', false), tone: 'activity' });
+      history[0]!.heading = { title: '最近动态', detail: '北京时间' };
+      social.cards.push(...history);
     } else {
       const p = model.partners.find(bot => bot.id === this.partnerId);
       if (!p) { title = '伙伴已离榜'; summary = '原有记录和待领取援助仍然保留'; }
@@ -102,11 +123,17 @@ export class SocialPresentation {
     const [kind, value] = action.split(':');
     if (kind === 'profile') { this.openPartner(value); return ''; }
     if (kind === 'tab') {
-      if (!['partners', 'history', 'help'].includes(value)) throw new Error('伙伴页面不存在');
-      if (value === 'history') this.progress.markSocialRead();
-      this.tab = value as SocialPage['tab']; return '';
+      if (value !== 'partners' && value !== 'inbox') throw new Error('伙伴页面不存在');
+      if (value === 'inbox') {
+        this.progress.advanceSocial(); this.progress.markSocialRead();
+        if (this.tab !== 'inbox') this.expandedHelp = false;
+      }
+      this.tab = value; return '';
     }
-    if (kind === 'back') { this.tab = this.tab === 'messages' ? 'profile' : 'partners'; return ''; }
+    if (kind === 'toggle-help' && this.tab === 'inbox') { this.expandedHelp = !this.expandedHelp; return ''; }
+    if (kind === 'back') {
+      this.tab = this.tab === 'messages' ? 'profile' : this.tab === 'profile' ? this.profileFrom : 'partners'; return '';
+    }
     if (kind === 'dialogue-begin') { this.progress.beginPartnerDialogue(value); this.tab = 'dialogue'; return ''; }
     if (kind === 'dialogue-resume') {
       if (!this.progress.readPartnerDialogue()) throw new Error('固定对话尚未开始');
@@ -119,7 +146,7 @@ export class SocialPresentation {
     }
     if (kind === 'dialogue-retrack') { this.progress.trackObject(this.dialogueObjectId()); return '已恢复共同关注的目标'; }
     if (kind === 'noop') return '';
-    if (kind === 'help') return this.progress.helpPartner(Number(value)) ? '援助已送出，获得10金币' : '这份援助已经完成';
+    if (kind === 'help') return this.progress.helpPartner(Number(value)) ? `援助已送出，获得${this.config.helpCoins}金币` : '这份援助已经完成';
     if (kind === 'claim') { this.progress.claimPartnerHelp(); return '已收到1张补给券'; }
     if (kind === 'messages') { this.tab = 'messages'; return ''; }
     const p = this.progress.readSocial().partners.find(bot => bot.id === this.partnerId);
@@ -130,7 +157,7 @@ export class SocialPresentation {
       const sent = this.progress.interactPartner(p.id, 'comment', Number(value));
       this.tab = 'profile'; return sent ? '留言已送出，约一天后收到回应' : '今天已经给这位伙伴留过言';
     }
-    if (kind === 'request') { this.progress.requestPartnerHelp(p.id); return '求助已送出，18–30小时后查看互助页'; }
+    if (kind === 'request') { this.progress.requestPartnerHelp(p.id); return '求助已送出，18–30小时后在「消息」查看'; }
     if (kind === 'theme') {
       const index = Number(value); const last = Math.min(4, Math.floor(p.cleared / 12));
       if (!Number.isInteger(index) || index < 0 || index > last) throw new Error('伙伴尚未解锁这个主题');

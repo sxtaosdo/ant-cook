@@ -1,22 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PlayerProgress, PROGRESS_BACKUP_KEY, PROGRESS_SAVE_KEY } from '../../assets/Colony/scripts/application/playerProgress';
-import { isSocialState, readSocialConfig } from '../../assets/Colony/scripts/application/social/social';
+import { PlayerProgress, PROGRESS_BACKUP_KEY, PROGRESS_SAVE_KEY, TOOL_PRODUCTS } from '../../../assets/Colony/scripts/application/playerProgress';
+import { isSocialState, readSocialConfig } from '../../../assets/Colony/scripts/application/social/social';
 import { leaderboardTestConfig, socialTestConfig } from '../support/leaderboardTestConfig';
 
 const HOUR = 3600000;
 const START = Date.parse('2026-10-04T00:00:00+08:00');
-function setup(count = 3) {
+function setup(count = 3, config = socialTestConfig) {
   const values = new Map<string, string>(); let now = START; let failed = false; let writes = 0;
   const save = { read: (key: string) => values.get(key) ?? null, write(key: string, value: string) {
     if (failed && key === PROGRESS_SAVE_KEY) throw new Error('disk full'); writes++; values.set(key, value);
   } };
   const clock = { now: () => now };
-  let progress = new PlayerProgress(save, clock, leaderboardTestConfig, socialTestConfig);
+  let progress = new PlayerProgress(save, clock, leaderboardTestConfig, config);
   for (let level = 1; level <= count; level++) progress.settleRound(progress.startRound(level).id, 'SUCCESS', 100);
   return { values, get progress() { return progress; }, get now() { return now; }, get writes() { return writes; },
     setTime(at: number) { now = at; }, hours(hours: number) { now += hours * HOUR; }, fail(value: boolean) { failed = value; },
-    restart() { progress = new PlayerProgress(save, clock, leaderboardTestConfig, socialTestConfig); return progress; } };
+    restart(nextConfig = config) { progress = new PlayerProgress(save, clock, leaderboardTestConfig, nextConfig); return progress; } };
 }
 
 test('social configuration rejects invalid values before creating progress', () => {
@@ -33,7 +33,7 @@ test('virtual partners unlock at three first clears, preserving the existing mai
   assert.equal(env.progress.socialAvailable(), true);
   assert.equal(env.progress.snapshot().coins - before.coins, 40);
   assert.deepEqual(env.progress.snapshot().clearedLevels, [1, 2, 3]);
-  assert.equal(env.progress.readSocial().helpRequests.length, 3);
+  assert.equal(env.progress.readSocial().helpRequests.length, 10);
 });
 
 test('social and ranking share stable identities; reads cannot write or expose mutable state', () => {
@@ -46,7 +46,7 @@ test('social and ranking share stable identities; reads cannot write or expose m
   const read = env.progress.readSocial(); read.partners[0]!.name = 'changed'; read.helpRequests.length = 0;
   assert.equal(env.writes, writes); assert.deepEqual([...env.values], saved);
   assert.notEqual(env.progress.readSocial().partners[0]!.name, 'changed');
-  assert.equal(env.progress.readSocial().helpRequests.length, 3);
+  assert.equal(env.progress.readSocial().helpRequests.length, 10);
 });
 
 test('visits, likes and fixed messages are daily idempotent and merge into one delayed return', () => {
@@ -69,19 +69,48 @@ test('visits, likes and fixed messages are daily idempotent and merge into one d
   assert.deepEqual(env.progress.readSocial().history, history);
 });
 
-test('three distinct free help requests award exactly thirty coins, without consuming inventory', () => {
+test('ten distinct free requests award thirty each, cap at 300, and can fund three tool purchases', () => {
   const env = setup(); const before = env.progress.snapshot(); const requests = env.progress.readSocial().helpRequests;
-  assert.equal(new Set(requests.map(r => r.actor.id)).size, 3);
-  for (const request of requests) {
+  assert.equal(new Set(requests.map(r => r.actor.id)).size, 10);
+  for (const [i, request] of requests.entries()) {
     assert.equal(env.progress.helpPartner(request.id), true); assert.equal(env.progress.helpPartner(request.id), false);
+    assert.equal(env.progress.wallet().coins, before.coins + 30 * (i + 1));
   }
-  assert.equal(env.progress.snapshot().coins, before.coins + 30);
+  env.restart();
+  assert.equal(env.progress.snapshot().coins, before.coins + 300);
   assert.equal(env.progress.snapshot().supplyTokens, before.supplyTokens);
   assert.deepEqual(env.progress.snapshot().clearedLevels, before.clearedLevels);
-  assert.equal(env.progress.readSocial().helped, 3);
+  assert.equal(env.progress.readSocial().helped, 10);
+  assert.equal(env.progress.readSocial().helpCoinsEarned, 300);
+  assert.equal(env.progress.helpPartner(requests[0]!.id), false);
   assert.throws(() => env.progress.helpPartner(99999), /过期/);
+  for (let i = 0; i < 3; i++) assert.equal(env.progress.buyStoredTool('trowel', `help-buy-${i}`), true);
+  assert.equal(env.progress.readToolSupply().inventory.trowel, before.toolInventory.trowel + 3);
+  assert.equal(env.progress.wallet().coins, before.coins + 300 - TOOL_PRODUCTS[0].coins * 3);
   env.hours(24); env.progress.advanceSocial(); assert.equal(env.progress.readSocial().helped, 0);
+  assert.equal(env.progress.readSocial().helpRequests.length, 10);
   assert.throws(() => env.progress.helpPartner(requests[0]!.id), /过期/);
+});
+
+test('upgrading a current-day save preserves old receipts and pending aid, and fills only missing slots', () => {
+  const env = setup(3, { ...socialTestConfig, dailyHelpCount: 3, helpCoins: 10 });
+  const [help] = env.progress.readSocial().helpRequests;
+  env.progress.helpPartner(help!.id); env.progress.requestPartnerHelp(help!.actor.id);
+  const old = env.progress.snapshot();
+  for (const receipt of [...old.social.helpRequests, ...old.social.history]) delete receipt.coins;
+  env.values.set(PROGRESS_SAVE_KEY, JSON.stringify(old)); env.restart(socialTestConfig);
+  const model = env.progress.readSocial();
+  assert.deepEqual(model.helpRequests.slice(0, 3), old.social.helpRequests);
+  assert.equal(new Set(model.helpRequests.map(r => r.actor.id)).size, 10);
+  assert.deepEqual(model.request, old.social.request);
+  assert.deepEqual(model.history, [...old.social.history].reverse());
+  assert.equal(model.helpCoinsEarned, 10);
+  assert.equal(env.progress.wallet().coins, old.coins);
+  assert.equal(env.progress.helpPartner(help!.id), false);
+  for (const request of model.helpRequests.filter(r => !r.done)) env.progress.helpPartner(request.id);
+  env.restart(socialTestConfig);
+  assert.equal(env.progress.readSocial().helpCoinsEarned, 280);
+  assert.equal(env.progress.wallet().coins, old.coins + 270);
 });
 
 test('a single outstanding daily request produces one existing supply token after 18–30 hours', () => {
@@ -107,7 +136,7 @@ test('an unclaimed request survives multiple days; daily outgoing quota does not
   env.hours(30 * 24); env.restart(); assert.equal(env.progress.readSocial().request!.id, request.id);
   assert.equal(env.progress.readSocial().request!.ready, true);
   assert.throws(() => env.progress.requestPartnerHelp(id), /已有一份|已离榜/);
-  assert.equal(env.progress.readSocial().helpRequests.length, 3);
+  assert.equal(env.progress.readSocial().helpRequests.length, 10);
   assert.equal(env.progress.readSocial().helped, 0);
   env.progress.claimPartnerHelp(); assert.equal(env.progress.snapshot().supplyTokens, 1);
 });
@@ -143,7 +172,7 @@ test('write failure rolls back coins, quotas and delayed aid; retries and backup
   const env = setup(); const help = env.progress.readSocial().helpRequests[0]!; const before = env.progress.snapshot();
   env.fail(true); assert.throws(() => env.progress.helpPartner(help.id), /disk full/);
   assert.deepEqual(env.progress.snapshot(), before);
-  env.fail(false); env.progress.helpPartner(help.id); assert.equal(env.progress.snapshot().coins, before.coins + 10);
+  env.fail(false); env.progress.helpPartner(help.id); assert.equal(env.progress.snapshot().coins, before.coins + 30);
   env.progress.requestPartnerHelp(help.actor.id); const requested = env.progress.readSocial().request!;
   env.setTime(requested.dueAt); env.progress.advanceSocial(); const ready = env.progress.snapshot();
   env.fail(true); assert.throws(() => env.progress.claimPartnerHelp(), /disk full/); assert.deepEqual(env.progress.snapshot(), ready);
@@ -175,15 +204,15 @@ test('clock rollback blocks new interactions, coins and incoming grants until th
   assert.equal(env.progress.snapshot().supplyTokens, 1);
 });
 
-test('v3 migration preserves the original leaderboard and assets; v4 validation recovers the backup', () => {
-  const env = setup(); const legacy = { ...env.progress.snapshot(), version: 3, social: undefined };
-  env.values.set(PROGRESS_SAVE_KEY, JSON.stringify(legacy)); env.restart(); const current = env.progress.snapshot();
-  assert.equal(current.version, 6);
-  for (const key of ['leaderboard', 'clearedLevels', 'coins', 'supplyTokens', 'rounds', 'rewardLedger'] as const) assert.deepEqual(current[key], legacy[key]);
+test('a corrupt v6 social state restores the valid backup, including balances and help receipts', () => {
+  const env = setup(); env.progress.helpPartner(env.progress.readSocial().helpRequests[0]!.id);
+  const current = env.progress.snapshot(); const saved = env.values.get(PROGRESS_SAVE_KEY)!;
   assert.ok(isSocialState(current.social, socialTestConfig, current.leaderboard, leaderboardTestConfig.avatarColors.length, current.maxTime));
-  env.values.set(PROGRESS_BACKUP_KEY, env.values.get(PROGRESS_SAVE_KEY)!);
-  const corrupt = JSON.parse(env.values.get(PROGRESS_SAVE_KEY)!); corrupt.social.follows = Array(6).fill(current.leaderboard.opponents[0]);
+  env.values.set(PROGRESS_BACKUP_KEY, saved);
+  const corrupt = JSON.parse(saved); corrupt.social.follows = Array(6).fill(current.leaderboard.opponents[0]);
   env.values.set(PROGRESS_SAVE_KEY, JSON.stringify(corrupt)); assert.equal(env.restart().recoveredBackup, true);
+  const restored = env.progress.snapshot();
+  for (const key of ['leaderboard', 'clearedLevels', 'coins', 'supplyTokens', 'rounds', 'rewardLedger', 'social'] as const) assert.deepEqual(restored[key], current[key]);
 });
 
 test('history is bounded without dropping pending assistance or unread identity snapshots', () => {

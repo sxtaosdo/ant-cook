@@ -1,8 +1,8 @@
 {
   "unlockClears": 3,
   "maxFollows": 5,
-  "dailyHelpCount": 3,
-  "helpCoins": 10,
+  "dailyHelpCount": 10,
+  "helpCoins": 30,
   "responseHours": [18, 30],
   "returnChance": 0.5,
   "naturalVisits": [2, 4],

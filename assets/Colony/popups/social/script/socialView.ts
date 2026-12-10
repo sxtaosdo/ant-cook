@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Component, EventTouch, Label, Mask, Node, ScrollView, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
+import { _decorator, Button, Color, Component, EventTouch, Graphics, Label, Mask, Node, ScrollView, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
 import mk from 'mk';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import type { SocialCard, SocialPage, SocialProfile } from '../../../scripts/presentation/social/socialPresentation';
@@ -10,7 +10,7 @@ import { layoutMarketSubtabs } from '../../../scripts/presentation/marketTabs';
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 
 const { ccclass, property } = _decorator;
-const SOCIAL_TABS = ['partners', 'history', 'help'] as const;
+const SOCIAL_TABS = [['partners', '伙伴'], ['inbox', '消息']] as const;
 const STALL_COUNTER = [.30, .255, .28, .267, .30] as const;
 const STALL_HANG = [.58, .62, .57, .58, .62] as const;
 
@@ -51,6 +51,7 @@ export class ColonySocialView extends Component {
   private revision = 0;
   private pageKey = '';
   private profileScroll: ScrollView | null = null;
+  private inboxStatus: Label | null = null;
   private readonly boundNodes = new Set<Node>();
 
   public cancelPending(): void { this.clearBindings(); }
@@ -74,16 +75,14 @@ export class ColonySocialView extends Component {
     this.backButton.active = page.tab === 'profile' || page.tab === 'messages' || page.tab === 'dialogue';
     this.bind(this.backButton, true, () => action('back'));
     this.tabsRoot.active = !this.backButton.active;
-    if (this.tabsRoot.active) {
-      const buttons = this.tabButtons.map(button => button.node);
-      layoutMarketSubtabs(this.tabsRoot, buttons, SOCIAL_TABS.findIndex(tab => tab === page.tab));
-      buttons.forEach((node, index) => this.bind(node, true, () => action(`tab:${SOCIAL_TABS[index]}`)));
-    }
+    if (this.tabsRoot.active) this.renderTabs(page, action);
+    const hasStatus = page.tab === 'inbox' && Boolean(page.requestStatus);
+    this.renderRequestStatus(hasStatus ? page.requestStatus : undefined, action);
     const profile = this.profileRoot;
     const inProfile = page.tab === 'profile' && Boolean(page.profile);
     profile.active = inProfile;
-    if (this.embeddedMode) this.layoutEmbedded(inProfile, this.backButton.active, Boolean(summary));
-    else this.summaryWidget.updateAlignment();
+    if (this.embeddedMode) this.layoutEmbedded(inProfile, this.backButton.active, Boolean(summary), hasStatus);
+    else { this.listWidget.bottom = hasStatus ? 110 : 66; this.listWidget.updateAlignment(); this.summaryWidget.updateAlignment(); }
     const list = this.list;
     list.node.active = !inProfile;
     if (inProfile) {
@@ -101,7 +100,47 @@ export class ColonySocialView extends Component {
       this.pageKey = key;
     }
   }
-  private layoutEmbedded(inProfile: boolean, hasBack: boolean, hasSummary: boolean): void {
+  private renderTabs(page: DeepReadonly<SocialPage>, action: (value: string) => void): void {
+    const buttons = this.tabButtons.slice(0, SOCIAL_TABS.length).map(button => button.node);
+    // Keep the existing serialized nodes and bindings; retire the third tab from layout and hit testing.
+    this.tabButtons[2]!.node.active = false;
+    layoutMarketSubtabs(this.tabsRoot!, buttons, SOCIAL_TABS.findIndex(([tab]) => tab === page.tab));
+    buttons.forEach((node, index) => {
+      const [tab, title] = SOCIAL_TABS[index]!;
+      node.getChildByName('Text')!.getComponent(Label)!.string = title;
+      this.bind(node, true, () => action(`tab:${tab}`));
+    });
+    const inbox = buttons[1]!;
+    let dot = inbox.getChildByName('UnreadDot');
+    if (!dot) {
+      dot = new Node('UnreadDot'); dot.layer = inbox.layer; dot.parent = inbox;
+      const art = dot.addComponent(Graphics); art.fillColor = new Color('#B34B36');
+      art.circle(0, 0, 6); art.fill(); dot.setPosition(36, 13, 0);
+    }
+    dot.active = Boolean(page.unread);
+  }
+
+  private renderRequestStatus(status: DeepReadonly<SocialPage['requestStatus']>, action: (value: string) => void): void {
+    if (status && !this.inboxStatus) {
+      const node = new Node('MyHelpStatus'); node.layer = this.node.layer; node.parent = this.footerLabel!.node.parent;
+      node.addComponent(UITransform).setContentSize(560, 46);
+      const widget = node.addComponent(Widget); widget.isAlignBottom = widget.isAlignHorizontalCenter = true; widget.bottom = 51;
+      node.addComponent(Button).transition = Button.Transition.SCALE;
+      const label = this.inboxStatus = node.addComponent(Label); label.fontSize = 22; label.lineHeight = 28;
+      label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;
+      label.overflow = Label.Overflow.SHRINK; label.enableWrapText = false;
+    }
+    const label = this.inboxStatus;
+    if (!label) return;
+    label.node.active = Boolean(status);
+    if (!status) return;
+    label.node.getComponent(Widget)!.updateAlignment();
+    label.string = status.text; label.isBold = status.enabled;
+    label.color = new Color(status.enabled ? '#255641' : '#74573E');
+    this.bind(label.node, status.enabled, () => action('tab:partners'));
+  }
+
+  private layoutEmbedded(inProfile: boolean, hasBack: boolean, hasSummary: boolean, hasStatus: boolean): void {
     const root = this.profileScroll?.node.parent ?? this.profileRoot!.parent!;
     this.titleLabel!.node.active = hasBack;
     const title = this.titleLabel!.node.getComponent(Widget)!;
@@ -116,7 +155,7 @@ export class ColonySocialView extends Component {
     footer.bottom = 0; footer.updateAlignment();
     this.footerLabel!.fontSize = 21; this.footerLabel!.color = new Color('#74573E');
     const top = (hasBack ? 73 : 78) + (hasSummary ? 52 : 2);
-    this.listWidget!.top = top; this.listWidget!.bottom = 66; this.listWidget!.updateAlignment();
+    this.listWidget!.top = top; this.listWidget!.bottom = hasStatus ? 105 : 66; this.listWidget!.updateAlignment();
     if (inProfile && !this.profileScroll) this.mountProfileScroll(root);
     if (this.profileScroll) {
       this.profileScroll.node.active = inProfile;
@@ -152,11 +191,21 @@ export class ColonySocialView extends Component {
     const row = node.getComponent(ColonySocialRow);
     if (!row) throw new Error('Social row component is missing');
     row.render(card);
-    if (this.embeddedMode) {
-      skinMarketNode(node, 'paper', 20);
-      this.skinButton(row.actionButton!, 'primary', card.enabled);
+    if (this.embeddedMode || card.tone) {
+      const height = node.getComponent(UITransform)!.height;
+      const material = card.tone === 'claim' ? 'secondary' : 'paper';
+      skinMarketNode(node, material, 20, undefined, card.heading ? height - 38 : height);
+      node.getChildByName('MarketSurface')?.setPosition(0, card.heading ? -19 : 0, 0);
+      const buttonSkin = card.tone === 'activity' || card.tone === 'complete' ? 'secondary' : 'primary';
+      this.skinButton(row.actionButton!, buttonSkin, card.enabled);
+      if (card.tone === 'complete') {
+        skinMarketNode(row.actionButton!, card.button === '已领取' ? 'active' : 'secondary', 15);
+        row.actionLabel!.color = new Color(card.button === '已领取' ? '#255641' : '#8C5D20');
+      }
     }
     this.bind(row.actionButton!, card.enabled, () => action(card.action));
+    const toggle = row.headingButton;
+    if (toggle?.active) this.bind(toggle, true, () => action('toggle-help'));
   }
   private profile(profile: DeepReadonly<SocialProfile>, revision: number, action: (value: string) => void): void {
     if (!this.profileAvatar || !this.profileInitial || !this.themeNameLabel || !this.emptyLabel || !this.stallSprite
@@ -250,7 +299,7 @@ export class ColonySocialView extends Component {
     node.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => {
       const a = e.getStartLocation(); const b = e.getLocation(); if (Math.hypot(a.x - b.x, a.y - b.y) > 10) dragged = true;
     }, this);
-    node.on(Button.EventType.CLICK, () => { if (!dragged && this.ownerAvailable() && node.activeInHierarchy) action(); }, this);
+    node.on(Button.EventType.CLICK, () => { if (enabled && !dragged && this.ownerAvailable() && node.activeInHierarchy) action(); }, this);
   }
   private clearBindings(): void {
     this.revision++;
