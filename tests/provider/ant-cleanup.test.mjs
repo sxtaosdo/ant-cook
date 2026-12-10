@@ -70,25 +70,27 @@ test('actual popup closed callback preserves destroyed input fence and never cle
 });
 
 test('actual popup replacement is cancelled while its old close is pending', async () => {
-  let instances = 0, release, backdropHolds = 0;
+  let instances = 0, release, backdropHolds = 0, cancelledRewards = 0;
   const gate = new Promise(resolve => { release = resolve; });
   class Control {
     constructor(_, navigation, viewType) { instances++; this.navigation = navigation; this.viewType = viewType; }
     close() { return gate; }
   }
   const Subject = methods('assets/Colony/scripts/presentation/progressPresentation.ts', 'ProgressPresentation',
-    ['createControl', 'progressViewType', 'switchControl'], {
+    ['createControl', 'progressViewType', 'switchControl', 'cancelPartnerCoins'], {
       ProgressControl: Control, ToolControl: Control, CommunityControl: Control, ColonyProgressView: class {}, ColonyCommunityView: class {}, ColonySettingsView: class {},
       swallowMkInterrupt: async value => { await value; },
       holdAntPopupBackdrop: parent => { assert.equal(parent, context.popupRoot); backdropHolds++; return () => backdropHolds--; },
     });
   const context = { generation: 4, destroyed: false, popupRoot: {}, progressPopup: null };
-  const popup = new Subject(); Object.assign(popup, { context, section: 'leaderboard', cancelled: false });
+  const popup = new Subject(); Object.assign(popup, { context, section: 'leaderboard', cancelled: false,
+    partnerCoins: { dispose: () => cancelledRewards++ } });
   const old = popup.createControl(); popup.control = old; context.progressPopup = old;
   popup.section = 'settings';
   const switching = popup.switchControl();
   assert.equal(backdropHolds, 1);
   old.navigation.closing();
+  assert.equal(cancelledRewards, 1); assert.equal(popup.partnerCoins, null);
   release(); await switching;
   assert.equal(backdropHolds, 0);
   assert.equal(instances, 1); assert.equal(popup.control, old); assert.equal(context.progressPopup, old);

@@ -56,16 +56,19 @@ test('fixed messages, follow and request actions update button states and return
   assert.throws(() => env.page.act('claim'), /已领取/);
 });
 
-test('inbox marks only the unread flag, expands real requests and keeps completed help in recent activity', () => {
+test('inbox marks only unread, lists all requests and advances the next pending card on a successful help', () => {
   const env = setup(); const id = env.progress.readSocial().partners[0]!.id;
   env.page.act(`profile:${id}`); env.page.act('message:0'); env.hours(31); env.progress.advanceSocial();
   const before = env.progress.readSocial(); assert.ok(before.unread > 0); assert.equal(env.page.read().social!.unread, true);
   env.page.act('tab:inbox');
   assert.deepEqual(env.progress.readSocial(), { ...before, unread: 0 });
-  assert.equal(env.page.read().social!.cards.filter(card => card.tone === 'help').length, 1);
-  env.page.act('toggle-help');
-  assert.equal(env.page.read().social!.cards.filter(card => card.tone === 'help').length, 10);
-  for (const request of before.helpRequests) assert.equal(env.page.act(`help:${request.id}`), '援助已送出，获得30金币');
+  const actions = before.helpRequests.map(request => `help:${request.id}`);
+  assert.deepEqual(env.page.read().social!.cards.filter(card => card.tone === 'help').map(card => [card.action, card.coinReward]), actions.map(action => [action, 30]));
+  for (let index = 0; index < actions.length; index++) {
+    assert.equal(env.page.read().social!.cards[0]!.action, actions[index]);
+    assert.equal(env.page.act(actions[index]!), '援助已送出，获得30金币');
+    assert.deepEqual(env.page.read().social!.cards.filter(card => card.tone === 'help').map(card => card.action), actions.slice(index + 1));
+  }
   const done = env.page.read().social!;
   assert.equal(done.cards[0]!.heading!.title, '最近动态');
   assert.equal(done.cards.some(card => card.tone === 'help'), false);

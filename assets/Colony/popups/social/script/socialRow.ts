@@ -1,5 +1,6 @@
-import { _decorator, Button, Color, Component, Label, Node, Sprite, UITransform } from 'cc';
-import { MARKET_INK, skinMarketNode } from '../../../scripts/presentation/marketSkin';
+import { _decorator, Color, Component, Graphics, Label, Node, Sprite, UITransform } from 'cc';
+import { MARKET_CREAM, MARKET_INK } from '../../../scripts/presentation/marketSkin';
+import { drawReceiptCoin } from '../../resultSuccess/script/resultCoinFlight';
 import type { SocialCard } from '../../../scripts/presentation/social/socialPresentation';
 const { ccclass, property } = _decorator;
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
@@ -14,7 +15,11 @@ export class ColonySocialRow extends Component {
   @property(Node) public actionButton: Node | null = null;
   @property(Label) public actionLabel: Label | null = null;
   private heading: Node | null = null;
-  public get headingButton(): Node | null { return this.heading?.getChildByName('ToggleHelp') ?? null; }
+  private coinMark: Node | null = null;
+  private coinAmount: Label | null = null;
+  public rewardOrigin(): Readonly<Node['worldPosition']> | undefined {
+    return this.coinMark?.activeInHierarchy ? this.coinMark.worldPosition.clone() : undefined;
+  }
 
   public render(card: DeepReadonly<SocialCard>): void {
     if (!this.titleLabel || !this.detailLabel || !this.badgeLabel || !this.avatar || !this.initialLabel || !this.actionButton || !this.actionLabel) throw new Error('Social row binding is missing');
@@ -37,29 +42,20 @@ export class ColonySocialRow extends Component {
     this.detailLabel.enableWrapText = !inbox;
     this.actionButton.setPosition(inbox ? 194 : 206, inbox ? y : -7, 0);
     this.actionButton.getComponent(UITransform)!.setContentSize(inbox ? 154 : 130, inbox ? 66 : 58);
-    this.actionLabel.node.getComponent(UITransform)!.setContentSize(inbox ? 146 : 130, 48);
+    this.actionLabel.node.setPosition(card.coinReward ? -43 : 0, 0, 0);
+    this.actionLabel.node.getComponent(UITransform)!.setContentSize(card.coinReward ? 64 : inbox ? 146 : 130, 48);
     this.actionButton.active = Boolean(card.button);
     this.actionLabel.string = card.button;
+    this.renderReward(card.coinReward, card.enabled);
     this.renderHeading(card.heading);
   }
 
   private renderHeading(heading: DeepReadonly<NonNullable<SocialCard['heading']>> | undefined): void {
     if (heading && !this.heading) {
       const root = this.heading = new Node('InboxHeading'); root.layer = this.node.layer; root.parent = this.node;
-      const label = (parent: Node, name: string, x: number, width: number, size: number, center = false): Label => {
-        const node = new Node(name); node.layer = root.layer; node.parent = parent; node.setPosition(x, 0, 0);
-        node.addComponent(UITransform).setContentSize(width, 38);
-        const text = node.addComponent(Label); text.fontSize = size; text.lineHeight = size + 5;
-        text.verticalAlign = Label.VerticalAlign.CENTER; text.horizontalAlign = center ? Label.HorizontalAlign.CENTER : Label.HorizontalAlign.LEFT;
-        text.color = new Color(MARKET_INK); return text;
-      };
-      label(root, 'HeadingTitle', -207, 154, 26).isBold = true;
-      label(root, 'HeadingDetail', 10, 180, 20).color = new Color('#74573E');
-      const button = new Node('ToggleHelp'); button.layer = root.layer; button.parent = root; button.setPosition(177, 0, 0);
-      button.addComponent(UITransform).setContentSize(202, 43);
-      button.addComponent(Button).transition = Button.Transition.SCALE;
-      label(button, 'Text', 0, 188, 21, true).isBold = true;
-      skinMarketNode(button, 'secondary', 11);
+      this.makeLabel(root, 'HeadingTitle', -207, 154, 26).isBold = true;
+      const detail = this.makeLabel(root, 'HeadingDetail', 188, 180, 20);
+      detail.horizontalAlign = Label.HorizontalAlign.RIGHT; detail.color = new Color('#74573E');
     }
     const root = this.heading;
     if (!root) return;
@@ -67,14 +63,29 @@ export class ColonySocialRow extends Component {
     if (!heading) return;
     root.setPosition(0, 58, 0);
     root.getChildByName('HeadingTitle')!.getComponent(Label)!.string = heading.title;
-    const detail = root.getChildByName('HeadingDetail')!;
-    // The footer already shows the count; give the expand affordance clear space on narrow screens.
-    detail.active = !heading.toggle;
-    detail.setPosition(188, 0, 0);
-    detail.getComponent(Label)!.horizontalAlign = Label.HorizontalAlign.RIGHT;
-    detail.getComponent(Label)!.string = heading.detail;
-    const button = this.headingButton!;
-    button.active = Boolean(heading.toggle);
-    button.getChildByName('Text')!.getComponent(Label)!.string = heading.toggle ?? '';
+    root.getChildByName('HeadingDetail')!.getComponent(Label)!.string = heading.detail;
+  }
+
+  private renderReward(coins: number | undefined, enabled: boolean): void {
+    if (coins && !this.coinMark) {
+      const button = this.actionButton!, coin = this.coinMark = new Node('HelpCoinIcon');
+      coin.layer = button.layer; coin.parent = button; coin.setPosition(6, 0, 0); coin.setScale(.65, .65, 1);
+      coin.addComponent(UITransform).setContentSize(34, 34);
+      drawReceiptCoin(coin.addComponent(Graphics));
+      this.coinAmount = this.makeLabel(button, 'HelpCoinAmount', 48, 56, 23);
+      this.coinAmount.horizontalAlign = Label.HorizontalAlign.CENTER; this.coinAmount.isBold = true;
+    }
+    if (!this.coinMark || !this.coinAmount) return;
+    this.coinMark.active = this.coinAmount.node.active = Boolean(coins);
+    this.coinAmount.string = coins ? `+${coins}` : '';
+    this.coinAmount.color = new Color(enabled ? MARKET_CREAM : '#89684E');
+  }
+
+  private makeLabel(parent: Node, name: string, x: number, width: number, size: number): Label {
+    const node = new Node(name); node.layer = parent.layer; node.parent = parent; node.setPosition(x, 0, 0);
+    node.addComponent(UITransform).setContentSize(width, 38);
+    const text = node.addComponent(Label); text.fontSize = size; text.lineHeight = size + 5;
+    text.verticalAlign = Label.VerticalAlign.CENTER; text.horizontalAlign = Label.HorizontalAlign.LEFT;
+    text.color = new Color(MARKET_INK); return text;
   }
 }

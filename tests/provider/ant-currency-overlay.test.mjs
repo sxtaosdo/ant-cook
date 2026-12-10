@@ -137,16 +137,26 @@ test('popup replacement holds only an existing real business stack, releases aft
   f.overlay.onDestroy(); f.stack.push(f.popup()); f.overlay.lateUpdate(); assert.equal(f.overlay.bars.active, false);
 });
 
-test('receipt wallet only withholds the in-flight coins, and a stale release cannot clear a new hold', () => {
+test('receipt wallet withholds concurrent receipts independently, and stale releases cannot clear another hold', () => {
   const f = fixture(); f.stack.push(f.popup()); f.overlay.lateUpdate();
   f.setWallet({ coins: 80, diamonds: 30 });
   const old = f.overlay.holdCoinsUntilArrival(40); f.overlay.lateUpdate();
   assert.equal(f.overlay.coins.string, '40');
-  f.setWallet({ coins: 115, diamonds: 31 }); f.overlay.lateUpdate();
-  assert.equal(f.overlay.coins.string, '75'); assert.equal(f.overlay.diamonds.string, '31');
+  f.setWallet({ coins: 85, diamonds: 31 }); f.overlay.lateUpdate();
+  assert.equal(f.overlay.coins.string, '45'); assert.equal(f.overlay.diamonds.string, '31');
+  f.setWallet({ coins: 115, diamonds: 31 });
   const landed = f.overlay.holdCoinsUntilArrival(30);
-  old(); assert.equal(f.overlay.coins.string, '85');
-  landed(); landed(); assert.equal(f.overlay.coins.string, '115');
+  assert.equal(f.overlay.coins.string, '45');
+  old(true); old(true); assert.equal(f.overlay.coins.string, '85');
+  f.overlay.lateUpdate(); assert.equal(f.cues(), 1);
+  landed(true); landed(true); assert.equal(f.overlay.coins.string, '115');
+  f.overlay.lateUpdate(); assert.equal(f.cues(), 1);
+  const owner = {};
+  f.setWallet({ owner, coins: 99, diamonds: 31 });
+  const other = f.overlay.holdCoinsUntilArrival(20);
+  f.setWallet({ coins: 115, diamonds: 31 });
+  f.overlay.lateUpdate(); assert.equal(f.overlay.coins.string, '115');
+  other(true); assert.equal(f.overlay.coins.string, '115');
 });
 
 test('wallet changes cue only once even with a hidden bar, no cue on first display or profile swap', () => {

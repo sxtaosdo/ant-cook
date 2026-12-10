@@ -36,7 +36,7 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
   private onWalletChanged: (() => void) | null = null;
   private coverPageProfiles: ((covered: boolean) => void) | null = null;
   private readonly switchHolds = new Set<object>();
-  private heldCoins: { amount: number } | null = null;
+  private readonly heldCoins = new Set<{ amount: number; owner: WalletReadout['owner'] }>();
   private restingPosition: Vec3 | null = null;
   private offscreenPosition: Vec3 | null = null;
   private displayWanted = false;
@@ -47,6 +47,7 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     if (!this.bars || !this.coins || !this.diamonds || !this.diamondButton || !this.plusButton) throw new Error('Currency overlay bindings are missing');
     this.popupOwner = owner; this.readWallet = readWallet;
     this.lastWallet = readWallet();
+    this.heldCoins.clear();
     this.onWalletChanged = onWalletChanged ?? null;
     this.coverPageProfiles = coverPageProfiles ?? null;
     for (const button of [this.diamondButton, this.plusButton]) {
@@ -135,25 +136,30 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
 
   /** The save commits immediately. Only the receipt's contribution to the label waits for the animation. */
   public holdCoinsUntilArrival(amount: number): (silent?: boolean) => void {
-    const hold = { amount };
-    this.heldCoins = hold;
+    const hold = { amount, owner: this.readWallet?.()?.owner };
+    this.heldCoins.add(hold);
     this.refreshCoinAmount();
     return (silent = false) => {
-      if (this.heldCoins !== hold) return;
-      this.heldCoins = null;
       const wallet = this.readWallet?.(), baseline = this.lastWallet;
-      // The receipt already played its coin shower. Ignore only this hold's visible delta;
-      // a simultaneous purchase or diamond update still gets its ordinary wallet cue.
+      const before = wallet ? this.visibleCoins(wallet) : 0;
+      if (!this.heldCoins.delete(hold)) return;
+      // Releases are independent, even when another receipt is still in flight.
+      // Ignore only this hold's visible delta; purchases still get their ordinary cue.
       if (silent && wallet && baseline && wallet.owner === baseline.owner) {
-        this.lastWallet = { ...baseline, coins: baseline.coins + Math.min(hold.amount, Math.max(0, wallet.coins)) };
+        this.lastWallet = { ...baseline, coins: baseline.coins + this.visibleCoins(wallet) - before };
       }
-      this.refreshCoinAmount(wallet?.coins);
+      this.refreshCoinAmount(wallet);
     };
   }
 
-  private refreshCoinAmount(coins = this.readWallet?.()?.coins): void {
-    if (coins === undefined || !this.coins?.isValid) return;
-    RollingNumber.write(this.coins, Math.max(0, coins - (this.heldCoins?.amount ?? 0)));
+  private visibleCoins(wallet: WalletReadout): number {
+    let withheld = 0;
+    for (const hold of this.heldCoins) if (hold.owner === wallet.owner) withheld += hold.amount;
+    return Math.max(0, wallet.coins - withheld);
+  }
+
+  private refreshCoinAmount(wallet = this.readWallet?.()): void {
+    if (wallet && this.coins?.isValid) RollingNumber.write(this.coins, this.visibleCoins(wallet));
   }
 
   protected lateUpdate(): void {
@@ -162,7 +168,7 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     const before = this.lastWallet;
     // One cue for a wallet update, regardless of which page owns the visible readout.
     // Saving receipt coins does not sound early: the comparison uses the same hold as the label.
-    const after = this.lastWallet = wallet && { ...wallet, coins: Math.max(0, wallet.coins - (this.heldCoins?.amount ?? 0)) };
+    const after = this.lastWallet = wallet && { ...wallet, coins: this.visibleCoins(wallet) };
     if (after && before && before.owner === after.owner && (before.coins !== after.coins || before.diamonds !== after.diamonds)) {
       this.onWalletChanged?.();
     }
@@ -203,7 +209,7 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     // The page's pair stays hidden until the foreground strip finishes retracting.
     this.coverPageProfiles?.(Boolean(this.profileStrip?.active));
     if (!this.bars.active || !wallet) return;
-    this.refreshCoinAmount(wallet.coins);
+    this.refreshCoinAmount(wallet);
     RollingNumber.write(this.diamonds!, wallet.diamonds);
   }
 
@@ -212,7 +218,7 @@ export class ColonyCurrencyOverlayView extends mk.StaticViewBase {
     view.off('canvas-resize', this.fitSafeArea, this);
     view.off('design-resolution-changed', this.fitSafeArea, this);
     if (this.bars?.isValid) Tween.stopAllByTarget(this.bars);
-    this.heldCoins = null;
+    this.heldCoins.clear();
     this.readWallet = null; this.lastWallet = null; this.onWalletChanged = null;
     this.popupOwner = null; this.switchHolds.clear();
     this.coverPageProfiles?.(false); this.coverPageProfiles = null;

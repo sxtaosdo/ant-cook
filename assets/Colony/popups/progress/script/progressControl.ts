@@ -1,4 +1,4 @@
-import type { Node } from 'cc';
+import { Vec3, type Node } from 'cc';
 import mk from 'mk';
 import { ColonyUtil } from '../../../scripts/colonyUtil';
 import { ProgressModel, type ProgressPage } from './progressModel';
@@ -18,7 +18,7 @@ export interface ProgressNavigation {
   readAccount?(): ProductAccountProjection;
   actAccount?(action: ProductAccountAction): void;
   read(): ProgressPage;
-  act(action: string): Promise<string | void> | string | void;
+  act(action: string, origin?: Readonly<Vec3>): Promise<string | void> | string | void;
   closed(): void;
   closing?(): void;
   canClose?(): boolean;
@@ -70,7 +70,7 @@ export class ProgressControl extends mk.MVCControlBase<ProgressModel, ColonyPopu
     if (account) this._view.renderAccount(account);
   }
 
-  private async act(value: unknown): Promise<void> {
+  private async act(value: unknown, origin?: unknown): Promise<void> {
     if (typeof value !== 'string') return;
     const action = value;
     if (this.isClosing) return;
@@ -88,7 +88,7 @@ export class ProgressControl extends mk.MVCControlBase<ProgressModel, ColonyPopu
     let failed = false;
     try {
       speedView?.setActionPending(true);
-      const feedback = await this.navigation.act(action);
+      const feedback = await this.navigation.act(action, origin && origin instanceof Vec3 ? origin : undefined);
       if (this.isClosing || this._model !== model || this._view !== view || !view.isAvailable()) return;
       model.feedback = feedback ?? '';
       model.page = this.navigation.read();

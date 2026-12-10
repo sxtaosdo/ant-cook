@@ -1,3 +1,4 @@
+import type { Vec3 } from 'cc';
 import mk from 'mk';
 import { ModuleEntryGate, UNAVAILABLE_ACCOUNT, type ProductAccountAction, type ProductAccountProjection } from '../../../shell/contracts';
 import { ProgressControl } from '../../popups/progress/script/progressControl';
@@ -13,6 +14,7 @@ import { ToolControl } from '../../popups/tool/script/toolControl';
 import { ColonyToolView } from '../../popups/tool/script/toolView';
 import type { DeliveryHandbookTab, ProgressPage, ProgressRow, SpeedProgressPage } from '../../popups/progress/script/progressModel';
 import { swallowMkInterrupt } from '../../popups/resultPopupNav';
+import { QueuedReceiptCoinFlight } from '../../popups/resultSuccess/script/resultCoinFlight';
 import { ACHIEVEMENTS, COLLECTIONS, MAIN_LEVEL_COUNT, SEASON_XP_PER_TIER, WEEKEND_THRESHOLDS, TOOL_PRODUCTS } from '../application/playerProgress';
 import type { SupplyTool } from '../application/playerProgress';
 import { COLONY_BUILD_VERSION } from '../application/buildInfo';
@@ -55,6 +57,7 @@ export class ProgressPresentation {
   private returnSection: ProgressSection | null = null;
   private shopReturnSection: ProgressSection | null = null;
   private social: SocialPresentation | null = null;
+  private partnerCoins: QueuedReceiptCoinFlight | null = null;
   private pendingGm: { action: string; level: number } | null = null;
   private cancelled = false;
   private boardMode: 'total' | 'day' = 'day';
@@ -137,17 +140,18 @@ export class ProgressPresentation {
   private createControl(): ProgressControl | ToolControl | CommunityControl {
     let owner: ProgressControl | ToolControl | CommunityControl;
     const navigation: ProgressNavigation = {
-      read: () => this.read(), act: async action => {
+      read: () => this.read(), act: async (action, origin) => {
         const owner = this.control;
         const generation = this.context.generation;
         let result: string;
-        try { result = await this.act(action); }
+        try { result = await this.act(action, origin); }
         catch (cause) {
           if (action.startsWith('profile-save:') && !this.context.destroyed && generation === this.context.generation) {
             this.context.toast.show(cause instanceof Error ? cause.message : String(cause), 'profile-save-failed', 'profile');
           }
           throw cause;
         }
+        if (this.partnerCoins && (this.section !== 'social' || !this.social?.isInbox())) this.cancelPartnerCoins();
         if (owner && owner === this.control && this.context.progressPopup === owner
           && (owner instanceof ToolControl ? !this.section.startsWith('tool-') : owner.viewType !== this.progressViewType())) await this.switchControl();
         if (result && generation === this.context.generation && !this.context.destroyed && !this.context.ads?.hasPendingReward()) {
@@ -164,7 +168,12 @@ export class ProgressPresentation {
         this.context.app.setError({ code: 'RUNTIME', message: `弹窗清理未完成且关闭入口不可用：${String(cause)}` });
         this.context.hudView?.setFeedback('弹窗清理未完成，页面保持锁定');
       },
-      closing: () => { if (this.control === owner) this.cancelled = true; },
+      closing: () => {
+        if (this.control === owner) {
+          this.cancelled = true;
+          if (this.partnerCoins) this.cancelPartnerCoins();
+        }
+      },
       closed: () => {
         if (this.context.progressPopup !== owner) return;
         this.context.progressPopup = null;
@@ -555,7 +564,7 @@ export class ProgressPresentation {
     } catch { refresh(); }
   }
 
-  private async act(action: string): Promise<string> {
+  private async act(action: string, origin?: Readonly<Vec3>): Promise<string> {
     const p = this.context.progress!;
     const [kind, value] = action.split(':');
     if (this.context.ads?.hasPendingReward() && kind !== 'ad-supply' && kind !== 'ad-speed') {
@@ -727,10 +736,12 @@ export class ProgressPresentation {
       if (kind === 'back' && this.returnSection === 'leaderboard' && this.socialPresentation().isProfile()) {
         this.section = 'leaderboard'; this.returnSection = null; return '';
       }
+      const coinsBefore = kind === 'help' ? p.wallet().coins : null;
       const feedback = this.socialPresentation().act(action);
+      const flying = coinsBefore !== null && this.enqueuePartnerCoins(p.wallet().coins - coinsBefore, origin);
       this.context.homeView?.refresh(p);
       if (action === 'tab:inbox') this.context.constructionView?.refreshSocialNotice(p.readSocial().unread);
-      return feedback;
+      return flying ? '' : feedback;
     }
     if (kind === 'theme') { this.themeIndex = Number(value); this.section = 'theme-detail'; return ''; }
     if (kind === 'object') {
@@ -868,8 +879,35 @@ export class ProgressPresentation {
     return this.social ??= new SocialPresentation(this.context.progress!, this.context.socialConfig!, this.context.leaderboardConfig!);
   }
 
+  /** Only committed aid reaches this lane; the recycled button's world position was captured by the click. */
+  private enqueuePartnerCoins(amount: number, origin?: Readonly<Vec3>): boolean {
+    const session = this.context, wallet = session.currencyView, owner = this.control, progress = session.progress;
+    const root = wallet?.node?.parent, target = wallet?.coinFlightTarget()?.node;
+    if (!(amount > 0) || !wallet || !root?.isValid || !target?.activeInHierarchy || !owner) return false;
+    const generation = session.generation;
+    const current = (): boolean => session.generation === generation && !session.destroyed && !this.cancelled
+      && session.progress === progress && this.control === owner && session.progressPopup === owner && !owner.isClosing
+      && this.section === 'social' && Boolean(this.social?.isInbox());
+    if (!current()) return false;
+    this.partnerCoins ??= new QueuedReceiptCoinFlight(root, target, current, () => {
+      const unit = session.audioUnits.get('receipt-coin-shower');
+      if (!unit || !current() || session.settings?.snapshot().soundEnabled === false) return;
+      let stopped = false;
+      void mk.audio.play(unit, { volumeNum: .42, isLoop: true }).then(playing => {
+        if (playing && stopped) mk.audio.stop(playing);
+      }).catch(cause => console.warn('Partner coin sound failed', cause));
+      return () => { stopped = true; mk.audio.stop(unit); };
+    });
+    const release = wallet.holdCoinsUntilArrival(amount);
+    this.partnerCoins.enqueue(amount, origin, () => release(true));
+    return true;
+  }
+
+  private cancelPartnerCoins(): void { this.partnerCoins?.dispose(); this.partnerCoins = null; }
+
   private async close(): Promise<void> {
     this.cancelled = true;
+    if (this.partnerCoins) this.cancelPartnerCoins();
     const control = this.control;
     if (this.context.constructionView) this.context.constructionView.refreshSocialNotice(this.context.progress!.readSocial().unread);
     if (control) {

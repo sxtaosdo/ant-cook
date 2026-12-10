@@ -9,7 +9,8 @@ export interface SocialCard {
   title: string; detail: string; name: string; avatarColor: string; badge: string;
   action: string; button: string; enabled: boolean;
   tone?: 'claim' | 'help' | 'activity' | 'complete';
-  heading?: { title: string; detail: string; toggle?: string };
+  heading?: { title: string; detail: string };
+  coinReward?: number;
 }
 export interface SocialProfile {
   partner: SocialPartner; avatarColor: string; theme: ThemeBasketProgress;
@@ -26,12 +27,12 @@ const at = (value: number): string => new Date(value + 8 * 3600000).toISOString(
 export class SocialPresentation {
   private tab: SocialPage['tab'] = 'partners';
   private profileFrom: 'partners' | 'inbox' = 'partners';
-  private expandedHelp = false;
   private partnerId = '';
   private themeIndex = -1;
   public constructor(private readonly progress: PlayerProgress, private readonly config: SocialConfig, private readonly leaderboard: LeaderboardConfig) {}
 
   public isProfile(): boolean { return this.tab === 'profile'; }
+  public isInbox(): boolean { return this.tab === 'inbox'; }
   public dialogueObjectId(): string | null { return this.progress.readPartnerDialogue()?.objectId ?? null; }
   public openPartner(id: string): void {
     if (!this.progress.readSocial().partners.some(p => p.id === id)) throw new Error('这位伙伴已离榜，历史记录仍然保留');
@@ -75,11 +76,10 @@ export class SocialPresentation {
       const request = model.request;
       const pending = model.helpRequests.filter(r => !r.done);
       if (request?.ready) social.cards.push({ ...card('券', request.actor.avatar, '补给券已到达', `${request.actor.name}送来 1 张`, 'claim', '领取', canInteract), tone: 'claim' });
-      const visible = this.expandedHelp ? pending : pending.slice(0, 1);
-      social.cards.push(...visible.map(r => ({ ...card(r.actor.name, r.actor.avatar, `${r.actor.name}需要帮忙`, '不消耗补给券', `help:${r.id}`, `帮忙 +${this.config.helpCoins}`, canInteract), tone: 'help' as const })));
+      social.cards.push(...pending.map(r => ({ ...card(r.actor.name, r.actor.avatar, `${r.actor.name}需要帮忙`, '不消耗补给券', `help:${r.id}`, '帮忙', canInteract),
+        tone: 'help' as const, coinReward: this.config.helpCoins })));
       if (social.cards.length) social.cards[0]!.heading = { title: `待处理 ${pending.length + Number(Boolean(request?.ready))}`,
-        detail: `今日已帮助 ${model.helped}/${this.config.dailyHelpCount}`,
-        ...(pending.length > 1 ? { toggle: this.expandedHelp ? '收起' : `展开全部 ${pending.length} 条` } : {}) };
+        detail: `今日已帮助 ${model.helped}/${this.config.dailyHelpCount}` };
       if (!request?.ready) {
         social.requestStatus = request ? { text: `等待 ${request.actor.name} 回应 · 预计 ${at(request.dueAt)}`, enabled: false }
           : model.requested ? { text: '我的求助 · 今天已求助', enabled: false }
@@ -124,13 +124,9 @@ export class SocialPresentation {
     if (kind === 'profile') { this.openPartner(value); return ''; }
     if (kind === 'tab') {
       if (value !== 'partners' && value !== 'inbox') throw new Error('伙伴页面不存在');
-      if (value === 'inbox') {
-        this.progress.advanceSocial(); this.progress.markSocialRead();
-        if (this.tab !== 'inbox') this.expandedHelp = false;
-      }
+      if (value === 'inbox') { this.progress.advanceSocial(); this.progress.markSocialRead(); }
       this.tab = value; return '';
     }
-    if (kind === 'toggle-help' && this.tab === 'inbox') { this.expandedHelp = !this.expandedHelp; return ''; }
     if (kind === 'back') {
       this.tab = this.tab === 'messages' ? 'profile' : this.tab === 'profile' ? this.profileFrom : 'partners'; return '';
     }

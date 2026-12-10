@@ -45,10 +45,9 @@ function checkRemainingPages(): void {
   page.act('tab:inbox');
   const inbox = page.read().social!;
   assert.ok(inbox.cards.some(card => card.heading?.title === '最近动态'));
-  assert.equal(inbox.cards.filter(card => card.action.startsWith('help:')).length, 1);
+  assert.equal(inbox.cards.filter(card => card.action.startsWith('help:') && card.coinReward === 30).length, 10);
   assert.equal(inbox.requestStatus!.enabled, true);
-  page.act('toggle-help');
-  assert.equal(page.read().social!.cards.filter(card => card.action.startsWith('help:')).length, 10);
+  assert.ok(inbox.cards.slice(0, 10).every(card => card.tone === 'help'));
 }
 
 test('removing the generic partner subtitle leaves the unlock hint, activity, help and fixed dialogue intact', checkRemainingPages);

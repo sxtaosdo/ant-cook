@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Component, EventTouch, Graphics, Label, Mask, Node, ScrollView, Sprite, SpriteFrame, UITransform, Widget, view } from 'cc';
+import { _decorator, Button, Color, Component, EventTouch, Graphics, Label, Mask, Node, ScrollView, Sprite, SpriteFrame, UITransform, Widget, view, type Vec3 } from 'cc';
 import mk from 'mk';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import type { SocialCard, SocialPage, SocialProfile } from '../../../scripts/presentation/social/socialPresentation';
@@ -56,7 +56,7 @@ export class ColonySocialView extends Component {
 
   public cancelPending(): void { this.clearBindings(); }
   public hide(): void { this.node.active = false; this.revision++; }
-  public render(page: DeepReadonly<SocialPage>, title: string, summary: string, feedback: string, action: (value: string) => void, close: () => void, ownerAvailable: () => boolean): void {
+  public render(page: DeepReadonly<SocialPage>, title: string, summary: string, feedback: string, action: (value: string, origin?: Readonly<Vec3>) => void, close: () => void, ownerAvailable: () => boolean): void {
     this.ownerAvailable = ownerAvailable;
     this.node.active = true;
     const revision = ++this.revision;
@@ -187,7 +187,7 @@ export class ColonySocialView extends Component {
     const label = node.getChildByName('Text')?.getComponent(Label);
     if (label) { label.fontSize = 24; label.color = new Color(!enabled ? '#A28769' : skin === 'primary' ? MARKET_CREAM : MARKET_INK); }
   }
-  private card(node: Node, card: DeepReadonly<SocialCard>, action: (value: string) => void): void {
+  private card(node: Node, card: DeepReadonly<SocialCard>, action: (value: string, origin?: Readonly<Vec3>) => void): void {
     const row = node.getComponent(ColonySocialRow);
     if (!row) throw new Error('Social row component is missing');
     row.render(card);
@@ -203,9 +203,7 @@ export class ColonySocialView extends Component {
         row.actionLabel!.color = new Color(card.button === '已领取' ? '#255641' : '#8C5D20');
       }
     }
-    this.bind(row.actionButton!, card.enabled, () => action(card.action));
-    const toggle = row.headingButton;
-    if (toggle?.active) this.bind(toggle, true, () => action('toggle-help'));
+    this.bind(row.actionButton!, card.enabled, () => action(card.action, row.rewardOrigin()));
   }
   private profile(profile: DeepReadonly<SocialProfile>, revision: number, action: (value: string) => void): void {
     if (!this.profileAvatar || !this.profileInitial || !this.themeNameLabel || !this.emptyLabel || !this.stallSprite

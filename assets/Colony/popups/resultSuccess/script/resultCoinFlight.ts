@@ -15,16 +15,20 @@ export function receiptCoinCount(amount: number): number {
   return amount > 0 ? Math.min(16, Math.max(3, Math.round(amount / 5))) : 0;
 }
 
-function coin(parent: Node): Node {
-  const node = new Node('ReceiptFlyingCoin');
-  node.layer = parent.layer; node.parent = parent;
-  node.addComponent(UITransform).setContentSize(34, 34);
-  const art = node.addComponent(Graphics);
+/** Use the same coin face on the reward affordance and in the flight. */
+export function drawReceiptCoin(art: Graphics): void {
   for (const [r, fill, y] of [[16, BODY, -1], [14.4, GOLD, 0.5], [10.4, RIM, 0.5], [8.7, GOLD, 0.5]] as const) {
     art.fillColor = fill; art.circle(0, y, r); art.fill();
   }
   art.fillColor = LIGHT; art.moveTo(0, 6.2); art.lineTo(4.3, 0.5); art.lineTo(0, -5.2); art.lineTo(-4.3, 0.5); art.close(); art.fill();
   art.strokeColor = LIGHT; art.lineWidth = 1.6; art.arc(0, 0.5, 12.3, 1.32, 2.58, true); art.stroke();
+}
+
+function coin(parent: Node): Node {
+  const node = new Node('ReceiptFlyingCoin');
+  node.layer = parent.layer; node.parent = parent;
+  node.addComponent(UITransform).setContentSize(34, 34);
+  drawReceiptCoin(node.addComponent(Graphics));
   return node;
 }
 
@@ -112,4 +116,54 @@ export class ResultCoinFlight {
   }
 
   public dispose(): void { this.cancelRun?.(); }
+}
+
+type ReceiptBatch = { origin: Readonly<Vec3>; amount: number; releases: (() => void)[] };
+
+/** Fast repeat taps merge the waiting coins into one next burst. No competing wallet tweens or locked input. */
+export class QueuedReceiptCoinFlight {
+  private readonly flight = new ResultCoinFlight();
+  private active: ReceiptBatch | null = null;
+  private pending: ReceiptBatch | null = null;
+  private readonly onHide = (): void => this.dispose();
+
+  public constructor(private readonly root: Node, private readonly wallet: Node,
+    private readonly current: () => boolean, private readonly startSound: () => (() => void) | undefined) {}
+
+  public enqueue(amount: number, origin: Readonly<Vec3> | undefined, release: () => void): void {
+    if (!this.available()) { release(); return; }
+    if (this.active) {
+      if (this.pending) { this.pending.amount += amount; this.pending.releases.push(release); }
+      else this.pending = { origin: origin ?? this.root.worldPosition.clone(), amount, releases: [release] };
+      return;
+    }
+    game.on(Game.EVENT_HIDE, this.onHide);
+    this.play({ origin: origin ?? this.root.worldPosition.clone(), amount, releases: [release] });
+  }
+
+  private available(): boolean { return this.current() && this.root.isValid && this.wallet.isValid && this.wallet.activeInHierarchy; }
+
+  private play(batch: ReceiptBatch): void {
+    const release = (): void => { for (const done of batch.releases.splice(0)) done(); };
+    this.active = batch;
+    void (async () => {
+      const arrived = await this.flight.play(this.root, batch.origin, this.wallet, batch.amount, () => this.available(), this.startSound, release);
+      if (this.active !== batch) return;
+      if (!arrived || !this.available()) { this.dispose(); return; }
+      release();
+      const next = this.pending; this.active = this.pending = null;
+      if (next) this.play(next);
+      else game.off(Game.EVENT_HIDE, this.onHide);
+    })().catch(cause => {
+      if (this.active === batch) this.dispose();
+      console.warn('Queued coin receipt failed', cause);
+    });
+  }
+
+  public dispose(): void {
+    game.off(Game.EVENT_HIDE, this.onHide);
+    const active = this.active, pending = this.pending; this.active = this.pending = null;
+    this.flight.dispose();
+    for (const batch of [active, pending]) for (const release of batch?.releases.splice(0) ?? []) release();
+  }
 }

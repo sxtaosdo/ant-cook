@@ -1,4 +1,4 @@
-import type { Node } from 'cc';
+import type { Node, Vec3 } from 'cc';
 import mk from 'mk';
 import { ProgressControl, type ProgressNavigation, type ProgressViewType } from './progressControl';
 import { ColonyCommunityView } from './communityView';
@@ -55,7 +55,7 @@ export class CommunityControl {
     }
   }
 
-  public async act(action: string): Promise<string | void> {
+  public async act(action: string, origin?: Readonly<Vec3>): Promise<string | void> {
     if (action === 'community-close') {
       if (this.navigation.canClose?.() === false) { this.shell.feedback('奖励仍待保存，请先重试原奖励'); return; }
       await this.forceClose(); return;
@@ -66,7 +66,7 @@ export class CommunityControl {
     }
     this.actionBusy = true;
     try {
-      const feedback = await this.navigation.act(action);
+      const feedback = await this.navigation.act(action, origin);
       if (!this.closeRequested) { this.shell.feedback(feedback ?? ''); this.refresh(); }
       return feedback;
     } finally { this.actionBusy = false; }
@@ -93,7 +93,7 @@ export class CommunityControl {
         const page = this.navigation.read();
         const child = new ProgressControl(parent, {
           read: () => revision === this.revision && !this.closeRequested ? this.navigation.read() : page,
-          act: action => revision === this.revision && !this.closeRequested ? this.act(action) : '',
+          act: (action, origin) => revision === this.revision && !this.closeRequested ? this.act(action, origin) : '',
           closed: () => {},
         }, type);
         this.child = child;
