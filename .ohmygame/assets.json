@@ -81,6 +81,185 @@
       "origin": "generated",
       "purpose": "asset",
       "prompt": "Landscape production SPRITE SHEET, exact rigid regular grid with 4 equal columns × 5 equal rows. Pure flat #FFFFFF background, each sprite isolated centrally within its ONE grid cell with large white gutters, no shadows outside the sprite, no cell borders, no letters/text. 20 separate props in the collected miniature handcrafted toy market style of attached reference (rich painted wood, cloth and ceramics, warm cozy clay render, clean recognizable front-ish orthographic 3/4). In EVERY row first col is a complete EMPTY food booth at a frontal 5-degree high view, a broad full-width empty wooden display counter and blank awning; NO FRUIT, VEGETABLES, GOODS, boxes or decorations baked onto booth, leave the broad counter completely empty. Column 2 single hanging lantern as separate sprite. Column 3 single standalone sign as sprite, only a stylized icon with no lettering. Column 4 single small potted plant as sprite. Row 1: turquoise-and-cream striped stone harbor booth with rope columns, warm orange round paper lantern, oval carved wave sign, yellow pot tropical leaves. Row 2: curved bamboo pergola vegetable booth with scalloped jade cloth, woven tan basket-shaped hanging lantern, green leafy pennant sign on a post, indigo pot with curling vine. Row 3: low wide blue orchard loading cabin under pitched cobalt roof, square amber iron orchard lantern, red arrow in blue border no letters, russet pot with white blossoms. Row 4: angular stone-bottom granary stall with golden gable and brown awning, sack-linen square warm lantern, deep terracotta wheat symbol wood sign, striped teal pot orange sprigs. Row 5: pale pistachio wash-stand canopy on skinny sage posts with broad ivory counter, mint frosted pear-shaped lantern, mint circular leaf sign, reddish clay pot with tall green stems. Distinct silhouette of five booths. Each of the 20 sprites stays strictly inside its assigned equally sized cell."
+    },
+    "0937bf69-5039-444d-a9d7-e548221bf2e7": {
+      "name": "queen-look-reference.png",
+      "path": "temp/ant-163-review/queen-look-reference.png"
+    },
+    "3708e9c6-8365-45b0-a955-d9ab87359f9a": {
+      "name": "Create-ONE-polished-in-game-3D-toy-ant-q.png",
+      "path": ".ohmygame/media/generated/Create-ONE-polished-in-game-3D-toy-ant-q.png",
+      "origin": "generated",
+      "purpose": "asset",
+      "prompt": "Create ONE polished in-game 3D toy ant queen transparent-cutout source for Ant, using the attached character turnaround STRICTLY as reference for facial design, warm amber/brown carapace, two long gracefully curved antennae, gold leaf-shaped forehead marking, friendly amber eyes, small olive leaf shoulder cape and striped rounded abdomen. The reference is a turnaround; do NOT reproduce the sheet, labels, background, arrows or multiple poses. Single full-body three-quarter near-front view, like a small clay figurine in a warm night-market tabletop game. All six legs correct: rear four insect legs stand on the floor, two short front limbs lift a SMALL amber-gold leaf-shaped dispatch seal (one holds it, the other open in a welcoming 'you can do it' gesture). No wings, no humanoid costume, no crown, no sword, no weapon, no threat. Face large and readable as a 110 px UI figure, poised and encouraging. 45-degree elevated game asset camera, warm sculptural shading from upper-left, friendly family game. Center the whole silhouette with 9% margin from all edges, antenna tips intact and clear. Use an entirely flat pure solid neon magenta #FF00FF background as a clean chroma key, zero floor, zero cast shadow, zero purple rim, no gradients in the background, no glow, no checkerboard, no printed letters or props besides the dispatch seal. Full montage must be only one standing ant queen silhouette."
+    },
+    "2622b6d2-8b2b-44f8-b167-b3cf3066f394": {
+      "name": "ant-partner-visit-wireframe.png",
+      "path": "docs/design/ant-partner-visit-wireframe.png"
+    },
+    "8697b41f-de0e-49e2-845e-be70bb333ba3": {
+      "name": "ant-partner-messages-preview.png",
+      "path": "docs/design/ant-canvas-reviews/ant-partner-messages-preview.png"
+    },
+    "ca18cbd0-aa1f-4e64-9381-8d8a29f7c37a": {
+      "name": "ant-handbook-flat-wireframe.png",
+      "path": "docs/design/ant-canvas-reviews/ant-handbook-flat-wireframe.png"
+    },
+    "29c9e8a1-3971-4d51-9ada-d90b901478cf": {
+      "name": "ant-supply-shop-bundles-wireframe.png",
+      "path": "docs/design/ant-canvas-reviews/ant-supply-shop-bundles-wireframe.png"
+    },
+    "32eda320-ddfe-4142-bb41-a4972dc47fb1": {
+      "name": "01-handbook-daily.png",
+      "path": "docs/design/ant-canvas-reviews/ant-review-02/01-handbook-daily.png"
+    },
+    "cb1f50cd-d190-47bb-922c-9151f4aefbc1": {
+      "name": "02-handbook-achievements.png",
+      "path": "docs/design/ant-canvas-reviews/ant-review-02/02-handbook-achievements.png"
+    },
+    "4ddb22a0-71a7-4496-8145-56ce2bc17d06": {
+      "name": "03-limited-events.png",
+      "path": "docs/design/ant-canvas-reviews/ant-review-02/03-limited-events.png"
+    },
+    "666432d4-0879-452e-93c5-8e5b04fc4597": {
+      "name": "04-supply-shop.png",
+      "path": "docs/design/ant-canvas-reviews/ant-review-02/04-supply-shop.png"
+    },
+    "fafdb9ad-43e1-4503-ae6e-aebd39901f51": {
+      "name": "05-diamond-top-up.png",
+      "path": "docs/design/ant-canvas-reviews/ant-review-02/05-diamond-top-up.png"
+    },
+    "3a46506a-17f9-4cf1-b300-8f9fa011beee": {
+      "name": "04-supply-shop.png",
+      "path": "docs/design/ant-canvas-reviews/ant-review-03/04-supply-shop.png"
+    },
+    "2de338ec-0271-42cb-881a-824d2f3fb704": {
+      "name": "05-diamond-top-up.png",
+      "path": "docs/design/ant-canvas-reviews/ant-review-03/05-diamond-top-up.png"
+    },
+    "d02b7abb-f724-4112-91de-d777f9ffd2a4": {
+      "name": "03-limited-events.png",
+      "path": "docs/design/ant-canvas-reviews/ant-review-03/03-limited-events.png"
+    },
+    "daf95e22-ff9e-4ff0-a407-2353d6d6e73e": {
+      "name": "02-handbook-achievements.png",
+      "path": "docs/design/ant-canvas-reviews/ant-review-03/02-handbook-achievements.png"
+    },
+    "0504ac8b-ca55-4a8c-bf81-92011cf23c7a": {
+      "name": "01-events.png",
+      "path": "docs/design/ant-canvas-reviews/ant-events-fullscreen/01-events.png"
+    },
+    "a0a1a4a2-1618-41bb-a557-c7973d4aa517": {
+      "name": "hard-level-queen.png",
+      "path": "assets/Colony/art/toy-market/ui/hard-level-queen.png"
+    },
+    "52d9cd43-21fc-414e-a2d7-1f6265d914f3": {
+      "name": "Create-ONE-new-distinct-character-game-s.png",
+      "path": ".ohmygame/media/generated/Create-ONE-new-distinct-character-game-s.png",
+      "origin": "generated",
+      "purpose": "asset",
+      "prompt": "Create ONE new distinct character game sprite for the same cozy 3D toy ant food delivery game shown in the reference: an adult female ORCHARD ANT QUEEN. Match the reference's premium rounded molded figurine rendering, not its specific colors or silhouette. Full body and antennae, centered, spacious margins (8% or more), facing camera 3/4 to the viewer's right, friendly determined smile, one upper arm holding a tiny green orchard fruit with stem, the other open to greet. Substantial dark reddish brown head/body with matte pale amber face, two short upward-curving antennae with rounded tips, characteristic vivid leaf green leafy coronet and broad green leaf courier cape over shoulders, ochre ant abdomen. Distinct from reference at 50px thumbnail: leaf crown, no staff or wings, leafy shoulders, shorter antenna arcs. No letters, text, shadow on ground or base, no props apart from held fruit, no frame. Flat uniform solid #FF00FF magenta everywhere behind the character, absolutely no background variation, gradients or transparent checkerboards; no magenta/hot pink on the character or in lighting. Professional in-game character art, readable at thumbnail and full size."
+    },
+    "6859ca30-1819-49ec-ba12-1ae7a6330418": {
+      "name": "owner-approved-v0.2.png",
+      "path": ".ohmygame/local/references/ant-queen-p0001/owner-approved-v0.2.png"
+    },
+    "6b469d88-968b-4fdf-8da1-16fa2c87a5d9": {
+      "name": "queen-sheet-v0.2.png",
+      "path": ".ohmygame/local/references/ant-queen-p0001/queen-sheet-v0.2.png"
+    },
+    "9dfe934a-ee53-4c76-9d83-4c911c95616c": {
+      "name": "ONE-full-body-three-quarter-ant-transpor.png",
+      "path": ".ohmygame/media/generated/ONE-full-body-three-quarter-ant-transpor.png",
+      "origin": "generated",
+      "purpose": "asset",
+      "prompt": "ONE full-body three-quarter ant transport forewoman for a summer vegetable greenhouse, a local game prototype character, not the existing Suiheng. First attached Owner-confirmed rabbit sample governs HOW TO RENDER only: bright soft natural daylight and cool sky bounce, clear matte simplified stylized PBR with genuine material separation, softly colored shadows, round compact game NPC, not a molded vinyl figurine, not dramatic studio light. Second reference design sheet governs insect anatomy only, not identity and not copied panels: simple large ant head, small thorax and rounded oval abdomen, exactly SIX slim and compact insect limbs all rooted in thorax, rear four clearly support the body, two small front limbs hold a lightweight greenhouse dispatch clipboard, no additional human arms, no humanoid bust/hips. Two complete curving antennae, friendly large eyes, no fur or rabbit muzzle. Distinct compact cinnamon-brown ant with two subdued cream slash markings on near side of abdomen and light terracotta short work scarf; clipboard has plain pale mint cover and one tiny unlettered squash badge. No crown, no wings, no fancy armor, no excessive accessories. Full uncut silhouette, plenty margin. Pure flat chroma key #FF00FF background only for production transparency; no shadow outside figure, magenta spill or pink on character. No typography, no panels, no caption. Moderately low contrast daytime lighting on the figure, both eyes and all four grounded feet visible, not over-saturated orange or yellow-green."
+    },
+    "1c331926-c337-424f-b043-beaaef72d0ad": {
+      "name": "mango-393x852-comparison.jpg",
+      "path": "docs/design/ant-canvas-reviews/ant-mosaic-r2/mango-393x852-comparison.jpg"
+    },
+    "9f01b8a9-795b-44e9-9a4d-9767432a1540": {
+      "name": "lotus-393x852-comparison.jpg",
+      "path": "docs/design/ant-canvas-reviews/ant-mosaic-r2/lotus-393x852-comparison.jpg"
+    },
+    "e1395e04-eea0-44a6-bf59-2f6cc8150fe8": {
+      "name": "lotus-360x480-comparison.jpg",
+      "path": "docs/design/ant-canvas-reviews/ant-mosaic-r2/lotus-360x480-comparison.jpg"
+    },
+    "d10edc6f-08cd-4892-a86d-6d55334bd501": {
+      "name": "mango-393x852-init.jpg",
+      "path": "docs/design/ant-canvas-reviews/ant-mosaic-a2/mango-393x852-init.jpg"
+    },
+    "5a903f4d-3cd2-4b1c-bf9f-01622cabf6b6": {
+      "name": "lotus-393x852-init.jpg",
+      "path": "docs/design/ant-canvas-reviews/ant-mosaic-a2/lotus-393x852-init.jpg"
+    },
+    "40cf47ed-e15c-48ee-96ab-75009d5e00d4": {
+      "name": "lotus-360x480-init.jpg",
+      "path": "docs/design/ant-canvas-reviews/ant-mosaic-a2/lotus-360x480-init.jpg"
+    },
+    "b68399ef-6ad2-4f40-9cef-975ce072e2bf": {
+      "name": "lotus-393x852-part.jpg",
+      "path": "docs/design/ant-canvas-reviews/ant-mosaic-a2/lotus-393x852-part.jpg"
+    },
+    "e01a2def-e51e-4ec8-bda4-3769a781df63": {
+      "name": "direction-b-bright-neo-civic.png",
+      "path": ".ohmygame/local/references/p0001-food-redraw/direction-b-bright-neo-civic.png"
+    },
+    "66a4a3b9-02ee-4b52-8e10-491044138bdf": {
+      "name": "owner-approved-v0.2.png",
+      "path": ".ohmygame/local/references/p0001-food-redraw/owner-approved-v0.2.png"
+    },
+    "863d53fb-9f9e-4e37-9823-34d7931bc6d7": {
+      "name": "lotus-root-256.png",
+      "path": "assets/Colony/art/toy-market/items/lotus-root-256.png"
+    },
+    "55dbd6d7-e71d-4295-8d60-cab4c840f664": {
+      "name": "Draw-ONE-new-game-ready-high-resolution.png",
+      "path": ".ohmygame/media/generated/Draw-ONE-new-game-ready-high-resolution.png",
+      "origin": "generated",
+      "purpose": "asset",
+      "prompt": "Draw ONE new game-ready high resolution standalone square source illustration of LOTUS ROOT (edible vegetable) for Ant, not a tile board, not a sheet. References in supplied order: (1) bright neo-civic street for P0001's stylized 3D visual language, friendly chunky shapes, sunny daylight, cool sky fill and warm ground bounce; (2) rabbit proprietor for a clean separately rendered sculpt and soft neutral bounce, not its character, accessories or fur; (3) old lotus root for WHAT to draw and composition only, NOT the photorealistic food appearance. Pose/layout close to old product art: one stout chunky elongated root segment leaning diagonally from left/front to upper right/back, its angled cut end exposed at lower left, and exactly ONE thick round cut slice prominently in FRONT lower right, partly overlapping the long root, its cream face almost turned toward viewer. No leaves, flowers, faces, tools, extra slices or props. Broad, rounded stylized natural vegetable as if from the same friendly high-quality stylized 3D game. Simplified PBR with matte clean warm ochre rind (no mud, speckles, pores, stringy texture, fibrous hairs, nodes or photo noise); softly beveled, gently sculpted ivory cream cut faces; light from top-left with soft global illumination; very soft, broad non-photographic highlights rather than gloss. Prioritize what survives at 40 x 40: a LARGE contiguous creamy face uninterrupted by skin or mottled shadows, clear outer warm ochre side, on the front face about seven big rounded, evenly spaced identifiable dark warm-amber recessed holes, formed in an unmistakable radial ring with generous solid creamy spaces between them. Shape holes like rounded ovals with simple warm shadowed inner volumes; do not make holes pitch black or through to the outside backing, and do not fill the face with tiny specks. Use broad dark warm gold inside holes, cream on the face and muted orange-gold on the side as distinct groups. Natural cream and ochre colors with richness, not dirty grey or green. Shape and light give volume, not photo detail. No graphic outlines, flat illustration, pixel art, plastic sheen, labels or border. Both pieces completely visible with about 7 percent margins. Isolate CENTERED together against perfectly uniform solid #D8DFF0 RGB(216,223,240) backing for clean keying, transparent if genuinely available; absolutely no floor/horizon, cast shadow outside silhouette, pedestal, pattern or extra object. Deliver only the fully rendered lotus root source image."
+    },
+    "16cecc66-573a-4c50-9215-e303785ceac7": {
+      "name": "Draw-ONE-new-game-ready-high-resolution-2.png",
+      "path": ".ohmygame/media/generated/Draw-ONE-new-game-ready-high-resolution-2.png",
+      "origin": "generated",
+      "purpose": "asset",
+      "prompt": "Draw ONE new game-ready high resolution standalone square source illustration of a MANGO for Ant, not a tile board, not a sheet. References in supplied order: (1) bright neo-civic street for P0001's stylized 3D visual language, friendly chunky shapes, sunny daylight, cool sky fill and warm ground bounce; (2) rabbit proprietor image for how a single asset is cleanly sculpted and diffusely lit, not its character, pose or fur; (3) old mango for WHAT to draw and composition only, NOT its photorealistic texture, gloss or lighting. Draw the mango as if sculpted and rendered as a food prop inside the same high-quality stylized game, with soft hand-shaped forms and clean simplified semi-matte natural fruit material, simplified PBR, not a brightly lacquered plastic toy, not flat vector, not pixel art. Preserve this very recognizable broad curved mango silhouette in the previous composition: one whole stout fruit angled from bottom left to upper right, curved waist and broad rounded shoulders, one broad slightly curled green leaf extending from the short warm brown stem, no face, no other fruits, no slice. Keep enough of the leaf visible and make it one clear large green shape; only one simplified thick central vein, no web of veins. Main face mostly warm sunny golden yellow, a generous coral-red patch on the upper right shoulder, a warm orange turnover band/darker mass lower right, a restrained broad soft highlight; clearly separated very large simple color masses with softly modeled shading within each mass, designed to stay legible down to a 28 by 28 grid. No speckled peel, no pores, no droplets, no grunge, no high frequency texture, no tiny hot white points, no heavy rim glow, no black outline. Maintain vibrant edible fruit color and softened geometry. The whole silhouette fully inside the image with about 7 percent margins. One isolated object CENTERED on perfectly uniform solid #D8DFF0 light cool periwinkle RGB(216,223,240) backing intended for clean keying, transparent if genuinely available; absolutely no floor, cast shadow outside silhouette, props, hands, pedestal, border, text, labels or collage. Deliver only the fully rendered mango source image."
+    },
+    "c83a4b7b-9a5e-4395-b8c2-5f3104613b53": {
+      "name": "mango-comparison.jpg",
+      "path": "docs/design/ant-produce-redraw/mango-comparison.jpg"
+    },
+    "5886a3c2-1a69-46d8-af8e-cb70d7ffe689": {
+      "name": "lotus-root-comparison.jpg",
+      "path": "docs/design/ant-produce-redraw/lotus-root-comparison.jpg"
+    },
+    "a919545c-877f-4841-b94c-b87b3618f8b0": {
+      "name": "mango-guide.png",
+      "path": "docs/design/ant-produce-redraw/color-blocks/mango-guide.png"
+    },
+    "1d70e373-072a-4f05-8fcf-260163c87b87": {
+      "name": "lotus-root-guide.png",
+      "path": "docs/design/ant-produce-redraw/color-blocks/lotus-root-guide.png"
+    },
+    "72f021f1-863a-4d54-aec4-25bb78168ecb": {
+      "name": "mango-source.png",
+      "path": "docs/design/ant-produce-redraw/color-blocks/mango-source.png"
+    },
+    "96c2aad2-a67e-46fa-bc58-1094a534a551": {
+      "name": "lotus-root-source.png",
+      "path": "docs/design/ant-produce-redraw/color-blocks/lotus-root-source.png"
+    },
+    "d756abd5-10be-47cc-9a21-d64dfca5ac03": {
+      "name": "mango-comparison.jpg",
+      "path": "docs/design/ant-produce-redraw/color-blocks/mango-comparison.jpg"
+    },
+    "4e61dccb-cd72-49b6-a12a-e3e2442e9d15": {
+      "name": "lotus-root-comparison.jpg",
+      "path": "docs/design/ant-produce-redraw/color-blocks/lotus-root-comparison.jpg"
     }
   }
 }

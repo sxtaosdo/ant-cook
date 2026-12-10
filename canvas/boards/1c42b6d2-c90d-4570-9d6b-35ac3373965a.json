@@ -1,0 +1,362 @@
+{
+  "version": 2,
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "nodes": [
+    {
+      "id": "ant-mosaic-r2-review",
+      "type": "group",
+      "position": {
+        "x": 40,
+        "y": 60
+      },
+      "width": 1380,
+      "height": 520,
+      "data": {
+        "name": "棋盘拼豆 R2｜静态评审"
+      }
+    },
+    {
+      "id": "ant-mosaic-r2-mango",
+      "type": "asset",
+      "position": {
+        "x": 40,
+        "y": 60
+      },
+      "parentId": "ant-mosaic-r2-review",
+      "title": "Lv1 芒果｜拼豆对照",
+      "description": "静态待评审，未接入游戏。左：未通过的上版；中 A：保留关卡格位与颜色，只换颗粒；右 B：重画图案候选。A、B 都沿用原盘底。",
+      "data": {
+        "assetId": "1c331926-c337-424f-b043-beaaef72d0ad",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-mosaic-r2-lotus",
+      "type": "asset",
+      "position": {
+        "x": 520,
+        "y": 60
+      },
+      "parentId": "ant-mosaic-r2-review",
+      "title": "Lv45 莲藕｜拼豆对照",
+      "description": "静态待评审，未接入游戏。左：未通过的上版；中 A：只换颗粒；右 B：重画图案，强化切面和孔轮廓。A、B 都沿用原盘底。",
+      "data": {
+        "assetId": "9f01b8a9-795b-44e9-9a4d-9767432a1540",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-mosaic-r2-lotus-short",
+      "type": "asset",
+      "position": {
+        "x": 1000,
+        "y": 60
+      },
+      "parentId": "ant-mosaic-r2-review",
+      "title": "Lv45 莲藕｜短屏拼豆对照",
+      "description": "360×480，静态待评审。从左到右：上版、A 只换颗粒、B 重画图案。A、B 都沿用原盘底。",
+      "data": {
+        "assetId": "e1395e04-eea0-44a6-bf59-2f6cc8150fe8",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-mosaic-a2-review",
+      "type": "group",
+      "position": {
+        "x": 1520,
+        "y": 60
+      },
+      "width": 900,
+      "height": 1000,
+      "data": {
+        "name": "棋盘拼豆 A2｜同尺度对照（待评）"
+      }
+    },
+    {
+      "id": "ant-mosaic-a2-mango",
+      "type": "asset",
+      "position": {
+        "x": 40,
+        "y": 60
+      },
+      "parentId": "ant-mosaic-a2-review",
+      "title": "A2｜Lv1 芒果 · 开局",
+      "description": "静态稿：左 A、右 A2，侧栏为竞品、A 和 A2 的等格宽局部。沿 A 保留盘底、格位及配色，仅调颗粒亮面、圆肩和侧壁。",
+      "data": {
+        "assetId": "d10edc6f-08cd-4892-a86d-6d55334bd501",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-mosaic-a2-lotus",
+      "type": "asset",
+      "position": {
+        "x": 520,
+        "y": 60
+      },
+      "parentId": "ant-mosaic-a2-review",
+      "title": "A2｜Lv45 莲藕 · 开局",
+      "description": "静态稿：不采用 B 的重画。不改原莲藕格位、配色和盘底，右侧只对比换光影后的颗粒。",
+      "data": {
+        "assetId": "5a903f4d-3cd2-4b1c-bf9f-01622cabf6b6",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-mosaic-a2-lotus-short",
+      "type": "asset",
+      "position": {
+        "x": 40,
+        "y": 540
+      },
+      "parentId": "ant-mosaic-a2-review",
+      "title": "A2｜Lv45 莲藕 · 短屏",
+      "description": "360×480 静态对照；按手机实际大小看，不只看放大的圆肩。",
+      "data": {
+        "assetId": "40cf47ed-e15c-48ee-96ab-75009d5e00d4",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-mosaic-a2-lotus-part",
+      "type": "asset",
+      "position": {
+        "x": 520,
+        "y": 540
+      },
+      "parentId": "ant-mosaic-a2-review",
+      "title": "A2｜Lv45 莲藕 · 搬运后",
+      "description": "根据同一真实搬运快照合成，A、A2 使用同一批剩余格和原盘底；仅观察颗粒，不是运行时验收。",
+      "data": {
+        "assetId": "b68399ef-6ad2-4f40-9cef-975ce072e2bf",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-produce-redraw-review",
+      "type": "group",
+      "position": {
+        "x": 40,
+        "y": 1150
+      },
+      "width": 980,
+      "height": 1090,
+      "data": {
+        "name": "芒果与莲藕｜原图重画（待评）"
+      }
+    },
+    {
+      "id": "97692f22-0da7-4097-a28d-3b5f503f380d",
+      "type": "image",
+      "position": {
+        "x": 40,
+        "y": 60
+      },
+      "parentId": "ant-produce-redraw-review",
+      "title": "Ant｜芒果 · P0001 原图重画候选",
+      "description": "透明底原图候选。继承 P0001 art/review 的明亮自然光、圆厚造型、简化材质；保留原芒果弯身与单叶，简化红黄橙块面。未替换游戏。",
+      "data": {
+        "prompt": "Draw ONE new game-ready high resolution standalone square source illustration of a MANGO for Ant, not a tile board, not a sheet. References in supplied order: (1) bright neo-civic street for P0001's stylized 3D visual language, friendly chunky shapes, sunny daylight, cool sky fill and warm ground bounce; (2) rabbit proprietor image for how a single asset is cleanly sculpted and diffusely lit, not its character, pose or fur; (3) old mango for WHAT to draw and composition only, NOT its photorealistic texture, gloss or lighting. Draw the mango as if sculpted and rendered as a food prop inside the same high-quality stylized game, with soft hand-shaped forms and clean simplified semi-matte natural fruit material, simplified PBR, not a brightly lacquered plastic toy, not flat vector, not pixel art. Preserve this very recognizable broad curved mango silhouette in the previous composition: one whole stout fruit angled from bottom left to upper right, curved waist and broad rounded shoulders, one broad slightly curled green leaf extending from the short warm brown stem, no face, no other fruits, no slice. Keep enough of the leaf visible and make it one clear large green shape; only one simplified thick central vein, no web of veins. Main face mostly warm sunny golden yellow, a generous coral-red patch on the upper right shoulder, a warm orange turnover band/darker mass lower right, a restrained broad soft highlight; clearly separated very large simple color masses with softly modeled shading within each mass, designed to stay legible down to a 28 by 28 grid. No speckled peel, no pores, no droplets, no grunge, no high frequency texture, no tiny hot white points, no heavy rim glow, no black outline. Maintain vibrant edible fruit color and softened geometry. The whole silhouette fully inside the image with about 7 percent margins. One isolated object CENTERED on perfectly uniform solid #D8DFF0 light cool periwinkle RGB(216,223,240) backing intended for clean keying, transparent if genuinely available; absolutely no floor, cast shadow outside silhouette, props, hands, pedestal, border, text, labels or collage. Deliver only the fully rendered mango source image.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "library",
+            "assetId": "e01a2def-e51e-4ec8-bda4-3769a781df63"
+          },
+          {
+            "type": "library",
+            "assetId": "66a4a3b9-02ee-4b52-8e10-491044138bdf"
+          },
+          {
+            "type": "library",
+            "assetId": "d4851ad6-5a92-47da-b9fc-ab4f8809096d"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "16cecc66-573a-4c50-9215-e303785ceac7"
+      }
+    },
+    {
+      "id": "a60f3133-002a-415f-9130-29f269b8eeba",
+      "type": "image",
+      "position": {
+        "x": 600,
+        "y": 60
+      },
+      "parentId": "ant-produce-redraw-review",
+      "title": "Ant｜莲藕 · P0001 原图重画候选",
+      "description": "透明底原图候选。继承 P0001 art/review 的渲染语言；保留斜藕段与一片前切片，去掉泥斑、强化浅色切面与一圈孔洞。未替换游戏。",
+      "data": {
+        "prompt": "Draw ONE new game-ready high resolution standalone square source illustration of LOTUS ROOT (edible vegetable) for Ant, not a tile board, not a sheet. References in supplied order: (1) bright neo-civic street for P0001's stylized 3D visual language, friendly chunky shapes, sunny daylight, cool sky fill and warm ground bounce; (2) rabbit proprietor for a clean separately rendered sculpt and soft neutral bounce, not its character, accessories or fur; (3) old lotus root for WHAT to draw and composition only, NOT the photorealistic food appearance. Pose/layout close to old product art: one stout chunky elongated root segment leaning diagonally from left/front to upper right/back, its angled cut end exposed at lower left, and exactly ONE thick round cut slice prominently in FRONT lower right, partly overlapping the long root, its cream face almost turned toward viewer. No leaves, flowers, faces, tools, extra slices or props. Broad, rounded stylized natural vegetable as if from the same friendly high-quality stylized 3D game. Simplified PBR with matte clean warm ochre rind (no mud, speckles, pores, stringy texture, fibrous hairs, nodes or photo noise); softly beveled, gently sculpted ivory cream cut faces; light from top-left with soft global illumination; very soft, broad non-photographic highlights rather than gloss. Prioritize what survives at 40 x 40: a LARGE contiguous creamy face uninterrupted by skin or mottled shadows, clear outer warm ochre side, on the front face about seven big rounded, evenly spaced identifiable dark warm-amber recessed holes, formed in an unmistakable radial ring with generous solid creamy spaces between them. Shape holes like rounded ovals with simple warm shadowed inner volumes; do not make holes pitch black or through to the outside backing, and do not fill the face with tiny specks. Use broad dark warm gold inside holes, cream on the face and muted orange-gold on the side as distinct groups. Natural cream and ochre colors with richness, not dirty grey or green. Shape and light give volume, not photo detail. No graphic outlines, flat illustration, pixel art, plastic sheen, labels or border. Both pieces completely visible with about 7 percent margins. Isolate CENTERED together against perfectly uniform solid #D8DFF0 RGB(216,223,240) backing for clean keying, transparent if genuinely available; absolutely no floor/horizon, cast shadow outside silhouette, pedestal, pattern or extra object. Deliver only the fully rendered lotus root source image.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "library",
+            "assetId": "e01a2def-e51e-4ec8-bda4-3769a781df63"
+          },
+          {
+            "type": "library",
+            "assetId": "66a4a3b9-02ee-4b52-8e10-491044138bdf"
+          },
+          {
+            "type": "library",
+            "assetId": "863d53fb-9f9e-4e37-9823-34d7931bc6d7"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "55dbd6d7-e71d-4295-8d60-cab4c840f664"
+      }
+    },
+    {
+      "id": "ant-mango-redraw-flat",
+      "type": "asset",
+      "position": {
+        "x": 40,
+        "y": 630
+      },
+      "parentId": "ant-produce-redraw-review",
+      "title": "Lv1 芒果｜原图与 28×28 平色转格",
+      "description": "旧原图、新原图同算法同游戏色表（8色），与在用棋盘并看。不加颗粒光影，不换原棋盘底色。",
+      "data": {
+        "assetId": "c83a4b7b-9a5e-4395-b8c2-5f3104613b53",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-lotus-redraw-flat",
+      "type": "asset",
+      "position": {
+        "x": 600,
+        "y": 630
+      },
+      "parentId": "ant-produce-redraw-review",
+      "title": "Lv45 莲藕｜原图与 40×40 平色转格",
+      "description": "旧原图、新原图同算法同游戏色表（6色），与在用棋盘并看。检查前切片的孔洞是否在小图中仍读成一圈。",
+      "data": {
+        "assetId": "5886a3c2-1a69-46d8-af8e-cb70d7ffe689",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-produce-block-first-review",
+      "type": "group",
+      "position": {
+        "x": 1110,
+        "y": 1150
+      },
+      "width": 980,
+      "height": 1640,
+      "data": {
+        "name": "芒果与莲藕｜先色块，后 3D（待评）"
+      }
+    },
+    {
+      "id": "ant-block-mango-guide",
+      "type": "asset",
+      "position": {
+        "x": 40,
+        "y": 60
+      },
+      "parentId": "ant-produce-block-first-review",
+      "title": "Lv1 芒果｜28×28 平色母稿",
+      "description": "金黄果身、单块红肩、整片绿叶、短棕梗。没有亮斑或橙红渐变带。",
+      "data": {
+        "assetId": "a919545c-877f-4841-b94c-b87b3618f8b0",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-block-lotus-guide",
+      "type": "asset",
+      "position": {
+        "x": 600,
+        "y": 60
+      },
+      "parentId": "ant-produce-block-first-review",
+      "title": "Lv45 莲藕｜40×40 平色母稿",
+      "description": "浅切面、暖藕皮、深孔。前切片 7 孔与斜藕段切面 6 孔在母稿中彼此分开。",
+      "data": {
+        "assetId": "1d70e373-072a-4f05-8fcf-260163c87b87",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-block-mango-source",
+      "type": "asset",
+      "position": {
+        "x": 40,
+        "y": 620
+      },
+      "parentId": "ant-produce-block-first-review",
+      "title": "Lv1 芒果｜四色母稿反推的透明 3D 原图",
+      "description": "本地 3D 渲染候选。叶片、红肩、果身和短梗分色，缩短交界，不保留上轮的亮条或果底褐带。",
+      "data": {
+        "assetId": "72f021f1-863a-4d54-aec4-25bb78168ecb",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-block-lotus-source",
+      "type": "asset",
+      "position": {
+        "x": 600,
+        "y": 620
+      },
+      "parentId": "ant-produce-block-first-review",
+      "title": "Lv45 莲藕｜三色母稿反推的透明 3D 原图",
+      "description": "本地 3D 渲染候选。保留斜藕段与厚切片，孔做浅凹体积，但每个孔从内壁到孔底都留在暖棕色系。",
+      "data": {
+        "assetId": "96c2aad2-a67e-46fa-bc58-1094a534a551",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-block-mango-compare",
+      "type": "asset",
+      "position": {
+        "x": 40,
+        "y": 1180
+      },
+      "parentId": "ant-produce-block-first-review",
+      "title": "Lv1 芒果｜上轮／母稿／本轮 · 28×28 平色复查",
+      "description": "下排左右用同算法回测，不手修、不加颗粒、不填新底色；本轮仅 1 格落在母稿目标四色以外。",
+      "data": {
+        "assetId": "d756abd5-10be-47cc-9a21-d64dfca5ac03",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-block-lotus-compare",
+      "type": "asset",
+      "position": {
+        "x": 600,
+        "y": 1180
+      },
+      "parentId": "ant-produce-block-first-review",
+      "title": "Lv45 莲藕｜上轮／母稿／本轮 · 40×40 平色复查",
+      "description": "下排左右用同算法回测；前切片仍可数 7 个彼此分开的深色孔，保留自动转格中的少量边界杂色。",
+      "data": {
+        "assetId": "4e61dccb-cd72-49b6-a12a-e3e2442e9d15",
+        "mediaType": "image"
+      }
+    }
+  ],
+  "edges": [],
+  "id": "1c42b6d2-c90d-4570-9d6b-35ac3373965a"
+}

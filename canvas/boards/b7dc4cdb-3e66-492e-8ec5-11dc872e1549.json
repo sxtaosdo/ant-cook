@@ -1,0 +1,109 @@
+{
+  "version": 2,
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "nodes": [
+    {
+      "id": "0ae91f5b-d844-4042-b432-ff7cef7ef9bd",
+      "type": "image",
+      "position": {
+        "x": 40,
+        "y": 60
+      },
+      "title": "Ant 困难关｜蚁后派发补给立绘",
+      "data": {
+        "prompt": "Create ONE polished in-game 3D toy ant queen transparent-cutout source for Ant, using the attached character turnaround STRICTLY as reference for facial design, warm amber/brown carapace, two long gracefully curved antennae, gold leaf-shaped forehead marking, friendly amber eyes, small olive leaf shoulder cape and striped rounded abdomen. The reference is a turnaround; do NOT reproduce the sheet, labels, background, arrows or multiple poses. Single full-body three-quarter near-front view, like a small clay figurine in a warm night-market tabletop game. All six legs correct: rear four insect legs stand on the floor, two short front limbs lift a SMALL amber-gold leaf-shaped dispatch seal (one holds it, the other open in a welcoming 'you can do it' gesture). No wings, no humanoid costume, no crown, no sword, no weapon, no threat. Face large and readable as a 110 px UI figure, poised and encouraging. 45-degree elevated game asset camera, warm sculptural shading from upper-left, friendly family game. Center the whole silhouette with 9% margin from all edges, antenna tips intact and clear. Use an entirely flat pure solid neon magenta #FF00FF background as a clean chroma key, zero floor, zero cast shadow, zero purple rim, no gradients in the background, no glow, no checkerboard, no printed letters or props besides the dispatch seal. Full montage must be only one standing ant queen silhouette.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "library",
+            "assetId": "0937bf69-5039-444d-a9d7-e548221bf2e7"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "3708e9c6-8365-45b0-a955-d9ab87359f9a"
+      }
+    },
+    {
+      "id": "ant-activities-and-queen-proposal",
+      "type": "file",
+      "position": {
+        "x": 40,
+        "y": 670
+      },
+      "title": "Ant｜三种限时挑战与蚁后系统（待评审）",
+      "description": "候选：周末三单、急送试车场、节庆配餐；蚁后工作台、配送日志、座驾呈现和九个提问。本轮只实装现有活动全屏，新玩法与蚁后均待确认。",
+      "data": {
+        "path": "docs/design/ant-limited-challenges-and-queen.md"
+      }
+    },
+    {
+      "id": "378d36fa-40d0-40fc-b3ae-049850d16d90",
+      "type": "image",
+      "position": {
+        "x": 1160,
+        "y": 60
+      },
+      "title": "Ant｜果园蚁后 · 道具补给立绘",
+      "data": {
+        "prompt": "Create ONE new distinct character game sprite for the same cozy 3D toy ant food delivery game shown in the reference: an adult female ORCHARD ANT QUEEN. Match the reference's premium rounded molded figurine rendering, not its specific colors or silhouette. Full body and antennae, centered, spacious margins (8% or more), facing camera 3/4 to the viewer's right, friendly determined smile, one upper arm holding a tiny green orchard fruit with stem, the other open to greet. Substantial dark reddish brown head/body with matte pale amber face, two short upward-curving antennae with rounded tips, characteristic vivid leaf green leafy coronet and broad green leaf courier cape over shoulders, ochre ant abdomen. Distinct from reference at 50px thumbnail: leaf crown, no staff or wings, leafy shoulders, shorter antenna arcs. No letters, text, shadow on ground or base, no props apart from held fruit, no frame. Flat uniform solid #FF00FF magenta everywhere behind the character, absolutely no background variation, gradients or transparent checkerboards; no magenta/hot pink on the character or in lighting. Professional in-game character art, readable at thumbnail and full size.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "library",
+            "assetId": "a0a1a4a2-1618-41bb-a557-c7973d4aa517"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "52d9cd43-21fc-414e-a2d7-1f6265d914f3"
+      }
+    },
+    {
+      "id": "f1c3f6b5-9dd1-442f-a06e-996af163f18e",
+      "type": "image",
+      "position": {
+        "x": 600,
+        "y": 60
+      },
+      "title": "Ant｜夏日菜棚蚁后 · 临时立绘候选",
+      "data": {
+        "prompt": "ONE full-body three-quarter ant transport forewoman for a summer vegetable greenhouse, a local game prototype character, not the existing Suiheng. First attached Owner-confirmed rabbit sample governs HOW TO RENDER only: bright soft natural daylight and cool sky bounce, clear matte simplified stylized PBR with genuine material separation, softly colored shadows, round compact game NPC, not a molded vinyl figurine, not dramatic studio light. Second reference design sheet governs insect anatomy only, not identity and not copied panels: simple large ant head, small thorax and rounded oval abdomen, exactly SIX slim and compact insect limbs all rooted in thorax, rear four clearly support the body, two small front limbs hold a lightweight greenhouse dispatch clipboard, no additional human arms, no humanoid bust/hips. Two complete curving antennae, friendly large eyes, no fur or rabbit muzzle. Distinct compact cinnamon-brown ant with two subdued cream slash markings on near side of abdomen and light terracotta short work scarf; clipboard has plain pale mint cover and one tiny unlettered squash badge. No crown, no wings, no fancy armor, no excessive accessories. Full uncut silhouette, plenty margin. Pure flat chroma key #FF00FF background only for production transparency; no shadow outside figure, magenta spill or pink on character. No typography, no panels, no caption. Moderately low contrast daytime lighting on the figure, both eyes and all four grounded feet visible, not over-saturated orange or yellow-green.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "library",
+            "assetId": "6859ca30-1819-49ec-ba12-1ae7a6330418"
+          },
+          {
+            "type": "library",
+            "assetId": "6b469d88-968b-4fdf-8da1-16fa2c87a5d9"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "9dfe934a-ee53-4c76-9d83-4c911c95616c"
+      }
+    }
+  ],
+  "edges": [],
+  "id": "b7dc4cdb-3e66-492e-8ec5-11dc872e1549"
+}

@@ -6,266 +6,200 @@
   },
   "nodes": [
     {
-      "id": "ant-dispatch-combo-design",
-      "type": "document",
+      "id": "ant-partner-visit-wireframe-review",
+      "type": "asset",
       "position": {
-        "x": 60,
-        "y": 0
+        "x": 40,
+        "y": 2070
       },
-      "width": 640,
-      "height": 860,
       "data": {
-        "documentId": "9c08420b-e92d-4d58-a8b8-c49dbb2888bd"
+        "assetId": "2622b6d2-8b2b-44f8-b167-b3cf3066f394",
+        "mediaType": "image"
       },
-      "title": "Ant｜出蚁连击、交货与界面改动"
+      "title": "Ant｜拜访伙伴三态线稿（待确认）",
+      "description": "摊位优先，区分「帮别人赚金币」和「向他求补给券」。援助成功复用通关同款飞币及音效，找不到起点则从屏幕中央散开。仅设计评审，尚未改动游戏内的伙伴界面。"
     },
     {
-      "id": "f83864a5-603f-4df1-962c-200e7f4a85a8",
-      "type": "image",
+      "id": "ant-partner-messages-preview-review",
+      "type": "asset",
       "position": {
-        "x": 800,
+        "x": 580,
+        "y": 2070
+      },
+      "data": {
+        "assetId": "8697b41f-de0e-49e2-845e-be70bb333ba3",
+        "mediaType": "image"
+      },
+      "title": "Ant｜伙伴与消息 · 三屏效果图（待评审）",
+      "description": "基于现有游戏截图的静态 UI 提案：伙伴列表 → 消息待处理 → 领取和帮忙完成。看消息只清未读，不等于领取。可领奖项优先、可帮忙其次，处理结果再留在动态里。没有待办时收起该区；没有发出求助时保留轻量「向伙伴求助」入口，发出后显示「等待回应」。不包含此前的拜访详情重排、金币动效或运行时改动。"
+    },
+    {
+      "id": "ant-handbook-flat-wireframe-review",
+      "type": "asset",
+      "position": {
+        "x": 40,
         "y": 60
       },
       "data": {
-        "prompt": "Production background only for the portrait mobile game Ant's tropical fruit collection street. The reference is style and palette only: polished miniature toy-world illustrative 3D, Caribbean/fantasy warm stucco, sunset violet and peach sky, palms and warm lanterns. Redesign the composition into an actual walkable old tropical harbor market street; stone-paved street visibly continues into a distant small harbor opening on the upper-right third; pale peach stucco shop facades on both sides with restrained warm lamps, greenery and distant indistinct little side awnings. View standing in front of a future central stall with a level almost straight-on view, slight downward view of the pavement, low perspective depth. CENTER MUST BE COMPLETELY CLEAR, across central 84% of width of image from y 23% to 62%, so the game can put a mint-and-cream standing user stall there. Face the street at a slight angle to show paved depth extending behind the stall; quiet midtone, a clean uninterrupted solid paved forecourt at y 52–100%; ground stretch directly under the stall approximately y 59%. Ambient detail at the side fringes only; no props poking into center. Upper 10% uncomplicated tones so game title plate will be legible. Colors less saturated behind the main stall than at margins. Do not put any large stall, tent, center canopy, table, UI, large frames, buttons, title, icons, people, animals, actual lettering or watermark in this image. No pool or water cutting off the walkway. Fill canvas edge to edge.",
-        "model": {
-          "provider": "codex-cli",
-          "id": "codex-image"
-        },
-        "params": {
-          "resolution": "1K",
-          "aspectRatio": "1:1"
-        },
-        "images": [
-          {
-            "type": "library",
-            "assetId": "59956aa1-b806-4dc3-bb93-043c6aebe427"
-          }
-        ],
-        "assetId": "3ae36d00-e012-4d65-99b8-ac58449e4692"
+        "assetId": "ca18cbd0-aa1f-4e64-9381-8d8a29f7c37a",
+        "mediaType": "image"
       },
-      "title": "Ant 收集摊位｜热带水果海港石板街"
+      "title": "Ant｜配送手册一级化 · 改前／改后线稿（待确认）",
+      "description": "左侧为实际配送手册路径的简化线稿，右侧为未实装提案。每日：每日目标八项直接进一级列表，签到和挑战靠前；成就：当前无二级，保留同页领取并分组；收藏：同一列表五站可展开，点藏品在网格下显示来源、用途、数量、追踪及新旧关卡入口，摊位陈列原位预览，印章纪念品仍同页。右侧各屏是同页滚动或选择的不同状态，不是新页面。奖励、解锁及历史记录不变。等 Owner 确认后才执行。"
     },
     {
-      "id": "3255837a-4d53-424d-be51-75eeb269ae5c",
-      "type": "image",
+      "id": "ant-supply-shop-bundles-review",
+      "type": "asset",
       "position": {
-        "x": 1180,
-        "y": 96
+        "x": 40,
+        "y": 730
       },
       "data": {
-        "prompt": "Create ONE polished production BACKGROUND PLATE, portrait 9:16 full bleed, for a cozy stylized mobile ant puzzle about a night market. The reference is a TWO-STATE wireframe; use only the single LEFT phone's background composition and relative spacing, but DO NOT draw the phone, border, any UI, pushcart, ant, cargo, buttons, digits, text, icons or signs. Art direction: charming hand-painted storybook 2.5D toy diorama like a premium cozy mobile game, warm honey lantern light and subdued mauve/purple dusk, rich but not busy, small clay and timber houses with mint cloth awnings flanking a warm sandstone cobbled pedestrian path with a soft perspective to distant hills in center. Gentle warm window light, a SINGLE swag of small amber lanterns near y=17%, distant moon. Keep top 10% calm/mostly sky for UI, central road widening into a broad empty plaza starting at y=51%, clear warm muted ground extending to the bottom, large sparse rounded stones with subtle grain, avoid any dominant three dimensional objects below y=55%. There must be a completely unobstructed area in the center at y=48%-66% for a separately composited toy handcart. No major stall canopies at the front, no player storefront, no puzzle board, no canopy across the top. Single continuous environment edge to edge, NO layouts or text. Balanced geometry, readable lighting, crisp clean crafted edges.",
-        "model": {
-          "provider": "codex-cli",
-          "id": "codex-image"
-        },
-        "params": {
-          "resolution": "1K",
-          "aspectRatio": "1:1"
-        },
-        "images": [
-          {
-            "type": "library",
-            "assetId": "eb3e3247-d4dd-40d2-8c57-07b810d6588d"
-          }
-        ],
-        "assetId": "2ea25707-9823-4840-b823-a9be9ac4c31f"
+        "assetId": "29c9e8a1-3971-4d51-9ada-d90b901478cf",
+        "mediaType": "image"
       },
-      "title": "Ant 首页｜夜市补给站街景"
+      "title": "Ant｜补给商城重构 · 整包与每日赠钻线稿（待确认）",
+      "description": "三屏为商城首屏、同页下滚及整包购买确认。候选：不卖单件或金币，金币买基础／调度／救场包，钻石买便利组合。每日免费 +1 是赠钻例外，建议按北京时间自然日一次，可累积、无广告，赠钻与充值钻分别记账、合并显示。价格是示例；混合包先扩永久库存，单局额外次数和旧余额不变。充值尚未开放，线稿不表示已支付或已实装。"
     },
     {
-      "id": "57d07fcc-2f3d-4363-8610-d7a116620098",
-      "type": "image",
+      "id": "ant-review02-handbook-daily",
+      "type": "asset",
       "position": {
-        "x": 1740,
-        "y": 96
+        "x": 580,
+        "y": 60
       },
       "data": {
-        "prompt": "Single isolated toy miniature handcart and tiny ant asset on a uniform flat solid bright cyan #00FFFF backdrop to key out, no gradient no texture on BACKGROUND, no scenery, no cast shadow on backdrop. Landscape 3:2 image. Match hand-painted toy diorama craft and warm lamplight from street art in first reference, and silhouette/action of small cart and ant in LEFT wireframe. A short adorable wooden four-wheel market handcart, viewed low three-quarter side perspective, warm honey wood plank construction and two clearly visible dark wood wheels. On cart is an empty low-sided simple open kraft and wood carrying crate, with the interior visible and no contents; real fruit target will be placed there by code. The crate is visually AT THE CENTER of the entire image (not behind ant), with unobstructed empty cyan above the top of the crate. On right a small round cute chestnut ant, three body segments, antennae and insect legs, alert eyes, actually holding the cart handle with its forelegs. Ant size about 46% of cart body height, recognizable but secondary. Full silhouette visible, well framed, tight but generous margin, with no detached pieces, no text, no metals aside from small bronze pins. Light from upper left, strong material relief, clean production asset, not anthropomorphic clothes or shoes. Uniform #00FFFF only in all negative space. No oval mat, no white border.",
-        "model": {
-          "provider": "codex-cli",
-          "id": "codex-image"
-        },
-        "params": {
-          "resolution": "1K",
-          "aspectRatio": "1:1"
-        },
-        "images": [
-          {
-            "type": "node",
-            "nodeId": "3255837a-4d53-424d-be51-75eeb269ae5c"
-          },
-          {
-            "type": "library",
-            "assetId": "eb3e3247-d4dd-40d2-8c57-07b810d6588d"
-          }
-        ],
-        "assetId": "2f2bbca8-bdd8-4b72-8d73-200994aa48be"
+        "assetId": "32eda320-ddfe-4142-bb41-a4972dc47fb1",
+        "mediaType": "image"
       },
-      "title": "Ant 首页｜补给木车与蚂蚁"
+      "title": "Ant 评审 02｜每日 · 一级列表",
+      "description": "单界面线稿。签到、每日挑战和八个目标同页滚动、直接操作，无分类标题；保留解锁、奖励和累计签到原口径。待确认，非已实现界面。"
     },
     {
-      "id": "1e492207-30be-4b1c-950e-3457096e4e3a",
-      "type": "image",
+      "id": "ant-review02-handbook-achievements",
+      "type": "asset",
       "position": {
-        "x": 2300,
-        "y": 96
+        "x": 1120,
+        "y": 60
       },
-      "title": "Ant 餐饮配送｜热带果港四件新增食材",
       "data": {
-        "prompt": "A 2 by 2 prop sprite sheet of exactly four distinctly different fruit props for casual game Ant restaurant supply. No titles or labels, absolutely no text, no people, no ants. Perfect plain pure flat WHITE (#FFFFFF) background evenly lit, each object entirely isolated and centered in its separate quadrant with ample blank gutter, no outside cast shadows at all. On every object use clear rounded toy/clay forms, smooth painted gradients, 3/4 top front camera and rich saturated colors, visually match the mango reference's cute miniature collectible silhouette. Upper left (papaya): one elongated pear-shaped PAPAYA HALF with orange flesh and a deep oval seed cavity full of small charcoal seeds, lime-green rind only at back outer edge, shape diagonally oriented from lower left to upper right. Upper right (dragon fruit): ONE WHOLE magenta pitaya, very clear jagged silhouette with chartreuse leaf tips on its thick scales, rose oval center, diagonal lean. Lower left (mangosteen): one squat round deep violet whole mangosteen fruit with a vivid four-lobed green calyx and short stem; small clean lobed highlight, not an eggplant, no cut half. Lower right (guava): pale green large guava slightly pear shaped as one whole body and a single small front slice attached visibly showing salmon pink interior with little cream seeds, no other objects. Keep each item under 34% full image width and under 38% height. Square composition, dark enough edge against white so we can remove white without halos. No bases, no rings, no ground surface, no hard outlines.",
-        "images": [
-          {
-            "type": "library",
-            "assetId": "d4851ad6-5a92-47da-b9fc-ab4f8809096d"
-          }
-        ],
-        "model": {
-          "provider": "codex-cli",
-          "id": "codex-image"
-        },
-        "params": {
-          "resolution": "1K",
-          "aspectRatio": "1:1"
-        },
-        "assetId": "d3c8eb15-96e9-489d-bd4b-f71682b05409"
-      }
+        "assetId": "cb1f50cd-d190-47bb-922c-9151f4aefbc1",
+        "mediaType": "image"
+      },
+      "title": "Ant 评审 02｜成就 · 限时纪念与长期挑战",
+      "description": "单界面线稿。荣誉列表无分类标题，单卡标来源；用现实档期的活动纪念章、连续签到和技巧挑战取代主题清单重复项。已获得永久留存，旧奖励另外保留。待确认。"
     },
     {
-      "id": "ant-summer-supplies-v1",
-      "type": "image",
+      "id": "ant-review02-limited-events",
+      "type": "asset",
       "position": {
-        "x": 2860,
-        "y": 96
+        "x": 40,
+        "y": 1400
       },
-      "title": "Ant｜夏日菜棚 12 件候选物品",
       "data": {
-        "prompt": "Generate a catalog SPRITE SHEET for the same premium tactile miniature toy mobile game as the reference. Landscape, EXACT evenly spaced 4 columns × 3 rows, 12 identical rectangular cells, precisely centered on the centers of the 4x3 uniform grid. Each prop inside its own imaginary cell with generous pure white gutters all around (object may occupy max 74% of cell width and height). FLAT SOLID WHITE #FFFFFF background, no cast shadows on floor, no scenes, no people, no text, no numbers, no harsh outlining, no cell borders. Front three-quarter view with clear big silhouettes. Row 1 left to right: fresh cut okra green pods with pale star centers and tan seeds; glossy aubergine purple eggplant with green calyx and small lavender blush; one red bell pepper with a half showing pale pith and amber seeds; golden yellow corn with green husk and cream silk. Row 2: ridged deep jade luffa with a round pale cut end; strongly bumpy emerald bitter melon with an open split showing coral-red seeds; dark green zucchini with round lemon flesh slices; vermilion cherry tomatoes on an orderly sprig with subtle orange blush. Row 3: a tiny timber vegetable stall with a striped teal-and-cream canopy red/amber market produce in its window; one readable woven honey bamboo basket with a soft indigo grip and jade cloth liner; one hanging coral and teal market pennant on a tiny warm wood mounting bar with cream trim, blank; a compact freestanding dark wood vine trellis with green leaves and a few golden and lavender blossoms. Each object unmistakable alone at 64 pixels, use broad dark/middle/light changes and distinct large natural material/colour areas, not rainbow confetti; separate foreground and white even for pale cut flesh. Clean toy-game prop, consistent scale, subtle bevel and clay material, no background elements.",
-        "params": {
-          "resolution": "1K",
-          "aspectRatio": "1:1"
-        },
-        "images": [
-          {
-            "type": "node",
-            "nodeId": "1e492207-30be-4b1c-950e-3457096e4e3a"
-          }
-        ],
-        "model": {
-          "provider": "codex-cli",
-          "id": "codex-image"
-        },
-        "assetId": "8ae9712c-1561-4363-bcf6-e68d351aa07e"
-      }
+        "assetId": "4ddb22a0-71a7-4496-8145-56ce2bc17d06",
+        "mediaType": "image"
+      },
+      "title": "Ant 评审 02｜限时活动 · 当期奖励与纪念章",
+      "description": "单界面线稿。首页活动保持独立；按真实日历的节日、周末和 28 日赛季分期。新活动日可重玩计数，和原积分、补发分离。示例档期及目标待确认。"
     },
     {
-      "id": "ant-orchard-supplies-v1",
-      "type": "image",
+      "id": "ant-review02-supply-shop",
+      "type": "asset",
       "position": {
-        "x": 3420,
-        "y": 96
+        "x": 580,
+        "y": 730
       },
-      "title": "Ant｜四季果园 12 件候选物品",
       "data": {
-        "prompt": "Landscape catalog SPRITE SHEET, premium tactile clay toy miniature mobile game, follows provided reference. Uniform exact 4 columns × 3 rows, precisely one prop centered in each equal cell, every prop at most 74% of cell width and height, generous pure white gutters. FLAT SOLID WHITE backdrop #FFFFFF. No lettering, no rules/grid lines, no shadow outside the object, no people, no scene. Readable silhouettes and three-quarter front angle with natural bold color zones, subtle bevels, each readable at 64 px. Row 1 left to right: cardinal red apple with deep red blush, jade leaf and a short ivory cross-section wedge; golden yellow pear with a green shoulder and attached leaf; plump pink-orange peach with blush and one cream cut half and brown pit; purple-blue grape bunch with one green leaf and rosy purple grapes. Row 2: one plum with navy dusky bloom and a sliced warm amber center; two glossy ruby cherries connected by stems and a leaf; a squat warm orange persimmon with a distinct four-leaf cap; purple fig with a cut half with strawberry flesh and pale rind. Row 3: one small freestanding orchard loading stand with dark timber, cool blue awning, warm crates and soft yellow edging; countertop timber balance scale with separate bronze pans and small ivory dial; teal painted fruit crate with warm bare corners, an orange packing cloth and a few yellow fruits, no loose clutter; freestanding wooden orchard sign, blank rusty red direction board, teal trim, leafy green sprig and cream fasteners. Preserve white gaps in all twelve cells, fill no empty space with other stuff. No cast shadows.",
-        "params": {
-          "resolution": "1K",
-          "aspectRatio": "1:1"
-        },
-        "images": [
-          {
-            "type": "node",
-            "nodeId": "1e492207-30be-4b1c-950e-3457096e4e3a"
-          }
-        ],
-        "model": {
-          "provider": "codex-cli",
-          "id": "codex-image"
-        },
-        "assetId": "515fad41-a702-4120-a556-91a7648f43a2"
-      }
+        "assetId": "666432d4-0879-452e-93c5-8e5b04fc4597",
+        "mediaType": "image"
+      },
+      "title": "Ant 评审 02｜补给商城 · 买赠礼包货架",
+      "description": "单界面线稿。每日免费赠钻；推荐钻石礼包大横条，金币礼包手机两列、够宽可三列；命名并明确购买、加赠与总件数。点价格直接用对应币种购买，不再出道具确认弹窗。价格份量待确认。"
     },
     {
-      "id": "ant-root-supplies-v1",
-      "type": "image",
+      "id": "ant-review02-diamond-top-up",
+      "type": "asset",
       "position": {
-        "x": 3980,
-        "y": 96
+        "x": 1660,
+        "y": 730
       },
-      "title": "Ant｜根茎粮仓 12 件候选物品",
       "data": {
-        "prompt": "Landscape 4 columns × 3 rows SPRITE SHEET of exactly twelve independent props for a cosy premium clay toy mobile game, match reference finish. Uniform grid but no drawn lines; exactly one centered prop in each equal cell, max 74% cell width/height. Solid pure white #FFFFFF and generous empty gutters, no cast shadow or filled backdrop. No text, no numerals, no characters. Read at tiny sizes in three-quarter view, broad distinct natural colored material areas separated by firm bevels. Row 1 left to right: vivid orange carrot with fresh dark green tops and a small round pale-orange slice; rustic golden tan potato and a golden-cream cut half with toasted speckles; white daikon with a broad sage upper shoulder and leafy green tops; dark wine purple beetroot with teal-green leaves and one cut deep carmine ring slice. Row 2: warm purple-red sweet potato with an orange interior half; rough taupe purple-brown taro corm with a lavender cut slice with dark purple flecks; light taupe lotus root with a warm ivory perforated round slice and dark ring holes; copper-gold onion with warm umber skin and a cut cream and violet inner half. Row 3: compact small tan timber produce depot with a wide doorway, rich red sign without text, cool blue canopy, olive and gold crates; burlap grain sack with golden weave, visible ochre dry beans, a green fabric tie and rusty blue patch; one antique timber scoop filled with ochre grain, blue painted handle with green end cap, cream rim; handled woven measuring basket with teal side stripes, russet rims, lime packing fabric and cream highlights. Keep all areas absolutely separated, individual centered silhouettes.",
-        "params": {
-          "resolution": "1K",
-          "aspectRatio": "1:1"
-        },
-        "images": [
-          {
-            "type": "node",
-            "nodeId": "1e492207-30be-4b1c-950e-3457096e4e3a"
-          }
-        ],
-        "model": {
-          "provider": "codex-cli",
-          "id": "codex-image"
-        },
-        "assetId": "7a536942-9e85-4bc0-847b-89f0a4a27b22"
-      }
+        "assetId": "fafdb9ad-43e1-4503-ae6e-aebd39901f51",
+        "mediaType": "image"
+      },
+      "title": "Ant 评审 02｜钻石不足 · 直接弹充值框",
+      "description": "单界面线稿。30 钻礼包、余额 18、差 12。直接展示充值入口与加赠档，取消无扣款、到账不自动回购。当前未接通充值，图上无可付款假价格。"
     },
     {
-      "id": "ant-leafy-supplies-v1",
-      "type": "image",
+      "id": "ant-review03-supply-shop",
+      "type": "asset",
       "position": {
-        "x": 4540,
-        "y": 96
+        "x": 1120,
+        "y": 730
       },
-      "title": "Ant｜青叶菜圃 12 件候选物品",
       "data": {
-        "prompt": "Landscape 4×3 catalog SPRITE SHEET, exactly twelve separate props for cosy premium clay toy mobile game. Uniform four columns, three rows, centered props no more than 74% of each imaginary equal cell. Solid pure WHITE #FFFFFF backdrop, wide white gutters, NO visible frame, cast shadow, scene, labels, or characters. Broad clean silhouettes, three-quarter view. Use color as well as silhouette: pale ivory ribs and stems, pale chartreuse, emerald mids, cool teal folds, aubergine accent and selective broad earthy amber / scarlet pack wraps where natural. Row 1 left to right: loose curly green leaf lettuce rosette with emerald exterior and pale yellow heart; three large dark teal spinach leaves and burgundy stems gathered by an understated rust orange paper band; upright baby bok choy with thick pale ivory stems and oval lime leaves; whole layered round green cabbage with a pale green cut wedge and cream rib spiral. Row 2: tightly layered purple cabbage with a sliced magenta and cream vein wedge; long slender serrated Chinese sword lettuce, chartreuse ribs, sepia string and matte coral paper wrap around the base; Chinese garlic chives as broad long flat dark green reeds in a short bundle with ivory ends and yellow paper tie; crisp celery stalks with bright ivory bases and jade leaves with a teal band. Row 3: a little pale wood leafy market stall with sage awning, blue edging, beet-red cloth and crates; large enamel periwinkle wash basin with cream enamel rim and green leaves visible inside, no background; a coil of chestnut raffia produce twine with a distinct saffron spool, coral end and turquoise clip; a miniature freestanding green canvas shade canopy with ochre poles, red tie cords and cream awning edge. Keep every item recognizable alone at tiny sizes, no invented extra props or confetti.",
-        "params": {
-          "resolution": "1K",
-          "aspectRatio": "1:1"
-        },
-        "images": [
-          {
-            "type": "node",
-            "nodeId": "1e492207-30be-4b1c-950e-3457096e4e3a"
-          }
-        ],
-        "model": {
-          "provider": "codex-cli",
-          "id": "codex-image"
-        },
-        "assetId": "8d8dfa75-407b-4ace-ad40-4ada2b2dbd20"
-      }
+        "assetId": "3a46506a-17f9-4cf1-b300-8f9fa011beee",
+        "mediaType": "image"
+      },
+      "title": "Ant 评审 03｜补给商城 · 图标买赠与蚁群补给",
+      "description": "新版独立线稿，置于上一版下方。道具图标和×数量表达包内内容，＋与礼盒角标表达赠品；价格只显示币种图标和数字。蚁群补给用箱子、钻石＋1 和「每日一次」。保留大横条和金币两列，点价直接购买。待审核，非已实装。"
     },
     {
-      "id": "ant-five-empty-stalls-and-trim",
-      "type": "image",
+      "id": "ant-review03-diamond-top-up",
+      "type": "asset",
       "position": {
-        "x": 5100,
-        "y": 96
+        "x": 2200,
+        "y": 730
       },
-      "title": "Ant｜五站空摊与主题配件",
-      "description": "同一个玩具世界的五种独立摊位。每站的灯、牌、花盆独立透明提取；空摊不画食物，由收集结果动态摆放。",
       "data": {
-        "prompt": "Landscape production SPRITE SHEET, exact rigid regular grid with 4 equal columns × 5 equal rows. Pure flat #FFFFFF background, each sprite isolated centrally within its ONE grid cell with large white gutters, no shadows outside the sprite, no cell borders, no letters/text. 20 separate props in the collected miniature handcrafted toy market style of attached reference (rich painted wood, cloth and ceramics, warm cozy clay render, clean recognizable front-ish orthographic 3/4). In EVERY row first col is a complete EMPTY food booth at a frontal 5-degree high view, a broad full-width empty wooden display counter and blank awning; NO FRUIT, VEGETABLES, GOODS, boxes or decorations baked onto booth, leave the broad counter completely empty. Column 2 single hanging lantern as separate sprite. Column 3 single standalone sign as sprite, only a stylized icon with no lettering. Column 4 single small potted plant as sprite. Row 1: turquoise-and-cream striped stone harbor booth with rope columns, warm orange round paper lantern, oval carved wave sign, yellow pot tropical leaves. Row 2: curved bamboo pergola vegetable booth with scalloped jade cloth, woven tan basket-shaped hanging lantern, green leafy pennant sign on a post, indigo pot with curling vine. Row 3: low wide blue orchard loading cabin under pitched cobalt roof, square amber iron orchard lantern, red arrow in blue border no letters, russet pot with white blossoms. Row 4: angular stone-bottom granary stall with golden gable and brown awning, sack-linen square warm lantern, deep terracotta wheat symbol wood sign, striped teal pot orange sprigs. Row 5: pale pistachio wash-stand canopy on skinny sage posts with broad ivory counter, mint frosted pear-shaped lantern, mint circular leaf sign, reddish clay pot with tall green stems. Distinct silhouette of five booths. Each of the 20 sprites stays strictly inside its assigned equally sized cell.",
-        "params": {
-          "resolution": "1K",
-          "aspectRatio": "1:1"
-        },
-        "images": [
-          {
-            "type": "node",
-            "nodeId": "1e492207-30be-4b1c-950e-3457096e4e3a"
-          }
-        ],
-        "model": {
-          "provider": "codex-cli",
-          "id": "codex-image"
-        },
-        "assetId": "79e02087-9517-4c80-89fd-7daa6ee968f5"
-      }
+        "assetId": "2de338ec-0271-42cb-881a-824d2f3fb704",
+        "mediaType": "image"
+      },
+      "title": "Ant 评审 03｜钻石不足 · 图标化的充值框",
+      "description": "新版独立线稿，置于上一版下方。价格、差额、到账用钻石符号＋数字，充值档赠量用礼盒。钻石不足直接弹出，充值未开放，不提供可点付费占位；即使接通也不会自动买礼包。"
+    },
+    {
+      "id": "ant-review03-limited-events",
+      "type": "asset",
+      "position": {
+        "x": 580,
+        "y": 1400
+      },
+      "data": {
+        "assetId": "d02b7abb-f724-4112-91de-d777f9ffd2a4",
+        "mediaType": "image"
+      },
+      "title": "Ant 评审 03｜限时活动 · 三餐补助与周末补助",
+      "description": "新版独立线稿，置于上一版下方。北京时间候选 12–14、18–20、21–23，各两小时；周末补助周五至周日。图示周六 19:10，午餐已结束、晚餐可领取、夜宵待开放。时点和奖励仍待确认；不表示删除旧活动。"
+    },
+    {
+      "id": "ant-review03-handbook-achievements",
+      "type": "asset",
+      "position": {
+        "x": 1660,
+        "y": 60
+      },
+      "data": {
+        "assetId": "daf95e22-ff9e-4ff0-a407-2353d6d6e73e",
+        "mediaType": "image"
+      },
+      "title": "Ant 评审 03｜成就 · 同步补助来源",
+      "description": "新版独立线稿，置于上一版下方。同步周末补助名称；节日示例暂换候选「餐桌常客」，当天任一餐即记一个领餐日，不要求夜宵或三餐齐领。其他长期挑战样例及每日签不改。"
+    },
+    {
+      "id": "ant-fullscreen-activities-live",
+      "type": "asset",
+      "position": {
+        "x": 1120,
+        "y": 1400
+      },
+      "data": {
+        "assetId": "0504ac8b-ca55-4a8c-bf81-92011cf23c7a",
+        "mediaType": "image"
+      },
+      "title": "Ant｜限时活动 · 全屏实装",
+      "description": "Creator 隔离浏览器 393×852 实际截图，周六 19:10。旧稿在上方，现有奖励和开放时段不变；新挑战未上线。"
     }
   ],
   "edges": [],
