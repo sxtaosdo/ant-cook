@@ -14,6 +14,7 @@ export class ColonySocialRow extends Component {
   @property(Label) public initialLabel: Label | null = null;
   @property(Node) public actionButton: Node | null = null;
   @property(Label) public actionLabel: Label | null = null;
+  private body: Node | null = null;
   private heading: Node | null = null;
   private coinMark: Node | null = null;
   private coinAmount: Label | null = null;
@@ -21,26 +22,35 @@ export class ColonySocialRow extends Component {
     return this.coinMark?.activeInHierarchy ? this.coinMark.worldPosition.clone() : undefined;
   }
 
+  public cardBody(): Node {
+    if (this.body) return this.body;
+    // The list owns the row and heading. Only the card art and controls move/fade on a help exit.
+    const children = [...this.node.children];
+    const body = this.body = new Node('CardBody');
+    body.layer = this.node.layer; body.parent = this.node;
+    for (const child of children) if (child !== this.heading) child.parent = body;
+    return body;
+  }
+
   public render(card: DeepReadonly<SocialCard>): void {
     if (!this.titleLabel || !this.detailLabel || !this.badgeLabel || !this.avatar || !this.initialLabel || !this.actionButton || !this.actionLabel) throw new Error('Social row binding is missing');
     const hasBadge = Boolean(card.badge);
     const inbox = Boolean(card.tone);
-    const y = card.heading ? -19 : 0;
     this.titleLabel.string = card.title; this.detailLabel.string = card.detail; this.badgeLabel.string = card.badge;
     this.badgeLabel.node.active = hasBadge;
     // A fixed virtual row can carry a compact section heading above its card; reset every recycled field.
     const avatar = this.avatar.node;
     avatar.active = Boolean(card.name);
-    avatar.setPosition(-239, (hasBadge ? 14 : 0) + y, 0);
+    avatar.setPosition(-239, hasBadge ? 14 : 0, 0);
     this.avatar.color = new Color(card.tone === 'claim' ? '#B47F2A' : card.avatarColor);
     this.initialLabel.string = [...card.name][0] ?? '';
-    this.titleLabel.node.setPosition(inbox ? -59 : -42, inbox ? 23 + y : 48, 0);
+    this.titleLabel.node.setPosition(inbox ? -59 : -42, inbox ? 23 : 48, 0);
     this.titleLabel.node.getComponent(UITransform)!.setContentSize(inbox ? 275 : 300, 38);
     this.titleLabel.isBold = card.tone === 'claim' || card.tone === 'help';
-    this.detailLabel.node.setPosition(inbox ? -59 : -36, inbox ? -22 + y : -14, 0);
+    this.detailLabel.node.setPosition(inbox ? -59 : -36, inbox ? -22 : -14, 0);
     this.detailLabel.node.getComponent(UITransform)!.setContentSize(inbox ? 275 : 312, inbox ? 40 : 78);
     this.detailLabel.enableWrapText = !inbox;
-    this.actionButton.setPosition(inbox ? 194 : 206, inbox ? y : -7, 0);
+    this.actionButton.setPosition(inbox ? 194 : 206, inbox ? 0 : -7, 0);
     this.actionButton.getComponent(UITransform)!.setContentSize(inbox ? 154 : 130, inbox ? 66 : 58);
     this.actionLabel.node.setPosition(card.coinReward ? -43 : 0, 0, 0);
     this.actionLabel.node.getComponent(UITransform)!.setContentSize(card.coinReward ? 64 : inbox ? 146 : 130, 48);

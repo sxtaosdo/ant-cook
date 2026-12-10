@@ -454,22 +454,39 @@ test('actual social icon resolve and reject during close or after destroy never 
   }
 });
 
-test('only saved help keeps a brief disabled seat; the next row closes the gap before compaction',()=>{
+test('help fades only the card body, keeps the pending heading, and seats the next row below it',()=>{
   const f=fixture(), Class=f.load('assets/Colony/popups/social/script/socialView.ts').ColonySocialView;
+  const Row=f.load('assets/Colony/popups/social/script/socialRow.ts').ColonySocialRow;
   const view=new Class();view.node=new f.Node();view.ownerAvailable=()=>true;
-  const rows=Array.from({length:4},()=>new f.Node());
+  const rows=Array.from({length:4},()=>{
+    const node=new f.Node(), row=node.getComponent(Row);
+    for(const key of ['titleLabel','detailLabel','badgeLabel'])row[key]=node.getChildByName(key).getComponent(f.Label);
+    row.avatar=node.getChildByName('Avatar').getComponent(f.Sprite);
+    row.initialLabel=row.avatar.node.getChildByName('Initial').getComponent(f.Label);
+    row.actionButton=node.getChildByName('Button');
+    row.actionLabel=row.actionButton.getChildByName('Text').getComponent(f.Label);
+    return node;
+  });
   const cardByNode=new Map();
   const list=view.list={spacing:12,first:0,count:0,renderItemFn:null,refreshList(count){this.count=count;this.layout();},layout(){
     rows.forEach((row,i)=>{const index=i+this.first;row.active=index<this.count;if(!row.active)return;
-      row.getComponent(f.UITransform).height=112;row.setPosition(0,index * -124 || 0,0);this.renderItemFn(row,index);});
+      row.getComponent(f.UITransform).setContentSize(590,112);row.setPosition(0,index * -124 || 0,0);this.renderItemFn(row,index);});
   }};
-  view.card=(node,card)=>cardByNode.set(node,card);
-  const a={action:'help:1',tone:'help',button:'帮忙',enabled:true,heading:{title:'待处理 3',detail:''}};
-  const b={...a,action:'help:2',heading:undefined},c={...b,action:'help:3'};
-  const history={action:'noop',tone:'activity',heading:{title:'最近动态',detail:''}};
-  const render=(cards,completedHelpActions=[])=>view.renderInbox({cards,completedHelpActions},()=>{});
+  const paintCard=view.card.bind(view);
+  view.card=(node,card,action)=>{cardByNode.set(node,card);return paintCard(node,card,action);};
+  const a={action:'help:1',tone:'help',button:'帮忙',enabled:true,name:'伙伴',avatarColor:'#A57339',badge:'',title:'帮忙',detail:''};
+  const b={...a,action:'help:2'},c={...b,action:'help:3'};
+  const history={...a,action:'noop',tone:'activity',heading:{title:'最近动态',detail:''}};
+  const render=(cards,completedHelpActions=[])=>{
+    const count=cards.filter(card=>card.tone==='help').length;
+    const visible=count?[{...cards[0],heading:{title:`待处理 ${count}`,detail:''}},...cards.slice(1)]:cards;
+    view.renderInbox({cards:visible,completedHelpActions},()=>{});
+  };
   const buttons=()=>rows.filter(row=>row.active).map(row=>cardByNode.get(row).button);
-  const alpha=row=>row.getComponent(f.UIOpacity).opacity;
+  const body=row=>row.getComponent(Row).cardBody();
+  const alpha=row=>body(row).getComponent(f.UIOpacity).opacity;
+  const heading=row=>row.getChildByName('InboxHeading');
+  const title=row=>heading(row).getChildByName('HeadingTitle').getComponent(f.Label).string;
 
   render([a,b,c,history]);
   render([a,b,c,history]); // Reprojection after save failure must not start a transition.
@@ -479,12 +496,16 @@ test('only saved help keeps a brief disabled seat; the next row closes the gap b
   assert.equal(cardByNode.get(rows[0]).enabled,false);assert.equal(cardByNode.get(rows[1]).enabled,true);
   view.update(.10);assert.equal(alpha(rows[0]),255);assert.equal(rows[1].position.y,-124);
   view.update(.10);assert.ok(alpha(rows[0])>0&&alpha(rows[0])<255);assert.equal(rows[1].position.y,-124);
+  assert.equal(heading(rows[0]).parent,rows[0]);assert.equal(title(rows[0]),'待处理 2');
+  assert.equal(rows[0].position.x,0);assert.equal(heading(rows[0]).active,true);assert.ok(body(rows[0]).position.x<0);
   list.first=1;list.layout(); // Recycle the faded slot into another action during the exit.
   assert.equal(alpha(rows[0]),255);assert.equal(cardByNode.get(rows[0]).action,b.action);
   list.first=0;list.layout();
   render([c,history],[a.action,b.action]); // A second help can succeed without waiting for the first.
   view.update(.16);
   assert.ok(rows[1].position.y>-124&&rows[1].position.y<0);
+  assert.equal(alpha(rows[0]),0);assert.equal(heading(rows[0]).active,true);assert.equal(title(rows[0]),'待处理 1');
+  assert.ok(body(rows[1]).position.y<0,'the incoming card clears the heading before the list compacts');
   view.update(.071);
   assert.equal(cardByNode.get(rows[0]).action,b.action);assert.equal(cardByNode.get(rows[1]).action,c.action);
   assert.equal(buttons()[0],'已帮助');assert.equal(view.exits.size,1);
@@ -495,7 +516,9 @@ test('only saved help keeps a brief disabled seat; the next row closes the gap b
   render([history],[]); // Requests can also vanish at rollover without being completed.
   assert.equal(view.exits.size,0);assert.equal(cardByNode.get(rows[0]).heading.title,'最近动态');
   render([c,history]);render([history],[c.action]);view.update(.20);view.onEnable();
-  f.game.emit('hide');assert.equal(view.exits.size,0);assert.equal(alpha(rows[0]),255);
+  assert.equal(heading(rows[0]).active,true);assert.equal(title(rows[0]),'待处理 0');
+  view.update(.08);assert.equal(heading(rows[0]).active,false,'the empty section gets out of the way of recent activity');
+  f.game.emit('hide');assert.equal(view.exits.size,0);assert.equal(alpha(rows[0]),255);assert.equal(title(rows[0]),'最近动态');
   render([c,history]);render([history],[c.action]);view.update(.20);view.onDisable();
   assert.equal(list.renderItemFn,null);assert.equal(view.exits.size,0);assert.equal(alpha(rows[0]),255);assert.equal(rows[0].position.x,0);
   assert.equal(f.game.owned(view),0);

@@ -11,10 +11,14 @@ type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonl
 type SocialAction = (value: string, origin?: Readonly<Vec3>) => void;
 type InboxCard = DeepReadonly<SocialCard>;
 type HelpExit = { elapsed: number; index: number };
-type RowSeat = { index: number; x: number; y: number; z: number; pitch: number };
+type RowSeat = {
+  index: number; x: number; y: number; z: number; pitch: number; width: number; height: number;
+  body: Node; pending: boolean; headingInset: number; paintedInset: number; closingHeading: Node | null;
+};
 
 const { ccclass, property } = _decorator;
 const SOCIAL_TABS = [['partners', '伙伴'], ['inbox', '消息']] as const;
+const INBOX_HEADING_INSET = 38;
 const HELP_CONFIRMED_S = .12;
 const HELP_FADED_S = .26;
 const HELP_RESEATED_S = .43;
@@ -150,9 +154,13 @@ export class ColonySocialView extends Component {
     list.renderItemFn = (node, index) => {
       const card = cards[index]!;
       const exiting = this.exits.has(card.action);
-      this.card(node, exiting ? { ...card, detail: '援助已送出', tone: 'complete', button: '已帮助', enabled: false, coinReward: undefined } : card, action);
+      const body = this.card(node, exiting ? { ...card, detail: '援助已送出', tone: 'complete', button: '已帮助', enabled: false, coinReward: undefined } : card, action);
       const { x, y, z } = node.position;
-      const seat = { index, x, y, z, pitch: node.getComponent(UITransform)!.height + list.spacing };
+      const { width, height } = node.getComponent(UITransform)!;
+      const headingInset = card.heading ? INBOX_HEADING_INSET : 0;
+      const seat: RowSeat = { index, x, y, z, pitch: height + list.spacing, width, height, body,
+        pending: card.tone === 'help', headingInset, paintedInset: headingInset,
+        closingHeading: index === 0 && exiting && !pendingHeading ? node.getChildByName('InboxHeading') : null };
       this.seats.set(node, seat);
       this.paintInboxSeat(node, seat);
     };
@@ -160,8 +168,9 @@ export class ColonySocialView extends Component {
   }
 
   private paintInboxSeat(node: Node, seat: RowSeat): void {
-    let up = 0, slide = 0, alpha = 255;
+    let up = 0, slide = 0, alpha = 255, vacatingHeading = false;
     for (const exit of this.exits.values()) {
+      if (exit.index === 0) vacatingHeading = true;
       if (exit.index < seat.index) up += seat.pitch * easeOut((exit.elapsed - HELP_FADED_S) / (HELP_RESEATED_S - HELP_FADED_S));
       if (exit.index === seat.index) {
         const fade = easeOut((exit.elapsed - HELP_CONFIRMED_S) / (HELP_FADED_S - HELP_CONFIRMED_S));
@@ -169,8 +178,18 @@ export class ColonySocialView extends Component {
         alpha = Math.round(255 * (1 - fade));
       }
     }
-    if (node.position.x !== seat.x + slide || node.position.y !== seat.y + up) node.setPosition(seat.x + slide, seat.y + up, seat.z);
-    const opacity = node.getComponent(UIOpacity) ?? (alpha < 255 ? node.addComponent(UIOpacity) : null);
+    if (node.position.y !== seat.y + up) node.setPosition(seat.x, seat.y + up, seat.z);
+    if (seat.closingHeading) seat.closingHeading.active = alpha > 0;
+    // As a later card slides into the first seat, grow its title clearance before it can cover the heading.
+    const inset = seat.headingInset || (vacatingHeading && seat.pending
+      ? Math.max(0, INBOX_HEADING_INSET - (seat.index * seat.pitch - up)) : 0);
+    const body = seat.body;
+    if (body.position.x !== slide || body.position.y !== -inset / 2) body.setPosition(slide, -inset / 2, 0);
+    if (Math.abs(seat.paintedInset - inset) > .01) {
+      seat.paintedInset = inset;
+      skinMarketNode(body, 'paper', 20, seat.width, seat.height - inset);
+    }
+    const opacity = body.getComponent(UIOpacity) ?? (alpha < 255 ? body.addComponent(UIOpacity) : null);
     if (opacity && opacity.opacity !== alpha) opacity.opacity = alpha;
   }
 
@@ -290,17 +309,21 @@ export class ColonySocialView extends Component {
     const label = node.getChildByName('Text')?.getComponent(Label);
     if (label) { label.fontSize = 24; label.color = new Color(!enabled ? '#A28769' : skin === 'primary' ? MARKET_CREAM : MARKET_INK); }
   }
-  private card(node: Node, card: DeepReadonly<SocialCard>, action: SocialAction): void {
+  private card(node: Node, card: DeepReadonly<SocialCard>, action: SocialAction): Node {
     const row = node.getComponent(ColonySocialRow);
     if (!row) throw new Error('Social row component is missing');
-    const opacity = node.getComponent(UIOpacity);
+    const body = row.cardBody();
+    const opacity = body.getComponent(UIOpacity);
     if (opacity) opacity.opacity = 255;
+    const inset = card.heading ? INBOX_HEADING_INSET : 0;
+    body.setPosition(0, -inset / 2, 0);
     row.render(card);
     if (this.embeddedMode || card.tone) {
-      const height = node.getComponent(UITransform)!.height;
+      const { width, height } = node.getComponent(UITransform)!;
       const material = card.tone === 'claim' ? 'secondary' : 'paper';
-      skinMarketNode(node, material, 20, undefined, card.heading ? height - 38 : height);
-      node.getChildByName('MarketSurface')?.setPosition(0, card.heading ? -19 : 0, 0);
+      const sprite = node.getComponent(Sprite);
+      if (sprite) sprite.enabled = false;
+      skinMarketNode(body, material, 20, width, height - inset);
       const buttonSkin = card.tone === 'activity' || card.tone === 'complete' ? 'secondary' : 'primary';
       this.skinButton(row.actionButton!, buttonSkin, card.enabled);
       if (card.tone === 'complete') {
@@ -310,6 +333,7 @@ export class ColonySocialView extends Component {
       }
     }
     this.bind(row.actionButton!, card.enabled, () => action(card.action, row.rewardOrigin()));
+    return body;
   }
   private profile(profile: DeepReadonly<SocialProfile>, revision: number, action: (value: string) => void): void {
     if (!this.profileAvatar || !this.profileInitial || !this.themeNameLabel || !this.emptyLabel || !this.stallSprite
