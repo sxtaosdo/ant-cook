@@ -33,10 +33,10 @@ test('free and normal speed remove timed text after a timed boost; expiration cl
   hud.setSpeedBoost(1, 1000); assert.equal(hud.speedTime.string, ''); assert.equal(hud.speedTimePlate.active, false);
 });
 
-test('all three header buttons share their drawn and touch height in both speed states', () => {
+test('the speed plate reserves padding for the longest readout and rush glow without changing height or shifting by state', () => {
   const decorator = () => () => {}, plates = [];
-  const node = name => ({ name, setPosition(x, y) { this.position = { x, y }; }, getChildByName() {},
-    getComponent() { return { setContentSize() {} }; } });
+  const node = name => ({ name, bounds: { setContentSize(width, height) { Object.assign(this, { width, height }); } },
+    setPosition(x, y) { this.position = { x, y }; }, getChildByName() {}, getComponent() { return this.bounds; } });
   const { ColonyHudView } = load('views/hudView', {
     cc: { _decorator: { ccclass: decorator, property: decorator }, UITransform: class {}, Widget: class {}, Color: class {}, view: { on() {} } },
     mk: { default: { StaticViewBase: class {} } },
@@ -48,13 +48,22 @@ test('all three header buttons share their drawn and touch height in both speed 
     return { node: { ...node(name), getComponent: () => bounds }, bounds };
   };
   hud.speedButton = button('speed'); hud.settingsButton = button('settings'); hud.leaderboardButton = button('rank');
+  const bolt = node('bolt'); bolt.getComponent = () => null;
+  hud.speedButton.node.getChildByName = name => name === 'SpeedBolt' ? bolt : undefined;
+  const rate = node('rate'), timePlate = node('timer');
   Object.assign(hud, { levelLabel: {}, topBarRoot: {}, levelRailMount: {}, coinLabel: {}, diamondLabel: {},
-    speedText: { node: node('rate') }, speedTime: { node: node('time') }, speedTimePlate: node('timer') });
-  hud.onLoad(); hud.setSpeedBoost(1, 0); hud.setSpeedBoost(2, 120000);
+    speedText: { node: rate }, speedTime: { node: node('time') }, speedTimePlate: timePlate });
+  hud.onLoad(); hud.setSpeedBoost(1, 0); hud.setSpeedBoost(1.5, 8000, 'rush'); hud.setSpeedBoost(2, 120000);
   assert.deepEqual([hud.speedButton, hud.settingsButton, hud.leaderboardButton].map(b => b.bounds.height), [94, 94, 94]);
   assert.deepEqual(plates.filter(([name]) => name !== 'timer'), [
-    ['settings', 'secondary', 76, 68], ['rank', 'secondary', 76, 68], ['speed', 'secondary', 100, 68], ['speed', 'active', 100, 68],
+    ['settings', 'secondary', 76, 68], ['rank', 'secondary', 76, 68],
+    ['speed', 'secondary', 124, 68], ['speed', 'active', 124, 68], ['speed', 'active', 124, 68],
   ]);
+  const halfFace = plates.find(([name]) => name === 'speed')[2] / 2 - 2;
+  assert.ok(halfFace + bolt.position.x - 17.5 >= 10, 'rush glow radius plus stroke has left padding');
+  assert.ok(halfFace - rate.position.x - rate.bounds.width / 2 >= 10, 'the entire readout box has right padding');
+  assert.ok(hud.speedButton.bounds.width >= halfFace * 2 + 4, 'the full plate stays touchable');
+  assert.ok(-34 - (timePlate.position.y + timePlate.bounds.height / 2) >= 5, 'timer does not touch the main plate');
 });
 
 function playFixture() {

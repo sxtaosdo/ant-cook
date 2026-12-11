@@ -55,17 +55,17 @@ test('HUD measures from both button hitboxes, including the mount scale and asym
     transform: { width, anchorX: 0.5, convertToNodeSpaceAR: p => ({ x: p.x - 375 }) },
     getComponent() { return this.transform; }, setPosition(x, y, z) { this.position = { x, y, z }; } });
   const hud = new exports.ColonyHudView();
-  const speed = node(106), ranking = node(86), settings = node(86), mount = node(368, 0.9);
+  const speed = node(130), ranking = node(86), settings = node(86), mount = node(368, 0.9);
   const rail = { resize(width) { this.width = width; } };
   Object.assign(hud, { topBarRoot: node(750), speedButton: { node: speed }, leaderboardButton: { node: ranking },
     settingsButton: { node: settings }, levelRailMount: mount, railView: rail });
-  for (const [left, right, expected] of [[0, 0, 405], [31, 7, 367], [160, 95, 150]]) {
+  for (const [left, right, expected] of [[0, 0, 381], [31, 7, 343], [160, 95, 126]]) {
     Object.assign(safe, { x: left, width: 750 - left - right });
     [speed.position.y, ranking.position.y, settings.position.y] = [27, 31, 35];
     hud.fitRailWidth();
     const span = rail.width * mount.scale.x;
     assert.ok(Math.abs(span - expected) < 0.001);
-    assert.ok(Math.abs(mount.position.x - span / 2 - (speed.position.x + 53) - 12) < 0.001);
+    assert.ok(Math.abs(mount.position.x - span / 2 - (speed.position.x + speed.transform.width / 2) - 12) < 0.001);
     assert.ok(Math.abs(ranking.position.x - 43 - (mount.position.x + span / 2) - 12) < 0.001);
     assert.deepEqual([speed, ranking, settings, mount].map(node => node.position.y), [27, 31, 35, 30]);
   }

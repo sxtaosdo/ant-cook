@@ -8,7 +8,9 @@ import { MARKET_INK, skinMarketNode } from '../presentation/marketSkin';
 const { ccclass, property } = _decorator;
 const TOP_BUTTON_HEIGHT = 68;
 const TOP_BUTTON_TOUCH_HEIGHT = 94;
-const SPEED_BUTTON_WIDTH = 100;
+// Keep room for the landed rush glow and the full 1.5× readout without shifting the rail mid-round.
+const SPEED_BUTTON_WIDTH = 124;
+const SPEED_BUTTON_TOUCH_WIDTH = SPEED_BUTTON_WIDTH + 6;
 const RAIL_BUTTON_GAP = 12;
 const SPEED_SCREEN_INSET = 18;
 const SETTINGS_SCREEN_INSET = 9;
@@ -66,14 +68,14 @@ export class ColonyHudView extends mk.StaticViewBase {
     const speed = this.speedButton.node;
     speed.getComponent(Widget)!.enabled = false;
     speed.setPosition(-304, 30, 0);
-    speed.getComponent(UITransform)!.width = 106;
+    speed.getComponent(UITransform)!.width = SPEED_BUTTON_TOUCH_WIDTH;
     const rate = this.speedText.node;
     rate.getComponent(Widget)!.enabled = false;
     rate.setPosition(18, 0, 0);
     rate.getComponent(UITransform)!.width = 64;
     this.speedText.fontSize = 29;
     this.speedBoltTarget?.setPosition(-31, 0, 0);
-    this.speedTimePlate.setPosition(0, -49, 0);
+    this.speedTimePlate.setPosition(0, -53, 0);
     this.speedTimePlate.getComponent(UITransform)!.setContentSize(94, 27);
     this.speedTime.node.getComponent(UITransform)!.setContentSize(90, 26);
     this.speedTime.fontSize = 19;
