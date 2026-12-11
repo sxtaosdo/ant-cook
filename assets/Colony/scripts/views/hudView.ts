@@ -69,10 +69,10 @@ export class ColonyHudView extends mk.StaticViewBase {
     speed.getComponent(UITransform)!.width = 106;
     const rate = this.speedText.node;
     rate.getComponent(Widget)!.enabled = false;
-    rate.setPosition(15, 0, 0);
+    rate.setPosition(18, 0, 0);
     rate.getComponent(UITransform)!.width = 64;
     this.speedText.fontSize = 29;
-    this.speedBoltTarget?.setPosition(-26, 0, 0);
+    this.speedBoltTarget?.setPosition(-31, 0, 0);
     this.speedTimePlate.setPosition(0, -49, 0);
     this.speedTimePlate.getComponent(UITransform)!.setContentSize(94, 27);
     this.speedTime.node.getComponent(UITransform)!.setContentSize(90, 26);
@@ -92,6 +92,9 @@ export class ColonyHudView extends mk.StaticViewBase {
       this.speedText, this.speedTime, this.node.getChildByName('BoardCount')?.getComponent(Label)]) {
       if (label) label.font = ink;
     }
+    // Center the visible bitmap glyphs, which sit below the line box's center.
+    const rate = this.speedText?.node;
+    if (rate) rate.setPosition(rate.position.x, 5, rate.position.z);
   }
 
   /** 绑定倍速及功能入口。 */
