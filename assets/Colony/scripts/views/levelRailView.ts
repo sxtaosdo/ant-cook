@@ -13,8 +13,51 @@ const THEME_EDGE_PAD = LEGACY_THEME_EDGE_PAD * 0.75;
 const THEME_FADE_SECS = 0.2;
 const VISIBLE_BUFFER = 64 + ITEM_GAP;
 const CURRENT_WIDTH = 218, SMALL_WIDTH = 64;
-const BAR_INSET = 9;
+const CARD_RADIUS = 16, CAPTION_INSET = 6, CAPTION_SIZE = 19, CAPTION_HEIGHT = 40;
 const STAMP_SECS = 0.12, SHIFT_SECS = 0.24;
+
+/** Fill the card itself. The moving edge cuts the rounded outline, without a second mask. */
+function drawRailCard(art: Graphics, x: number, width: number, ratio?: number): void {
+  const top = ITEM_HEIGHT / 2, radius = Math.min(CARD_RADIUS, width / 2);
+  art.fillColor = new Color(ratio === 1 ? '#FF9A4D' : ratio === undefined ? '#FFFDF3B8' : '#FFF9E9DB');
+  art.roundRect(x, -top, width, ITEM_HEIGHT, radius);
+  art.fill();
+  if (ratio === undefined || ratio <= 0 || ratio >= 1) return;
+
+  const edge = x + width * ratio, left = x + radius, right = x + width - radius;
+  const capY = top - radius;
+  const leftAngle = edge < left ? Math.acos((edge - left) / radius) : Math.PI / 2;
+  const rightAngle = edge > right ? Math.acos((edge - right) / radius) : Math.PI / 2;
+  const arc = (cx: number, cy: number, from: number, to: number): void => {
+    // Append to the current path; Graphics.arc starts a separate path.
+    const k = (4 / 3) * Math.tan((to - from) / 4);
+    const a = Math.cos(from), b = Math.sin(from), c = Math.cos(to), d = Math.sin(to);
+    art.bezierCurveTo(cx + radius * (a - k * b), cy + radius * (b + k * a),
+      cx + radius * (c + k * d), cy + radius * (d - k * c), cx + radius * c, cy + radius * d);
+  };
+  const edgeY = capY + radius * Math.sin(edge < left ? leftAngle : rightAngle);
+  art.fillColor = new Color('#FF9A4D');
+  art.moveTo(x, capY);
+  arc(left, capY, Math.PI, leftAngle);
+  if (edge > right) { art.lineTo(right, top); arc(right, capY, Math.PI / 2, rightAngle); }
+  art.lineTo(edge, edgeY);
+  art.lineTo(edge, -edgeY);
+  if (edge > right) arc(right, -capY, -rightAngle, -Math.PI / 2);
+  if (edge >= left) art.lineTo(left, -top);
+  arc(left, -capY, -leftAngle, -Math.PI);
+  art.close();
+  art.fill();
+}
+
+function styleRailCaption(label: Label, ink: BitmapFont | null): void {
+  if (ink) label.font = ink;
+  label.fontSize = CAPTION_SIZE;
+  label.lineHeight = 27;
+  label.horizontalAlign = Label.HorizontalAlign.CENTER;
+  label.verticalAlign = Label.VerticalAlign.CENTER;
+  label.overflow = Label.Overflow.SHRINK;
+  label.enableWrapText = false;
+}
 
 /** Fixed HUD notation, independent of the application's language. */
 export function levelRailCaption(level: number | null, percent?: number): string {
@@ -51,10 +94,7 @@ function createHandoff(parent: Node, from: number, clipped: boolean, themeGap: n
     const child = new Node(`HandoffLevel${level}`); child.layer = node.layer; child.parent = surface;
     child.addComponent(UITransform);
     const label = child.addComponent(Label);
-    label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;
-    if (ink) label.font = ink;
-    label.lineHeight = 21;
-    label.overflow = Label.Overflow.SHRINK;
+    styleRailCaption(label, ink);
     labels.set(level, label);
     return label;
   };
@@ -65,34 +105,27 @@ function createHandoff(parent: Node, from: number, clipped: boolean, themeGap: n
     }
     const { oldLeft, width, nextLeft, nextWidth } = railHandoffPose(progress, gapAfter(from, themeGap), currentWidth);
     art.clear();
-    const card = (level: number, x: number, w: number, status: string, bar: 'full' | 'empty' | null): void => {
-      const large = w > 112;
-      art.fillColor = new Color(bar || large ? '#FFF9E9DB' : '#FFFDF3B8');
-      art.roundRect(x, -ITEM_HEIGHT / 2, w, ITEM_HEIGHT, 16); art.fill();
-      const barWidth = Math.max(1, w - 2 * BAR_INSET);
-      if (bar) {
-        art.fillColor = new Color(bar === 'full' ? '#FF9A4D' : '#EADFCC');
-        art.roundRect(x + (w - barWidth) / 2, -7, barWidth, 14, 7); art.fill();
-      }
+    const card = (level: number, x: number, w: number, status: string, ratio?: number): void => {
+      drawRailCard(art, x, w, ratio);
       const label = labelFor(level);
-      label.node.setPosition(x + w / 2, 0, 0);
-      label.node.getComponent(UITransform)!.setContentSize(Math.max(1, w - 16), ITEM_HEIGHT);
-      label.enabled = x + 8 >= -0.001 && x + w - 8 <= viewportWidth + 0.001;
-      label.color = new Color(bar || large ? '#543B2F' : '#633E31'); label.fontSize = bar || large ? 15 : 19;
+      label.node.setPosition(x + w / 2, ink ? 3 : 0, 0);
+      label.node.getComponent(UITransform)!.setContentSize(Math.max(1, w - 2 * CAPTION_INSET), CAPTION_HEIGHT);
+      label.enabled = x + CAPTION_INSET >= -0.001 && x + w - CAPTION_INSET <= viewportWidth + 0.001;
+      label.color = new Color(ratio === undefined ? '#633E31' : '#543B2F');
       label.string = status;
     };
     for (const label of labels.values()) label.enabled = false;
     const oldFull = progress < 0.5, nextFull = !oldFull;
-    card(from, oldLeft, width, oldFull ? levelRailCaption(from, 100) : `✓ ${levelRailCaption(from)}`, oldFull ? 'full' : null);
-    card(from + 1, nextLeft, nextWidth, levelRailCaption(from + 1, nextFull ? 0 : undefined), nextFull ? 'empty' : null);
+    card(from, oldLeft, width, oldFull ? levelRailCaption(from, 100) : `✓ ${levelRailCaption(from)}`, 1);
+    card(from + 1, nextLeft, nextWidth, levelRailCaption(from + 1, nextFull ? 0 : undefined), nextFull ? 0 : undefined);
     let right = nextLeft + nextWidth;
     for (let index = from + 2; index <= 60; index++) {
       const left = right + gapAfter(index - 1, themeGap);
       if (left >= viewportWidth) break;
-      card(index, left, SMALL_WIDTH, levelRailCaption(index), null);
+      card(index, left, SMALL_WIDTH, levelRailCaption(index));
       right = left + SMALL_WIDTH;
     }
-    if (stamp > 0 && progress < 0.30) {
+    if (stamp > 0 && progress < 0.30 && width >= 190) {
       const r = 6 + 5 * Math.min(1, stamp * 3);
       const x = oldLeft + width - 24;
       const alpha = Math.round(250 * (1 - progress / 0.30));
@@ -126,7 +159,7 @@ export class LevelRailView {
   private returnTimer: ReturnType<typeof setTimeout> | null = null;
   private currentOffset = 0;
   private viewportWidth = DEFAULT_VIEWPORT_WIDTH;
-  private progressWidth = CURRENT_WIDTH - 2 * BAR_INSET;
+  private progressWidth = CURRENT_WIDTH;
   private touching = false;
   private returning = false;
   private disposed = false;
@@ -223,24 +256,18 @@ export class LevelRailView {
     const current = this.items.find(item => item.current);
     if (current) {
       const item = this.createCard(current);
-      const progress = new Node('Progress');
-      progress.layer = item.layer;
-      progress.parent = item;
-      progress.setPosition(0, 0);
-      progress.addComponent(UITransform).setContentSize(this.progressWidth, 15);
-      this.railFill = progress.addComponent(Graphics);
+      this.railFill = item.getComponent(Graphics)!;
       const percent = new Node('Percent');
       percent.layer = item.layer;
       percent.parent = item;
-      percent.setPosition(0, 0);
-      percent.addComponent(UITransform).setContentSize(this.progressWidth, 20);
+      percent.setPosition(0, this.ink ? 3 : 0);
+      const captionBox = percent.addComponent(UITransform);
       this.railProgress = percent.addComponent(Label);
-      if (this.ink) this.railProgress.font = this.ink;
-      this.railProgress.fontSize = 15;
-      this.railProgress.lineHeight = 18;
-      this.railProgress.overflow = Label.Overflow.SHRINK;
+      styleRailCaption(this.railProgress, this.ink);
+      // The default Label measures its placeholder on mount. Size the box after switching overflow.
+      captionBox.setContentSize(Math.max(1, this.progressWidth - 2 * CAPTION_INSET), CAPTION_HEIGHT);
       this.railProgress.color = new Color('#543B2F');
-      const anchor = new Node('ProgressEndpoint'); anchor.layer = item.layer; anchor.parent = progress;
+      const anchor = new Node('ProgressEndpoint'); anchor.layer = item.layer; anchor.parent = item;
       anchor.addComponent(UITransform).setContentSize(1, 1); this.progressAnchor = anchor;
     }
     this.targetRatio = this.fillState.ratio = Math.max(0, Math.min(1, (this.railInitial - remaining) / this.railInitial));
@@ -257,7 +284,7 @@ export class LevelRailView {
     let cursor = edge;
     let segmentStart = cursor;
     this.currentOffset = 0;
-    this.progressWidth = Math.max(1, this.currentWidth - 2 * BAR_INSET);
+    this.progressWidth = this.currentWidth;
     for (const item of this.items) {
       const width = item.current ? this.currentWidth : SMALL_WIDTH;
       const widthChanged = item.width !== width;
@@ -281,8 +308,7 @@ export class LevelRailView {
     this.content.getComponent(UITransform)!.setContentSize(contentWidth, VIEWPORT_HEIGHT);
     this.levels.getComponent(UITransform)!.setContentSize(contentWidth, VIEWPORT_HEIGHT);
     this.content.getChildByName('ThemeStrips')!.getComponent(UITransform)!.setContentSize(contentWidth, VIEWPORT_HEIGHT);
-    this.railFill?.node.getComponent(UITransform)?.setContentSize(this.progressWidth, 15);
-    this.railProgress?.node.getComponent(UITransform)?.setContentSize(this.progressWidth, 20);
+    this.railProgress?.node.getComponent(UITransform)?.setContentSize(Math.max(1, this.progressWidth - 2 * CAPTION_INSET), CAPTION_HEIGHT);
   }
 
   private focusCurrent(): void {
@@ -382,14 +408,7 @@ export class LevelRailView {
     const width = this.progressWidth, left = -width / 2;
     this.progressAnchor?.setPosition(left + width * ratio, 0, 0);
     this.railFill.clear();
-    this.railFill.fillColor = new Color('#EADFCC');
-    this.railFill.roundRect(left, -7, width, 14, 7);
-    this.railFill.fill();
-    this.railFill.fillColor = new Color('#FF9A4D');
-    if (ratio > 0) {
-      this.railFill.roundRect(left, -7, width * ratio, 14, 7);
-      this.railFill.fill();
-    }
+    drawRailCard(this.railFill, left, width, ratio);
   }
 
   private drawPercent(snap = false): void {
@@ -456,27 +475,28 @@ export class LevelRailView {
     node.setPosition(item.left + item.width / 2, 0);
     if (!node.getComponent(Graphics)) {
       node.addComponent(Graphics);
-      const title = new Node('Title'); title.layer = node.layer; title.parent = node;
-      title.addComponent(UITransform);
-      title.setPosition(0, item.current ? 13 : 0);
-      const label = title.addComponent(Label);
-      if (this.ink) { label.font = this.ink; label.overflow = Label.Overflow.SHRINK; label.enableWrapText = false; }
-      label.fontSize = item.current ? 21 : 19; label.lineHeight = 27; label.color = new Color('#633E31');
+      if (!item.current) {
+        const title = new Node('Title'); title.layer = node.layer; title.parent = node;
+        title.addComponent(UITransform);
+        title.setPosition(0, this.ink ? 3 : 0);
+        const label = title.addComponent(Label);
+        styleRailCaption(label, this.ink);
+        label.color = new Color('#633E31');
+      }
       this.sizeCard(node, item.width, item.current);
     }
-    node.getComponentInChildren(Label)!.string = item.current ? '' : levelRailCaption(item.index);
+    if (!item.current) node.getComponentInChildren(Label)!.string = levelRailCaption(item.index);
     item.node = node;
     return node;
   }
 
   private sizeCard(node: Node, width: number, current: boolean): void {
     (node.getComponent(UITransform) ?? node.addComponent(UITransform)).setContentSize(width, ITEM_HEIGHT);
-    node.getChildByName('Title')!.getComponent(UITransform)!.setContentSize(Math.max(1, width - 16), current ? 26 : 40);
+    if (current) return; // drawProgress reuses this card's Graphics for the entire surface.
+    node.getChildByName('Title')!.getComponent(UITransform)!.setContentSize(Math.max(1, width - 2 * CAPTION_INSET), CAPTION_HEIGHT);
     const card = node.getComponent(Graphics)!;
     card.clear();
-    card.fillColor = current ? new Color('#FFF9E9DB') : new Color('#FFFDF3B8');
-    card.roundRect(-width / 2, -ITEM_HEIGHT / 2, width, ITEM_HEIGHT, 16);
-    card.fill();
+    drawRailCard(card, -width / 2, width);
   }
 
   private refreshVisibleCards(): void {
@@ -498,7 +518,8 @@ export class LevelRailView {
       if (!item.node && visible(item)) this.createCard(item);
       if (!item.node || item.current) continue;
       // Keep neighboring card edges as scroll affordances, without cutting their level text in half.
-      item.node.getComponentInChildren(Label)!.enabled = item.left + 8 >= clipLeft && item.left + item.width - 8 <= clipRight;
+      item.node.getComponentInChildren(Label)!.enabled = item.left + CAPTION_INSET >= clipLeft
+        && item.left + item.width - CAPTION_INSET <= clipRight;
     }
   }
 

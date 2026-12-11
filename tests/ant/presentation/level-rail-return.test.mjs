@@ -17,7 +17,11 @@ function fixture() {
   }
   class Sprite { static SizeMode = { CUSTOM: 0 }; }
   class UIOpacity {}
-  class Label { static Overflow = { SHRINK: 2 }; }
+  class Label {
+    static Overflow = { SHRINK: 2 };
+    static HorizontalAlign = { CENTER: 1 };
+    static VerticalAlign = { CENTER: 1 };
+  }
   class Graphics { clear() {} roundRect() {} fill() {} }
   class Node {
     static EventType = { TOUCH_START: 'touch-start', TOUCH_END: 'touch-end', TOUCH_CANCEL: 'touch-cancel' };
@@ -73,7 +77,7 @@ function fixture() {
   for (const theme of ['tropical-fruit', 'tropical-vegetable', 'orchard-fruit', 'root-vegetable', 'leafy-vegetable']) {
     for (const parent of [root, strips]) { const strip = node(`RailBackground-${theme}`, parent); strip.addComponent(Sprite); strip.addComponent(UIOpacity); }
   }
-  const scroll = viewport.addComponent(ScrollView), rail = new exports.LevelRailView(root);
+  const ink = {}, scroll = viewport.addComponent(ScrollView), rail = new exports.LevelRailView(root, ink);
   function advance(ms) {
     const end = now + ms;
     while (true) {
@@ -84,7 +88,7 @@ function fixture() {
     now = end;
   }
   function render(level) { rail.render(level, '水果', 'tropical-fruit', 100, 100); advance(0); calls.length = 0; }
-  return { rail, viewport, content, scroll, calls, timers, advance, render, UITransform, Label };
+  return { rail, viewport, content, scroll, calls, timers, advance, render, UITransform, Label, ink };
 }
 
 test('current level left-aligns immediately including levels 1, 7 and 60', () => {
@@ -119,6 +123,11 @@ test('neighboring cards keep their complete label only while it fits the rail', 
   const f = fixture(); f.render(7);
   const label = level => f.content.getChildByName('Levels').getChildByName(`Level${level}`).getChildByName('Title');
   const enabled = node => node.getComponent(f.Label).enabled;
+  const current = f.content.getChildByName('Levels').getChildByName('Level7').getChildByName('Percent');
+  assert.equal(current.getComponent(f.Label).fontSize, label(8).getComponent(f.Label).fontSize);
+  assert.equal(current.getComponent(f.Label).font, f.ink);
+  assert.equal(label(8).getComponent(f.Label).font, f.ink);
+  assert.equal(current.position.y, label(8).position.y);
   assert.equal(enabled(label(8)), true);
   assert.equal(enabled(label(9)), false);
   f.viewport.emit('touch-start'); f.scroll.offset += 40; f.viewport.emit('scrolling');

@@ -8,19 +8,39 @@ import { DEFAULT_RAIL_LOOK } from '../../assets/Colony/scripts/application/level
 
 function layout(level, single = false, look, viewportWidth = 405) {
   class UITransform { setContentSize(width, height) { Object.assign(this, { width, height }); } }
-  class Graphics {}
-  class Label { static Overflow = { SHRINK: 2 }; }
+  class Graphics {
+    clear() { this.fills = []; this.path = []; }
+    roundRect(...bounds) { this.path.push(['roundRect', ...bounds]); }
+    moveTo(...point) { this.path.push(['moveTo', ...point]); }
+    lineTo(...point) { this.path.push(['lineTo', ...point]); }
+    bezierCurveTo(...points) { this.path.push(['bezierCurveTo', ...points]); }
+    close() {}
+    fill() { this.fills.push({ color: this.fillColor.hex, path: this.path }); this.path = []; }
+  }
+  class Label {
+    static Overflow = { SHRINK: 2 };
+    static HorizontalAlign = { CENTER: 1 };
+    static VerticalAlign = { CENTER: 1 };
+  }
   class Node {
-    children = []; transform = new UITransform(); isValid = true;
+    children = []; components = new Map(); transform = new UITransform(); isValid = true;
     constructor(name) { this.name = name; }
     set parent(node) { node.children.push(this); }
     setPosition(x, y) { this.position = { x, y }; }
     getChildByName(name) { return this.children.find(node => node.name === name); }
-    getComponent() { return this.transform; }
-    addComponent(type) { return type === UITransform ? this.transform : new type(); }
+    getComponent(type) { return type === UITransform ? this.transform : this.components.get(type); }
+    addComponent(type) {
+      if (type === UITransform) return this.transform;
+      const component = new type(); component.node = this; this.components.set(type, component);
+      if (type === Label) this.transform.setContentSize(92, 40); // Cocos initially auto-sizes its placeholder.
+      return component;
+    }
+    setWorldPosition() {} setWorldScale() {} setWorldRotation() {}
   }
   const motions = [];
-  const cc = { Node, UITransform, Graphics, Label, Color: class {}, Vec2: class { constructor(x, y) { Object.assign(this, { x, y }); } },
+  class Sprite {}
+  const cc = { Node, UITransform, Graphics, Label, Sprite, Mask: class { static Type = { GRAPHICS_RECT: 0 }; },
+    Color: class { constructor(hex) { this.hex = hex; } }, Vec2: class { constructor(x, y) { Object.assign(this, { x, y }); } },
     Tween: { stopAllByTarget(target) { motions.filter(m => m.target === target).forEach(m => { m.stopped = true; }); } },
     tween(target) { const m = { target, to(seconds, end) { Object.assign(this, { seconds, end }); return this; },
       call(done) { this.done = done; return this; }, start() { motions.push(this); } }; return m; } };
@@ -31,14 +51,18 @@ function layout(level, single = false, look, viewportWidth = 405) {
     setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {} });
   const rail = Object.create(exports.LevelRailView.prototype);
   const content = new Node('RailContent'), strips = new Node('ThemeStrips'); strips.parent = content;
-  Object.assign(rail, { content, levels: new Node('Levels'), items: [], fillState: {}, disposed: false, viewportWidth,
-    backgrounds: new Map(['tropical-fruit', 'tropical-vegetable', 'orchard-fruit', 'root-vegetable', 'leafy-vegetable'].map(theme => [theme, { node: new Node(theme), opacity: { opacity: 0 }, shown: false }])),
+  const ink = {};
+  Object.assign(rail, { ink, content, viewport: new Node('RailViewport'), levels: new Node('Levels'), items: [], fillState: {}, disposed: false, viewportWidth,
+    backgrounds: new Map(['tropical-fruit', 'tropical-vegetable', 'orchard-fruit', 'root-vegetable', 'leafy-vegetable'].map(theme => {
+      const node = new Node(theme); node.addComponent(Sprite);
+      return [theme, { node, opacity: { opacity: 0 }, shown: false }];
+    })),
     scroll: { isValid: true, stopAutoScroll() {}, scrollToOffset(value) { this.offset = value.x; } },
-    cancelReturn() {}, stopProgress() {}, clearCards() { this.items.length = 0; }, setBackground() {}, drawProgress() {}, refreshVisibleCards() {},
-    createCard(item) { const node = new Node(`Level${item.index}`); item.node = node; return node; },
+    cancelReturn() {}, stopProgress() {}, clearCards() { this.items.length = 0; }, setBackground() {}, refreshVisibleCards() {},
+    createCard(item) { const node = new Node(`Level${item.index}`); node.addComponent(Graphics); item.node = node; return node; },
   });
   rail.render(level, 'Food', 'tropical-fruit', 100, 100, single, look); timers.forEach(fn => fn());
-  return { rail, pose: exports.railHandoffPose, motions };
+  return { rail, pose: exports.railHandoffPose, motions, ink, Node, Graphics, Label };
 }
 
 test('HUD measures from both button hitboxes, including the mount scale and asymmetric safe area', () => {
@@ -130,6 +154,43 @@ test('daily stays one percentage card spanning the window without horizontal tra
     assert.doesNotThrow(() => rail.playAdvance(1));
     assert.equal(rail.railProgress.string, '0%');
   }
+});
+
+test('the current card is the entire progress track, with a clipped full-height fill and a matching flight endpoint', () => {
+  for (const [width, daily] of [[140, false], [405, false], [405, true]]) {
+    const { rail, ink } = layout(60, daily, undefined, width);
+    const w = rail.items.find(item => item.current).width, x = -w / 2;
+    const fullCard = ['roundRect', x, -22.5, w, 45, 16];
+    assert.equal(rail.railProgress.font, ink);
+    assert.equal(rail.railProgress.fontSize, 19);
+    assert.equal(rail.railProgress.node.transform.width, w - 12);
+    for (const ratio of [0, .01, .5, .99, 1]) {
+      rail.fillState.ratio = ratio; rail.drawProgress();
+      const actual = JSON.parse(JSON.stringify(rail.railFill.fills));
+      assert.deepEqual(actual[0], { color: ratio === 1 ? '#FF9A4D' : '#FFF9E9DB', path: [fullCard] });
+      const end = x + w * ratio;
+      assert.deepEqual(rail.target.position, { x: end, y: 0 });
+      if (ratio === 0 || ratio === 1) { assert.equal(actual.length, 1); continue; }
+      const front = actual[1].path.filter(([cmd, px]) => cmd === 'lineTo' && px === end);
+      assert.equal(front.length, 2);
+      assert.equal(front[0][2], -front[1][2]);
+      if (ratio === .5) assert.equal(front[0][2], 22.5, 'the fill reaches the full card height');
+      else assert.ok(front[0][2] < 22.5, 'the edge is clipped to the rounded end cap');
+    }
+  }
+});
+
+test('the held finish frame paints the whole completed card and uses the same text size as the next card', () => {
+  const { rail, Node, Graphics, Label, ink } = layout(58);
+  rail.targetRatio = 1;
+  const overlay = new Node('TransitionOverlay');
+  rail.holdCompletedCard(overlay, 58);
+  const art = overlay.getChildByName('LevelRailHandoff').getChildByName('HandoffCards');
+  const shape = JSON.parse(JSON.stringify(art.getComponent(Graphics).fills));
+  assert.deepEqual(shape[0], { color: '#FF9A4D', path: [['roundRect', 0, -22.5, 218, 45, 16]] });
+  const old = art.getChildByName('HandoffLevel58').getComponent(Label), next = art.getChildByName('HandoffLevel59').getComponent(Label);
+  assert.equal(old.string, 'LV 58 · 100%'); assert.equal(next.string, 'LV 59');
+  assert.equal(old.fontSize, next.fontSize); assert.equal(old.font, ink); assert.equal(next.font, ink);
 });
 
 test('the handoff matches the stable clip at both ends without overlapping neighbors', () => {
