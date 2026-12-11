@@ -14,7 +14,7 @@ function compile(file, modules) {
   const exports = {};
   const source = readFileSync(new URL(file, import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  runInNewContext(compiled, { exports, require: name => modules[name] ?? {}, Date });
+  runInNewContext(compiled, { exports, require: name => modules[name] ?? {}, Date, performance });
   return exports;
 }
 function fixture(mode = 'main', development = true, cleared = 0) {
@@ -371,6 +371,69 @@ test('removed restart and home GM actions cannot navigate an active test profile
   for (const action of ['restart', 'home']) await assert.rejects(f.gm.run(action), /未知GM操作/);
   assert.deepEqual(f.calls, calls);
   assert.equal(f.ctx.round.levelId, 7);
+  f.unchanged();
+});
+
+test('the GM shortcut starts an isolated weekend attempt in place, but cannot start a formal dated order', async () => {
+  const f = fixture('weekend-order');
+  f.ctx.toast = { show: (_message, key) => f.calls.push(key) };
+  f.gm.toggleAuto();
+  const formal = f.ctx.round;
+  await f.gm.startEnabledAuto();
+  assert.equal(f.ctx.round, formal);
+  assert.equal(f.ctx.progress, f.original);
+  assert.deepEqual(f.calls, ['gm-auto-activity']);
+  f.unchanged();
+
+  const trial = fixture();
+  await trial.gm.enter();
+  const round = trial.ctx.round = trial.ctx.progress.startWeekendOrder(1, 'gm-preview');
+  trial.gm.toggleAuto(); trial.calls.length = 0;
+  await trial.gm.startEnabledAuto();
+  assert.deepEqual(trial.calls, ['resume-auto']);
+  assert.equal(trial.ctx.round, round, 'enabling mid-order must neither restart nor turn the order into main level 1');
+  const settled = trial.ctx.progress.settleRound(round.id, 'SUCCESS', 433);
+  assert.equal(settled.coins, 0); assert.equal(settled.firstClear, false);
+  await trial.gm.exit(); trial.unchanged();
+});
+
+test('an armed weekend entry starts real PlayState auto only once the isolated round mounts and unlocks', async () => {
+  const f = fixture();
+  f.gm.toggleWeekendPreview();
+  await f.gm.enterWeekendPreview();
+  f.gm.toggleAuto();
+  const selected = [];
+  class Board {
+    planningResult = 'PLAYING';
+    planningKey() { return 'initial'; }
+  }
+  const { PlayState } = compile('../../../assets/Colony/scripts/presentation/pageStates/playState.ts', {
+    '../../gameModel': { ColonyFlowModel: Board },
+    '../../application/timedActivities': { WEEKEND_ORDER_PREVIEW: 'gm-preview' },
+    '../../application/runtimeLevelCatalog': { RuntimeLevelCatalog: { forWeekendOrder: catalog => catalog } },
+    '../../testing/gmWinningPlan': { nextGmLaunch: (_play, _plan, visible) => visible('slot') ? { stackId: 'slot', rest: [] } : null, GM_ATTEMPT_MS: 50 },
+    '../../colonyUtil': { ColonyUtil: { delay: async () => {} } },
+    '../hardLevelNotice': { HardLevelNotice: class {} },
+  });
+  const page = new PlayState();
+  const ctx = page.context = {
+    gm: f.gm, generation: 0, round: null, play: null, progress: f.ctx.progress, catalog: {},
+    app: { clearError() {} }, ads: { hasPendingReward: () => false, cancel() {} }, StateMachine: { current: null, async changeState(State) {
+      assert.equal(State, PlayState); assert.equal(ctx.navigating, true);
+      this.current = page; page.board = { isVisibleQueueStack: id => id === 'slot' };
+      assert.deepEqual(selected, []);
+    } },
+  };
+  page.tapStack = async (id, source) => {
+    assert.equal(ctx.navigating, false); assert.equal(ctx.round.mode, 'weekend-order');
+    selected.push([id, source]); ctx.play.planningResult = 'SUCCESS';
+  };
+  await PlayState.enterWeekendOrder(ctx, 1, 'gm-preview');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(selected, [['slot', 'gm-auto']]);
+  assert.equal(page.gmAuto, null);
+  await f.gm.exitWeekendPreview();
+  assert.equal(f.gm.canAutoSelect(ctx.round), false, 'a stale weekend round cannot auto-run after returning to the formal owner');
   f.unchanged();
 });
 

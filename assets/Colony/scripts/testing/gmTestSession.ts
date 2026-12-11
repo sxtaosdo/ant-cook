@@ -35,11 +35,19 @@ export class GmTestSession {
     if (!this.autoEnabled) PlayState.current(this.context)?.stopGmAutoSelection();
   }
 
+  /** Weekend automation is only for a test profile, never a real dated order on the formal save. */
+  public canAutoSelect(round: ProgressRound): boolean {
+    return this.autoEnabled && (round.mode !== 'weekend-order' || this.active);
+  }
+
   /** Both the overlay shortcut and the sheet start through the same save-owner check. */
   public async startEnabledAuto(): Promise<void> {
     const ctx = this.context, page = PlayState.current(ctx), round = ctx.round;
-    if (!this.autoEnabled || !page || !round || round.mode === 'weekend-order' || ctx.destroyed || ctx.navigating || ctx.progressPopup
+    if (!this.autoEnabled || !page || !round || ctx.destroyed || ctx.navigating || ctx.progressPopup
       || ctx.play?.snapshot().result !== 'PLAYING') return;
+    if (!this.canAutoSelect(round)) {
+      ctx.toast.show('限时活动请在隔离试玩中使用自动消除', 'gm-auto-activity'); return;
+    }
     if (!this.autoNeedsIsolation) { page.resumeArmedGmAuto(); return; }
     // Legacy collection replay is bound to its owning archive. Arm the next entry instead of restarting it on the live save.
     if (round.legacyCollection || ctx.ads?.hasPendingReward()) {

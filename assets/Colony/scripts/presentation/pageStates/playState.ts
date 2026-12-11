@@ -183,7 +183,10 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       context.app.clearError(); context.generation++;
       entered = true; await context.StateMachine.changeState(PlayState);
     } catch (cause) { await HomeState.recover(context, String(cause), entered); throw cause;
-    } finally { context.navigating = false; }
+    } finally {
+      context.navigating = false;
+      PlayState.current(context)?.resumeArmedGmAuto();
+    }
   }
   public static async returnToWeekendOrders(context: ColonySceneBootstrap, day: string): Promise<void> {
     const returned = day === WEEKEND_ORDER_PREVIEW && await context.gm?.exitWeekendPreview();
@@ -377,12 +380,13 @@ export class PlayState implements IState<ColonySceneBootstrap> {
 
   /** Preview automation uses the regular input path, including real animations and slot checks. */
   public startGmAutoSelection(): void {
-    const session = this.context, play = session.play, board = this.board, generation = session.generation;
-    if (session.round?.mode === 'weekend-order' || !session.gm?.available || !play || !board || this.gmAuto || play.planningResult !== 'PLAYING') return;
+    const session = this.context, { play, round, gm, generation } = session, board = this.board;
+    if (!round || !gm?.canAutoSelect(round) || !play || !board || this.gmAuto || play.planningResult !== 'PLAYING') return;
     if (this.gmAutoStalledAt !== null && this.gmAutoStalledAt === play.planningKey()) return;
     const run = this.gmAuto = {};
     const ownsRound = (): boolean => this.gmAuto === run && !session.destroyed && !session.navigating
-      && session.generation === generation && session.play === play && !session.gm?.autoNeedsIsolation;
+      && session.generation === generation && session.play === play && session.round === round && session.gm === gm
+      && gm.canAutoSelect(round) && !gm.autoNeedsIsolation;
     const current = (): boolean => ownsRound() && !this.aimingTool && !this.lampShowing && !session.progressPopup && !session.inputLocked && !session.ads?.hasPendingReward();
     void (async () => {
       await session.guide?.cancel();
