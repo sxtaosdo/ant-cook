@@ -18,8 +18,9 @@
     "editor:csv": "node --import tsx scripts/compileThemeCsv.mjs --check",
     "verify:editor": "npm run editor:typecheck && npm run editor:test && npm run editor:csv",
     "typecheck": "tsc -p tests/tsconfig.creator.json",
+    "config:validate": "node --import tsx scripts/validateAntConfigs.mjs",
     "test:cook-session": "tsc -p tests/cook/tsconfig.session.json && node --loader ./tests/ts-loader.mjs --test tests/cook/cook-level-session.test.ts",
-    "test": "node --loader ./tests/ts-loader.mjs --test tests/unit/*.test.ts tests/provider/*.test.mjs tests/ant/application/rewarded-ads.test.ts tests/cook/cook-level-session.test.ts"
+    "test": "node --loader ./tests/ts-loader.mjs --import ./tests/ant/support/contentSetup.mjs --test tests/unit/*.test.ts tests/provider/*.test.mjs tests/ant/application/rewarded-ads.test.ts tests/cook/cook-level-session.test.ts"
   },
   "devDependencies": {
     "@types/node": "22.18.3",

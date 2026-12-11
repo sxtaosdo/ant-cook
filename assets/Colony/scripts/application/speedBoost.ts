@@ -1,5 +1,4 @@
-export const FREE_BOOST_MS = 180000;
-export const AD_BOOST_MS = 120000;
+export { FREE_BOOST_MS, AD_BOOST_MS } from './antParameters';
 export type SpeedMultiplier = 1 | 2 | 3;
 export interface SpeedBudget { day: string; remainingMs: number }
 export interface SpeedLease { day: string; ms: number }

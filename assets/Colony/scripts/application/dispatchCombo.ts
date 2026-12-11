@@ -1,7 +1,5 @@
-export const DISPATCH_COMBO_TARGET = 50;
-const DISPATCH_COMBO_STEP = 10;
-export const DISPATCH_COMBO_WINDOW_MS = 2500;
-export const DISPATCH_RUSH_MS = 8000;
+import { DISPATCH_COMBO_TARGET, DISPATCH_COMBO_STEP, DISPATCH_COMBO_WINDOW_MS, DISPATCH_RUSH_MS } from './antParameters';
+export { DISPATCH_COMBO_TARGET, DISPATCH_COMBO_WINDOW_MS, DISPATCH_RUSH_MS } from './antParameters';
 export const DISPATCH_RUSH_MULTIPLIER = 1.5 as const;
 
 export interface DispatchComboStatus {

@@ -8,6 +8,7 @@ import { hideAntModal, showAntModal } from '../../../scripts/presentation/popupM
 import { IconFlight } from '../../../scripts/presentation/iconFlight';
 import { drawReceiptCoin, ResultCoinFlight } from './resultCoinFlight';
 import { ColonyUtil } from '../../../scripts/colonyUtil';
+import { ANT } from '../../../scripts/application/antParameters';
 import type { ResultCoinReceipt, ResultPopupNav } from '../../resultPopupNav';
 
 const { ccclass, property } = _decorator;
@@ -265,7 +266,7 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
         coin.setPosition(-34, 0, 0); coin.setScale(.69, .69, 1); drawReceiptCoin(receiptArt(coin));
       }
       const label = ad.getChildByName('Text')?.getComponent(Label);
-      if (label) this.placeLabel(label, 46, 0, 144, 42, 25, INK, this._model.adPending ? '重试领取' : '+40');
+      if (label) this.placeLabel(label, 46, 0, 144, 42, 25, INK, this._model.adPending ? '重试领取' : `+${ANT.rewards.clearAdCoins}`);
     }
     if (this.detailLabel) {
       const status = this._model.preview && !this.previewInHeader ? PREVIEW_STATUS : this._model.rewardText;

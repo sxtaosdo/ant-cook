@@ -8,7 +8,7 @@ import { collectionObject, LEGACY_COLLECTION_TARGETS } from './collectionObject'
 import { isPartnerDialogue } from './partnerDialogue';
 import { isGuideProgress } from './guideProgress';
 import { BUNDLE_REQUEST, DEFAULT_QUEEN, freshBundleSave, queenFor, STORED_TOOLS } from './supplyCatalog';
-import { visibleActivityWindows, WEEKEND_ORDERS, WEEKEND_ORDER_PREVIEW } from './timedActivities';
+import { WEEKEND_ORDERS, WEEKEND_ORDER_PREVIEW } from './timedActivities';
 
 const DAY = 86400000;
 const dayOf = (at: number): string => new Date(at + 8 * 3600000).toISOString().slice(0, 10);
@@ -83,7 +83,7 @@ export function parseSave(raw: string | null, config: LeaderboardConfig, socialC
     if (!record(s.rounds) || !Object.entries(s.rounds).every(([key, r]) => record(r) && key === r.id && /^round-[1-9]\d*$/.test(key) && Number(key.slice(6)) < s.nextRound && integer(r.levelId) && r.levelId >= 1 && r.levelId <= (r.mode === 'main' ? 60 : 30) && ['main', 'daily', 'weekend-order'].includes(r.mode) && typeof r.contentVersion === 'string' && r.contentVersion.length > 0 && dateKey(r.day) && (r.weekend === '' || dateKey(r.weekend)) && (r.season === '' || dateKey(r.season)) && integer(r.startedAt) && typeof r.settled === 'boolean' && (r.settled ? ['SUCCESS', 'FAIL'].includes(r.result ?? '') : r.result === undefined) && typeof r.firstClear === 'boolean' && typeof r.extraSupply === 'boolean' && strings(r.toolsUsed))) return null;
     if (!Object.values(s.rounds).every(r => (r.rankingDayEligible === undefined || (r.rankingDayEligible === true && r.mode !== 'weekend-order'))
       && (r.mode === 'weekend-order' ? (r.activityDay === WEEKEND_ORDER_PREVIEW || (dateKey(r.activityDay) && validTime(r.startedAt)
-        && visibleActivityWindows(r.startedAt).some(w => w.id === 'weekend' && w.day === r.activityDay && w.phase === 'open')))
+        && r.startedAt >= dayStart(r.activityDay) && r.startedAt < dayStart(r.activityDay) + 7 * DAY))
         && !r.weekend && !r.season && !r.firstClear
         && WEEKEND_ORDERS.some(order => order.level === r.levelId) : r.activityDay === undefined)
       && (r.queenId === undefined || r.queenId === DEFAULT_QUEEN || (queenFor(r.queenId) && queens?.owned.includes(r.queenId)))
@@ -97,7 +97,10 @@ export function parseSave(raw: string | null, config: LeaderboardConfig, socialC
     if (!isPlayDays(s.playDays, s.maxTime) || s.playDays.some(day => day.levelIds.some(id => !s.clearedLevels.includes(id)))) return null;
     if (s.partnerDialogue !== null && !isPartnerDialogue(s.partnerDialogue, s.leaderboard.nextId, config.avatarColors.length)) return null;
     if (!isSocialState(s.social, socialConfig, s.leaderboard, config.avatarColors.length, s.maxTime)) return null;
-    if (!integer(s.daily.boostRemainingMs) || !integer(s.daily.boostAds) || !Number.isSafeInteger(FREE_BOOST_MS + AD_BOOST_MS * s.daily.boostAds) || s.daily.boostRemainingMs > FREE_BOOST_MS + AD_BOOST_MS * s.daily.boostAds) return null;
+    // Also accept the pre-configuration allowance until that save's day rolls over.
+    if (!integer(s.daily.boostRemainingMs) || !integer(s.daily.boostAds)) return null;
+    const allowance = Math.max(FREE_BOOST_MS + AD_BOOST_MS * s.daily.boostAds, 180000 + 120000 * s.daily.boostAds);
+    if (!Number.isSafeInteger(allowance) || s.daily.boostRemainingMs > allowance) return null;
     if (!isDailyTasks(s.daily.tasks)) return null;
     s.version = 6;
     return s;

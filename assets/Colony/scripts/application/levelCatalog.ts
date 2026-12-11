@@ -168,7 +168,6 @@ export function parseDevelopmentLevelCatalog(raw: unknown): DevelopmentLevelCata
 export function parseRuntimeLevels(raw: unknown): DevelopmentLevelCatalog {
   const catalog = parseDevelopmentLevelCatalog(raw);
   if (catalog.levels.length !== 60) throw new Error('必须包含完整的60关');
-  if (catalog.levels[0]?.mosaic && !catalog.weekendMango) throw new Error('缺少独立的周末芒果盘');
   if (catalog.weekendMango && (catalog.weekendMango.initialSlots ?? 5) !== 5) throw new Error('周末芒果盘须保留五个基础槽');
   for (const level of catalog.levels) {
     const slots = (MAIN_SUPPLY_LEVELS as readonly number[]).includes(level.level) ? 6 : 5;

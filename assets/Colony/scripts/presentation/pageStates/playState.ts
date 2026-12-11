@@ -9,8 +9,9 @@ import { ColonyUtil } from '../../colonyUtil';
 import { ColonyFlowModel, EMPTY_GAME_SNAPSHOT, type ObservableEvent, type TrialTool } from '../../gameModel';
 import { createChallengeCatalog, themeForLevel } from '../../application/operationalLevels';
 import type { PlayerProgress, ProgressRound, Settlement, SupplyTool } from '../../application/playerProgress';
-import { queenFor, QUEENS, type QueenId } from '../../application/supplyCatalog';
+import { queenFor, DEFAULT_QUEEN, type QueenId } from '../../application/supplyCatalog';
 import { WEEKEND_ORDERS, WEEKEND_ORDER_PREVIEW } from '../../application/timedActivities';
+import { ANT } from '../../application/antParameters';
 import { ProgressPresentation } from '../progressPresentation';
 import { ConstructionState } from './constructionState';
 import { readReceiptItem } from '../constructionPresentation';
@@ -179,7 +180,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       PlayState.current(context)?.prepareNavigation();
       context.ads?.cancel();
       context.round = context.progress.startWeekendOrder(level, day, queen);
-      context.play = new ColonyFlowModel(RuntimeLevelCatalog.forWeekendOrder(context.catalog, level), 'animation', level);
+      context.play = new ColonyFlowModel(RuntimeLevelCatalog.forWeekendOrder(context.catalog, level, context.activityBoards), 'animation', level);
       context.app.clearError(); context.generation++;
       entered = true; await context.StateMachine.changeState(PlayState);
     } catch (cause) { await HomeState.recover(context, String(cause), entered); throw cause;
@@ -245,7 +246,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     if (bridge?.node.isValid) session.playRoot!.setSiblingIndex(bridge.node.getSiblingIndex());
     const read = PlayState.read(session);
     const activity = session.round?.mode === 'weekend-order';
-    const queen = queenFor(session.round?.queenId) ?? QUEENS[0];
+    const queen = queenFor(session.round?.queenId) ?? queenFor(DEFAULT_QUEEN)!;
     const target = session.round?.mode === 'main' || activity ? themeForLevel(read.currentLevel) : null;
     const legacyItem = target && session.round?.legacyCollection && target.theme.items.find(item => item.id === LEGACY_COLLECTION_TARGETS[read.currentLevel]);
     const themeTarget = legacyItem ? { ...target!, item: legacyItem } : target;
@@ -1033,7 +1034,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
           try { if (status === 'completed') await present?.(extra.amount, extra.receipt); }
           finally { extra.receipt.release(); }
         }
-        return status === 'completed' ? '额外 +40 金币' : status === 'pending' ? '奖励待保存，请重试领取，无需再看视频' : status === 'failed' ? '视频加载或奖励保存失败，请稍后重试' : '视频未完成，奖励与资源不变';
+        return status === 'completed' ? `额外 +${ANT.rewards.clearAdCoins} 金币` : status === 'pending' ? '奖励待保存，请重试领取，无需再看视频' : status === 'failed' ? '视频加载或奖励保存失败，请稍后重试' : '视频未完成，奖励与资源不变';
       },
       canAd: (): boolean => Boolean(session.ads?.hasPendingReward() || (session.round && session.progress?.isAdEligible(session.round.id, 'clear'))),
       isAdPending: (): boolean => Boolean(session.ads?.hasPendingReward()),

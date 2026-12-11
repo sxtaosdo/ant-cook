@@ -1,0 +1,66 @@
+{
+  "schema": "ant-game-parameters-v1",
+  "queens": [
+    { "id": "harbor", "title": "港口蚁后", "theme": "tropical-fruit", "habitat": "热带果港", "unlockLevel": 12, "carriage": "木推车", "cartTrim": "wood", "portrait": "hard-level-queen.png", "portraitImport": "frame", "hardSupply": 1, "rushMs": 8000, "price": null },
+    { "id": "greenhouse", "title": "菜棚蚁后", "theme": "tropical-vegetable", "habitat": "夏日菜棚", "unlockLevel": 24, "carriage": "竹篮棚车", "cartTrim": "basket", "portrait": "greenhouse-queen.png", "portraitImport": "texture", "hardSupply": 1, "rushMs": 10000, "price": { "currency": "coins", "amount": 900 } },
+    { "id": "orchard", "title": "果园蚁后", "theme": "orchard-fruit", "habitat": "四季果园", "unlockLevel": 36, "carriage": "果框厢车", "cartTrim": "orchard", "portrait": "orchard-queen.png", "portraitImport": "frame", "hardSupply": 2, "rushMs": 6000, "price": { "currency": "diamonds", "amount": 150 } }
+  ],
+  "activities": {
+    "minClears": 20, "previewMinutes": 120,
+    "meals": [
+      { "id": "lunch", "title": "午餐补助", "hour": 12, "durationHours": 2, "coins": 10 },
+      { "id": "dinner", "title": "晚餐补助", "hour": 18, "durationHours": 2, "coins": 10 },
+      { "id": "supper", "title": "夜宵补助", "hour": 21, "durationHours": 2, "coins": 10 }
+    ],
+    "weekend": {
+      "startWeekday": 5, "days": 3, "honorDays": 2, "mainPoints": 1, "dailyPoints": 5,
+      "tiers": [{ "target": 3, "coins": 60 }, { "target": 8, "coins": 100, "stamps": 1 }, { "target": 15, "stamps": 2, "vouchers": 1 }]
+    },
+    "orders": {
+      "coinCount": 2, "coins": 25,
+      "entries": [
+        { "level": 1, "boardId": "harbor-v1", "title": "港口小单", "description": "入门 · 热带果港" },
+        { "level": 14, "boardId": "greenhouse-v1", "title": "菜棚拼单", "description": "调度 · 带双联块的夏日菜棚" },
+        { "level": 19, "boardId": "night-market-v1", "title": "夜市大单", "description": "困难 · 夜市加急委托" }
+      ]
+    },
+    "season": {
+      "startDay": "2026-09-21", "days": 28, "honorDays": 12, "mainXp": 40, "dailyXp": 70, "allTasksXp": 120, "xpPerTier": 100,
+      "ordinaryCoins": 30, "stampEvery": 5, "intervalStamps": 1, "finalStamps": 3
+    },
+    "honors": { "mealDays": 14, "cleanLevels": [7, 19, 31], "comboGoal": 200 }
+  },
+  "shop": {
+    "dailyGiftDiamonds": 30, "starterDiamonds": 30, "extraSupplyDiamonds": 10,
+    "tools": [{ "tool": "trowel", "name": "小铲子", "coins": 40 }, { "tool": "compass", "name": "指南针", "coins": 60 }],
+    "bundles": [
+      { "id": "mobile", "title": "夜市机动箱", "currency": "diamonds", "price": 100, "contents": [{ "tool": "trowel", "count": 2 }, { "tool": "swap", "count": 2 }], "bonus": { "tool": "recall", "count": 2 } },
+      { "id": "start", "title": "开工小铲包", "currency": "coins", "price": 120, "contents": [{ "tool": "trowel", "count": 3 }] },
+      { "id": "dispatch", "title": "调度顺手包", "currency": "coins", "price": 150, "contents": [{ "tool": "swap", "count": 1 }, { "tool": "clip", "count": 1 }] },
+      { "id": "rescue", "title": "救场随行包", "currency": "coins", "price": 180, "contents": [{ "tool": "recall", "count": 1 }, { "tool": "rake", "count": 1 }] },
+      { "id": "restock", "title": "补货搭档包", "currency": "coins", "price": 200, "contents": [{ "tool": "trowel", "count": 2 }, { "tool": "clip", "count": 1 }] }
+    ]
+  },
+  "unlock": { "construction": 1, "daily": 3, "orders": 5, "challenge": 10, "collection": 15 },
+  "rewards": {
+    "firstClear": { "mainCoins": 40, "dailyCoins": 40, "streakFromLevel": 6, "streak": [{ "wins": 3, "coins": 20 }, { "wins": 5, "coins": 40 }, { "wins": 8, "coins": 80 }], "stampEveryLevels": 20, "stampCount": 3 },
+    "signIn": { "coins": [20, 30, 30, 40, 40, 50, 60], "lastDayVouchers": 1 },
+    "growth": { "coins": 50, "orderGoalStamps": 3 },
+    "returnVisit": { "afterDays": 7, "tiers": [{ "wins": 1, "coins": 40, "supplyTokens": 1 }, { "wins": 3, "coins": 60, "supplyTokens": 1 }, { "wins": 5, "coins": 80, "supplyTokens": 1 }] },
+    "clearAdCoins": 40, "clearAdsPerDay": 5, "supplyAdsPerDay": 3
+  },
+  "dailyTasks": [
+    { "id": "win-1", "name": "完成1关", "kind": "wins", "target": 1, "coins": 5 },
+    { "id": "win-3", "name": "完成3关", "kind": "wins", "target": 3, "coins": 10 },
+    { "id": "win-5", "name": "完成5关", "kind": "wins", "target": 5, "coins": 15 },
+    { "id": "online-5", "name": "在线5分钟", "kind": "onlineMs", "target": 300000, "coins": 5 },
+    { "id": "online-15", "name": "在线15分钟", "kind": "onlineMs", "target": 900000, "coins": 5 },
+    { "id": "tool-1", "name": "使用1个道具", "kind": "tools", "target": 1, "coins": 5 },
+    { "id": "boost-60", "name": "手动加速60秒", "kind": "boostMs", "target": 60000, "coins": 5 },
+    { "id": "boost-120", "name": "手动加速120秒", "kind": "boostMs", "target": 120000, "coins": 10 }
+  ],
+  "gameplay": {
+    "combo": { "first": 50, "step": 10, "windowMs": 2500, "rushMs": 8000 },
+    "boost": { "freeMs": 180000, "adMs": 120000 }
+  }
+}

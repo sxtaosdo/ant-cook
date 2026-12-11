@@ -4,6 +4,7 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { RuntimeLevelCatalog } from '../../assets/Colony/scripts/application/runtimeLevelCatalog.ts';
+import { parseAntParameters } from '../../assets/Colony/scripts/application/antParameters.ts';
 import { ColonyFlowModel } from '../../assets/Colony/scripts/gameModel.ts';
 import { createOperationalCatalog } from '../../assets/Colony/scripts/application/operationalLevels.ts';
 import { configForDraft, basicExample, prepareDraft } from '../../scripts/board-editor/groupsView.ts';
@@ -31,12 +32,19 @@ test('only main Lv1–3 change; weekend orders retain the previous gameplay defi
   const before = RuntimeLevelCatalog.parse({ schema: seeded.schema, levels: createOperationalCatalog().levels });
   const current = RuntimeLevelCatalog.parse(seeded);
   assert.deepEqual(current.levels.slice(3), before.levels.slice(3));
-  for (const level of [1, 14, 19]) assert.deepEqual(RuntimeLevelCatalog.forWeekendOrder(current, level).levels[level - 1], before.levels[level - 1]);
+  const parameters = parseAntParameters(JSON.parse(readFileSync(new URL('../../assets/Colony/config/game-parameters.json', import.meta.url), 'utf8')));
+  const activity = JSON.parse(readFileSync(new URL('../../assets/Colony/config/activity-boards.json', import.meta.url), 'utf8'));
+  const boards = RuntimeLevelCatalog.parseActivityBoards(activity, parameters.activities.orders.entries);
+  for (const level of [1, 14, 19]) assert.deepEqual(RuntimeLevelCatalog.forWeekendOrder(current, level, boards).levels[level - 1], before.levels[level - 1]);
+  const changed = { ...current, levels: current.levels.map((l, i) => i === 13 ? { ...l, cells: [] } : l) };
+  assert.deepEqual(RuntimeLevelCatalog.forWeekendOrder(changed, 14, boards).levels[13], before.levels[13]);
+  delete activity.boards['harbor-v1'];
+  assert.throws(() => RuntimeLevelCatalog.parseActivityBoards(activity, parameters.activities.orders.entries), /活动棋盘/);
   assert.deepEqual(current.levels.slice(0, 3).map(l => [l.columns, l.rows, l.cells.length, l.groups.length]), [
     [38, 52, 938, 34], [38, 52, 1018, 32], [38, 52, 1020, 29],
   ]);
-  const invalid = structuredClone(seeded); delete invalid.weekendMango;
-  assert.throws(() => RuntimeLevelCatalog.parse(invalid), /周末芒果盘/);
+  const withoutLegacy = structuredClone(seeded); delete withoutLegacy.weekendMango;
+  assert.deepEqual(RuntimeLevelCatalog.parse(withoutLegacy).levels, current.levels);
 });
 test('preview reload reads new JSON rather than cached JsonAsset or static TS', async () => {
   const f = fixture(); await f.state.loadLevelCatalog(f.session);

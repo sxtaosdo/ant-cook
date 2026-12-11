@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import * as parameters from '../../assets/Colony/scripts/application/antParameters.ts';
 
 function loadSource(path, require, globals = {}) {
   const exports = {};
@@ -49,8 +50,8 @@ function fixture(remainingMs = 300, withCombo = false) {
   });
   const actualOpen = ProgressPresentation.open.bind(ProgressPresentation);
   ProgressPresentation.open = (...args) => { state.attempts++; return actualOpen(...args); };
-  const speed = loadSource('assets/Colony/scripts/application/speedBoost.ts', () => ({}));
-  const dispatch = loadSource('assets/Colony/scripts/application/dispatchCombo.ts', () => ({}));
+  const speed = loadSource('assets/Colony/scripts/application/speedBoost.ts', () => parameters);
+  const dispatch = loadSource('assets/Colony/scripts/application/dispatchCombo.ts', () => parameters);
   const combo = withCombo ? new dispatch.DispatchComboManager() : undefined;
   const { SpeedBoostPresentation } = loadSource('assets/Colony/scripts/presentation/speedBoostPresentation.ts', module => {
     if (module === 'cc') return { director, Director: { EVENT_BEFORE_UPDATE: 'update' }, game, Game: { EVENT_HIDE: 'hide', EVENT_SHOW: 'show' } };

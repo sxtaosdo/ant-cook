@@ -1,15 +1,7 @@
 import type { PlayerProgressSnapshot } from './playerProgress';
 
-export const DAILY_TASKS = [
-  { id: 'win-1', name: '完成1关', kind: 'wins', target: 1, coins: 5 },
-  { id: 'win-3', name: '完成3关', kind: 'wins', target: 3, coins: 10 },
-  { id: 'win-5', name: '完成5关', kind: 'wins', target: 5, coins: 15 },
-  { id: 'online-5', name: '在线5分钟', kind: 'onlineMs', target: 300000, coins: 5 },
-  { id: 'online-15', name: '在线15分钟', kind: 'onlineMs', target: 900000, coins: 5 },
-  { id: 'tool-1', name: '使用1个道具', kind: 'tools', target: 1, coins: 5 },
-  { id: 'boost-60', name: '手动加速60秒', kind: 'boostMs', target: 60000, coins: 5 },
-  { id: 'boost-120', name: '手动加速120秒', kind: 'boostMs', target: 120000, coins: 10 },
-] as const;
+import { ANT, DAILY_TASKS } from './antParameters';
+export { DAILY_TASKS } from './antParameters';
 export interface DailyTasksState {
   wins: number; onlineMs: number; tools: number; boostMs: number;
   claimed: string[]; toolEvents: string[]; timeReceipt: number;
@@ -54,12 +46,12 @@ export function recordDailyTime(s: PlayerProgressSnapshot, receipt: DailyTimeRec
 function seasonReward(s: PlayerProgressSnapshot, season: string): void {
   const state = s.daily.tasks;
   if (!s.daily.claimed) { s.totals.orders++; s.daily.claimed = true; }
-  if (state.seasonClaimed || s.clearedLevels.length < 20 || !season) return;
-  state.seasonClaimed = true; (s.seasons[season] ??= { points: 0, claimed: [] }).points += 120;
+  if (state.seasonClaimed || s.clearedLevels.length < ANT.activities.minClears || !season) return;
+  state.seasonClaimed = true; (s.seasons[season] ??= { points: 0, claimed: [] }).points += ANT.activities.season.allTasksXp;
 }
 export function claimDailyTask(s: PlayerProgressSnapshot, id: string, season: string): void {
   const state = s.daily.tasks;
-  if (s.clockRolledBack || s.clearedLevels.length < 5) throw new Error('当前无法领取每日任务');
+  if (s.clockRolledBack || s.clearedLevels.length < ANT.unlock.orders) throw new Error('当前无法领取每日任务');
   const task = DAILY_TASKS.find(t => t.id === id);
   if (!task || state.claimed.includes(id) || state[task.kind] < task.target) throw new Error('任务未完成或奖励已领取');
   const rewardId = `daily-task:${s.daily.day}:${id}`;

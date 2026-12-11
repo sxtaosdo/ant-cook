@@ -15,7 +15,8 @@ import { ColonyToolView } from '../../popups/tool/script/toolView';
 import type { DeliveryHandbookTab, ProgressPage, ProgressRow, SpeedProgressPage } from '../../popups/progress/script/progressModel';
 import { swallowMkInterrupt } from '../../popups/resultPopupNav';
 import { QueuedReceiptCoinFlight, type ReceiptCurrency } from '../../popups/resultSuccess/script/resultCoinFlight';
-import { ACHIEVEMENTS, COLLECTIONS, MAIN_LEVEL_COUNT, SEASON_XP_PER_TIER, WEEKEND_THRESHOLDS } from '../application/playerProgress';
+import { ACHIEVEMENTS, COLLECTIONS, MAIN_LEVEL_COUNT, SEASON_XP_PER_TIER } from '../application/playerProgress';
+import { ANT, DAILY_TASKS } from '../application/antParameters';
 import { dailyGiftId, QUEENS, SUPPLY_BUNDLES } from '../application/supplyCatalog';
 import { dailyGoalRows, honorRows, timedEventRows } from './handbookContent';
 import type { SupplyTool } from '../application/playerProgress';
@@ -318,19 +319,19 @@ export class ProgressPresentation {
         activeTab = this.section;
         summary = `今日 ${s.daily.day}${s.clockRolledBack ? ' · 时间回退，领奖暂缓' : ''}\n每日目标和奖励在北京时间零点更新`;
         if (!unlock.daily) {
-          summary = '完成第3关后开放每日签到';
-          rows = [row('每日任务尚未开放', '先完成第3关，再来领取签到奖励', `level:${p.nextLevel()}`, '去闯关')];
+          summary = `完成第${ANT.unlock.daily}关后开放每日签到`;
+          rows = [row('每日任务尚未开放', `先完成第${ANT.unlock.daily}关，再来领取签到奖励`, `level:${p.nextLevel()}`, '去闯关')];
           break;
         }
         const tier = s.signInCount % 7 + 1, signed = s.signInDays.includes(s.daily.day);
         rows.push({ ...row(`累计签到 · 第 ${tier} 档`, `漏签不清零${tier === 7 ? ' · 另送装饰券' : ''}`, 'signin', signed ? '今日已签' : '签到', !signed && !s.clockRolledBack),
-          emblem: 'calendar', ...(signed ? {} : { rewardCoins: [20, 30, 30, 40, 40, 50, 60][tier - 1] }) });
+          emblem: 'calendar', ...(signed ? {} : { rewardCoins: ANT.rewards.signIn.coins[tier - 1] }) });
         if (unlock.challenge) {
           const done = s.dailyCompleted.includes(s.daily.day);
           rows.push({ ...row('每日挑战', done ? '今日首胜已领取 · 可免费再挑战' : '今日首胜 · 可免费重试', 'challenge', '出发'), emblem: 'skill', ...(done ? {} : { rewardCoins: 40 }) });
-        } else rows.push(row('每日挑战', '完成第10关后开放 · 今日首胜奖励40金币', 'noop', '未开放', false));
+        } else rows.push(row('每日挑战', `完成第${ANT.unlock.challenge}关后开放 · 今日首胜奖励${ANT.rewards.firstClear.dailyCoins}金币`, 'noop', '未开放', false));
         if (unlock.orders) rows.push(...dailyGoalRows(s));
-        else rows.push(row('每日目标', '完成第5关后开放 · 八项目标共60金币', 'noop', '未开放', false));
+        else rows.push(row('每日目标', `完成第${ANT.unlock.orders}关后开放 · ${DAILY_TASKS.length}项目标共${DAILY_TASKS.reduce((sum, task) => sum + task.coins, 0)}金币`, 'noop', '未开放', false));
         break;
       case 'collection': {
         activeTab = this.section;
@@ -339,7 +340,7 @@ export class ProgressPresentation {
         const tracked = s.trackedObjectId ? readCollectionObject(s, s.trackedObjectId) : null;
         if (tracked) rows.unshift(row(`追踪中 · ${tracked.item.name}`, `${tracked.theme.name} · ${tracked.count} 件${tracked.complete ? ' · 已集齐' : ''}`, `object:${tracked.item.id}`, '详情'));
         if (unlock.collection) rows.push(...COLLECTIONS.map(item => row(item.name, `印章纪念品 · ${item.cost}枚印章`, `collection:${item.id}`, s.collections.includes(item.id) ? '已收藏' : '兑换', !s.collections.includes(item.id) && s.stamps >= item.cost)));
-        else rows.push(row('印章纪念品', '完成第15关后可兑换', 'noop', '未开放', false));
+        else rows.push(row('印章纪念品', `完成第${ANT.unlock.collection}关后可兑换`, 'noop', '未开放', false));
         break;
       }
       case 'achievements': {
@@ -355,8 +356,8 @@ export class ProgressPresentation {
         rows = Array.from({ length: 7 }, (_, i) => {
           const goal = p.newcomerProgress(i);
           const claimed = s.newcomer.includes(i), ready = unlock.daily && goal.progress >= goal.target;
-          return row(goal.name, `成长 · ${Math.min(goal.progress, goal.target)}/${goal.target} · 50金币${i === 2 ? ' ＋3印章' : ''}`,
-            `newcomer:${i}`, claimed ? '已领取' : !unlock.daily ? '第3关开放' : ready ? '领取' : '进行中', ready && !claimed);
+          return row(goal.name, `成长 · ${Math.min(goal.progress, goal.target)}/${goal.target} · ${ANT.rewards.growth.coins}金币${i === 2 && ANT.rewards.growth.orderGoalStamps ? ` ＋${ANT.rewards.growth.orderGoalStamps}印章` : ''}`,
+            `newcomer:${i}`, claimed ? '已领取' : !unlock.daily ? `第${ANT.unlock.daily}关开放` : ready ? '领取' : '进行中', ready && !claimed);
         });
         if (s.returnVisit) rows.push(row('回归欢迎', '原回归任务和奖励', 'section:return', '查看'));
         break;
@@ -369,13 +370,13 @@ export class ProgressPresentation {
       case 'events': {
         title = '限时活动';
         summary = '';
-        summary = unlock.events ? (s.clockRolledBack ? '时间回退，领奖暂缓' : '北京时间 · 开场前两小时显示') : '';
+        summary = unlock.events ? (s.clockRolledBack ? '时间回退，领奖暂缓' : '北京时间') : '';
         const windows = p.eventWindows(), weekend = windows.find(w => w.id === 'weekend');
         const orderCards = (day: string, phase: 'preview' | 'open' | 'gm', end?: number): ProgressRow[] => {
           const gm = phase === 'gm';
           const done = new Set(gm ? [] : WEEKEND_ORDERS.filter(order => s.rewardLedger.includes(weekendOrderReceipt(day, order.level))).map(order => order.level));
-          const status = gm ? '不限时段 · 隔离试单，不发奖励' : phase === 'preview' ? '周五 00:00 开放 · 现在仅预告'
-            : `至 ${beijingDay(end!)} 零点 · 已送达 ${done.size}/3\n两单领满金币 · 三单获当届印记`;
+          const status = gm ? '不限时段 · 隔离试单，不发奖励' : phase === 'preview' ? `${day} 00:00 开放 · 现在仅预告`
+            : `至 ${beijingDay(end!)} 零点 · 已送达 ${done.size}/${WEEKEND_ORDERS.length}\n${ANT.activities.orders.coinCount} 单可领金币 · 送齐获当届印记`;
           return [{ ...row(gm ? '周末三单 · GM 预览' : '周末三单', status, 'noop', '', false), cardStyle: 'heading' },
             ...WEEKEND_ORDERS.map<ProgressRow>(order => {
               const exhibit = themeForLevel(order.level);
@@ -385,13 +386,13 @@ export class ProgressPresentation {
                 portraitBackground: `assets/Colony/art/toy-market/themes/${exhibit.theme.id}/collection/stall-street.png` };
               return { ...row(order.title, `${order.description}${delivered ? '\n本期已送达' : ''}`,
                 `weekend-order:${order.level}:${day}`, button, gm || (phase === 'open' && !s.clockRolledBack)), ...(art || {}),
-                cardStyle: 'order', ...(!gm && done.size < 2 && !delivered ? { rewardCoins: WEEKEND_ORDER_COINS } : {}) };
+                cardStyle: 'order', ...(!gm && done.size < ANT.activities.orders.coinCount && WEEKEND_ORDER_COINS > 0 && !delivered ? { rewardCoins: WEEKEND_ORDER_COINS } : {}) };
             })];
         };
         if (unlock.events && weekend) rows.push(...orderCards(weekend.day, weekend.phase, weekend.end));
         if (this.context.gm?.weekendPreview) rows.push(...orderCards(WEEKEND_ORDER_PREVIEW, 'gm'));
         if (!unlock.events) {
-          rows.push(row('活动尚未开放', '完成第20关后开放限时补助和补给季', 'noop', '未开放', false));
+          rows.push(row('活动尚未开放', `完成第${ANT.activities.minClears}关后开放限时补助和补给季`, 'noop', '未开放', false));
           break;
         }
         rows.push(...timedEventRows(s, windows));
@@ -402,7 +403,7 @@ export class ProgressPresentation {
       }
       case 'activity-guide': {
         title = '活动玩法'; summary = '玩法介绍不代表开放 · 当期活动见上一页';
-        rows = [row('周末三单', '任选订单，送满两单拿齐实用奖励', 'noop', '', false),
+        rows = [row('周末三单', `任选订单，送满 ${ANT.activities.orders.coinCount} 单拿齐金币`, 'noop', '', false),
           row('急送试车场', '单局连击与成功送达', 'section:rush-trial-info', '介绍'),
           row('节庆配餐图鉴', '配送主题餐、集齐当届纪念图', 'section:festival-info', '介绍')];
         break;
@@ -433,21 +434,26 @@ export class ProgressPresentation {
         if (!activityDetail) break;
         title = '周末补助'; const current = activityDetail;
         const period = s.weekends[current.day];
-        summary = '首胜：主线 +1 · 每日挑战 +5 分\n纪念章：开放期间，任意两天完成有效配送';
-        rows = WEEKEND_THRESHOLDS.map((target, i) => row(`累计 ${target} 积分`, `当前 ${period?.points ?? 0} 分 · ${['60金币', '100金币 +1印章', '2印章 +1装饰券'][i]}`, `weekend:${i}:${current.day}`, period?.claimed.includes(i) ? '已领取' : '领取', Boolean(!s.clockRolledBack && period && period.points >= target && !period.claimed.includes(i))));
+        const config = ANT.activities.weekend;
+        summary = `首胜：主线 +${config.mainPoints} · 每日挑战 +${config.dailyPoints} 分\n纪念章：开放期间，任意 ${config.honorDays} 天完成有效配送`;
+        rows = config.tiers.map(({ target, coins, stamps, vouchers }, i) => {
+          const reward = [coins ? `${coins}金币` : '', stamps ? `${stamps}印章` : '', vouchers ? `${vouchers}装饰券` : ''].filter(Boolean).join(' +');
+          return row(`累计 ${target} 积分`, `当前 ${period?.points ?? 0} 分${reward ? ` · ${reward}` : ''}`, `weekend:${i}:${current.day}`, period?.claimed.includes(i) ? '已领取' : '领取', Boolean(!s.clockRolledBack && period && period.points >= target && !period.claimed.includes(i)));
+        });
         break;
       }
       case 'season': {
         if (!activityDetail) break;
-        title = '28 日补给季'; const current = activityDetail;
+        const config = ANT.activities.season;
+        title = `${config.days} 日补给季`; const current = activityDetail;
         const period = s.seasons[current.day];
-        summary = `至 ${beijingDay(current.end)} 零点 · 首胜计分\n纪念章：本季任意 12 个有效活动日`;
-        rows = Array.from({ length: 30 }, (_, i) => { const tier = i + 1; return row(`第 ${tier} 级 · ${tier * SEASON_XP_PER_TIER} 经验`, `当前 ${period?.points ?? 0} 经验 · ${tier === 30 ? '主题灯饰 +3印章' : tier % 5 === 0 ? '1枚印章' : '30金币'}`, `season:${tier}:${current.day}`, period?.claimed.includes(tier) ? '已领取' : '领取', Boolean(!s.clockRolledBack && period && period.points >= tier * SEASON_XP_PER_TIER && !period.claimed.includes(tier))); });
+        summary = `至 ${beijingDay(current.end)} 零点 · 首胜计分\n纪念章：本季任意 ${config.honorDays} 个有效活动日`;
+        rows = Array.from({ length: 30 }, (_, i) => { const tier = i + 1; return row(`第 ${tier} 级 · ${tier * SEASON_XP_PER_TIER} 经验`, `当前 ${period?.points ?? 0} 经验 · ${tier === 30 ? `主题灯饰 +${config.finalStamps}印章` : tier % config.stampEvery === 0 ? `${config.intervalStamps}枚印章` : `${config.ordinaryCoins}金币`}`, `season:${tier}:${current.day}`, period?.claimed.includes(tier) ? '已领取' : '领取', Boolean(!s.clockRolledBack && period && period.points >= tier * SEASON_XP_PER_TIER && !period.claimed.includes(tier))); });
         break;
       }
       case 'return':
         title = '欢迎回来';
-        rows = [1, 3, 5].map((target, i) => row(`累计完成 ${target} 次配送`, `${s.returnVisit ? s.totals.validWins - s.returnVisit.baseline : 0}/${target} · ${[40,60,80][i]}金币 +1补给`, `return:${i}`, s.returnVisit?.claimed.includes(i) ? '已领取' : '领取', Boolean(s.returnVisit && !s.returnVisit.claimed.includes(i) && s.totals.validWins - s.returnVisit.baseline >= target)));
+        rows = ANT.rewards.returnVisit.tiers.map(({ wins: target, coins, supplyTokens }, i) => row(`累计完成 ${target} 次配送`, `${s.returnVisit ? s.totals.validWins - s.returnVisit.baseline : 0}/${target} · ${coins}金币${supplyTokens ? ` +${supplyTokens}补给` : ''}`, `return:${i}`, s.returnVisit?.claimed.includes(i) ? '已领取' : '领取', Boolean(s.returnVisit && !s.returnVisit.claimed.includes(i) && s.totals.validWins - s.returnVisit.baseline >= target)));
         break;
       case 'decorations':
         title = '收集装饰';

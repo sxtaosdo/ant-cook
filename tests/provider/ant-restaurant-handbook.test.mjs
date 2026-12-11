@@ -4,6 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as player from '../../assets/Colony/scripts/application/playerProgress.ts';
+import * as antParameters from '../../assets/Colony/scripts/application/antParameters.ts';
 import * as levels from '../../assets/Colony/scripts/application/operationalLevels.ts';
 import * as objects from '../../assets/Colony/scripts/application/collectionObject.ts';
 import * as dailyTasks from '../../assets/Colony/scripts/application/dailyTasks.ts';
@@ -22,7 +23,7 @@ function moduleFixture(path, imports) {
 }
 const progressModel = moduleFixture('popups/progress/script/progressModel', { mk: { MVCModelBase: class {} } });
 const { ProgressPresentation } = moduleFixture('scripts/presentation/progressPresentation', {
-  progressModel, playerProgress: player, operationalLevels: levels, collectionObject: objects, dailyTasks, supplyCatalog, timedActivities, handbookContent,
+  antParameters, progressModel, playerProgress: player, operationalLevels: levels, collectionObject: objects, dailyTasks, supplyCatalog, timedActivities, handbookContent,
   playState: { PlayState: { current: () => null } },
 });
 

@@ -4,7 +4,8 @@ import { ColonyToastView } from '../../../popups/toast/script/toastView';
 import { type Asset, assetManager, BitmapFont, JsonAsset, Prefab, SpriteFrame, Texture2D } from 'cc';
 import { PREVIEW } from 'cc/env';
 import { readLevelDifficulty } from '../../application/levelDifficulty';
-import { QUEENS } from '../../application/supplyCatalog';
+import { queenFor, type QueenId } from '../../application/supplyCatalog';
+import { installAntParameters, parseAntParameters } from '../../application/antParameters';
 import GlobalConfig from 'GlobalConfig';
 import { readLeaderboardConfig } from '../../application/leaderboard/leaderboard';
 import { readSocialConfig } from '../../application/social/social';
@@ -56,6 +57,17 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
       if (session.destroyed) return;
       if (!difficulty) throw new Error('难度配置未加载');
       for (const [level, kind] of readLevelDifficulty(difficulty.json)) session.difficultyKinds.set(level, kind);
+      await this.loadLevelCatalog(session);
+      if (session.destroyed) return;
+      const [parameters, activityBoards] = await Promise.all([
+        mk.asset.get('db://assets/Colony/config/game-parameters.json', JsonAsset, session.node),
+        mk.asset.get('db://assets/Colony/config/activity-boards.json', JsonAsset, session.node),
+      ]);
+      if (session.destroyed) return;
+      if (!parameters || !activityBoards) throw new Error('Ant 参数或活动棋盘JSON未加载');
+      const data = parseAntParameters(parameters.json);
+      session.activityBoards = RuntimeLevelCatalog.parseActivityBoards(activityBoards.json, data.activities.orders.entries);
+      installAntParameters(data);
       session.prepareProgress();
       const preparation = this.prepareBootAssets(session);
       session.loadingView!.setProgress(0.55);
@@ -95,7 +107,6 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
       poolInitFillNum: 0, poolMinHoldNum: 0, poolMaxHoldNum: 0 };
     await Promise.all([
       this.preloadAudio(session),
-      this.loadLevelCatalog(session),
       this.loadCollectionFrames(session),
       this.preloadBoardArt(session),
       this.preloadHardLevelNotice(session),
@@ -126,21 +137,27 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
     }));
   }
   private async preloadHardLevelNotice(session: ColonySceneBootstrap): Promise<void> {
+    const portrait = async (id: QueenId): Promise<SpriteFrame | null> => {
+      const config = queenFor(id)!;
+      const path = `db://assets/Colony/art/toy-market/ui/${config.portrait}`;
+      if (config.portraitImport === 'frame') return await mk.asset.get(path, SpriteFrame, session.node) ?? null;
+      const texture = await mk.asset.get(path, Texture2D, session.node);
+      if (!texture || session.destroyed) return null;
+      const frame = new SpriteFrame(); frame.texture = texture;
+      session.generatedQueenFrames.add(frame);
+      return frame;
+    };
     const [notice, queen, greenhouse, orchard] = await Promise.allSettled([
       mk.asset.get('db://assets/Colony/ui/hardLevelNotice.prefab', Prefab, session.node),
-      mk.asset.get(`db://${QUEENS[0].portrait}`, SpriteFrame, session.node),
-      mk.asset.get(`db://${QUEENS[1].portrait}`, Texture2D, session.node),
-      mk.asset.get(`db://${QUEENS[2].portrait}`, SpriteFrame, session.node),
+      portrait('harbor'), portrait('greenhouse'), portrait('orchard'),
     ]);
     if (session.destroyed) return;
     if (notice.status === 'fulfilled') session.hardLevelNoticePrefab = notice.value ?? null;
     else console.warn('Hard-level warning unavailable', notice.reason);
     if (queen.status === 'fulfilled') session.hardLevelQueenFrame = queen.value ?? null;
     else console.warn('Hard-level queen artwork unavailable', queen.reason);
-    if (greenhouse.status === 'fulfilled' && greenhouse.value) {
-      // This portrait uses the full transparent texture; no atlas/frame trimming is needed.
-      const frame = new SpriteFrame(); frame.texture = greenhouse.value; session.greenhouseQueenFrame = frame;
-    } else if (greenhouse.status === 'rejected') console.warn('Greenhouse queen artwork unavailable', greenhouse.reason);
+    if (greenhouse.status === 'fulfilled') session.greenhouseQueenFrame = greenhouse.value ?? null;
+    else console.warn('Greenhouse queen artwork unavailable', greenhouse.reason);
     if (orchard.status === 'fulfilled') session.orchardQueenFrame = orchard.value ?? null;
     else console.warn('Orchard queen artwork unavailable', orchard.reason);
   }

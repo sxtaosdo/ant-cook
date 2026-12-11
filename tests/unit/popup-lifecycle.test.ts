@@ -100,6 +100,8 @@ function fixture() {
     progressModel:{ProgressModel:Model},toolModel:{ToolModel:Model},resultSuccessModel:{ResultSuccessModel:Model},resultFailModel:{ResultFailModel:Model},
     progressView:{ColonyProgressView:View},toolView:{ColonyToolView:View},resultSuccessView:{ColonyResultSuccessView:class extends View { async waitForReveal(){} }},resultFailView:{ColonyResultFailView:View}};
   const cache=new Map(); let mk;
+  const config=load('assets/Colony/scripts/application/antParameters.ts');
+  config.installAntParameters(config.parseAntParameters(JSON.parse(readFileSync(resolve(root,'assets/Colony/config/game-parameters.json'),'utf8'))));
   function load(relative) {
     const file=resolve(root,relative);
     if(cache.has(file))return cache.get(file).exports;

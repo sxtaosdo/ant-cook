@@ -136,6 +136,7 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
   public hardLevelQueenFrame: SpriteFrame | null = null;
   public orchardQueenFrame: SpriteFrame | null = null;
   public greenhouseQueenFrame: SpriteFrame | null = null;
+  public readonly generatedQueenFrames = new Set<SpriteFrame>();
   public boardVisualAssets: { nightMarket: SpriteFrame | null; cell: SpriteFrame | null; mosaic: SpriteFrame | null; stack: SpriteFrame | null; numbers: BitmapFont | null } | null = null;
   public playHudInk: BitmapFont | null = null;
   public readonly deliveryStations = new Map<import('../application/levelPresentationConfig').DeliveryKind, Prefab>();
@@ -296,6 +297,7 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
   }
   public readonly audioUnits = new Map<ColonySoundName, mk.Audio_.Unit>();
   public catalog: DevelopmentLevelCatalog | null = null;
+  public activityBoards: ReadonlyMap<number, DevelopmentLevelCatalog['levels'][number]> = new Map();
   public generation = 0;
   public inputLocked = false;
   public navigating = false;
@@ -319,7 +321,9 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
 
   /** 标记销毁、关闭结算弹窗并清理测试桥。 */
   protected onDestroy(): void {
-    this.greenhouseQueenFrame?.destroy(); this.greenhouseQueenFrame = null;
+    for (const frame of this.generatedQueenFrames) frame.destroy();
+    this.generatedQueenFrames.clear();
+    this.greenhouseQueenFrame = null;
     void this.close('recovery').catch(cause => console.error('[Ant] cleanup failed', cause));
   }
 
