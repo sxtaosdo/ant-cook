@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 保留 Ant A01、B01 与港湾票据运行版，另增 [C01 Pixel Flow 参考样稿](docs/design/ant-pixel-ui-c01/README.md)：亮蓝大厅、石墨对局外框、蓝面绿键结算；含 12 组 36 幅静态画面、短屏和领取分镜，独立归档至主流程画布。未接入运行或发布。
+
 - 保留 Ant UI A01，另增 [B01 实机参考对照稿](docs/design/ant-party-ui-b01/README.md)：按四张指定截图重做浅蓝信息面、深色页签、资料挂卡和奖励舞台，共 12 组 36 幅静态图及独立 Canvas 分组。未替换运行界面。
 
 - 按 Owner 要求先评样再替换：新增 [Ant 蛋仔派对风格 UI A01](docs/design/ant-party-ui-a01/README.md)，保留原布局，提供 12 组 35 屏视觉样稿及独立 Canvas 评审区。仅静态候选，不接入游戏、不改关卡、奖励或存档。

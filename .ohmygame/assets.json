@@ -539,6 +539,54 @@
     "9ba6b737-02b3-4830-981c-c401dc172756": {
       "name": "12-details.jpg",
       "path": "docs/design/ant-party-ui-b01/12-details.jpg"
+    },
+    "86fcd686-edce-4602-9c50-d066605b37c8": {
+      "name": "01-core.jpg",
+      "path": "docs/design/ant-pixel-ui-c01/01-core.jpg"
+    },
+    "db276f23-2ab7-4d1e-bee4-2a3dfa52ea1a": {
+      "name": "02-results.jpg",
+      "path": "docs/design/ant-pixel-ui-c01/02-results.jpg"
+    },
+    "2c39e3d2-35bd-43de-a793-7939e24e56cd": {
+      "name": "03-handbook.jpg",
+      "path": "docs/design/ant-pixel-ui-c01/03-handbook.jpg"
+    },
+    "56b2c85a-8b2b-4ef8-bdad-8dbf2653e5e5": {
+      "name": "04-events.jpg",
+      "path": "docs/design/ant-pixel-ui-c01/04-events.jpg"
+    },
+    "bb6790ab-5105-4a4e-924d-183feeb3ab0d": {
+      "name": "05-market.jpg",
+      "path": "docs/design/ant-pixel-ui-c01/05-market.jpg"
+    },
+    "80e1f4cd-87a4-4432-8fd1-963885085161": {
+      "name": "06-community.jpg",
+      "path": "docs/design/ant-pixel-ui-c01/06-community.jpg"
+    },
+    "6856eed8-3824-4756-8980-ae6141019c3a": {
+      "name": "07-actions.jpg",
+      "path": "docs/design/ant-pixel-ui-c01/07-actions.jpg"
+    },
+    "40963d92-568a-44b7-9638-e7ebe2957c4d": {
+      "name": "08-system.jpg",
+      "path": "docs/design/ant-pixel-ui-c01/08-system.jpg"
+    },
+    "1c36bb42-d3d3-465e-906d-db1f970ee6b4": {
+      "name": "09-social.jpg",
+      "path": "docs/design/ant-pixel-ui-c01/09-social.jpg"
+    },
+    "4625fd38-8a58-4dba-9a84-c432f3493ccf": {
+      "name": "10-reward-states.jpg",
+      "path": "docs/design/ant-pixel-ui-c01/10-reward-states.jpg"
+    },
+    "bd1eac6c-6dde-4055-9ad4-1006574fdffa": {
+      "name": "11-compact.jpg",
+      "path": "docs/design/ant-pixel-ui-c01/11-compact.jpg"
+    },
+    "7d6aed69-aad7-438b-b683-851ddb246077": {
+      "name": "12-details.jpg",
+      "path": "docs/design/ant-pixel-ui-c01/12-details.jpg"
     }
   }
 }
