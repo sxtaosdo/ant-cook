@@ -289,8 +289,11 @@ test('dynamic HUD and toolbar teardown tolerates child components already destro
   rail.disposed = false; rail.node.destroying = false;
   rail.dispose(); assert.equal(destroyed, 1, 'a separately disposed rail still destroys its own root');
   const { ColonyToolBarView } = load('../views/toolBarView', { cc, mk });
-  const toolbar = Object.create(ColonyToolBarView.prototype);
-  toolbar.extra = new Map(); toolbar.extraCounts = new Map();
+  const toolbar = new ColonyToolBarView();
+  let released = 0;
+  toolbar.inkFrames.push({ decRef() { released++; } });
   for (const key of ['trowelButton', 'slotButton', 'compassButton', 'trowelCount', 'slotCount', 'compassCount']) toolbar[key] = { node: null };
   assert.doesNotThrow(() => toolbar.onDestroy());
+  assert.equal(released, 1, 'release the toolbar’s atlas slice even if its sprite is already destroyed');
+  assert.equal(toolbar.inkFrames.length, 0);
 });

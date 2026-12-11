@@ -279,6 +279,8 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     session.playRoot!.active = true;
     session.setGmShortcutVisible(true);
     layoutPlay(session);
+    const ink = session.playHudInk;
+    if (ink) { hudView.setPlayInk(ink); toolBarView.setPlayInk(ink); }
     hudView.mountLevelInfo(slotView.node, message => session.toast.show(message, 'round-feedback', message));
     hudView.setLevel(read.currentLevel);
     session.refreshProfile();
@@ -358,7 +360,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
           if (cueGeneration !== id && !started.has(unit)) mk.audio.stop(unit);
         }).catch(cause => console.warn('Rush sound unavailable', cause));
       }, stop: stopCue,
-    });
+    }, ink);
     this.speedBoost.syncCombo();
     this.refreshRailReward();
     if (session.gm?.levelInfoVisible) this.refreshLevelInfo();

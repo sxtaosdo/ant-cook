@@ -150,14 +150,21 @@ export class LoadingState implements IState<ColonySceneBootstrap> {
       catch (cause) { console.warn(`Board art unavailable at boot: ${path}`, cause); return null; }
     };
     const ui = 'assets/Colony/art/toy-market/ui';
-    const [nightMarket, cell, mosaic, stack, numbers] = await Promise.all([
+    const [nightMarket, cell, mosaic, stack, numbers, hudInk] = await Promise.all([
       load(presentationBackgroundPath('night-market'), SpriteFrame),
       load(`${ui}/r04/gameplay/cargo-cell.png`, SpriteFrame),
       load(`${ui}/r04/gameplay/mosaic-cell.png`, SpriteFrame),
       load(`${ui}/r07/number-card-neutral.png`, SpriteFrame),
       load(`${ui}/r07/cargo-number-ink.fnt`, BitmapFont),
+      load(`${ui}/r07/play-hud-ink.fnt`, BitmapFont),
     ]);
-    if (!session.destroyed) session.boardVisualAssets = { nightMarket, cell, mosaic, stack, numbers };
+    if (session.destroyed) return;
+    session.boardVisualAssets = { nightMarket, cell, mosaic, stack, numbers };
+    if (hudInk?.spriteFrame?.texture) {
+      // The tool sprites address this page in original pixel coordinates.
+      hudInk.spriteFrame.packable = false;
+      session.playHudInk = hudInk;
+    }
   }
   private async preloadDelivery(session: ColonySceneBootstrap): Promise<void> {
     async function optional<T extends Asset>(path: string, type: new () => T): Promise<T | null> {

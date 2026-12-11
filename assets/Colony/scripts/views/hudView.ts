@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Graphics, instantiate, Label, Node, Prefab, sys, UITransform, Vec3, view, Widget } from 'cc';
+import { _decorator, type BitmapFont, Button, Color, Graphics, instantiate, Label, Node, Prefab, sys, UITransform, Vec3, view, Widget } from 'cc';
 import mk from 'mk';
 import { LevelRailView, levelRailCaption } from './levelRailView';
 import { drawSpeedBolt } from '../presentation/speedBolt';
@@ -30,6 +30,7 @@ export class ColonyHudView extends mk.StaticViewBase {
   private notice?: (message: string) => void;
   private lastNotice = '';
   private shownRate = 0;
+  private playInk: BitmapFont | null = null;
   @property(Node) private topBarRoot: Node | null = null;
   @property(Node) private levelRailMount: Node | null = null;
   @property(Button) private settingsButton: Button | null = null;
@@ -82,6 +83,15 @@ export class ColonyHudView extends mk.StaticViewBase {
     if (difficulty) difficulty.active = false;
     view.on('canvas-resize', this.fitSafeArea, this);
     view.on('design-resolution-changed', this.fitSafeArea, this);
+  }
+
+  public setPlayInk(ink: BitmapFont | null): void {
+    this.playInk = ink;
+    if (!ink) return; // Keep authored system text if the optional atlas is unavailable.
+    for (const label of [this.levelLabel, this.coinLabel, this.diamondLabel, this.buildVersionLabel,
+      this.speedText, this.speedTime, this.node.getChildByName('BoardCount')?.getComponent(Label)]) {
+      if (label) label.font = ink;
+    }
   }
 
   /** 绑定倍速及功能入口。 */
@@ -195,7 +205,7 @@ export class ColonyHudView extends mk.StaticViewBase {
         node.parent = this.levelRailMount!;
         node.setPosition(0, 0, 0);
         node.setSiblingIndex(0);
-        this.railView = new LevelRailView(node);
+        this.railView = new LevelRailView(node, this.playInk);
       }
       if (request !== this.railRequest || !this.node.isValid || !isCurrent()) return;
       this.fitRailWidth();
@@ -220,6 +230,7 @@ export class ColonyHudView extends mk.StaticViewBase {
       const text = new Node('Text'); text.layer = badge.layer; text.parent = badge;
       text.addComponent(UITransform).setContentSize(116, 43);
       const label = text.addComponent(Label); label.fontSize = 24; label.lineHeight = 33; label.color = new Color('#FFF2D6');
+      if (this.playInk) label.font = this.playInk;
     }
     const badge = this.railReward;
     badge.setPosition(Math.max(0, mount.getComponent(UITransform)!.width / 2 + 8), -70, 0);

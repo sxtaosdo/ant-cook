@@ -1,4 +1,4 @@
-import { Color, Graphics, isValid, Label, Mask, Node, ScrollView, Sprite, tween, Tween, UIOpacity, UITransform, Vec2, Vec3 } from 'cc';
+import { type BitmapFont, Color, Graphics, isValid, Label, Mask, Node, ScrollView, Sprite, tween, Tween, UIOpacity, UITransform, Vec2, Vec3 } from 'cc';
 import mk from 'mk';
 import { RollingNumber } from '../presentation/rollingNumber';
 import { DEFAULT_RAIL_LOOK, type RailLook, type ThemeId } from '../application/levelPresentationConfig';
@@ -38,7 +38,7 @@ export function railHandoffPose(progress: number, gap = ITEM_GAP, currentWidth =
 }
 
 /** Inert rail art only: no reward, hitbox, progress animation or ScrollView is copied. */
-function createHandoff(parent: Node, from: number, clipped: boolean, themeGap: number) {
+function createHandoff(parent: Node, from: number, clipped: boolean, themeGap: number, ink: BitmapFont | null) {
   const node = new Node('LevelRailHandoff'); node.layer = parent.layer; node.parent = parent;
   const clip = node.addComponent(UITransform);
   if (clipped) node.addComponent(Mask).type = Mask.Type.GRAPHICS_RECT;
@@ -52,6 +52,7 @@ function createHandoff(parent: Node, from: number, clipped: boolean, themeGap: n
     child.addComponent(UITransform);
     const label = child.addComponent(Label);
     label.horizontalAlign = Label.HorizontalAlign.CENTER; label.verticalAlign = Label.VerticalAlign.CENTER;
+    if (ink) label.font = ink;
     label.lineHeight = 21;
     label.overflow = Label.Overflow.SHRINK;
     labels.set(level, label);
@@ -140,7 +141,7 @@ export class LevelRailView {
     clearFunc: nodes => nodes.forEach(node => node.destroy()),
   });
 
-  public constructor(public readonly node: Node) {
+  public constructor(public readonly node: Node, private readonly ink: BitmapFont | null = null) {
     const base = node.getChildByName('RailBase');
     if (base) {
       base.getComponent(Sprite)!.sizeMode = Sprite.SizeMode.CUSTOM;
@@ -234,6 +235,7 @@ export class LevelRailView {
       percent.setPosition(0, 0);
       percent.addComponent(UITransform).setContentSize(this.progressWidth, 20);
       this.railProgress = percent.addComponent(Label);
+      if (this.ink) this.railProgress.font = this.ink;
       this.railProgress.fontSize = 15;
       this.railProgress.lineHeight = 18;
       this.railProgress.overflow = Label.Overflow.SHRINK;
@@ -331,7 +333,7 @@ export class LevelRailView {
 
   public holdCompletedCard(parent: Node, level: number): void {
     if (this.disposed || this.displayLevel !== level || this.targetRatio < 1 || level >= 60) return;
-    const cue = createHandoff(parent, level, true, this.look.themeGap);
+    const cue = createHandoff(parent, level, true, this.look.themeGap, this.ink);
     cue.node.setWorldPosition(this.viewport.worldPosition);
     cue.node.setWorldScale(this.viewport.worldScale);
     cue.node.setWorldRotation(this.viewport.worldRotation);
@@ -341,7 +343,7 @@ export class LevelRailView {
   public playAdvance(from: number): void {
     if (this.disposed || this.displayLevel !== from + 1 || this.targetRatio !== 0) return;
     this.stopAdvance?.();
-    const cue = createHandoff(this.viewport, from, false, this.look.themeGap);
+    const cue = createHandoff(this.viewport, from, false, this.look.themeGap, this.ink);
     const time = { stamp: 0, slide: 0 };
     const scrollEnabled = this.scroll.enabled;
     this.cancelReturn();
@@ -458,6 +460,7 @@ export class LevelRailView {
       title.addComponent(UITransform);
       title.setPosition(0, item.current ? 13 : 0);
       const label = title.addComponent(Label);
+      if (this.ink) { label.font = this.ink; label.overflow = Label.Overflow.SHRINK; label.enableWrapText = false; }
       label.fontSize = item.current ? 21 : 19; label.lineHeight = 27; label.color = new Color('#633E31');
       this.sizeCard(node, item.width, item.current);
     }

@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Graphics, Label, Node, Sprite, tween, type Tween, UIOpacity, UITransform, view, Widget } from 'cc';
+import { _decorator, type BitmapFont, Button, Color, Graphics, Label, Node, Rect, Size, Sprite, SpriteFrame, tween, type Tween, UIOpacity, UITransform, view, Widget } from 'cc';
 import mk from 'mk';
 import type { TrialTool, ColonyTool, SlotStackState } from '../gameModel';
 import { RollingNumber } from '../presentation/rollingNumber';
@@ -23,6 +23,7 @@ export class ColonyToolBarView extends mk.StaticViewBase {
   private readonly extraCounts = new Map<BarTool, Button>();
   private targetHint: Label | null = null;
   private finishSlide: Tween<{ progress: number }> | null = null;
+  private readonly inkFrames: SpriteFrame[] = [];
 
   protected onLoad(): void {
     for (const [index, tool] of BAR_TOOLS.entries()) {
@@ -47,13 +48,13 @@ export class ColonyToolBarView extends mk.StaticViewBase {
         for (const old of ['slotIcon', 'compassIcon']) { const icon = node.getChildByName(old); if (icon) icon.active = false; }
         const icon = this.box(node, 'TrialIcon', 70, 66);
         icon.setPosition(0, 12); icon.setSiblingIndex(0); icon.addComponent(UIOpacity);
-        ColonyToolBarView.paintTrialIcon(icon.addComponent(Graphics), tool);
+        ColonyToolBarView.paintTrialIcon(this.box(icon, 'VectorFallback', 70, 66).addComponent(Graphics), tool);
       }
       const legacyBadge = node.getChildByName('CountBadge');
       if (legacyBadge) legacyBadge.active = false;
       const badge = this.box(node, 'BadgeArt', 29, 29);
       badge.setPosition(25, -12);
-      const art = badge.addComponent(Graphics);
+      const art = this.box(badge, 'VectorFallback', 29, 29).addComponent(Graphics);
       art.fillColor = new Color(MARKET_CREAM); art.circle(0, 0, 15); art.fill();
       art.fillColor = new Color('#17695E'); art.circle(0, 0, 13); art.fill();
       const status = node.getChildByName('Status'); status?.setPosition(25, -12);
@@ -73,6 +74,43 @@ export class ColonyToolBarView extends mk.StaticViewBase {
     const paper = hint.addComponent(Graphics); paper.fillColor = new Color('#FFF0D0'); paper.roundRect(-150, -19, 300, 38, 10); paper.fill();
     this.targetHint = this.label(hint, 'Caption', '', 0, 0, 294, 36, 22);
     hint.active = false;
+  }
+
+  public setPlayInk(ink: BitmapFont): void {
+    const texture = ink.spriteFrame?.texture;
+    if (!texture || this.inkFrames.length) return;
+    // These unused areas of the BMFont page hold the existing tool silhouettes and count badge.
+    // Draw icon, badge, and glyph in the existing order, but without texture/material switches.
+    const region = (name: string, x: number, y: number, w: number, h: number): SpriteFrame => {
+      const frame = new SpriteFrame(name);
+      frame.texture = texture;
+      frame.rect = new Rect(x, y, w, h);
+      frame.originalSize = new Size(w, h);
+      frame.packable = false;
+      frame.addRef();
+      this.inkFrames.push(frame);
+      return frame;
+    };
+    const setArt = (node: Node, frame: SpriteFrame): void => {
+      // Creator batches only one UI renderer per node, even if its previous renderer is disabled.
+      node.getChildByName('VectorFallback')!.active = false;
+      const sprite = node.addComponent(Sprite);
+      sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+      sprite.spriteFrame = frame;
+    };
+    const badge = region('PlayToolCountBadge', 0, 472, 32, 32);
+    for (const [index, tool] of BAR_TOOLS.entries()) {
+      const node = this.button(tool)!.node;
+      const icon = node.getChildByName('TrialIcon');
+      if (icon) {
+        icon.getComponent(UITransform)!.setContentSize(82, 68);
+        setArt(icon, region(`PlayTool-${tool}`, (index - 1) * 84, 400, 82, 68));
+      }
+      setArt(node.getChildByName('BadgeArt')!, badge);
+      const status = node.getChildByName('Status')?.getComponent(Label);
+      if (status) status.font = ink;
+    }
+    if (this.targetHint) this.targetHint.font = ink;
   }
 
   private box(parent: Node, name: string, w: number, h: number): Node {
@@ -122,7 +160,9 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       ...BAR_TOOLS.flatMap(tool => {
         if (tool === 'trowel') return [];
         const source = this.button(tool)?.node.getChildByName('TrialIcon');
-        return source ? [{ source, paint: (art: Graphics) => ColonyToolBarView.paintTrialIcon(art, tool) }] : [];
+        if (!source) return [];
+        return [source.getComponent(Sprite)?.spriteFrame ? source
+          : { source, paint: (art: Graphics) => ColonyToolBarView.paintTrialIcon(art, tool) }];
       })];
   }
 
@@ -191,6 +231,7 @@ export class ColonyToolBarView extends mk.StaticViewBase {
 
   protected onDestroy(): void {
     this.finishSlide?.stop(); this.finishSlide = null;
+    for (const frame of this.inkFrames.splice(0)) frame.decRef();
     for (const tool of BAR_TOOLS) for (const button of [this.button(tool), this.count(tool)]) if (button?.node?.isValid) button.node.targetOff(this);
   }
   private count(tool: BarTool): Button | null {

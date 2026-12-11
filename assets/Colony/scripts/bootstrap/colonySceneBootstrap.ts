@@ -137,6 +137,7 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
   public orchardQueenFrame: SpriteFrame | null = null;
   public greenhouseQueenFrame: SpriteFrame | null = null;
   public boardVisualAssets: { nightMarket: SpriteFrame | null; cell: SpriteFrame | null; mosaic: SpriteFrame | null; stack: SpriteFrame | null; numbers: BitmapFont | null } | null = null;
+  public playHudInk: BitmapFont | null = null;
   public readonly deliveryStations = new Map<import('../application/levelPresentationConfig').DeliveryKind, Prefab>();
   public antTransportHeadings: readonly SpriteFrame[] = [];
   public stackChainFrame: SpriteFrame | null = null;

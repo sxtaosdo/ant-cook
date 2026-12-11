@@ -1,4 +1,4 @@
-import { Color, Graphics, Label, Node, tween, Tween, UIOpacity, UITransform, Vec3 } from 'cc';
+import { type BitmapFont, Color, Graphics, Label, Node, tween, Tween, UIOpacity, UITransform, Vec3 } from 'cc';
 import { DISPATCH_RUSH_MULTIPLIER, type DispatchComboStatus } from '../application/dispatchCombo';
 import { SpeedBoostScreen } from './speedBoostScreen';
 import { drawSpeedBolt } from './speedBolt';
@@ -56,7 +56,7 @@ export class DispatchComboPresentation {
   private praise = '';
 
   public constructor(parent: Node, scenery: Node | null, playRoot: Node, private readonly speedBolt: Node | null,
-    private readonly sound?: { play(name: RushSoundName): void; stop(): void }) {
+    private readonly sound?: { play(name: RushSoundName): void; stop(): void }, private readonly ink: BitmapFont | null = null) {
     this.root = this.node(parent, 'DispatchCombo', 0, 0);
     this.root.setPosition(0, -36);
     this.badge = this.node(this.root, 'ComboBadge', 0, BADGE_HEIGHT);
@@ -292,7 +292,8 @@ export class DispatchComboPresentation {
     label.verticalAlign = Label.VerticalAlign.CENTER;
     label.fontSize = fontSize;
     label.lineHeight = fontSize + 2;
-    label.isBold = true;
+    if (this.ink) label.font = this.ink;
+    else label.isBold = true;
     label.enableWrapText = false;
     label.overflow = Label.Overflow.SHRINK;
     return label;

@@ -26,9 +26,9 @@ export function keepStallVisible(parent: Node, aheadOf: Node, scenery: readonly 
     const box = node.addComponent(UITransform);
     box.setContentSize(transform.contentSize);
     box.setAnchorPoint(transform.anchorPoint);
+    const opacity = source.getComponent(UIOpacity);
+    if (opacity) node.addComponent(UIOpacity).opacity = opacity.opacity;
     if (vector) {
-      const opacity = source.getComponent(UIOpacity);
-      if (opacity) node.addComponent(UIOpacity).opacity = opacity.opacity;
       vector.paint(node.addComponent(Graphics));
       continue;
     }
