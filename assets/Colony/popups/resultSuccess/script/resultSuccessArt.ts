@@ -1,7 +1,7 @@
 import { Color, Graphics, Node, tween, UITransform } from 'cc';
 import { drawMarketDialog, drawMarketPlate } from '../../../scripts/presentation/marketSkin';
 
-export type ResultIcon = 'check' | 'crate' | 'coin' | 'stall' | 'home' | 'next' | 'replay' | 'video';
+export type ResultIcon = 'check' | 'crate' | 'coin' | 'stall' | 'home' | 'replay' | 'video';
 const ink = '#5C3A2C';
 export const RECEIPT_HERO_Y = 139, RECEIPT_TOTALS_Y = 354, RECEIPT_COIN_X = 75; // Y depths from the receipt's top.
 
@@ -51,8 +51,6 @@ export function resultIcon(g: Graphics, kind: ResultIcon, x: number, y: number, 
   switch (kind) {
     case 'check':
       line(5, -11, 0, -3, -8, 12, 10); break;
-    case 'next':
-      line(3.6, -12, 0, 11, 0); line(3.6, 3, 8, 11, 0, 3, -8); break;
     case 'home':
       poly(g, color, p(-13, -1, 0, 12, 13, -1, 9, -1, 9, -10, 3, -10, 3, -4, -3, -4, -3, -10, -9, -10, -9, -1)); break;
     case 'stall':
@@ -139,7 +137,7 @@ export function drawCollectionPill(g: Graphics): void {
   resultIcon(g, 'stall', -44, 0, 0.95, '#5C6244');
 }
 
-export function drawResultButton(g: Graphics, width: number, height: number, kind: ResultIcon, primary: boolean, iconX = primary ? -78 : 0): void {
+export function drawResultButton(g: Graphics, width: number, height: number, kind: ResultIcon | null, primary: boolean, iconX = 0): void {
   drawMarketPlate(g, width, height, primary ? 'primary' : 'secondary', Math.min(24, height / 2));
-  resultIcon(g, kind, iconX, 0, primary ? 1.38 : 1.35, primary ? '#FFF1CE' : ink);
+  if (kind) resultIcon(g, kind, iconX, 0, primary ? 1.38 : 1.35, primary ? '#FFF1CE' : ink);
 }

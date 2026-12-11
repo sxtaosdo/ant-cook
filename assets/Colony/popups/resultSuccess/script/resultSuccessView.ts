@@ -13,7 +13,9 @@ import type { ResultCoinReceipt, ResultPopupNav } from '../../resultPopupNav';
 const { ccclass, property } = _decorator;
 const INK = new Color('#4B3026');
 const MUTED = new Color('#7D5940');
-const ACTION_DEPTH = 470, ACTION_HEIGHT = 90, SIDE_WIDTH = 98;
+const ACTION_INK = new Color('#FFF1CE');
+const ACTION_DEPTH = 470, ACTION_HEIGHT = 90, ACTION_WIDTH = 478, ACTION_GAP = 16, SIDE_WIDTH = 98;
+const PREVIEW_STATUS = '预览 · 不结算';
 const AD_DEPTH = 559;
 const STATUS_DEPTH = 550, AD_STATUS_DEPTH = 615;
 
@@ -57,7 +59,8 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     const stampSound = this.pendingStampSound;
     this.pendingStampSound = undefined;
     const panel = this.node.getChildByName('ResultPanel')!;
-    const height = model.adAvailable ? 660 : model.preview || model.rewardText ? 590 : 540;
+    const needsFooter = (model.preview && !this.previewInHeader) || model.rewardText;
+    const height = model.adAvailable ? 660 : needsFooter ? 590 : 540;
     this.top = height / 2;
     const heroY = this.top - RECEIPT_HERO_Y, totalsY = this.top - RECEIPT_TOTALS_Y;
     panel.getComponent(UITransform)!.setContentSize(574, height);
@@ -65,9 +68,10 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     drawResultTicket(receiptArt(panel), height, model.coins > 0);
     this.stopStars = playReceiptStars(panel, heroY);
 
-    // No decorative copy. Only keep status words when they explain an exception.
-    this.titleLabel.node.active = model.activityExpired;
-    this.placeLabel(this.titleLabel, 0, this.top - 281, 500, 58, 46, INK, model.activityExpired ? '活动已结束' : '');
+    // Share the collection/status line instead of growing the ticket for a preview notice alone.
+    const status = model.activityExpired ? '活动已结束' : this.previewInHeader ? PREVIEW_STATUS : '';
+    this.titleLabel.node.active = Boolean(status);
+    this.placeLabel(this.titleLabel, 0, this.top - 281, 500, 58, model.activityExpired ? 46 : 25, model.activityExpired ? INK : MUTED, status);
     this.placeLabel(this.label(panel, 'DeliveredNumber'), model.coins > 0 ? -88 : 25, totalsY, 141, 54, 39, INK, `${model.transported}`);
     const coins = this.label(panel, 'CoinNumber');
     coins.node.active = model.coins > 0;
@@ -122,18 +126,18 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     }) : reveal() ?? null;
 
     const primaryKind = model.route, next = primaryKind === 'next';
-    const primaryWidth = next ? 188 : 369;
+    const primaryText = next ? '下一关' : model.activityTitle ? '回活动' : '';
+    const primaryWidth = ACTION_WIDTH - SIDE_WIDTH - ACTION_GAP;
     const actionY = this.top - ACTION_DEPTH;
     const primary = this.primaryButton.node, side = this.homeButton.node;
     this.primaryButton.interactable = this.homeButton.interactable = true;
-    // Center the short button pair (16 px gap) without reducing either hitbox's height.
-    this.place(primary, next ? (SIDE_WIDTH + 16) / 2 : 55, actionY, primaryWidth, ACTION_HEIGHT);
+    this.place(primary, (primaryWidth - ACTION_WIDTH) / 2, actionY, primaryWidth, ACTION_HEIGHT);
     this.hideSprite(primary);
-    drawResultButton(receiptArt(primary), primaryWidth, ACTION_HEIGHT, primaryKind, true, next ? 0 : undefined);
-    this.primaryLabel.string = '';
-    this.primaryLabel.node.active = false;
+    drawResultButton(receiptArt(primary), primaryWidth, ACTION_HEIGHT, next || model.activityTitle ? null : primaryKind, true);
+    this.placeLabel(this.primaryLabel, 0, 0, primaryWidth - 24, 54, 34, ACTION_INK, primaryText);
+    this.primaryLabel.node.active = Boolean(primaryText);
     side.active = true;
-    this.place(side, next ? -(primaryWidth + 16) / 2 : -190, actionY, SIDE_WIDTH, ACTION_HEIGHT);
+    this.place(side, (ACTION_WIDTH - SIDE_WIDTH) / 2, actionY, SIDE_WIDTH, ACTION_HEIGHT);
     this.hideSprite(side);
     const oldSideText = side.getChildByName('HomeButtonText');
     if (oldSideText) oldSideText.active = false;
@@ -244,6 +248,10 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     });
   }
 
+  private get previewInHeader(): boolean {
+    return this._model.preview && !this._model.activityExpired && !this._model.collection;
+  }
+
   public refreshReward(): void {
     const ad = this.node.getChildByName('ResultPanel')?.getChildByName('RewardAd');
     if (ad) {
@@ -260,7 +268,7 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
       if (label) this.placeLabel(label, 46, 0, 144, 42, 25, INK, this._model.adPending ? '重试领取' : '+40');
     }
     if (this.detailLabel) {
-      const status = this._model.preview ? '预览 · 不结算' : this._model.rewardText;
+      const status = this._model.preview && !this.previewInHeader ? PREVIEW_STATUS : this._model.rewardText;
       this.detailLabel.node.active = Boolean(status);
       this.placeLabel(this.detailLabel, 0, this.top - (this._model.adAvailable ? AD_STATUS_DEPTH : STATUS_DEPTH), 501, 40, 21, MUTED, status);
     }

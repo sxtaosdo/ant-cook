@@ -195,16 +195,19 @@ for(const kind of ['resultSuccess','resultFail']) {
   });
 }
 
-test('success receipt tightens the spacing and centers the compact next arrow without adding copy', async () => {
+test('success receipts share a full-width action row with a text-only next button and fixed right button', async () => {
   const f=fixture(), view=f.view('resultSuccess');
   Object.assign(view._model,{level:1,transported:165,coins:40,rewardText:'',adAvailable:false,activityExpired:false});
   view.open();
   const panel=view.node.getChildByName('ResultPanel'), primary=view.primaryButton.node;
   const strokes=()=>primary.getChildByName('TicketInk').getComponent(f.Graphics).strokes;
-  const noCopy=()=>{
-    assert.equal(view.primaryLabel.node.active,false);
-    assert.equal(view.primaryLabel.string,'');
-    assert.equal(view.titleLabel.node.active,false);
+  const button=label=>{
+    assert.equal(view.primaryLabel.node.active,Boolean(label));
+    assert.equal(view.primaryLabel.string,label);
+    if (label) {
+      assert.deepEqual([view.primaryLabel.node.position.x,view.primaryLabel.node.position.y],[0,0]);
+      assert.deepEqual(strokes(),[],'text actions have no arrow or glyph');
+    }
     assert.ok(!panel.children.some(n=>n.name==='StageCaption'));
     assert.equal(view.homeButton.node.active,true);
   };
@@ -212,26 +215,28 @@ test('success receipt tightens the spacing and centers the compact next arrow wi
   const icon=collection.getChildByName('Icon'), progress=collection.getChildByName('Progress');
   const pill=()=>collection.getChildByName('ProgressPill');
   const ad=()=>panel.getChildByName('RewardAd').getChildByName('Text').getComponent(f.Label).string;
-  noCopy();
-  assert.deepEqual([primary.position.x,primary.position.y],[57,-200]);
-  assert.deepEqual([primary.getComponent(f.UITransform).width,primary.getComponent(f.UITransform).height],[188,90]);
-  assert.ok(Math.abs(strokes().at(-1)[1][0]-11*1.38)<1e-9,'keep the original arrow size, centered on the shorter button');
   const side=view.homeButton.node;
-  assert.equal(primary.position.x-94-(side.position.x+49),16);
-  assert.equal(side.position.x-49,-(primary.position.x+94),'button row is centered');
-  assert.equal(side.position.y,primary.position.y);
+  const geometry=node=>[node.position.x,node.position.y,node.getComponent(f.UITransform).width,node.getComponent(f.UITransform).height];
+  const standardGeometry=()=>{
+    assert.deepEqual(geometry(primary),[-57,-200,364,90]);
+    assert.deepEqual(geometry(side),[190,-200,98,90]);
+    assert.equal(side.position.x-49-(primary.position.x+182),16);
+  };
+  button('下一关'); standardGeometry();
+  assert.equal(view.titleLabel.node.active,false);
   assert.equal(panel.getComponent(f.UITransform).height,540);
   assert.equal(panel.getChildByName('DeliveredNumber').position.y,-84);
   assert.equal(panel.getChildByName('CoinNumber').getComponent(f.Label).string,'+40');
   assert.equal(panel.getChildByName('DeliveredNumber').getComponent(f.Label).string,'165');
   assert.equal(view.detailLabel.node.active,false);
   Object.assign(view._model,{coins:0,daily:true,hasNextLevel:false,route:'replay'});
-  view.open(); noCopy();
+  view.open(); button(''); standardGeometry();
+  assert.equal(view.titleLabel.node.active,false);
   assert.equal(panel.getChildByName('CoinNumber').active,false);
-  const dailyIcon=JSON.stringify(strokes());
+  assert.ok(strokes().length>0,'daily keeps the retry glyph');
   Object.assign(view._model,{level:2,daily:false,hasNextLevel:true,route:'next',adAvailable:true,adPending:false,
     collection:{iconPath:'stall',milestone:'open',collected:2,total:12}});
-  view.open(); noCopy();
+  view.open(); button('下一关');
   assert.equal(icon.getComponent(f.UITransform).width,177);
   assert.deepEqual([progress.position.x,progress.position.y,pill().position.x,pill().position.y],[15,-141,0,-141]);
   assert.equal(panel.getComponent(f.UITransform).height,660);
@@ -248,7 +253,7 @@ test('success receipt tightens the spacing and centers the compact next arrow wi
   Object.assign(view._model,{level:13,route:'next',adAvailable:false,adPending:false,rewardText:'',
     collection:{iconPath:'stall',earned:false,count:1,collected:1,total:12}});
   const requests=f.assets.length;
-  view.open(); noCopy();
+  view.open(); button('下一关'); standardGeometry();
   assert.equal(f.assets.length,requests+1,'restore the original replay item drawing');
   f.assets.at(-1).resolve({name:'stall',rect:{width:256,height:240}});
   await tick();
@@ -256,15 +261,28 @@ test('success receipt tightens the spacing and centers the compact next arrow wi
   assert.equal(collection.getChildByName('Name').active,false);
   assert.equal(progress.getComponent(f.Label).string,'1/12');
   assert.deepEqual([progress.position.x,progress.position.y,pill().position.x,pill().position.y],[15,-141,0,-141]);
-  Object.assign(view._model,{route:'replay',activityTitle:'周末三单',activityExpired:true,preview:true,collection:undefined});
+  Object.assign(view._model,{route:'replay',activityTitle:'周末三单',activityExpired:false,preview:false,collection:undefined,coins:25});
+  view.open(); button('回活动'); standardGeometry();
+  assert.equal(collection.active,false,'an order does not invent a mainline collectible');
+  assert.equal(panel.getChildByName('CoinNumber').getComponent(f.Label).string,'+25');
+  assert.equal(view.titleLabel.node.active,false);
+  Object.assign(view._model,{preview:true,coins:0});
+  view.open(); button('回活动'); standardGeometry();
+  assert.equal(panel.getComponent(f.UITransform).height,540,'preview alone uses the normal paper size');
+  assert.equal(view.titleLabel.string,'预览 · 不结算');
+  assert.equal(view.detailLabel.node.active,false);
+  assert.equal(panel.getChildByName('CoinNumber').active,false);
+  Object.assign(view._model,{activityExpired:true,preview:false});
+  view.open(); button('回活动'); standardGeometry();
+  assert.equal(view.titleLabel.string,'活动已结束');
+  Object.assign(view._model,{preview:true});
   view.open();
   assert.equal(view.titleLabel.string,'活动已结束');
   assert.equal(view.detailLabel.string,'预览 · 不结算');
-  assert.ok(view.detailLabel.node.position.y - 20 > -295, 'preview notice stays inside the panel');
-  assert.equal(primary.getComponent(f.UITransform).width,369);
-  assert.equal(JSON.stringify(strokes()),dailyIcon,'the order keeps its original replay glyph without changing navigation');
+  assert.ok(view.detailLabel.node.position.y - 20 > -295, 'a second status stays inside the panel');
   Object.assign(view._model,{activityExpired:false,activityTitle:undefined,preview:false,route:'stall'});
-  view.open(); noCopy();
+  view.open(); button(''); standardGeometry();
+  assert.equal(view.titleLabel.node.active,false);
   view.close();
 });
 
