@@ -49,9 +49,7 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     if (!this.titleLabel || !this.detailLabel || !this.primaryButton || !this.primaryLabel || !this.homeButton) {
       throw new Error('Result Prefab is missing required editor bindings');
     }
-    const model = this._model, item = model.collection;
-    const earned = item?.earned === false ? undefined : item;
-    const milestone = earned?.milestone;
+    const model = this._model, item = model.collection, milestone = item?.milestone;
     const stampSound = this.pendingStampSound;
     this.pendingStampSound = undefined;
     const panel = this.node.getChildByName('ResultPanel')!;
@@ -62,12 +60,9 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     drawResultTicket(receiptArt(panel), height, model.coins > 0);
     this.stopStars = playReceiptStars(panel, this.top - 151);
 
-    const stage = this.label(panel, 'StageCaption');
-    this.placeLabel(stage, 0, this.top - 38, 390, 38, 24, MUTED, model.activityTitle ?? (model.daily ? '每日' : `LV.${model.level}`));
-    const status = model.activityExpired ? '活动已结束' : milestone === 'open' ? '开摊' : milestone === 'light' ? '点亮'
-      : milestone === 'complete' ? '集齐' : '';
-    this.titleLabel.node.active = Boolean(status);
-    this.placeLabel(this.titleLabel, 0, this.top - 275, 360, 52, 36, INK, status);
+    // No decorative copy on the receipt; keep the original artwork and spacing.
+    this.titleLabel.node.active = model.activityExpired;
+    this.placeLabel(this.titleLabel, 0, this.top - 275, 500, 64, 46, INK, model.activityExpired ? '活动已结束' : '');
     this.placeLabel(this.label(panel, 'DeliveredNumber'), model.coins > 0 ? -88 : 25, this.top - 390, 141, 54, 39, INK, `${model.transported}`);
     const coins = this.label(panel, 'CoinNumber');
     coins.node.active = model.coins > 0;
@@ -83,16 +78,16 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     const collection = panel.getChildByName('Collection')!;
     collection.active = Boolean(item);
     this.place(collection, 0, this.top - 151, 200, 200);
+    const replayItem = item?.earned === false;
     collection.getChildByName('Name')!.active = false;
     const progress = collection.getChildByName('Progress')!.getComponent(Label)!;
-    const progressY = status ? -171 : -137;
-    this.placeLabel(progress, 15, progressY, 105, 40, 25, MUTED, item ? `${item.collected}/${item.total}` : '');
+    this.placeLabel(progress, replayItem ? -45 : 15, -171, 105, 40, 25, MUTED, item ? `${item.collected}/${item.total}` : '');
     const pill = this.artAnchor(collection, 'ProgressPill');
-    this.place(pill, 0, progressY, 145, 41);
+    this.place(pill, replayItem ? -60 : 0, -171, 145, 41);
     drawCollectionPill(receiptArt(pill));
     const icon = collection.getChildByName('Icon')!.getComponent(Sprite)!;
     const dimensions = milestone === 'open' ? 177 : 158;
-    icon.node.active = Boolean(earned);
+    icon.node.active = Boolean(item);
     icon.sizeMode = Sprite.SizeMode.CUSTOM;
     icon.trim = true;
     this.place(icon.node, 0, 0, dimensions, dimensions);
@@ -100,14 +95,14 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     const reveal = (): Promise<void> | undefined => {
       const current = (): boolean => this.revision === revision && this.isAvailable();
       if (!current()) return;
-      const hero = earned && icon.spriteFrame ? icon.node : null;
+      const hero = item && icon.spriteFrame ? icon.node : null;
       icon.node.active = Boolean(hero);
       const mark = check.getComponent(Graphics) ?? check.addComponent(Graphics);
       mark.clear();
       drawResultSeal(receiptArt(badge), mark, Boolean(hero));
       return this.entrance.play(this.node, hero, badge, check, current, () => stampSound?.());
     };
-    this.itemReady = earned ? new Promise<void>(resolve => {
+    this.itemReady = item ? new Promise<void>(resolve => {
       let waiting = true;
       const finish = (show: boolean): void => {
         if (!waiting) return;
@@ -118,7 +113,7 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
       };
       const timeout = setTimeout(() => finish(true), 420);
       this.cancelItemLoad = () => finish(false);
-      void this.showCollectionIcon(earned.iconPath, icon, dimensions, () => waiting).then(() => finish(true));
+      void this.showCollectionIcon(item.iconPath, icon, dimensions, () => waiting).then(() => finish(true));
     }) : reveal() ?? null;
 
     const primaryKind = model.route;
@@ -127,7 +122,7 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     this.primaryButton.interactable = this.homeButton.interactable = true;
     this.place(primary, 55, this.top - 509, primaryWidth, 90);
     this.hideSprite(primary);
-    drawResultButton(receiptArt(primary), primaryWidth, 90, model.activityTitle ? 'back' : primaryKind, true);
+    drawResultButton(receiptArt(primary), primaryWidth, 90, primaryKind, true);
     this.primaryLabel.string = '';
     this.primaryLabel.node.active = false;
     side.active = true;
@@ -170,7 +165,7 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     for (const button of [this.primaryButton, this.homeButton, panel.getChildByName('RewardAd')?.getComponent(Button)]) {
       if (button) button.interactable = false;
     }
-    const flyItem = Boolean(collectToStall && item && item.earned !== false);
+    const flyItem = Boolean(collectToStall && item);
     const current = (): boolean => this.revision === revision && this.isAvailable();
     await this.itemReady;
     if (!current()) return;

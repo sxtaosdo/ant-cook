@@ -195,58 +195,65 @@ for(const kind of ['resultSuccess','resultFail']) {
   });
 }
 
-async function checkReceiptActions() {
+test('success receipt removes ordinary copy without shifting the original art, figures or actions', async () => {
   const f=fixture(), view=f.view('resultSuccess');
-  Object.assign(view._model,{level:1,transported:165,coins:40,rewardText:'',adAvailable:false});
+  Object.assign(view._model,{level:1,transported:165,coins:40,rewardText:'',adAvailable:false,activityExpired:false});
   view.open();
-  const panel=view.node.getChildByName('ResultPanel');
-  const primary = view.primaryButton.node;
-  const stroke = () => primary.getChildByName('TicketInk').getComponent(f.Graphics).strokes.at(-1);
-  assert.equal(view.primaryLabel.node.active,false);
-  assert.equal(view.primaryLabel.string,'');
-  assert.equal(view.titleLabel.node.active,false);
-  assert.equal(panel.getChildByName('StageCaption').getComponent(f.Label).string,'LV.1');
-  assert.ok(stroke()[1][0]>0 && stroke()[1][1]===0,'the primary action draws a centered right arrow');
-  assert.equal(primary.getComponent(f.UITransform).width,369);
-  assert.equal(primary.getComponent(f.UITransform).height,90);
+  const panel=view.node.getChildByName('ResultPanel'), primary=view.primaryButton.node;
+  const strokes=()=>primary.getChildByName('TicketInk').getComponent(f.Graphics).strokes;
+  const noCopy=()=>{
+    assert.equal(view.primaryLabel.node.active,false);
+    assert.equal(view.primaryLabel.string,'');
+    assert.equal(view.titleLabel.node.active,false);
+    assert.ok(!panel.children.some(n=>n.name==='StageCaption'));
+    assert.equal(view.homeButton.node.active,true);
+  };
+  const collection=panel.getChildByName('Collection');
+  const icon=collection.getChildByName('Icon'), progress=collection.getChildByName('Progress');
+  const pill=()=>collection.getChildByName('ProgressPill');
+  const ad=()=>panel.getChildByName('RewardAd').getChildByName('Text').getComponent(f.Label).string;
+  noCopy();
+  assert.deepEqual([primary.position.x,primary.position.y],[55,-219]);
+  assert.deepEqual([primary.getComponent(f.UITransform).width,primary.getComponent(f.UITransform).height],[369,90]);
+  assert.ok(Math.abs(strokes().at(-1)[1][0]-(-78+11*1.38))<1e-9,'keep the original size and left offset of the arrow');
   assert.equal(panel.getChildByName('CoinNumber').getComponent(f.Label).string,'+40');
   assert.equal(panel.getChildByName('DeliveredNumber').getComponent(f.Label).string,'165');
   assert.equal(view.detailLabel.node.active,false);
   Object.assign(view._model,{coins:0,daily:true,hasNextLevel:false,route:'replay'});
-  view.open();
+  view.open(); noCopy();
   assert.equal(panel.getChildByName('CoinNumber').active,false);
-  assert.equal(view.primaryLabel.node.active,false);
-  assert.equal(panel.getChildByName('StageCaption').getComponent(f.Label).string,'每日');
-  assert.equal(view.homeButton.node.active,true);
-  Object.assign(view._model,{level:2,daily:false,hasNextLevel:true,route:'next',adAvailable:true,adPending:true,
+  const dailyIcon=JSON.stringify(strokes());
+  Object.assign(view._model,{level:2,daily:false,hasNextLevel:true,route:'next',adAvailable:true,adPending:false,
     collection:{iconPath:'stall',milestone:'open',collected:2,total:12}});
-  view.open();
-  assert.equal(view.titleLabel.string,'开摊');
-  assert.equal(view.primaryLabel.node.active,false);
-  assert.equal(view.homeButton.node.active,true);
-  assert.equal(panel.getChildByName('Collection').getChildByName('Progress').getComponent(f.Label).string,'2/12');
-  assert.equal(panel.getChildByName('RewardAd').getChildByName('Text').getComponent(f.Label).string,'重试领取');
-  Object.assign(view._model,{level:12,route:'stall',collection:{iconPath:'stall',milestone:'complete',collected:12,total:12}});
-  view.open();
-  assert.equal(view.titleLabel.string,'集齐');
-  assert.equal(view.primaryLabel.node.active,false);
-  assert.equal(view.homeButton.node.active,true);
-  const requests = f.assets.length;
-  Object.assign(view._model,{level:13,route:'next',collection:{iconPath:'stall',earned:false,count:1,collected:12,total:12}});
-  view.open();
-  const collection = panel.getChildByName('Collection');
-  assert.equal(f.assets.length,requests,'replay only shows the completion check, not an item reward');
-  assert.equal(collection.getChildByName('Icon').active,false);
+  view.open(); noCopy();
+  assert.equal(icon.getComponent(f.UITransform).width,177);
+  assert.deepEqual([progress.position.x,progress.position.y,pill().position.x,pill().position.y],[15,-171,0,-171]);
+  assert.equal(progress.getComponent(f.Label).string,'2/12');
+  assert.equal(ad(),'+40');
+  Object.assign(view._model,{adPending:true,rewardText:'奖励待保存，请重试领取，无需再看视频'});
+  view.refreshReward();
+  assert.equal(ad(),'重试领取');
+  assert.match(view.detailLabel.string,/无需再看视频/);
+  Object.assign(view._model,{level:13,route:'next',adAvailable:false,adPending:false,rewardText:'',
+    collection:{iconPath:'stall',earned:false,count:1,collected:1,total:12}});
+  const requests=f.assets.length;
+  view.open(); noCopy();
+  assert.equal(f.assets.length,requests+1,'restore the original replay item drawing');
+  f.assets.at(-1).resolve({name:'stall',rect:{width:256,height:240}});
+  await tick();
+  assert.equal(icon.getComponent(f.Sprite).spriteFrame.name,'stall');
   assert.equal(collection.getChildByName('Name').active,false);
-  assert.equal(collection.getChildByName('Progress').getComponent(f.Label).string,'12/12');
-  assert.equal(view.titleLabel.node.active,false);
-  Object.assign(view._model,{route:'replay',activityTitle:'周末三单',activityExpired:true,collection:undefined});
+  assert.equal(progress.getComponent(f.Label).string,'1/12');
+  assert.deepEqual([progress.position.x,progress.position.y,pill().position.x,pill().position.y],[-45,-171,-60,-171]);
+  Object.assign(view._model,{route:'replay',activityTitle:'周末三单',activityExpired:true,preview:true,collection:undefined});
   view.open();
   assert.equal(view.titleLabel.string,'活动已结束');
-  assert.ok(stroke()[1][0]<0 && stroke()[1][1]===0,'activities use a left arrow instead of retrying');
+  assert.equal(view.detailLabel.string,'预览 · 不结算');
+  assert.equal(JSON.stringify(strokes()),dailyIcon,'the order keeps its original replay glyph without changing navigation');
+  Object.assign(view._model,{activityExpired:false,activityTitle:undefined,preview:false,route:'stall'});
+  view.open(); noCopy();
   view.close();
-}
-test('success ticket uses icon-only actions and keeps distinct new items, replays and activity expiry', checkReceiptActions);
+});
 
 async function checkSuccessDeparture() {
   const f=fixture(), view=f.view('resultSuccess');
