@@ -3,7 +3,7 @@ import mk from 'mk';
 import type { PlayerProgress } from '../application/playerProgress';
 import { themeForLevel } from '../application/operationalLevels';
 import { RollingNumber } from '../presentation/rollingNumber';
-import { MARKET_CREAM, MARKET_INK, skinMarketNode } from '../presentation/marketSkin';
+import { MARKET_CREAM, skinMarketNode } from '../presentation/marketSkin';
 import { fitWalletCapsule, marketViewport, WALLET_HEIGHT, WALLET_PITCH, WALLET_WIDTH } from '../presentation/marketWallet';
 
 const { ccclass } = _decorator;
@@ -199,7 +199,8 @@ export class ColonyHomeView extends mk.StaticViewBase {
     const queen = this.queenButton(), four = queen.active;
     const dockPlate = place('HomeDock', 0, dock, four ? 310 : 290, 94);
     skinMarketNode(dockPlate, 'paper', 24 * unit);
-    const entry = (name: string, x: number, copy: string): void => {
+    // Keep the home dock icon-only, with the full button still touchable.
+    const entry = (name: string, x: number): void => {
       const node = place(name, x, dock, 68, 88);
       let icon = node.getChildByName('DockIcon');
       if (!icon) {
@@ -208,19 +209,15 @@ export class ColonyHomeView extends mk.StaticViewBase {
         const sprite = icon.addComponent(Sprite); sprite.sizeMode = Sprite.SizeMode.CUSTOM;
         sprite.spriteFrame = old.spriteFrame; old.enabled = false;
       }
-      set(icon, 0, 9 * unit, 52, 57);
-      this.caption(node, 'DockCaption', copy, 0, -29 * unit, 66 * unit, 16 * unit, 12 * unit, MARKET_INK);
+      set(icon, 0, 0, 52, 57);
     };
-    entry('NightMarketButton', four ? -108 : -83, '摊位');
-    entry('DailyButton', four ? -36 : 0, '手册');
-    entry('EventsButton', four ? 36 : 83, '活动');
+    entry('NightMarketButton', four ? -108 : -83);
+    entry('DailyButton', four ? -36 : 0);
+    entry('EventsButton', four ? 36 : 83);
     if (four) {
       set(queen, center + 108 * unit, dock, 68, 88);
       skinMarketNode(queen, 'secondary', 13 * unit, 52 * unit, 54 * unit);
-      queen.getChildByName('MarketSurface')!.setPosition(0, 9 * unit, 0);
-      const icon = queen.getChildByName('AntQueenIcon')!;
-      icon.setScale(unit, unit, 1); icon.setPosition(0, 9 * unit, 0);
-      this.caption(queen, 'DockCaption', '蚁后', 0, -29 * unit, 66 * unit, 16 * unit, 12 * unit, MARKET_INK);
+      queen.getChildByName('AntQueenIcon')!.setScale(unit, unit, 1);
     }
     const start = place('StartButton', 0, bottom + 166 * unit, 215, 71);
     skinMarketNode(start, 'primary', 23 * unit);
