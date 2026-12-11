@@ -358,6 +358,675 @@
         "assetId": "1a342446-0ccd-49a6-95e6-9e503ed07d51",
         "mediaType": "image"
       }
+    },
+    {
+      "id": "ant-party-ui-review",
+      "type": "group",
+      "position": {
+        "x": 4860,
+        "y": 490
+      },
+      "width": 2210,
+      "height": 2520,
+      "title": "Ant｜蛋仔派对风格 UI · A01 分类型样稿 · 待确认",
+      "data": {
+        "name": "Ant｜蛋仔派对风格 UI · A01 分类型样稿 · 待确认"
+      }
+    },
+    {
+      "id": "ant-party-ui-review-brief",
+      "type": "text",
+      "position": {
+        "x": 36,
+        "y": 66
+      },
+      "width": 710,
+      "height": 204,
+      "parentId": "ant-party-ui-review",
+      "title": "评审顺序：先看 01／02／03",
+      "data": {
+        "text": "12 组 / 35 屏。01 看首页和局内的大体感觉，02 看胜负票据的奖励焦点，03 看密集页签和列表；其余按编号说通过或要改。全部是静态候选，不是游戏实屏。保留 Ant 大布局、角色、棋盘和原业务。确认以后才替换运行界面。",
+        "instruction": ""
+      }
+    },
+    {
+      "id": "ant-party-ui-material-ref",
+      "type": "asset",
+      "position": {
+        "x": 36,
+        "y": 65
+      },
+      "parentId": "ant-party-ui-drafts",
+      "title": "3D 材质参考｜P0001 明亮新市民（Review）",
+      "description": "仅取圆厚 Stylized PBR、暖反射、明亮自然光；不借人物、城市场景或 Canon。",
+      "data": {
+        "assetId": "e01a2def-e51e-4ec8-bda4-3769a781df63",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-party-ui-01",
+      "type": "image",
+      "position": {
+        "x": 36,
+        "y": 315
+      },
+      "parentId": "ant-party-ui-drafts",
+      "title": "01｜首页 · 局内 HUD · 主题摊位",
+      "description": "视觉基准，待确认。沿用 Ant 大体布局；棋盘、货色和现有 3D 场景不纳入替换。",
+      "data": {
+        "prompt": "Produce a polished commercial visual approval board for AN ORIGINAL Chinese MOBILE PORTRAIT casual toy-delivery game Ant. LANDSCAPE image, exactly three complete equal-height portrait UI screens side by side left to right, straight-on, no devices, each about 393:852, dark navy presentation gutter of uniform width and no external writing. Use first Ant contact sheet as precise layout and asset identity reference (columns 1–3 only); keep y-positions. Use the P0001 reference image only for softly sculpted toys, warm bounce and bright highlights; do not use its city or characters. UI art direction inspired by the visual grammar of Eggy Party: high-contrast navy plastic frames, chalk-white heavy rounded headings, cool periwinkle/lavender shells, sunny yellow enamel main action with a chunky orange sidewall, cyan highlighted selection, little molded 3D sticker icons, restrained diagonal checker/racetrack motifs, raised key edges. A genuine complete style remake, not just recolor Ant brown or teal UI. Palette ink #22224D, violet #7765F0, pale violet #E9E8FF, cyan #44D6F4, primary #FFD84D with deep ink labels. Clear simple UI typography in simplified Chinese. Left HOME: reuse warm sunset lantern town empty upper space and the original Ant orange ant towing a wood cart with one mango in lower middle as in Ant screenshot. Top coin and faceted blue gem counters, plus, trophy and gear. Bottom one large yellow 开始配送 with 第1关 and chevron, and bottom companion dock with molded stall/book/ticket icons and short labels 摊位 手册 活动. Ant identity not replaced. Center PLAY: preserve actual Ant portrait hierarchy (speed 1× left, level track, gear, small 37连击; a cream rounded board holds a very detailed rectangular pixel bead mosaic of red-shouldered mango with one green leaf, board must stay largest and must not be obscured; below board same tiny black ant delivery path and hole; under hole an indigo rack with exactly FIVE cargo slots PLUS one visually separate orange generic video-lock cell; then 3 rows of 5 matching numbered cargo cubes including locked and a neutral question mark; 7 small original tool icons along bottom. No other currencies or controls. Same cargo hues, don't paint puzzle tiles violet). Right STALL: keep sunset sky, 12/12 top title 热带水果 between friends and home, large existing turquoise-white wood-stone stall central, 2 x 6 collection slots underneath with the reference fruit and props, cyan selected outline, bottom prev / 已完成 / next with five small dots. No new challenge. Preserving scale and proportions is essential. All screenshots have safe margins. Do not copy any named game's characters, UI assets, logotype, layouts or screenshot content. Only original Ant UI.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-core"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-material-ref"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "436d9cd7-dc90-43ec-9ce6-cc0857d529ea"
+      }
+    },
+    {
+      "id": "ant-party-ui-02",
+      "type": "image",
+      "position": {
+        "x": 764,
+        "y": 315
+      },
+      "parentId": "ant-party-ui-drafts",
+      "title": "02｜成功收货票 · 五槽失败 · 待保存",
+      "data": {
+        "prompt": "Commercial quality Ant mobile UI VISUAL REVIEW board. Three straight-on, equally large, entire 393:852 portrait in-game mock screenshots left–right, narrow dark gutters, no phone hardware. Use the lavender/yellow thick molded toy styling of the Ant A01 contact sheet (purple frames, navy ink, sunny yellow/orange main action, chalk-white panels, cyan state, subtle diagonal checks). Keep the existing Ant portrait layout, dim the original mango mosaic board and numbered cube queue behind each modal, coin/gem capsules near top from the Ant layout and optically centered overlays. 1: SUCCESS first clear, bold white title on purple plaque `配送成功`, ticket-style scalloped/cutout paper main shell. A SINGLE large red-shouldered mango reward in a gold/cyan celebratory halo, short `首次收货` tag. Receipt line small crate icon `938`, then stall icon `1/12` (sample). One yellow `下一关` and a compact lavender stall icon. Separately below an optional small video button only if it does not resemble main action; do not invent payout/price. 2: FAILURE same ticket footprint but muted purple header `暂存槽已满`, inside a clear small picture of five filled slots, text `先腾出槽位，再继续配送` replaced by exact explanation `5 个暂存槽都已占用`, prominent `免费重试`, compact home icon, no reward or confetti. 3: SAVE ERROR same footprint `奖励待保存`, no earned check, a small gray outlined paper ticket with amber warning, plain `奖励尚未到账`, one prominent `重试保存`, no video. Ant has no new mechanic or characters. Strong contrast and generous inset spacing, no accidental characters, no Eggy Party branding or borrowed in-game graphics.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-01"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-core"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "a2e13579-f0cd-4379-a3a4-2085623705c1"
+      }
+    },
+    {
+      "id": "ant-party-ui-03",
+      "type": "image",
+      "position": {
+        "x": 1492,
+        "y": 315
+      },
+      "parentId": "ant-party-ui-drafts",
+      "title": "03｜配送手册 · 每日／成就／收藏",
+      "data": {
+        "prompt": "Original Ant portrait mobile UI, professional release-quality review contact sheet of exactly 3 equal isolated portrait screenshots, straight on, full-height, slim navy gutters, no device frames. Rebuild reference Ant handbook preserving modal over dim sunny lantern village, centered wallet pair, header, fixed horizontal three tabs 每日 / 成就 / 收藏 and a single scrolling vertical list under each active tab. Main skin is Violet/Cyan/Yellow thick toy plastic from the new Ant style sheet, rounded forms with restrained checkered stripe accents, chalk-white text on purple header, very dark ink on pale lavender cards, small molded illustrative icons, yellow/orange high-priority action, cyan selected tabs, slate-grey disabled state, no teal ticket old skin, no glassy overloaded decoration. Left 每日 active: compact date strip, `累计签到` coin +20 with `签到` carrying a coin glyph, `每日挑战` with `出发`, `完成1关` (1/1) with coin +5 and 领取, `在线5分钟` slim progress and visible gray `进行中`. Middle 成就 active: `餐桌常客` short progress and `去活动`, `周末快递章` short progress, `一周不缺席` and `夜市全勤员` with thin bars; the page reads like achievements, not a second daily signup. Right 收藏 active: `配送收集` with stall icon and `打开清单`, `灯笼印记` with red lantern icon `3` token cost and small purple `兑换`, `补给印记` with grey disabled `兑换`, `夜市印记` below. Top 并排 coin/gem as refs, close x near right (one only). Use exact readable Chinese titles. Do not add claims, tab, character or gameplay.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-01"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-market"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-states"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "57d101f2-7342-4961-a9d5-3b68d2008d30"
+      }
+    },
+    {
+      "id": "ant-party-ui-04",
+      "type": "image",
+      "position": {
+        "x": 36,
+        "y": 900
+      },
+      "parentId": "ant-party-ui-drafts",
+      "title": "04｜限时活动 · 预告／进行中／已送达",
+      "data": {
+        "prompt": "Release-target visual approval mocks for original portrait game Ant, three full-height 393:852 phone UI crops in one landscape image with navy gutters. Apply the Ant A01 candy-plastic palette and surfaces: violet/navy frame + lilac shell, dark ink text, selected cyan, yellow/orange bold main actions, neutral grey for disabled, cyan-green check state, soft toy renders. Redraw the Ant FULL SCREEN 限时活动 page, not a centered modal. The three screens show the exact same layout and identity with different states. Top retains coin/gem counters and left back arrow, purple title strip 限时活动, small optional bright banner 市集补给站 with ORIGINAL existing Ant mini blue-white fruit awning/wood and mango figures, not Eggy Party IP. Next compact 周末三单 block with readable status. Under it stacked portrait cards, image on LEFT, name and status on RIGHT, always the same left image identity: 港口小单 (cyan-striped fruit stall + mango), 菜棚拼单 (green bamboo canopy + one green pod), 夜市大单 (same green canopy + pod and round slice). Show correct icon +25 only as separate reward icon and label when appropriate. Left state: `周五 00:00 开放` + `现在仅预告`, all three gray `待开放`, no CTA enabled. Center state: `已送达 0/3`, yellow `出发` on available orders, no other invented contents. Right: `已送达 3/3`; three calm soft mint `已送达` check labels, no new reward buttons; in this mock a small completion stamp can sit in the header, not a new reward. Good bright-to-dark hierarchy and three visible real orders. Preserve portrait deck / original actions. No badges with meaningless copy.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-01"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-market"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-states"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-material-ref"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "8abf7882-d0f1-47a7-93e3-a114dc2fedfa"
+      }
+    },
+    {
+      "id": "ant-party-ui-05",
+      "type": "image",
+      "position": {
+        "x": 764,
+        "y": 900
+      },
+      "parentId": "ant-party-ui-drafts",
+      "title": "05｜补给商城 · 钻石不足 · 成功到账表现",
+      "data": {
+        "prompt": "Draw exactly three same-sized isolated portrait screenshots, straight-on, side by side, 393:852 mobile Ant casual game VISUAL APPROVAL. Keep original vertical layout from the reference Ant supply shop + refill, follow the NEW violet/cyan/egg-yellow Ant A01 visual language. Same lavender molded shop trim, deep ink type, bold white title `补给商城`, pill-shaped wallet capsules with warm-gold coin + separate bright blue faceted diamond. Left: shop, top `蚁群补给` daily +30 blue faceted gem shows matching gem inside `领取` button. Below featured `夜市机动箱`, with original tool contents x2 x2 x2, one 100 diamond price button. Four small packs in 2x2, exactly 120/150/180/200 coins, no sale slash/time. Center: dim the original shop, lower sheet `钻石不足`, top row need 100 diamonds + still missing 100, three calm outlined diamond bundles showing 60, 200, 350 total and no prices; disabled gray `充值暂未开放`, below `充值后不会自动购买礼包`. Right: same shop just after successful daily claim, `今日已领` gray, a few distinct correctly oriented tiny blue diamond particles from the diamond glyph in the daily button, arcing into the TOP diamond icon (not coin icon or digits), coin area untouched and wallet digits still 0 until last arrives. No rays from other controls, no confetti over prices. Clean toy UI with enlarged readable controls, subtle embossed details, realistically stopped mid-frame. Reserve yellow main actions without making every card yellow. No invented economy, no Eggy Party characters or official assets.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-01"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-market"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-states"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "02d65ab0-6937-4d58-916c-f062aab881c9"
+      }
+    },
+    {
+      "id": "ant-party-ui-06",
+      "type": "image",
+      "position": {
+        "x": 1492,
+        "y": 900
+      },
+      "parentId": "ant-party-ui-drafts",
+      "title": "06｜社区 · 排行／伙伴／消息",
+      "data": {
+        "prompt": "Three portrait concept screenshots in one landscape contact sheet. Original Ant Chinese mobile game, release-quality fun polished toy UI, match the new Ant style reference: cool lilac panels with rim and inner lip, inky purple shadow, luminous cyan selection, bright yellow action used sparingly, dark highly readable text, toy stamp icons, layered tabs. Match OLD Ant layout screenshots only for hierarchy (do not copy the cream style), keep warm sunset dimmed home behind each modal and wallet pair at top. LEFT active `排行榜`, second tabs `日榜` active and `总榜`; minimal list with real table headings 名次 玩家 今日主线首通, example empty day state `今日暂无记录`, self-row `蚂蚁摊主` pinned at bottom with score, discreet `本地模拟伙伴 · 趣味排行`. CENTER first tab `伙伴` active, second tab `伙伴` active and `消息` unselected with red dot; four rows of player initials in molded colorful square portrait frames, name, main-line progression and small blue `拜访`, no social action not in Ant. RIGHT first tab 伙伴 active, second `消息` active, counts `待处理 10` and `今日已帮助 0/10`, same avatars in rows, copy `芒果队长需要帮忙` etc, functional `帮忙` with a coin glyph and +30, `不消耗补给券`; below small `向伙伴求助 · 领取补给券` and footer quota. Preserve medium-dense typography, no extraneous profile nav or real-world avatars. Precisely Simplified Chinese. Original graphic language only, no borrowed characters or trademark.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-01"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-community"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-dialogs"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "b477b313-27b3-4039-b211-6257593ecb4e"
+      }
+    },
+    {
+      "id": "ant-party-ui-07",
+      "type": "image",
+      "position": {
+        "x": 36,
+        "y": 1485
+      },
+      "parentId": "ant-party-ui-drafts",
+      "title": "07｜设置与资料 · 蚁后工作台 · 伙伴拜访",
+      "data": {
+        "prompt": "Original Ant portrait mobile game approval visuals, three same height full portrait screens horizontally laid out, thin navy gutters, no phones. Apply the attached new bright Ant A01 toy palette violet/cyan/yellow, thick molded tabs and buttons, white title lettering, dark clean text, shapes feel finished and readable. Keep comparable OLD Ant layout. LEFT `设置` modal on the dim gameplay board: sections 账号与资料 with original avatar and nickname `蚂蚁摊主`, 登录 small secondary and local-only status, ID; 音乐/音效 two real labeled switches; 本局操作 side-by-side small `返回首页` and `重新开始`; `规则说明` and `意见反馈` white rows, agreements at bottom, single close X. No promotion. CENTER full screen `蚁后工作台`, wallet plus back, theme unlock note, vertically stacked 3 cards with existing Ant miniature subject images identity: 港口蚁后 in white-turquoise stall same appearance and `当班中`, 菜棚蚁后 in bamboo/green stall and coin `900`, 果园蚁后 in blue wooden stall grey lock `完成36关`; copy theme short labels as reference. Use P0001 picture only for tonal warmth and 3D materials, NEVER its characters. RIGHT `拜访伙伴` at original stall: top short name pill `小桃仔仔`, right close, central original warm turquoise-tented wood/stone stall with fruit, bottom compact profile card, two secondary actions `常客` and `点赞`, no coins by like and no promises of reciprocity. Keep venue/focal sizes, do not add features. Beautiful toy shapes, modest texture, high contrast, original art.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-01"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-community"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-partner-visit-wireframe-review"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-material-ref"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "751e1a65-7cb6-43ea-9890-714e1b66837b"
+      }
+    },
+    {
+      "id": "ant-party-ui-08",
+      "type": "image",
+      "position": {
+        "x": 764,
+        "y": 1485
+      },
+      "parentId": "ant-party-ui-drafts",
+      "title": "08｜操作弹板 · 道具／加速／二次确认",
+      "data": {
+        "prompt": "Three complete equal-sized portrait game UI screenshots, side by side full-height separated by thin navy gutters. Ant Chinese puzzle original candidate, three informational modal layouts over dim Ant gameplay, mango mosaic, numbered cube queue. Follow the bright Ant A01 style sheet: graphite ink, deep purple outlines and layered glossy lavender surfaces, sunny yellow forward buttons, cyan status accents, compact white captions, icon relief; no overload, clear spacing and precise simplified Chinese. LEFT `小铲子`, retain the compact tool popup layout: single close X, centered real mini trowel matching Ant, before and after diagram of a small grid and only one exposed tile removed, then line `清除一格外露货物` and large `使用`. No cost if already owned. MIDDLE `加速时间`, same original relatively taller popup. Explanation `2倍、3倍共用时间` and `仅搬运时消耗`, readable separate `剩余 3:00`, below `2分钟` reward with gray `视频暂不可用` and `完整观看视频后到账`, never a bright video button when unavailable. RIGHT `重新开始？` shorter centered confirmation dialog, quiet alert icon and note `本局进度将重置`, two clear equal-height choices secondary `取消` in neutral lavender and right `重新开始` in amber-orange, no new controls. Each modal close known semantics. Wallet ports at same coordinates as actual Ant background. Everything original, no Eggy Party IP assets.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-01"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-dialogs"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "9b59fd19-c9aa-4b27-a961-61d4d5335d43"
+      }
+    },
+    {
+      "id": "ant-party-ui-09",
+      "type": "image",
+      "position": {
+        "x": 1492,
+        "y": 1485
+      },
+      "parentId": "ant-party-ui-drafts",
+      "title": "09｜系统与短屏 · 加载／关内引导／GM",
+      "data": {
+        "prompt": "Professional standalone presentation of Ant candidate interface. Three equal straight-on 360:480 SHORT portrait screens left to right, no bare devices or outer labels. Use attached new Ant A01 art style as exact finish target (candy toy bevels, dark navy outlines, cool lavender surfaces, yellow actions, icy cyan active/rings, easy Chinese). Match Ant layout and assets from older sheets. LEFT loading screen on original warm sunset market background with a small wood cart and mango at center, no new name/logo, clear `正在装载` near bottom next to an indigo progress trough with cyan fill `68%`; not a new entry menu. CENTER compact actual Ant in-game board: speed and progress track on top, unchanged discrete mango mosaic, five slots + distinct video cell, numbers and 7 little tool icons below. A small dark ink/lilac coach tooltip in gap above board `点选可搬运货物` with one downward pointer ending at the active queue front, without covering mosaic, slots or taps. A tiny cyan outline on the active cargo only. RIGHT compact GM sheet over dim home; original `GM` title and close, scrollable cards; rows exactly `隔离存档` on, `自动消除` off, `显示关卡信息` off, `预览周末三单` off; beneath show `指定关卡` and an independent centered six-column numbered selector mini area (no home/restart shortcuts). Styling slightly less decorated, with internal clear tool admin hierarchy. Make everything fit with readable labels and margins; no tiny buttons, no fake gameplay or new features. Use only original Ant identity and no Eggy Party assets.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-01"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-compact"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-dialogs"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "76ed0334-b628-405b-bcee-85f26965d226"
+      }
+    },
+    {
+      "id": "ant-party-ui-10",
+      "type": "image",
+      "position": {
+        "x": 36,
+        "y": 2070
+      },
+      "parentId": "ant-party-ui-drafts",
+      "title": "10｜结算状态 · 无新物品／可选广告／广告待保存",
+      "data": {
+        "prompt": "Three Ant mobile DESIGN REVIEW examples of the SAME finished game success receipt, each fully shown straight-on portrait, side by side, dark gutters. Reuse attached Ant A01 success artwork aesthetics and preserve Ant game layout: dim real numbered cargo queue and board, overlaid rich purple title plate `配送成功`, cream die-cut ticket with minimal gold foil details, warm yellow-orange main action, small lavender stall/home secondary. Left REPLAY no new collectible: ONE embossed green check-stamp with readable small `本次无新收货`, light crate counter, two actions `下一关` and small stalls icon. No fruit/reward, no coins, no ad row. Center OPTIONAL video reward: same check-based success receipt as left; below navigation divider a small cyan-purple `看视频领金币` button with recognizable VIDEO and gold ANT COIN glyph, visibly secondary to yellow `下一关`; no doubling promise, numeric claims or decoration on that video row. Right WAITING FOR SAVE after completed video, same check stamp for delivering cargo only, main navigation is visibly subdued or disabled while pending; one amber outline state `奖励待保存` plus `无需再看视频` and yellow `重试领取`, with NO video glyph on retry. The stamp celebrates completion not coins, no coin flying or balance change while waiting. Never obscure queue before success, no copy Eggy Party art or brand. Extremely clear Chinese labels, separate states, polished thick glossy toy UI.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-01"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-02"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "d2e867b3-d39f-46bd-998f-b44027b58828"
+      }
+    },
+    {
+      "id": "ant-party-ui-11",
+      "type": "image",
+      "position": {
+        "x": 764,
+        "y": 2070
+      },
+      "parentId": "ant-party-ui-drafts",
+      "title": "11｜伙伴摊位 · 金币互助 · 补给券手领",
+      "data": {
+        "prompt": "Three exactly equally sized 393:852 complete Chinese portrait Ant-game UI mocks for design approval, landscape contact sheet with dark fine gutters, no devices. Use new Ant A01 violet cyan yellow layered toy-sticker UI style. Do not invent gameplay. Reference the old partner visit and messages wireframes only for coarse layout (historical +10 numbers are outdated, use +30). Screen LEFT visit panel on dimmed home: wallet with matching gold coin + blue diamond. Friendly panel `甜薯仔仔的摊位` with back, close, highly visible central miniature Ant fruit stall with teal-white canvas, `热带水果 9/12` and left/right theme arrows, a small `关注` in the stall region. Below `甜薯仔仔需要帮忙` + `不消耗补给券` and yellow `帮忙` with coin icon and `+30`. Two distinct lavender footer actions `点赞` `留言` no coins by them, then small `向他求补给券`. MIDDLE same exact panel just after saved successful help; button turned gray `已帮助`, display still same wallet numeral, and 5 little gold coins along a gentle travel arc starting at gold coin glyph inside THAT button and landing on top gold coin icon, not on the numeral, and no moving diamonds. Other actions unchanged. RIGHT messages modal original layout `排行榜` and `伙伴` (active) then `伙伴` and `消息` (active). `补给券已到达`, `暖暖摊主送来 1 张` and explicit bright `领取` as first pending row, then same purple item cards for recent news, soft gray `已领取` for older row only, text `打开消息不会自动领取` small. Stamp design for ticket clearly not gold coin. No promise of reciprocity or actual people. Attractive focus and compact spacing, same original style, readable exact Chinese.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-01"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-partner-visit-wireframe-review"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-partner-messages-preview-review"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-material-ref"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "f3f71032-356f-49c0-afe5-f91453ea2432"
+      }
+    },
+    {
+      "id": "ant-party-ui-12",
+      "type": "image",
+      "position": {
+        "x": 1492,
+        "y": 2070
+      },
+      "parentId": "ant-party-ui-drafts",
+      "title": "12｜规则图解 · 局内反馈 · 活动短屏",
+      "data": {
+        "prompt": "A pro A01 Ant casual mobile game VISUAL MOCK contact sheet. Exactly three same-size 360:480 truly compact portrait crops (about 3:4 each, overall image very wide), straight on, no devices, dark narrow gutters and no external branding. New Ant Candy lavender-purples with dark navy ink, cyan selected status, very visible bold Chinese, yellow chunky enamel CTA, highlights but little extra trim. Use Ant old sheet to match actual 360x480 gameplay and card proportions. LEFT short `规则说明` modal over dim gameplay. One lilac title panel plus close, diagrams with an original 5-column queue and five pockets, a clearly highlighted FRONT crate and two chained crates directly behind, simple numbered steps `选前排` / `进入暂存槽` / `自动搬运同色货物`, lower arrows for previous/next. MIDDLE 360:480 game, preserve upper separate speed+track, small cream mango mosaic board clear, then hole, then five pockets and sixth orange fenced video button, then three rows of five color cargo cubes, then bottom seven tool icons. In the little gap Above board a compact dark-purple toast `这箱被前排挡住了` no pointer, avoid puzzle and all touch targets. A small `急送 1.5×` mint status can demonstrate separate chip style, does not affect `1×` top. Do not highlight or expose any hidden question block's color. RIGHT compact full-screen `限时活动`: top wallet plus back, own title plaque then small status `周末三单 · 已送达 0/3`; omit entire hero illustration on short screen; first `港口小单` exact Ant turquoise stall plus mango on left, text on right with yellow `出发`, second `菜棚拼单` starting below to show scroll. No decorative banner taking screen. Do not add moves/currency/characters, clear reasonable size. No copied Eggy Party branded material.",
+        "params": {
+          "resolution": "1K",
+          "aspectRatio": "1:1"
+        },
+        "images": [
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-01"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-harbor-ui-compact"
+          },
+          {
+            "type": "node",
+            "nodeId": "ant-party-ui-04"
+          }
+        ],
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "assetId": "d0efc2fe-6304-4d11-8c59-13282415b3e8"
+      }
+    },
+    {
+      "id": "ant-party-ui-review-index",
+      "type": "file",
+      "position": {
+        "x": 810,
+        "y": 70
+      },
+      "parentId": "ant-party-ui-review",
+      "title": "A01｜逐组确认清单与上线验收计划",
+      "data": {
+        "path": "docs/design/ant-party-ui-a01/README.md"
+      }
+    },
+    {
+      "id": "ant-party-ui-drafts",
+      "type": "group",
+      "position": {
+        "x": 7230,
+        "y": 490
+      },
+      "width": 2210,
+      "height": 2740,
+      "title": "Ant｜A01 生成源稿 · 非评审定稿",
+      "data": {
+        "name": "Ant｜A01 生成源稿 · 非评审定稿"
+      }
+    },
+    {
+      "id": "ant-party-ui-review-01",
+      "type": "asset",
+      "position": {
+        "x": 36,
+        "y": 300
+      },
+      "parentId": "ant-party-ui-review",
+      "title": "01｜主流程 · 首页／局内 HUD／摊位",
+      "data": {
+        "assetId": "781fb350-3329-4e86-92f6-a24976c086aa",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-party-ui-review-02",
+      "type": "asset",
+      "position": {
+        "x": 764,
+        "y": 300
+      },
+      "parentId": "ant-party-ui-review",
+      "title": "02｜胜负 · 首通收货／五槽失败／保存异常",
+      "data": {
+        "assetId": "3e8431c0-ce4e-4345-8feb-24f2d84dc7d1",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-party-ui-review-03",
+      "type": "asset",
+      "position": {
+        "x": 1492,
+        "y": 300
+      },
+      "parentId": "ant-party-ui-review",
+      "title": "03｜配送手册 · 每日／成就／收藏",
+      "data": {
+        "assetId": "bb086bbd-25a3-42a6-8c87-639352aa71ca",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-party-ui-review-04",
+      "type": "asset",
+      "position": {
+        "x": 36,
+        "y": 846
+      },
+      "parentId": "ant-party-ui-review",
+      "title": "04｜限时活动 · 预告／开始／已送达",
+      "data": {
+        "assetId": "3039a568-ab87-4e21-a807-9f5f2fd5c771",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-party-ui-review-05",
+      "type": "asset",
+      "position": {
+        "x": 764,
+        "y": 846
+      },
+      "parentId": "ant-party-ui-review",
+      "title": "05｜商城 · 补给／钻石不足／到账",
+      "data": {
+        "assetId": "7a27c8da-5fe4-4da5-8702-7bc3b01f97d3",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-party-ui-review-06",
+      "type": "asset",
+      "position": {
+        "x": 1492,
+        "y": 846
+      },
+      "parentId": "ant-party-ui-review",
+      "title": "06｜社区 · 排行／伙伴／消息",
+      "data": {
+        "assetId": "34242670-4f86-4437-93f8-ffeb501b6887",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-party-ui-review-07",
+      "type": "asset",
+      "position": {
+        "x": 36,
+        "y": 1392
+      },
+      "parentId": "ant-party-ui-review",
+      "title": "07｜设置及资料／蚁后工作台",
+      "data": {
+        "assetId": "ab73292a-c061-4f83-a048-e49560a9f8b5",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-party-ui-review-08",
+      "type": "asset",
+      "position": {
+        "x": 764,
+        "y": 1392
+      },
+      "parentId": "ant-party-ui-review",
+      "title": "08｜操作弹板 · 道具／倍速／重开",
+      "data": {
+        "assetId": "2c72bc66-7654-48b4-b696-0e21cb164470",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-party-ui-review-09",
+      "type": "asset",
+      "position": {
+        "x": 1492,
+        "y": 1392
+      },
+      "parentId": "ant-party-ui-review",
+      "title": "09｜系统与短屏 · 加载／引导／GM",
+      "data": {
+        "assetId": "30fbe410-e558-4697-b4e0-c299bed9aff3",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-party-ui-review-10",
+      "type": "asset",
+      "position": {
+        "x": 36,
+        "y": 1938
+      },
+      "parentId": "ant-party-ui-review",
+      "title": "10｜结算状态 · 无新奖／可选广告／待保存",
+      "data": {
+        "assetId": "465dc9fa-d9d1-4f8f-a960-de93671b795b",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-party-ui-review-11",
+      "type": "asset",
+      "position": {
+        "x": 764,
+        "y": 1938
+      },
+      "parentId": "ant-party-ui-review",
+      "title": "11｜伙伴互动 · 拜访／金币互助／手领券",
+      "data": {
+        "assetId": "1a14471c-3dcb-499d-bc17-c4dc39b2aae4",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "ant-party-ui-review-12",
+      "type": "asset",
+      "position": {
+        "x": 1492,
+        "y": 1938
+      },
+      "parentId": "ant-party-ui-review",
+      "title": "12｜规则图解／局内提示／紧凑活动",
+      "data": {
+        "assetId": "474bac35-58ef-4a14-befd-0a2c9e032e88",
+        "mediaType": "image"
+      }
     }
   ],
   "edges": [],
