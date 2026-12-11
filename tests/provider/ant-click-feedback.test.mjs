@@ -38,7 +38,8 @@ test('the speed plate reserves padding for the longest readout and rush glow wit
   const node = name => ({ name, bounds: { setContentSize(width, height) { Object.assign(this, { width, height }); } },
     setPosition(x, y) { this.position = { x, y }; }, getChildByName() {}, getComponent() { return this.bounds; } });
   const { ColonyHudView } = load('views/hudView', {
-    cc: { _decorator: { ccclass: decorator, property: decorator }, UITransform: class {}, Widget: class {}, Color: class {}, view: { on() {} } },
+    cc: { _decorator: { ccclass: decorator, property: decorator }, UITransform: class {}, Widget: class {}, Color: class {},
+      Label: { VerticalAlign: { TOP: 0, CENTER: 1 } }, view: { on() {} } },
     mk: { default: { StaticViewBase: class {} } },
     '../presentation/marketSkin': { skinMarketNode: (node, material, _radius, w, h) => plates.push([node.name, material, w, h]) },
   });
@@ -50,10 +51,20 @@ test('the speed plate reserves padding for the longest readout and rush glow wit
   hud.speedButton = button('speed'); hud.settingsButton = button('settings'); hud.leaderboardButton = button('rank');
   const bolt = node('bolt'); bolt.getComponent = () => null;
   hud.speedButton.node.getChildByName = name => name === 'SpeedBolt' ? bolt : undefined;
-  const rate = node('rate'), timePlate = node('timer');
-  Object.assign(hud, { levelLabel: {}, topBarRoot: {}, levelRailMount: {}, coinLabel: {}, diamondLabel: {},
-    speedText: { node: rate }, speedTime: { node: node('time') }, speedTimePlate: timePlate });
-  hud.onLoad(); hud.setSpeedBoost(1, 0); hud.setSpeedBoost(1.5, 8000, 'rush'); hud.setSpeedBoost(2, 120000);
+  const rate = node('rate'), timePlate = node('timer'), time = node('time');
+  time.setPosition(0, 0);
+  Object.assign(hud, { node: node('hud'), levelLabel: {}, topBarRoot: {}, levelRailMount: {}, coinLabel: {}, diamondLabel: {},
+    speedText: { node: rate }, speedTime: { node: time, verticalAlign: 1 }, speedTimePlate: timePlate });
+  hud.onLoad();
+  hud.setPlayInk(null);
+  assert.equal(hud.speedTime.verticalAlign, 1, 'keep the authored system-font alignment when the atlas is absent');
+  assert.equal(time.bounds.height, 26);
+  hud.setPlayInk({ uuid: 'play-hud-ink' });
+  assert.equal(hud.speedTime.verticalAlign, 0, 'top alignment compensates for the bitmap ink baseline');
+  assert.equal(time.bounds.height, 25);
+  assert.equal(time.position.y, 0, 'keep the rolling window centered inside the timer');
+  assert.equal(timePlate.bounds.height - time.bounds.height, 2);
+  hud.setSpeedBoost(1, 0); hud.setSpeedBoost(1.5, 8000, 'rush'); hud.setSpeedBoost(2, 120000);
   assert.deepEqual([hud.speedButton, hud.settingsButton, hud.leaderboardButton].map(b => b.bounds.height), [94, 94, 94]);
   assert.deepEqual(plates.filter(([name]) => name !== 'timer'), [
     ['settings', 'secondary', 76, 68], ['rank', 'secondary', 76, 68],

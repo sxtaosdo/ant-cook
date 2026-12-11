@@ -7,6 +7,8 @@ import { RUSH_TONE_NAMES, RUSH_VOICE_NAMES, type RushSoundName } from './colonyV
 import type { EffectiveSpeedMultiplier } from './speedBoostPresentation';
 
 const BADGE_HEIGHT = 38;
+// Top alignment in this centered box cancels the bitmap's ~4 px low ink.
+const BITMAP_CAPTION_HEIGHT = 35;
 const BADGE_PADDING = 11;
 const ICON_SIZE = 32;
 const ICON_GAP = 7;
@@ -79,6 +81,7 @@ export class DispatchComboPresentation {
     this.caption.horizontalAlign = Label.HorizontalAlign.RIGHT;
     this.suffix = this.label(this.badge, 'ComboSuffix', 1, BADGE_HEIGHT, 0, 26);
     this.suffix.horizontalAlign = Label.HorizontalAlign.LEFT;
+    if (this.ink) this.caption.verticalAlign = this.suffix.verticalAlign = Label.VerticalAlign.TOP;
     this.meter = this.label(this.badge, 'ComboMetrics', 1, BADGE_HEIGHT, 0, 26);
     this.meter.overflow = Label.Overflow.NONE;
     this.meter.node.active = false;
@@ -237,7 +240,7 @@ export class DispatchComboPresentation {
       this.icon.setPosition(left + ICON_SIZE / 2, 0, 0);
       const place = (label: Label, x: number, w: number): void => {
         label.node.setPosition(x + w / 2, 0, 0);
-        label.node.getComponent(UITransform)!.setContentSize(w, BADGE_HEIGHT);
+        label.node.getComponent(UITransform)!.setContentSize(w, this.ink ? BITMAP_CAPTION_HEIGHT : BADGE_HEIGHT);
       };
       place(this.caption, left + ICON_SIZE + ICON_GAP, digitWidth);
       place(this.suffix, left + ICON_SIZE + ICON_GAP + digitWidth + TEXT_GAP, textWidth);

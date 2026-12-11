@@ -93,7 +93,13 @@ export class ColonyHudView extends mk.StaticViewBase {
       this.speedText, this.speedTime, this.node.getChildByName('BoardCount')?.getComponent(Label)]) {
       if (label) label.font = ink;
     }
-    // Center the visible bitmap glyphs, which sit below the line box's center.
+    // Top-align the bitmap line in a shorter centered box. Its ink sits ~3 px
+    // below center by default, and the rolling clip must stay inside the plate.
+    if (this.speedTime) {
+      this.speedTime.verticalAlign = Label.VerticalAlign.TOP;
+      this.speedTime.node.getComponent(UITransform)!.setContentSize(90, 25);
+    }
+    // Center the visible multiplier glyphs, without changing the button bounds.
     const rate = this.speedText?.node;
     if (rate) rate.setPosition(rate.position.x, 5, rate.position.z);
   }

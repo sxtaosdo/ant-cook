@@ -11,7 +11,7 @@ const compiled = compile('dispatchComboPresentation');
 const screenCode = compile('speedBoostScreen');
 const boltCode = compile('speedBolt');
 
-function fixture() {
+function fixture(ink = null) {
   const animations = [], audio = [];
   class Vec3 {
     static ONE = new Vec3(1, 1, 1);
@@ -27,7 +27,7 @@ function fixture() {
     lineTo(x, y) { this.points.push([x, y]); }
   }
   class Label {
-    static HorizontalAlign = { CENTER: 0 }; static VerticalAlign = { CENTER: 0 }; static Overflow = { SHRINK: 0, NONE: 1 };
+    static HorizontalAlign = { CENTER: 0 }; static VerticalAlign = { TOP: 0, CENTER: 1 }; static Overflow = { SHRINK: 0, NONE: 1 };
     updateRenderData() { this.node.getComponent(UITransform).setContentSize(this.string.length * 15, 38); }
   }
   class UITransform {
@@ -91,14 +91,14 @@ function fixture() {
   hud.setPosition(0, 640);
   const button = new Node('SpeedButton'); button.parent = hud; button.setPosition(-304, 32);
   const bolt = new Node('SpeedBolt'); bolt.parent = button; bolt.setPosition(-26, 0);
-  const view = new exports.DispatchComboPresentation(hud, scenery, play, bolt, { play: name => audio.push(name), stop: () => audio.push('stop') });
+  const view = new exports.DispatchComboPresentation(hud, scenery, play, bolt, { play: name => audio.push(name), stop: () => audio.push('stop') }, ink);
   const root = hud.getChildByName('DispatchCombo'), badge = root.getChildByName('ComboBadge');
   const icon = badge.getChildByName('ComboIcon');
   return {
     view, root, badge, button, bolt, icon, flight: play.getChildByName('RushBoltFlight'), ring: icon.getChildByName('ComboRing').getComponent(Graphics),
     caption: () => `${badge.getChildByName('ComboCaption').getComponent(Label).string} ${badge.getChildByName('ComboSuffix').getComponent(Label).string}`,
     buttonGlow: button.getChildByName('RushButtonGlow').getComponent(UIOpacity),
-    digits: badge.getChildByName('ComboCaption'), suffix: badge.getChildByName('ComboSuffix'), UITransform, Graphics,
+    digits: badge.getChildByName('ComboCaption'), suffix: badge.getChildByName('ComboSuffix'), UITransform, Graphics, Label,
     play, frame, scenery, audio,
     render: (count, continuityMs, remainingMs = 0, rate = remainingMs > 0 ? 1.5 : 1, visualDeltaMs = 0, awards = 0) =>
       view.render({ count, milestone: count - count % 100, target: count - count % 100 + 100,
@@ -129,6 +129,23 @@ test('the compact badge uses only streak time for its ring and disappears rather
   assert.equal(f.ring.points.length, 49, 'another launch refills the ring');
   f.render(0, 0);
   assert.equal(f.badge.active, false);
+});
+
+test('bitmap digits and suffix share a centered clip throughout combo badge relayouts', () => {
+  for (const ink of [null, { uuid: 'play-hud-ink' }]) {
+    const f = fixture(ink);
+    for (const count of [9, 10, 37, 100, 101]) {
+      f.render(count, 2500);
+      const height = f.badge.getComponent(f.UITransform).height;
+      assert.equal(height, 38);
+      assert.equal(f.icon.position.y, 0);
+      for (const node of [f.digits, f.suffix]) {
+        assert.equal(node.position.y, 0);
+        assert.equal(node.getComponent(f.Label).verticalAlign, ink ? f.Label.VerticalAlign.TOP : f.Label.VerticalAlign.CENTER);
+        assert.equal(node.getComponent(f.UITransform).height, ink ? 35 : height);
+      }
+    }
+  }
 });
 
 test('milestone pops once, while the shared bolt and glow survive the streak', () => {
