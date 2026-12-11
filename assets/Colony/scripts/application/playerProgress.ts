@@ -558,6 +558,14 @@ export class PlayerProgress {
       return clone(round);
     });
   }
+  /** Count saved starts, including abandoned rounds, on the round's Beijing day. */
+  public isFirstChallengeToday(roundId: string): boolean {
+    const round = this.data.rounds[roundId];
+    if (!round) return false;
+    const sequence = Number(round.id.slice(6));
+    return !Object.values(this.data.rounds).some(other => other.day === round.day && other.mode === round.mode
+      && other.levelId === round.levelId && other.activityDay === round.activityDay && Number(other.id.slice(6)) < sequence);
+  }
   public settleRound(roundId: string, result: 'SUCCESS' | 'FAIL', transported: number, toolsUsed: string[] = [], peakDispatch = 0, assisted = false): Settlement {
     return this.change(s => {
       const round = s.rounds[roundId];

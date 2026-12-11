@@ -83,6 +83,49 @@ test('formal GM grants are dev-only and a locked developer round never corrupts 
   assert.equal(clear(reloaded, 1).firstClear, true);
 });
 
+test('first challenge is per saved level, mode and Beijing day, including abandoned starts and reloads', () => {
+  const midnight = Date.parse('2026-12-13T00:00:00+08:00');
+  const f = setup(midnight - DAY - 50);
+  clearThrough(f.progress, 20);
+  // Start the measured rounds on a day with no earlier starts for these levels.
+  f.setTime(midnight - 50);
+  const first = f.progress.startRound(19);
+  assert.equal(f.progress.isFirstChallengeToday(first.id), true);
+  assert.equal(f.progress.isFirstChallengeToday('round-999'), false);
+  const restarted = f.restart();
+  const retry = restarted.startRound(19);
+  assert.equal(retry.day, first.day);
+  assert.equal(restarted.isFirstChallengeToday(retry.id), false, 'an unfinished round also counts');
+  assert.equal(restarted.isFirstChallengeToday(first.id), true, 'later starts cannot change which round was first');
+  assert.equal(restarted.isFirstChallengeToday(restarted.startRound(20).id), true);
+  const order = restarted.startWeekendOrder(19, '2026-12-11');
+  assert.equal(restarted.isFirstChallengeToday(order.id), true, 'a weekend board is separate from the same main level');
+  assert.equal(restarted.isFirstChallengeToday(restarted.startWeekendOrder(19, '2026-12-11').id), false);
+  f.setTime(midnight);
+  const tomorrow = restarted.startRound(19);
+  assert.notEqual(tomorrow.day, first.day);
+  assert.equal(restarted.isFirstChallengeToday(tomorrow.id), true);
+  f.setTime(midnight - 2 * 60_000);
+  assert.equal(restarted.isFirstChallengeToday(restarted.startRound(19).id), false, 'rolling back does not reopen the previous day');
+});
+
+test('failed writes and isolated challenges do not consume the formal save first challenge', () => {
+  const f = setup(); clearThrough(f.progress, 3);
+  f.fail(true);
+  assert.throws(() => f.progress.startRound(4), /disk full/);
+  f.fail(false);
+  const values = new Map(f.values);
+  const isolated = new PlayerProgress({ testOnly: true, read: key => values.get(key) ?? null,
+    write: (key, value) => { values.set(key, value); } }, f.clock, leaderboardTestConfig, socialTestConfig);
+  assert.equal(isolated.isFirstChallengeToday(isolated.startRound(4).id), true);
+  assert.equal(isolated.isFirstChallengeToday(isolated.startRound(4).id), false);
+  const formal = f.restart();
+  const first = formal.startRound(4);
+  assert.equal(formal.isFirstChallengeToday(first.id), true);
+  formal.settleRound(first.id, 'FAIL', 0);
+  assert.equal(formal.isFirstChallengeToday(formal.startRound(4).id), false);
+});
+
 test('a save with nine clears opens level ten after reload, independent of the last GM board', () => {
   const f = setup(); clearThrough(f.progress, 9);
   const dev = new PlayerProgress({ ...f.save, allowDeveloperWrites: true }, f.clock, leaderboardTestConfig, socialTestConfig);

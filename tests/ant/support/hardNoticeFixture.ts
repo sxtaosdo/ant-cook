@@ -82,7 +82,7 @@ export async function checkHardNotice(load) {
   const target = new Node('ToolIcon'); target.setPosition(170,-600,0); target.setScale(.9, .95, 1);
   const originalScale = target.scale.clone(), portrait = { rect: { width: 540, height: 720 } };
   let grants = 0, finished = false;
-  const cue = {tool:'lamp',pool:['lamp','recall'],shovel:null,target:()=>target,onLanding:()=>{grants++;}};
+  const cue = {tool:'lamp',shovel:null,delivery:{amount:1,pool:['lamp','recall'],target:()=>target,onLanding:()=>{grants++;}}};
   const supply=notice.show({},parent,()=>true,cue,portrait).then(result=>{finished=true;return result;});
   const root=roots.at(-1), reel=root.getChildByName('HardSupplyReel'), arrow=root.getChildByName('HardSupplyArrow');
   const flight=parent.getChildByName('HardSupplyFlight'), spin=animations.at(-1), art=reel.getComponent(Graphics);
@@ -166,5 +166,32 @@ export async function checkHardNotice(load) {
   fallbackClock.step(.05);fallbackClock.step(1.42);fallbackClock.step(2.92);notice.dispose();await fallback;
   assert.equal(queenArrivals,1,'the portrait fallback does not trigger the queen entrance');
   assert.deepEqual(sounded.slice(5),['hard-alert'],'without the halo or supply, play only the alert');
+  assert.equal(hideListeners.size,0);
+
+  const display = {tool:cue.tool,shovel:cue.shovel}, flightCount = parent.children.filter(n => n.name === 'HardSupplyFlight').length;
+  const retryCues: string[] = [];
+  const displayTask = notice.show({},parent,()=>true,display,portrait,name=>{retryCues.push(name);},onQueenLanded);
+  const displayRoot=roots.at(-1), displayClock=animations.at(-1), displayIcon=displayRoot.getChildByName('HardSupplyReel');
+  displayRoot.getComponent(cc.UITransform).setContentSize(750,1000);
+  assert.equal(displayRoot.getChildByName('HardLevelQueen').getChildByName('QueenAidBadge'),undefined);
+  displayClock.step(.05);displayClock.step(1.42);displayClock.step(3.274);assert.equal(displayIcon.active,false);
+  displayClock.step(3.276);assert.equal(displayIcon.active,true);
+  assert.equal(displayIcon.getComponent(cc.UIOpacity).opacity,255);
+  assert.deepEqual(displayIcon.position,winnerCenter);
+  assert.equal(displayIcon.scale.x,initialSize*1.5);
+  displayClock.step(3.52);assert.deepEqual(displayIcon.position,winnerCenter);
+  const displayArt=displayIcon.getComponent(Graphics);
+  assert.equal(displayArt.tool,'lamp');assert.equal(displayArt.paintCount,1,'the same tool stays still with no reel ticks');
+  assert.ok(displayClock.duration<spin.duration);
+  displayClock.step(displayClock.duration);displayClock.done();assert.equal(await displayTask,false);
+  assert.equal(displayRoot.isValid,false);
+  assert.deepEqual(retryCues,['hard-alert','hard-chatter']);
+  assert.equal(queenArrivals,2);
+  assert.equal(parent.children.filter(n => n.name === 'HardSupplyFlight').length,flightCount,'retry does not even create a flight');
+  assert.deepEqual(target.scale,originalScale);
+  assert.equal(await notice.show(null,parent,()=>true,display,portrait),false);
+  const cancelled = notice.show({},parent,()=>true,display,portrait), cancelledClock=animations.at(-1), cancelledRoot=roots.at(-1);
+  cancelledClock.step(3.3);notice.dispose();cancelledClock.done();assert.equal(await cancelled,false);
+  assert.equal(cancelledRoot.isValid,false);assert.equal(cancelledClock.stopped,true);assert.equal(grants,3);
   assert.equal(hideListeners.size,0);
 }

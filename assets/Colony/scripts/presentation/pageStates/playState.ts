@@ -301,10 +301,12 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const transport = this.transport;
     const generation = session.generation;
     const current = (): boolean => !session.destroyed && session.generation === generation && this.board === board && this.transport === transport;
-    const hard = (session.round?.mode === 'main' || activity) && session.difficultyKinds.get(read.currentLevel) === 'H';
+    const round = session.round;
+    const hard = (round?.mode === 'main' || activity) && session.difficultyKinds.get(read.currentLevel) === 'H';
     const hardPlay = hard ? session.play : null;
+    const firstChallenge = hard && round && session.progress?.isFirstChallengeToday(round.id);
     const pool = hardPlay?.hardSupplyPool() ?? [];
-    // Stable across retries, different per local player and level. Reel frames never choose the reward.
+    // Keep the existing player/level selection. Retries only display this icon; they never draw or grant again.
     const seed = `${session.profile?.snapshot().playerId ?? 'local'}:hard:${read.currentLevel}`;
     let roll = 2166136261;
     for (const char of seed) roll = Math.imul(roll ^ char.charCodeAt(0), 16777619);
@@ -323,8 +325,11 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const queenLanding = hard && session.hardLevelNoticePrefab && session.hardLevelQueenFrame
       ? new Promise<boolean>(resolve => { revealQueenCargo = resolve; }) : undefined;
     const warning = hard ? this.hardNotice.show(session.hardLevelNoticePrefab, session.popupRoot!, current, tool ? {
-      tool, pool, amount: queen.hardSupply, shovel: toolBarView.supplyShovel, target: () => toolBarView.supplyTarget(tool),
-      onLanding: () => { supplyGranted = current() && session.play === hardPlay && (hardPlay?.grantHardSupply(tool, queen.hardSupply) ?? false); },
+      tool, shovel: toolBarView.supplyShovel,
+      delivery: firstChallenge ? {
+        pool, amount: queen.hardSupply, target: () => toolBarView.supplyTarget(tool),
+        onLanding: () => { supplyGranted = current() && session.play === hardPlay && (hardPlay?.grantHardSupply(tool, queen.hardSupply) ?? false); },
+      } : undefined,
     } : undefined, (queen.id === 'orchard' ? session.orchardQueenFrame : queen.id === 'greenhouse' ? session.greenhouseQueenFrame : null)
       ?? session.hardLevelQueenFrame, playHardCue, () => revealQueenCargo?.(true)).then(complete => {
       // If the visual was skipped or cancelled before the queen arrived, do not leave tiles hidden.

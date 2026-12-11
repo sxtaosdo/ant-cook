@@ -10,18 +10,21 @@ const HALO_REVEAL = 1, CHATTER_DURATION = 1.72, REEL_STRETCH = 2;
 // Let the full wordless line finish before spinning; retain the half-second arrow lead.
 const REEL_START = QUEEN_LANDED + Math.max(HALO_REVEAL + .50, CHATTER_DURATION + .14);
 const ARROW_START = REEL_START - .50;
-const REVEAL = REEL_START + .86 * REEL_STRETCH, FLY = REVEAL + .38, LAND = FLY + .40;
+const REVEAL = REEL_START + .86 * REEL_STRETCH, ICON_HOLD = .38, FLY = REVEAL + ICON_HOLD, LAND = FLY + .40;
 const PULSE_UP = .10, PULSE_DOWN = .18, END = LAND + PULSE_UP + PULSE_DOWN;
 const WINNER_SCALE = 1.5;
 const REEL_STEPS = [0, .072, .144, .217, .296, .387, .493, .631, .795].map(step => step * REEL_STRETCH);
 
 export interface HardSupplyCue {
   readonly tool: HardSupplyTool;
-  readonly amount?: 1 | 2;
-  readonly pool: readonly HardSupplyTool[];
   readonly shovel: SpriteFrame | null;
-  target(): Node | null;
-  onLanding(): void;
+  /** Without delivery, show the icon in place without implying another award. */
+  readonly delivery?: {
+    readonly amount: 1 | 2;
+    readonly pool: readonly HardSupplyTool[];
+    target(): Node | null;
+    onLanding(): void;
+  };
 }
 const clamp = (n: number): number => Math.max(0, Math.min(1, n));
 const out = (n: number): number => 1 - (1 - n) ** 3;
@@ -30,14 +33,15 @@ const out = (n: number): number => 1 - (1 - n) ** 3;
 export class HardLevelNotice {
   private finish: (() => void) | null = null;
 
-  public show(prefab: Prefab | null, parent: Node, current: () => boolean, reward?: HardSupplyCue, queenFrame?: SpriteFrame | null,
+  public show(prefab: Prefab | null, parent: Node, current: () => boolean, supply?: HardSupplyCue, queenFrame?: SpriteFrame | null,
     playCue?: (name: HardSoundName) => (() => void) | undefined, onQueenLanded?: () => void): Promise<boolean> {
     this.dispose();
     if (!parent.isValid || !current()) return Promise.resolve(false);
+    const delivery = supply?.delivery;
     // A missing optional visual must not revoke the round's supply.
     const skipVisual = (): Promise<boolean> => {
-      reward?.onLanding();
-      return Promise.resolve(Boolean(reward));
+      delivery?.onLanding();
+      return Promise.resolve(Boolean(delivery));
     };
     if (!prefab) return skipVisual();
     const node = instantiate(prefab);
@@ -61,21 +65,22 @@ export class HardLevelNotice {
     const shine = this.layer(ribbon, 'HardLevelSweep');
     shine.node.setSiblingIndex(0);
     const clock = { time: 0 };
-    const duration = reward ? END : REEL_START + CAST_EXIT;
-    const { cast: queen, halo, aid } = this.makeQueen(node, queenFrame, reward?.amount ?? (reward ? 1 : 0));
+    const iconEnd = delivery ? FLY : REEL_START + ICON_HOLD;
+    const duration = delivery ? END : supply ? iconEnd : REEL_START + CAST_EXIT;
+    const { cast: queen, halo, aid } = this.makeQueen(node, queenFrame, delivery?.amount ?? 0);
     // The moving token is a sibling of the notice so the fading shade never fades it.
-    const token = reward && this.layer(parent, 'HardSupplyFlight');
+    const token = delivery && this.layer(parent, 'HardSupplyFlight');
     if (token) token.node.active = false;
-    const arrow = reward && this.makeArrow(node);
-    const reel = reward && this.makeReel(node, reward.shovel);
-    const rolling = reward?.pool.filter(tool => tool !== reward.tool) ?? [];
+    const arrow = supply && this.makeArrow(node);
+    const reel = supply && this.makeReel(node, supply.shovel);
+    const rolling = delivery?.pool.filter(tool => tool !== supply?.tool) ?? [];
     let tokenPainted = false, landed = false, queenLanded = false;
     let receiver: { icon: Node; scale: Vec3 } | null = null;
     let step = -2;
     const targetLocal = new Vec3();
     const cues: [number, HardSoundName][] = [[.04, 'hard-alert']];
     if (halo) cues.push([QUEEN_LANDED, 'hard-chatter']);
-    if (reel) cues.push([REEL_START, 'hard-reel'], [REVEAL, 'hard-result']);
+    if (delivery) cues.push([REEL_START, 'hard-reel'], [REVEAL, 'hard-result']);
     let nextCue = 0, stopCue: (() => void) | undefined, hidden = false;
     const hush = (): void => { stopCue?.(); stopCue = undefined; };
     const hide = (): void => { hidden = true; hush(); };
@@ -90,11 +95,11 @@ export class HardLevelNotice {
 
     return new Promise(resolve => {
       const land = (): void => {
-        if (!reward || landed) return;
+        if (!delivery || landed) return;
         landed = true;
-        const icon = reward.target();
+        const icon = delivery.target();
         if (icon?.isValid) receiver = { icon, scale: icon.scale.clone() };
-        reward.onLanding();
+        delivery.onLanding();
       };
       const finish = (complete = false): void => {
         if (this.finish !== finish) return;
@@ -105,23 +110,23 @@ export class HardLevelNotice {
         if (receiver?.icon.isValid) receiver.icon.setScale(receiver.scale);
         if (node.isValid) { node.active = false; node.destroy(); }
         if (token && token.node.isValid) { token.node.active = false; token.node.destroy(); }
-        resolve(complete && Boolean(reward));
+        resolve(complete && Boolean(delivery));
       };
       const render = (): void => {
         if (!current() || !node.isValid) { finish(); return; }
         const t = clock.time;
         const exit = clamp((t - REEL_START) / CAST_EXIT), alpha = 1 - exit * exit;
-        const queenExit = reward ? clamp((t - FLY + .12) / .12) : exit;
+        const queenExit = supply ? clamp((t - iconEnd + .12) / .12) : exit;
         const warning = exit < 1, cheering = queenExit < 1 && t >= QUEEN_START;
-        const spinning = t >= REEL_START && t < FLY;
+        const showingIcon = t >= REEL_START && t < iconEnd;
         const width = screen?.width || 750, height = screen?.height || 1334;
         const topThird = height / 6, castScale = Math.min(1, width / 750);
         ribbon.active = warning;
         energy.node.active = warning && t < .94;
         if (warningIcon) warningIcon.active = warning;
         queen.node.active = cheering;
-        if (reel) reel.icon.node.active = spinning;
-        const shadeEnd = reward ? FLY : duration;
+        if (reel) reel.icon.node.active = showingIcon;
+        const shadeEnd = supply ? iconEnd : duration;
         shade.color = new Color(dim.r, dim.g, dim.b, Math.round(dim.a * (1 - clamp((t - shadeEnd + .14) / .14))));
         if (warning) {
           const enter = out(clamp(t / .26));
@@ -175,9 +180,9 @@ export class HardLevelNotice {
           onQueenLanded?.();
         }
         playDueCue(t);
-        if (!reward || !arrow || !reel || !token) return;
+        if (!supply || !arrow || !reel) return;
         const reelX = width * .32, reelY = -topThird + 22 * castScale, reelScale = 1.38 * castScale;
-        arrow.node.active = t >= ARROW_START && t < FLY;
+        arrow.node.active = t >= ARROW_START && t < iconEnd;
         if (arrow.node.active) {
           const enter = out(clamp((t - ARROW_START) / .23));
           arrow.opacity = Math.round(255 * enter * (1 - queenExit));
@@ -185,28 +190,28 @@ export class HardLevelNotice {
           const scale = (.85 + .15 * enter) * castScale;
           arrow.node.setScale(scale, scale, 1);
         }
-        if (spinning) {
-          const enter = out(clamp((t - REEL_START) / (.17 * REEL_STRETCH)));
+        if (showingIcon) {
+          const enter = delivery ? out(clamp((t - REEL_START) / (.17 * REEL_STRETCH))) : 1;
           reel.opacity.opacity = Math.round(255 * enter);
-          const index = t >= REVEAL ? -1 : REEL_STEPS.reduce((last, at, i) => t - REEL_START >= at ? i : last, 0);
+          const index = !delivery || t >= REVEAL ? -1 : REEL_STEPS.reduce((last, at, i) => t - REEL_START >= at ? i : last, 0);
           if (index !== step) {
             step = index;
-            const tool = index < 0 || !rolling.length ? reward.tool : rolling[index % rolling.length]!;
+            const tool = index < 0 || !rolling.length ? supply.tool : rolling[index % rolling.length]!;
             this.drawTool(reel.icon, reel.shovel, tool);
           }
           const fall = index < 0 ? 0 : 15 * (1 - out(clamp((t - REEL_START - REEL_STEPS[index]!) / (.09 * REEL_STRETCH))));
           reel.icon.node.setPosition(reelX, reelY + fall * castScale, 0);
-          const pop = index < 0 ? 1 + (WINNER_SCALE - 1) * out(clamp((t - REVEAL) / .24)) : 1;
+          const pop = !delivery ? WINNER_SCALE : index < 0 ? 1 + (WINNER_SCALE - 1) * out(clamp((t - REVEAL) / .24)) : 1;
           const scale = reelScale * (.9 + .1 * enter) * pop;
           reel.icon.node.setScale(scale, scale, 1);
-        } else if (t >= FLY) {
+        } else if (t >= FLY && delivery && token) {
           node.active = false;
-          const target = reward.target(), transform = parent.getComponent(UITransform);
+          const target = delivery.target(), transform = parent.getComponent(UITransform);
           token.node.active = t < LAND && Boolean(target?.isValid && transform);
           if (target?.isValid && transform && !landed) {
             if (!tokenPainted) {
               tokenPainted = true;
-              this.drawTool(token, this.shovelSprite(token.node, reward.shovel), reward.tool);
+              this.drawTool(token, this.shovelSprite(token.node, supply.shovel), supply.tool);
             }
             transform.convertToNodeSpaceAR(target.worldPosition, targetLocal);
             const p = clamp((t - FLY) / (LAND - FLY)), travel = p * p * (3 - 2 * p);
