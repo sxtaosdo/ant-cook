@@ -9,13 +9,14 @@ function load(file, modules) {
   const source = readFileSync(new URL(`../../assets/Colony/scripts/presentation/${file}.ts`, import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
-  runInNewContext(compiled, { exports, require: name => name === './rollingNumber' ? { RollingNumber } : modules[name] ?? {} });
+  runInNewContext(compiled, { exports, require: name => modules[name] ?? (name === './rollingNumber' ? { RollingNumber } : {}) });
   return exports;
 }
 
-test('slot counters retain tokens through COUNT, replace ownership on RELEASE and preserve expansion', () => {
+test('slot counters update the same label without rolling, retain tokens through COUNT and preserve expansion', () => {
   const Label = class {}, Color = class { static WHITE = {}; };
   let gets = 0, puts = 0;
+  const writes = [];
   const free = [];
   const pool = { put(node) {
     assert.ok(!free.includes(node), 'no duplicate put'); puts++;
@@ -23,13 +24,18 @@ test('slot counters retain tokens through COUNT, replace ownership on RELEASE an
   } };
   const { BoardPresentation } = load('boardPresentation', {
     cc: { Label, Color }, './colonyColors': { colonyColor: color => color },
+    './rollingNumber': { RollingNumber: { write() { assert.fail('active slot counters must not use the masked rolling renderer'); } } },
     '../application/transportCadence': cadence,
     './nodeFactory': { NodeFactory: class {
       pool() { return pool; }
       acquire(_pool, name, x, y, _w, _h, parent) {
         gets++; const node = free.pop() ?? { isValid: true, label: null, getComponentInChildren() { return this.label; },
           getChildByName(name) { return name === 'SlotCountLabel' ? { getComponent: () => this.label } : null; } };
-        if (!node.label?.isValid) node.label = { isValid: true, string: '', node: { setPosition(x, y) { this.position = { x, y }; } } };
+        if (!node.label?.isValid) {
+          let text = '';
+          node.label = { isValid: true, node: { setPosition(x, y) { this.position = { x, y }; } },
+            get string() { return text; }, set string(next) { text = next; writes.push([node, next]); } };
+        }
         Object.assign(node, { name, parent, active: true, position: { x, y } }); parent.children.push(node); return node;
       }
       token(node, _color, frame) { node.frame = frame; }
@@ -38,13 +44,19 @@ test('slot counters retain tokens through COUNT, replace ownership on RELEASE an
   const slots = Array.from({ length: 6 }, () => ({ children: [], position: { x: 0 }, scale: { x: 1.2 } }));
   const frame = {}, board = new BoardPresentation({}, {}, slots, frame, {}, {}, () => {});
   board.slotNodes = slots.slice(0, 5);
-  board.displaySlots = [{ stackId: 'a', color: 'leaf', remaining: 3 }, { stackId: 'b', color: 'leaf', remaining: 3 }, null, null, null];
+  board.displaySlots = [{ stackId: 'a', color: 'leaf', remaining: 99 }, { stackId: 'b', color: 'leaf', remaining: 3 }, null, null, null];
   board.renderSlots(); const a = slots[0].children[0], b = slots[1].children[0];
+  const label = a.getComponentInChildren(Label), position = label.node.position;
   assert.equal(cadence.SLOT_TOKEN_SEAT_Y, 28, 'seated blocks sit 10 design pixels lower without moving the tray');
   assert.equal(a.position.y, cadence.SLOT_TOKEN_SEAT_Y);
   board.renderSlots(); assert.equal(gets, 2); assert.equal(puts, 0);
-  board.displaySlots[0].remaining = 2; board.renderSlots();
-  assert.equal(slots[0].children[0], a); assert.equal(a.getComponentInChildren(Label).string, '2');
+  for (const count of [10, 9, 8, 1]) {
+    board.displaySlots[0].remaining = count; board.renderSlots(); board.renderSlots();
+    assert.equal(slots[0].children[0], a); assert.equal(a.getComponentInChildren(Label), label);
+    assert.equal(label.string, String(count)); assert.equal(label.node.position, position);
+  }
+  assert.deepEqual(writes.filter(([node]) => node === a).map(([, text]) => text), ['99', '10', '9', '8', '1']);
+  assert.deepEqual(writes.filter(([node]) => node === b).map(([, text]) => text), ['3']);
   assert.equal(slots[1].children[0], b); assert.equal(slots[0].scale.x, 1.2);
   board.slotNodes = slots; board.displaySlots.push({ stackId: 'c', color: 'gold', remaining: 4 }); board.renderSlots();
   assert.equal(slots[0].children[0], a); assert.equal(slots[1].children[0], b); assert.equal(gets, 3);

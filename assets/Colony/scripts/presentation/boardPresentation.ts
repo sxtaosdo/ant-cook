@@ -866,7 +866,8 @@ export class BoardPresentation {
       if (hasUnits && cached?.node.isValid && cached.label.isValid && cached.node.parent === node && cached.node.active
         && cached.stackId === occupant.stackId && cached.color === occupant.color && cached.frame === frame) {
         if (cached.remaining !== occupant.remaining) {
-          RollingNumber.write(cached.label, occupant.remaining, { duration: 0.095 });
+          // The dispatch pulse already animates this block. Update its one label without a stencil clip.
+          cached.label.string = String(occupant.remaining);
           cached.remaining = occupant.remaining;
         }
         return;
@@ -876,13 +877,14 @@ export class BoardPresentation {
       if (!hasUnits) return;
       const token = this.factory.acquire(this.slotTokenPool, `slot-token-${index}`, 0, SLOT_TOKEN_SEAT_Y, SLOT_TOKEN_DIAMETER, SLOT_TOKEN_DIAMETER, node);
       this.factory.token(token, this.stockColor(occupant.color), frame);
+      const count = String(occupant.remaining);
       const label = token.getChildByName('SlotCountLabel')?.getComponent(Label)
-        ?? this.factory.label(String(occupant.remaining), token, 76, 34, 28, Color.WHITE);
+        ?? this.factory.label(count, token, 76, 34, 28, Color.WHITE);
       label.node.name = 'SlotCountLabel';
       label.node.setPosition(this.stackTile ? -2 : 0, this.stackTile ? 4 : 0);
       label.node.active = true;
       this.styleCount(label, occupant.color, 30);
-      RollingNumber.write(label, occupant.remaining, { snap: true });
+      if (label.string !== count) label.string = count;
       this.slotTokens[index] = { node: token, label, stackId: occupant.stackId, color: occupant.color, remaining: occupant.remaining, frame };
     });
     if (this.parkedStack) this.positionParkedStack(this.parkedStack.root);
