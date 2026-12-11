@@ -6,7 +6,17 @@ import type { ColonySceneBootstrap } from '../bootstrap/colonySceneBootstrap';
 import { MOSAIC_ASPECT, type BoardPresentation } from './boardPresentation';
 import { deriveBoardGeometry } from './boardGeometry';
 import type { TransportPresentation } from './transportPresentation';
-import { PRESENTATION_THEMES, presentationBackgroundPath, resolveLevelPresentation, type LevelPresentationOptions } from '../application/levelPresentationConfig';
+import { registeredAntContent } from '../application/contentRegistry';
+import { contentAsset, loadThemeBackdrop } from './contentBundles';
+import { PRESENTATION_THEMES, presentationBackgroundPath, resolveLevelPresentation, type LevelPresentationOptions, type ThemeId } from '../application/levelPresentationConfig';
+
+export function resolveRoundPresentation(session: ColonySceneBootstrap, level: number, theme?: ThemeId): ReturnType<typeof resolveLevelPresentation> {
+  if (session.round?.mode !== 'main') return resolveLevelPresentation(undefined, level);
+  const config = session.catalog?.presentation;
+  const content = theme && registeredAntContent('theme', theme);
+  return { ...resolveLevelPresentation(undefined, level, theme), ...content && content.presentation,
+    ...theme && config?.themes[theme], ...theme && config?.levels[String(level)] };
+}
 
 async function showThemeHud(session: ColonySceneBootstrap, read: ColonyReadModel, target: ReturnType<typeof themeForLevel>, isCurrent: () => boolean): Promise<void> {
   const hud = session.hudView!;
@@ -34,6 +44,7 @@ async function showThemeLevel(
   isCurrent: () => boolean,
   read: ColonyReadModel,
   background: NonNullable<LevelPresentationOptions['gameBackground']>,
+  eventBackdrop?: string,
 ): Promise<void> {
   const boardView = session.boardView!, level = read.currentLevel;
   const mosaic = session.round?.mode === 'main' && !session.round.legacyCollection ? session.catalog?.levels[level - 1]?.mosaic : undefined;
@@ -42,7 +53,7 @@ async function showThemeLevel(
   const geometry = grid && deriveBoardGeometry(read.snapshot.board, span, grid);
   const plateSize = geometry && grid ? { width: geometry.cellWidth! * grid.columns + 32, height: geometry.cellSize * grid.rows + 32 } : undefined;
   const loadFrame = async (path: string): Promise<SpriteFrame> => {
-    const frame = await mk.asset.get(`db://${path}`, SpriteFrame, boardView.node);
+    const frame = await contentAsset(path, SpriteFrame, boardView.node);
     if (!isCurrent()) throw new Error('Theme presentation superseded');
     if (!frame) throw new Error(`Missing theme image: ${path}`);
     return frame;
@@ -76,8 +87,9 @@ async function showThemeLevel(
     const [cellFrame, mosaicFrame, backgroundFrame, cardFrame, trial, atlas] = await Promise.all([
       art?.cell ?? loadFrame(`${BOARD_ART}/cargo-cell.png`),
       art?.mosaic ?? loadFrame(`${BOARD_ART}/mosaic-cell.png`).catch(() => null),
-      background === 'night-market' ? Promise.resolve(nightMarket()).then(frame => ({ frame, cover: false }))
-        : loadFrame(presentationBackgroundPath(background)).then(frame => ({ frame, cover: true })).catch(async error => {
+      eventBackdrop ? (eventBackdrop === presentationBackgroundPath('night-market') ? Promise.resolve(nightMarket()) : loadFrame(eventBackdrop)).then(frame => ({ frame, cover: false }))
+        : background === 'night-market' ? Promise.resolve(nightMarket()).then(frame => ({ frame, cover: false }))
+        : loadThemeBackdrop(background, boardView.node).then(frame => { if (!frame) throw new Error(`Missing theme image: ${background}`); return { frame, cover: true }; }).catch(async error => {
           if (!isCurrent()) throw error;
           return { frame: await nightMarket(), cover: false };
         }),
@@ -146,8 +158,9 @@ export async function prepareThemePresentation(
   board.setQueueInputAllowed(() => isCurrent() && !session.inputLocked);
   await showThemeHud(session, read, target, isCurrent);
   if (!isCurrent()) return;
-  const presentation = resolveLevelPresentation(session.catalog?.presentation, read.currentLevel, target?.theme.id);
-  await showThemeLevel(session, board, transport, isCurrent, read, presentation.gameBackground);
+  const presentation = resolveRoundPresentation(session, read.currentLevel, target?.theme.id);
+  const eventBackdrop = session.round?.mode === 'weekend-order' ? session.weekendOrderArt?.background : undefined;
+  await showThemeLevel(session, board, transport, isCurrent, read, presentation.gameBackground, eventBackdrop);
   if (!isCurrent()) return;
   board.setCountFont(session.boardVisualAssets?.numbers ?? null);
   transport.prepareWorkers();

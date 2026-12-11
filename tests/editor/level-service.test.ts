@@ -25,7 +25,7 @@ test('isolated HTTP editor serves all browser modules and requires reviewed conf
     assert.equal((await post('/api/level/apply',{id:candidate.id,confirmation:'unreviewed'})).status,400);
     const applied=await post('/api/level/apply',{id:candidate.id,confirmation:candidate.confirmation});assert.equal(applied.status,200);
     assert.equal((await post('/api/level/apply',{id:candidate.id,confirmation:candidate.confirmation})).status,400);
-    const data=compileThemeCsv({inputRoot:join(candidate.sandbox,'assets/Colony/config/themes')});
-    assert.equal(readFileSync(join(candidate.sandbox,'assets/Colony/scripts/application/operationalThemeData.ts'),'utf8'),renderThemeData(data));assert.equal(data.levels[6]!.queueColumns,3);
+    const data=compileThemeCsv({inputRoot:join(candidate.sandbox,'scripts/board-editor/source/themes')});
+    assert.equal(readFileSync(join(candidate.sandbox,'scripts/board-editor/operationalThemeData.ts'),'utf8'),renderThemeData(data));assert.equal(data.levels[6]!.queueColumns,3);
   } finally { await new Promise<void>((resolve,reject)=>value.server.close(error=>error?reject(error):resolve())); }
 });

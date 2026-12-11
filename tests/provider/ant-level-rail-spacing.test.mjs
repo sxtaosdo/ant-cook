@@ -47,7 +47,7 @@ function layout(level, single = false, look, viewportWidth = 405) {
   const exports = {}, timers = [];
   vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../../assets/Colony/scripts/views/levelRailView.ts', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText, { exports, require: name => name === 'cc' ? cc : { RollingNumber, DEFAULT_RAIL_LOOK },
+  }).outputText, { exports, require: name => name === 'cc' ? cc : { RollingNumber, DEFAULT_RAIL_LOOK, loadThemeRail: async () => null },
     setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {} });
   const rail = Object.create(exports.LevelRailView.prototype);
   const content = new Node('RailContent'), strips = new Node('ThemeStrips'); strips.parent = content;

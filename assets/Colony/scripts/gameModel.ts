@@ -167,9 +167,11 @@ export class ColonyFlowModel {
 
   /** 加载指定关卡并清空瞬时对局状态。 */
   public reset(level = 1) {
-    this.level = Math.max(1, Math.min(level, this.definitions.length));
+    const next = Math.max(1, Math.min(level, this.definitions.length));
+    const definition = this.definitions[next - 1];
+    if (!definition) throw new Error(`尚未加载第 ${next} 关`);
+    this.level = next;
     this.result = "PLAYING";
-    const definition = this.definitions[this.level - 1]!;
     this.shape = definition.shape;
     this.queueColumns = definition.queueColumns;
     this.acquiredKeys.clear();

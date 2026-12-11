@@ -289,7 +289,7 @@ export function writeMainOutcomes(outcomes) {
   const escape = value => /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
   for (const theme of compileThemeCsv().themes) {
     if (!outcomes.some(outcome => outcome.level.themeId === theme.id)) continue;
-    const path = `assets/Colony/config/themes/${theme.id}/levels.csv`;
+    const path = `scripts/board-editor/source/themes/${theme.id}/levels.csv`;
     const rows = csvRows(readFileSync(path, 'utf8')), groupsIndex = rows[0].indexOf('groups'), levelIndex = rows[0].indexOf('level');
     for (const row of rows.slice(1)) {
       const outcome = outcomes.find(outcome => outcome.level.level === Number(row[levelIndex]));

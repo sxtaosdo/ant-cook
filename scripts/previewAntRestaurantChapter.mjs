@@ -5,13 +5,13 @@ import { parseRuntimeLevels } from '../assets/Colony/scripts/application/levelCa
 import { themeForLevel } from '../assets/Colony/scripts/application/operationalLevels.ts';
 import { checkAsyncReference } from './asyncDifficultyReplay.mjs';
 
-const source = new URL('../assets/Colony/config/runtime-levels.json', import.meta.url);
+import { readAntMainDocument } from './antBundleConfig.ts';
 const sample = new URL('../docs/design/ant-restaurant/fruit-harbor/', import.meta.url);
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
 
 /** Produces an isolated *board* candidate. The preview manifest/art are not injected into live saves. */
 export function buildRestaurantChapterPreview() {
-  const raw = json(source);
+  const raw = readAntMainDocument();
   const sourceLevels = parseRuntimeLevels(raw).levels;
   const data = json(new URL('manifest.json', sample));
   const drafts = json(new URL('boards.json', sample));

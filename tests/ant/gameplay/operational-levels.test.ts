@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createChallengeCatalog, createChallengePool, createOperationalCatalog, THEME_BASKETS, MAIN_SUPPLY_LEVELS, themeForLevel } from '../../../assets/Colony/scripts/application/operationalLevels.js';
+import { createChallengeCatalog, createChallengePool, THEME_BASKETS, MAIN_SUPPLY_LEVELS, themeForLevel } from '../../../assets/Colony/scripts/application/operationalLevels.js';
+import { createOperationalCatalog } from '../../../scripts/board-editor/operationalCatalog.js';
 import { ColonyFlowModel } from '../../../assets/Colony/scripts/gameModel.js';
 import { deriveBoardGeometry, stackPilePosition } from '../../../assets/Colony/scripts/presentation/boardGeometry.js';
 import type { DevelopmentLevelCatalog, DevelopmentLevelGroup, GameColor } from '../../../assets/Colony/scripts/application/levelCatalog.js';

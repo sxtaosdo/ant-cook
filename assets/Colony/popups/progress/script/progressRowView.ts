@@ -1,5 +1,6 @@
 import { _decorator, Color, Label, Node, Sprite, SpriteFrame, Tween, tween, Vec3 } from 'cc';
 import mk from 'mk';
+import { contentAsset } from '../../../scripts/presentation/contentBundles';
 import type { ProgressRow } from './progressModel';
 const { ccclass, property } = _decorator;
 export interface ProgressRowOwner {
@@ -75,7 +76,7 @@ export class ColonyProgressRowView extends mk.StaticViewBase {
   }
   private loadIcon(sprite: Sprite, path: string, owner: ProgressRowOwner, current: () => boolean): void {
     sprite.spriteFrame = null;
-    void mk.asset.get(`db://${path}`, SpriteFrame, owner.assetOwner)
+    void contentAsset(path, SpriteFrame, owner.assetOwner)
       .then(frame => { if (frame && current() && sprite.node?.isValid) sprite.spriteFrame = frame; })
       .catch(cause => { if (current()) console.error('Failed to load progress icon', cause); });
   }

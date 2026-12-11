@@ -2,6 +2,7 @@ import { _decorator, Button, Color, Graphics, isValid, Label, Node, Sprite, Spri
 import mk from 'mk';
 import type { PlayerProgress } from '../application/playerProgress';
 import { themeForLevel } from '../application/operationalLevels';
+import { contentAsset } from '../presentation/contentBundles';
 import { RollingNumber } from '../presentation/rollingNumber';
 import { MARKET_CREAM, skinMarketNode } from '../presentation/marketSkin';
 import { fitWalletCapsule, marketViewport, WALLET_HEIGHT, WALLET_PITCH, WALLET_WIDTH } from '../presentation/marketWallet';
@@ -99,7 +100,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
     try {
       let pending = this.frames.get(path);
       if (!pending) {
-        pending = mk.asset.get(`db://${path}`, SpriteFrame, this.node);
+        pending = contentAsset(path, SpriteFrame, this.node);
         this.frames.set(path, pending);
       }
       const frame = await pending;

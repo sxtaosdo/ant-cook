@@ -1,4 +1,5 @@
-import { createChallengePool, createOperationalCatalog } from '../application/operationalLevels';
+import { createChallengePool } from '../application/operationalLevels';
+import { OPERATIONAL_THEME_INDEX } from '../application/operationalThemeIndex';
 import { PlayerProgress, type ProgressSavePort } from '../application/playerProgress';
 import type { LeaderboardConfig } from '../application/leaderboard/leaderboard';
 import type { SocialConfig } from '../application/social/social';
@@ -23,10 +24,10 @@ export function createProgressPreviewSession(clearedLevels: number, dayKey: stri
   let time = day;
   const clock = { now: () => time };
   let progress = new PlayerProgress(save, clock, config, social);
-  const main = createOperationalCatalog();
+  const main = OPERATIONAL_THEME_INDEX;
   for (const level of main.levels.slice(0, clearedLevels)) {
     const round = progress.startRound(level.level);
-    progress.settleRound(round.id, 'SUCCESS', level.cells.length);
+    progress.settleRound(round.id, 'SUCCESS', level.cellCount);
   }
   if (clearedLevels === 60) {
     const toolRound = progress.startRound(1); progress.recordDailyTool(toolRound.id, 'slot');
@@ -43,7 +44,7 @@ export function createProgressPreviewSession(clearedLevels: number, dayKey: stri
     progress.settleRound(daily.id, 'SUCCESS', challenge.cells.length);
     for (const level of main.levels.slice(0, 3)) {
       const replay = progress.startRound(level.level);
-      progress.settleRound(replay.id, 'SUCCESS', level.cells.length);
+      progress.settleRound(replay.id, 'SUCCESS', level.cellCount);
     }
   }
   return { get progress() { return progress; }, advanceHours(hours: number) {

@@ -170,9 +170,9 @@ export class GmTestSession {
   public async run(action: string, selectedLevel?: number): Promise<void> {
     this.guard();
     const ctx = this.context;
-    if (!ctx.progress || !ctx.play || this.transitioning || ctx.navigating) throw new Error('当前无法执行GM命令');
+    if (!ctx.progress || (!ctx.catalog && !ctx.play) || this.transitioning || ctx.navigating) throw new Error('当前无法执行GM命令');
     if (ctx.ads?.hasPendingReward()) throw new Error('视频奖励待保存，请先重试领取');
-    const level = selectedLevel ?? ctx.round?.levelId ?? ctx.play.snapshot().level;
+    const level = selectedLevel ?? ctx.round?.levelId ?? ctx.play?.snapshot().level ?? ctx.progress.nextLevel();
     if (action === 'level' || action === 'next') {
       if (action === 'next' && (ctx.round?.mode === 'daily' || level >= 60)) throw new Error('当前没有下一关');
       const target = action === 'next' ? level + 1 : level;

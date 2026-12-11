@@ -1,16 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, renameSync, unlinkSync, writeFileSync, type Stats } from 'node:fs';
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
-import { RuntimeLevelCatalog } from '../../assets/Colony/scripts/application/runtimeLevelCatalog.ts';
-import type { DevelopmentLevelCatalog } from '../../assets/Colony/scripts/application/levelCatalog.ts';
+import { LEVEL_INDEX_PATH, RuntimeLevelCatalog } from '../../assets/Colony/scripts/application/runtimeLevelCatalog.ts';
+import { PRESENTATION_THEMES, type DevelopmentLevelCatalog } from '../../assets/Colony/scripts/application/levelCatalog.ts';
+import { themeLevelPath } from '../../assets/Colony/scripts/application/contentLayout.ts';
 import { importDraft } from './groupsCore.ts';
 import { configForDraft, prepareDraft } from './groupsView.ts';
 
 interface Snapshot {
-  catalog: DevelopmentLevelCatalog; hash: string; bytes: Buffer; identity: Stats;
+  catalog: DevelopmentLevelCatalog; hash: string; bytes: Buffer; identity: Stats; relativePath: string;
   document: Record<string, unknown>; levels: unknown[];
+  shard?: { bytes: Buffer; hash: string; document: Record<string, unknown>; theme: typeof PRESENTATION_THEMES[number]; offset: number };
 }
-export interface RuntimeLevelRead { catalog: DevelopmentLevelCatalog; hash: string }
+export interface RuntimeLevelRead { catalog: DevelopmentLevelCatalog; hash: string; relativePath: string }
 export interface RuntimeLevelSave { hash: string; level: number; relativePath: string }
 
 /** Fixed editor output. No request may choose a filesystem path or bypass the runtime parser. */
@@ -76,16 +78,41 @@ export class RuntimeLevelStore {
       return { bytes: buffer.subarray(0, offset), identity: after };
     } finally { closeSync(fd); }
   }
-  private load(): Snapshot {
+  private load(targetLevel?: number): Snapshot {
+    if (existsSync(join(this.root, LEVEL_INDEX_PATH))) return this.loadBundles(targetLevel);
     const { bytes, identity } = this.readBytes(join(this.root, RuntimeLevelStore.relativePath));
     const raw: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
     const catalog = RuntimeLevelCatalog.parse(raw), document = RuntimeLevelStore.record(raw);
     if (!Array.isArray(document.levels)) throw new Error('Runtime levels are missing');
-    return { catalog, hash: RuntimeLevelStore.hash(bytes), bytes, identity, document, levels: document.levels };
+    return { catalog, hash: RuntimeLevelStore.hash(bytes), bytes, identity, document, levels: document.levels,
+      relativePath: RuntimeLevelStore.relativePath };
+  }
+  private loadBundles(targetLevel?: number): Snapshot {
+    const index = this.readBytes(join(this.root, LEVEL_INDEX_PATH));
+    const decode = (bytes: Buffer): unknown => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    let catalog = RuntimeLevelCatalog.parseIndex(decode(index.bytes)), identity = index.identity;
+    const levels: unknown[] = [], digests = [RuntimeLevelStore.hash(index.bytes)];
+    let shard: Snapshot['shard'];
+    for (const [i, theme] of PRESENTATION_THEMES.entries()) {
+      const data = this.readBytes(join(this.root, themeLevelPath(theme)));
+      const document = RuntimeLevelStore.record(decode(data.bytes));
+      catalog = RuntimeLevelCatalog.appendTheme(catalog, document, theme);
+      const offset = levels.length;
+      levels.push(...document.levels as unknown[]);
+      const hash = RuntimeLevelStore.hash(data.bytes);
+      digests.push(hash);
+      if (targetLevel !== undefined && i === Math.floor((targetLevel - 1) / 12)) {
+        identity = data.identity;
+        shard = { bytes: data.bytes, hash, document, theme, offset };
+      }
+    }
+    const document = { schema: 'food-hunt-development-level-catalog-v1', levels, presentation: catalog.presentation };
+    return { catalog, identity, document, levels, shard, bytes: Buffer.from(`${JSON.stringify(document, null, 2)}\n`),
+      hash: RuntimeLevelStore.hash(Buffer.from(digests.join('\n'))), relativePath: LEVEL_INDEX_PATH };
   }
   public read(): RuntimeLevelRead {
-    const snapshot = this.load();
-    return { catalog: snapshot.catalog, hash: snapshot.hash };
+    const { catalog, hash, relativePath } = this.load();
+    return { catalog, hash, relativePath };
   }
   private ensureDirectory(path: string): void {
     this.assertRoot();
@@ -100,7 +127,7 @@ export class RuntimeLevelStore {
       this.assertOrdinary(at, true);
     }
   }
-  private backup(snapshot: Snapshot): void {
+  private backup(snapshot: Pick<Snapshot, 'bytes' | 'hash'>): void {
     const directory = join(this.root, 'temp', 'board-editor-backups');
     this.ensureDirectory(directory);
     const path = join(directory, `${snapshot.hash}.json`);
@@ -123,9 +150,13 @@ export class RuntimeLevelStore {
     const imported = importDraft(rawDraft), draft = prepareDraft(imported, imported.cellOrder.length > 0);
     const gameplay = configForDraft(draft);
     this.assertRoot();
-    const target = join(this.root, RuntimeLevelStore.relativePath);
+    const isBundled = existsSync(join(this.root, LEVEL_INDEX_PATH));
+    const theme = PRESENTATION_THEMES[Math.floor((draft.targetLevel - 1) / 12)];
+    if (isBundled && !theme) throw new Error('Target level is missing');
+    const relativePath = isBundled ? themeLevelPath(theme!) : RuntimeLevelStore.relativePath;
+    const target = join(this.root, relativePath);
     this.assertOrdinary(target, false);
-    const lockPath = join(dirname(target), '.runtime-levels.lock');
+    const lockPath = join(this.root, dirname(RuntimeLevelStore.relativePath), '.runtime-levels.lock');
     let lock: number;
     try { lock = openSync(lockPath, 'wx', 0o600); } catch (cause) {
       if (cause instanceof Error && 'code' in cause && cause.code === 'EEXIST') throw new Error('Runtime levels are busy; read again before saving');
@@ -134,8 +165,8 @@ export class RuntimeLevelStore {
     const lockIdentity = fstatSync(lock);
     let temporary: string | undefined, temporaryIdentity: Stats | undefined;
     try {
-      const current = this.load();
-      if (current.hash !== expectedHash) throw new Error('Runtime levels changed; read again before saving');
+      const current = this.load(draft.targetLevel);
+      if (isBundled !== Boolean(current.shard) || current.hash !== expectedHash) throw new Error('Runtime levels changed; read again before saving');
       const original = current.catalog.levels[draft.targetLevel - 1];
       if (!original) throw new Error('Target level is missing');
       const originalData = RuntimeLevelStore.record(current.levels[draft.targetLevel - 1]);
@@ -152,11 +183,15 @@ export class RuntimeLevelStore {
         if (gameplay.rows !== original.rows || gameplay.columns !== original.columns || gameplay.cells.length !== oldColors.size
           || gameplay.cells.some(cell => oldColors.get(`${cell.row}:${cell.column}`) !== cell.color)) delete changed.mosaic;
       }
-      const document = { ...current.document, levels: current.levels.map((item, index) => index === draft.targetLevel - 1 ? changed : item) };
-      RuntimeLevelCatalog.parse(document);
+      const shard = current.shard;
+      const offset = shard?.offset ?? 0;
+      const document = { ...(shard?.document ?? current.document),
+        levels: current.levels.slice(offset, shard ? offset + 12 : undefined).map((item, i) => i + offset === draft.targetLevel - 1 ? changed : item) };
+      if (shard) RuntimeLevelCatalog.appendTheme(current.catalog, document, shard.theme);
+      else RuntimeLevelCatalog.parse(document);
       const bytes = Buffer.from(`${JSON.stringify(document, null, 2)}\n`);
       if (bytes.length > RuntimeLevelStore.maxBytes) throw new Error('Runtime JSON exceeds 8MB');
-      this.backup(current);
+      this.backup(shard ?? current);
       temporary = join(dirname(target), `.runtime-levels-${randomUUID()}.tmp`);
       const fd = openSync(temporary, 'wx', 0o600);
       try {
@@ -164,14 +199,14 @@ export class RuntimeLevelStore {
         if (!RuntimeLevelStore.same(this.assertOrdinary(temporary, false), temporaryIdentity)) throw new Error('Temporary output changed');
         writeFileSync(fd, bytes); fsyncSync(fd);
       } finally { closeSync(fd); }
-      const latest = this.load();
+      const latest = this.load(draft.targetLevel);
       if (latest.hash !== expectedHash || !RuntimeLevelStore.same(latest.identity, current.identity)) throw new Error('Runtime levels changed before replacement');
       if (!this.readBytes(temporary).bytes.equals(bytes)) throw new Error('Temporary output verification failed');
       // The sibling lock serializes this writer. Final recheck also rejects external edits observed before rename.
       renameSync(temporary, target); temporary = undefined;
-      const saved = this.load(), hash = RuntimeLevelStore.hash(bytes);
-      if (saved.hash !== hash) throw new Error('Saved runtime levels could not be verified');
-      return { hash, level: draft.targetLevel, relativePath: RuntimeLevelStore.relativePath };
+      const saved = this.load(draft.targetLevel), hash = RuntimeLevelStore.hash(bytes);
+      if ((saved.shard?.hash ?? saved.hash) !== hash) throw new Error('Saved runtime levels could not be verified');
+      return { hash: saved.hash, level: draft.targetLevel, relativePath };
     } finally {
       if (temporary && temporaryIdentity) {
         const current = this.assertOrdinary(temporary, false);

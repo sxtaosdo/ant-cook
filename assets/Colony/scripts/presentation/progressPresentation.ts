@@ -1,4 +1,7 @@
-import type { Vec3 } from 'cc';
+import { SpriteFrame, type Vec3 } from 'cc';
+import { contentAsset, contentAssetPath, loadAntContent } from './contentBundles';
+import { TIMED_EVENT_BUNDLES } from '../application/contentRegistry';
+import { loadQueenArtwork } from './queenBundleArtwork';
 import mk from 'mk';
 import { ModuleEntryGate, UNAVAILABLE_ACCOUNT, type ProductAccountAction, type ProductAccountProjection } from '../../../shell/contracts';
 import { ProgressControl } from '../../popups/progress/script/progressControl';
@@ -23,7 +26,6 @@ import type { SupplyTool } from '../application/playerProgress';
 import { COLONY_BUILD_VERSION } from '../application/buildInfo';
 import { AD_BOOST_MS, FREE_BOOST_MS } from '../application/speedBoost';
 import { readCollectionObject } from '../application/collectionObject';
-import { themeForLevel } from '../application/operationalLevels';
 import type { ColonySceneBootstrap } from '../bootstrap/colonySceneBootstrap';
 import { PlayState } from './pageStates/playState';
 import { ConstructionState } from './pageStates/constructionState';
@@ -193,7 +195,7 @@ export class ProgressPresentation {
         if (this.control === owner) this.control = null;
         if (this.context.destroyed) { this.context.inputLocked = true; return; }
         if ((this.section?.startsWith('tool-') || this.section === 'confirm-slot-ad') && !this.toolOwner()) return;
-        this.context.inputLocked = this.context.play?.snapshot().result !== 'PLAYING';
+        this.context.inputLocked = Boolean(PlayState.current(this.context) && this.context.play?.snapshot().result !== 'PLAYING');
         void PlayState.current(this.context)?.finishStoredSupplyPresentation().catch(cause => {
           this.context.app.setError({ code: 'INVALID_OPERATION', message: String(cause) });
           this.context.hudView?.setFeedback('库存已使用，显示待恢复');
@@ -379,13 +381,18 @@ export class ProgressPresentation {
             : `至 ${beijingDay(end!)} 零点 · 已送达 ${done.size}/${WEEKEND_ORDERS.length}\n${ANT.activities.orders.coinCount} 单可领金币 · 送齐获当届印记`;
           return [{ ...row(gm ? '周末三单 · GM 预览' : '周末三单', status, 'noop', '', false), cardStyle: 'heading' },
             ...WEEKEND_ORDERS.map<ProgressRow>(order => {
-              const exhibit = themeForLevel(order.level);
               const delivered = done.has(order.level);
               const button = gm ? '试单' : phase === 'preview' ? '待开放' : delivered ? '重玩' : '出发';
-              const art = exhibit && { itemId: exhibit.item.id, iconPath: exhibit.item.iconPath,
-                portraitBackground: `assets/Colony/art/toy-market/themes/${exhibit.theme.id}/collection/stall-street.png` };
+              const bundleArt = { resolve: async () => {
+                const source = await loadAntContent('event', 'weekend-orders');
+                const art = source.order(order.level);
+                if (!art || this.context.destroyed || this.cancelled) return {};
+                const [foreground, background] = await Promise.all([art.icon, art.entry].map(path =>
+                  contentAsset(contentAssetPath(source, path), SpriteFrame, this.context.node)));
+                return { foreground, background };
+              } };
               return { ...row(order.title, `${order.description}${delivered ? '\n本期已送达' : ''}`,
-                `weekend-order:${order.level}:${day}`, button, gm || (phase === 'open' && !s.clockRolledBack)), ...(art || {}),
+                `weekend-order:${order.level}:${day}`, button, gm || (phase === 'open' && !s.clockRolledBack)), itemId: order.boardId, bundleArt,
                 cardStyle: 'order', ...(!gm && done.size < ANT.activities.orders.coinCount && WEEKEND_ORDER_COINS > 0 && !delivered ? { rewardCoins: WEEKEND_ORDER_COINS } : {}) };
             })];
         };
@@ -395,7 +402,17 @@ export class ProgressPresentation {
           rows.push(row('活动尚未开放', `完成第${ANT.activities.minClears}关后开放限时补助和补给季`, 'noop', '未开放', false));
           break;
         }
-        rows.push(...timedEventRows(s, windows));
+        rows.push(...timedEventRows(s, windows).map((item, i) => {
+          const window = windows[i]!;
+          return { ...item, eventEntry: { resolve: async () => {
+            const source = await loadAntContent('event', TIMED_EVENT_BUNDLES[window.id]);
+            if (this.cancelled || this.context.destroyed) return;
+            const period = window.id === 'weekend' ? ANT.activities.weekend : window.id === 'season' ? ANT.activities.season : undefined;
+            const data = source.entry({ window, days: period?.days ?? 1, honorDays: period?.honorDays ?? 1,
+              fulfilledDays: s.rewardLedger.filter(key => key.startsWith(`event-day:${window.id}:${window.day}:`)).length });
+            return { frame: await contentAsset(contentAssetPath(source, data.path), SpriteFrame, this.context.node), detail: data.detail };
+          } } };
+        }));
         if (!rows.length) rows.push(row('暂无限时活动', '', 'noop', '', false));
         rows.push(row('活动玩法', '查看三种挑战的玩法说明', 'section:activity-guide', '查看'));
         if (s.pendingMessages.length) rows.push(row('奖励补发', [...new Set(s.pendingMessages)].join('\n'), 'messages', '知道了'));
@@ -421,9 +438,12 @@ export class ProgressPresentation {
         rows = QUEENS.map(queen => {
           const detail = `${queen.habitat} · ${queen.carriage}\n困难 +${queen.hardSupply} · 急送 ${queen.rushMs / 1000} 秒`;
           const owned = roster.owned.includes(queen.id), unlocked = p.queenUnlocked(queen.id);
-          const frame = queen.id === 'greenhouse' ? this.context.greenhouseQueenFrame : queen.id === 'orchard' ? this.context.orchardQueenFrame : null;
-          const portrait = { cardStyle: 'queen' as const, itemId: `queen:${queen.id}`, portraitFrame: { resolve: () => frame ?? this.context.hardLevelQueenFrame },
-            portraitBackground: `assets/Colony/art/toy-market/themes/${queen.theme}/collection/stall-street.png` };
+          const portrait = { cardStyle: 'queen' as const, itemId: `queen:${queen.id}`, bundleArt: { resolve: async () => {
+            const art = await loadQueenArtwork(this.context, queen.id);
+            if (!art || this.context.destroyed || this.cancelled) return {};
+            return { foreground: art.portrait,
+              background: await contentAsset(contentAssetPath(art.content, art.content.habitatArt), SpriteFrame, this.context.node) };
+          } } };
           if (!unlocked) return { ...row(queen.title, detail, 'noop', owned && queen.price ? '已购待开放' : `完成 ${queen.unlockLevel} 关`, false), ...portrait };
           if (owned || !queen.price) return { ...row(queen.title, detail, `queen-select:${queen.id}`, roster.selected === queen.id ? '当班中' : '选用', roster.selected !== queen.id), ...portrait };
           return { ...row(queen.title, detail, `queen-buy:${queen.id}:${queen.price.currency}`, `${queen.price.amount}`), costCurrency: queen.price.currency, ...portrait };

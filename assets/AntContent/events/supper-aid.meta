@@ -1,0 +1,16 @@
+{
+  "ver": "1.2.0",
+  "importer": "directory",
+  "imported": true,
+  "uuid": "f94a1c32-ecbe-4a9f-8b01-17e2a45e0687",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "isBundle": true,
+    "bundleName": "ant-event-supper-aid",
+    "priority": 6,
+    "compressionType": {},
+    "isRemoteBundle": {},
+    "isSubpackage": false
+  }
+}

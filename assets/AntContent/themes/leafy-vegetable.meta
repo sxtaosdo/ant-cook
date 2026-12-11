@@ -1,0 +1,16 @@
+{
+  "ver": "1.2.0",
+  "importer": "directory",
+  "imported": true,
+  "uuid": "54c1c992-85aa-4c0d-b5d3-0d0a3a7b2509",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "isBundle": true,
+    "bundleName": "ant-theme-leafy-vegetable",
+    "priority": 6,
+    "compressionType": {},
+    "isRemoteBundle": {},
+    "isSubpackage": false
+  }
+}

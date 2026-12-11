@@ -5,7 +5,11 @@ import { existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, 
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { RuntimeLevelStore } from '../../scripts/board-editor/runtimeLevelStore.ts';
+import { readAntMainDocument } from '../../scripts/antBundleConfig.ts';
 import { basicExample } from '../../scripts/board-editor/groupsView.ts';
+import { LEVEL_INDEX_PATH } from '../../assets/Colony/scripts/application/runtimeLevelCatalog.ts';
+import { themeLevelPath } from '../../assets/Colony/scripts/application/contentLayout.ts';
+import { PRESENTATION_THEMES } from '../../assets/Colony/scripts/application/levelCatalog.ts';
 import { draftDocument } from '../../scripts/board-editor/groupsCore.ts';
 
 const roots: string[] = [];
@@ -69,9 +73,31 @@ test('save changes only target gameplay, preserves art/identity/rewards and manu
   assert.equal(lstatSync(value.path).nlink, 1);
   assert.equal(readdirSync(dirname(value.path)).some(name => name.startsWith('.runtime-levels-') || name === '.runtime-levels.lock'), false);
 });
+test('split project saves only the selected theme, with a whole-catalog baseline and a shard backup', () => {
+  const project = root();
+  const paths = [LEVEL_INDEX_PATH, ...PRESENTATION_THEMES.map(themeLevelPath)];
+  const files = paths.map(path => {
+    const bytes = readFileSync(new URL(`../../${path}`, import.meta.url));
+    const file = join(project, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, bytes);
+    return { path, file, bytes };
+  });
+  const store = new RuntimeLevelStore(project), before = store.read();
+  const target = files[2]!;
+  const result = store.save(draft(14), before.hash);
+  assert.equal(result.relativePath, target.path);
+  assert.notEqual(result.hash, before.hash);
+  assert.equal(result.hash, store.read().hash);
+  assert.equal(store.read().catalog.levels[13]?.cells.length, 3);
+  for (const item of files.filter(f => f !== target)) assert.deepEqual(readFileSync(item.file), item.bytes);
+  assert.deepEqual(readFileSync(join(project, 'temp', 'board-editor-backups', `${hash(target.bytes)}.json`)), target.bytes);
+  assert.throws(() => store.save(draft(), before.hash), /changed|修改|变化/i);
+});
+
 test('queue edits keep the main mosaic; changed board coverage drops it without changing weekend mango', () => {
   const value = fixture();
-  const current = JSON.parse(readFileSync(new URL('../../assets/Colony/config/runtime-levels.json', import.meta.url), 'utf8'));
+  const current = readAntMainDocument();
   writeFileSync(value.path, JSON.stringify(current));
   const input = JSON.parse(readFileSync(new URL('../../docs/design/ant-board-pairs/mango-normal.draft.json', import.meta.url), 'utf8'));
   input.cellOrder.reverse();

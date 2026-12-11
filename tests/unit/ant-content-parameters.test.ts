@@ -7,6 +7,7 @@ import { ANT, parseAntParameters } from '../../assets/Colony/scripts/application
 import { RuntimeLevelCatalog } from '../../assets/Colony/scripts/application/runtimeLevelCatalog';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
+import { readAntOrderDocument } from '../../scripts/antBundleConfig.ts';
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../assets/Colony/config/${name}.json`, import.meta.url), 'utf8'));
 
 test('deployed Ant JSON fails closed with invalid enums, ranges, duplicate identities or unknown keys', () => {
@@ -29,7 +30,7 @@ test('deployed Ant JSON fails closed with invalid enums, ranges, duplicate ident
 });
 
 test('three independent board references must all be present and match their stable order number', () => {
-  const raw = fixture('activity-boards'), entries = ANT.activities.orders.entries;
+  const entries = ANT.activities.orders.entries, raw = readAntOrderDocument(entries);
   const boards = RuntimeLevelCatalog.parseActivityBoards(raw, entries);
   assert.deepEqual([...boards.values()].map(b => b.cells.length), [433, 612, 793]);
   raw.boards['harbor-v1'].level = 14;

@@ -7,7 +7,7 @@ import { parseRuntimeLevels } from '../assets/Colony/scripts/application/levelCa
 import { ASYNC_PROFILES, checkAsyncReference, replayAsync } from './asyncDifficultyReplay.mjs';
 
 const fromHere = path => new URL(path, import.meta.url);
-const source = fromHere('../assets/Colony/config/runtime-levels.json');
+import { readAntMainDocument } from './antBundleConfig.ts';
 const art = fromHere('../docs/design/ant-restaurant/supply-art/manifest.json');
 const read = url => JSON.parse(readFileSync(url, 'utf8'));
 const SIDE = 34; // 32x32 grid plus one accessible cell beyond each edge.
@@ -47,7 +47,7 @@ function queueFor(cells, columns) {
 }
 
 export function buildSupplyStationsPreview() {
-  const input = read(source);
+  const input = readAntMainDocument();
   const live = parseRuntimeLevels(input);
   const manifest = read(art);
   assert.equal(manifest.stations.length, 5);

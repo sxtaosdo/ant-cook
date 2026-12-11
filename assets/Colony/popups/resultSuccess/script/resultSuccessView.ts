@@ -1,5 +1,6 @@
 import { _decorator, Button, Color, Graphics, Label, Node, Sprite, SpriteFrame, tween, UITransform, Vec3, Widget } from 'cc';
 import mk from 'mk';
+import { contentAsset } from '../../../scripts/presentation/contentBundles';
 import { drawCollectionPill, drawResultButton, drawResultSeal, drawResultTicket, playReceiptStars, receiptArt,
   RECEIPT_COIN_X, RECEIPT_HERO_Y, RECEIPT_TOTALS_Y } from './resultSuccessArt';
 import { ResultSuccessModel } from './resultSuccessModel';
@@ -312,7 +313,7 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     const revision = this.revision, owner = this.viewRoot!;
     icon.spriteFrame = null;
     try {
-      const frame = await mk.asset.get(`db://${path}`, SpriteFrame, owner);
+      const frame = await contentAsset(path, SpriteFrame, owner);
       if (waiting() && revision === this.revision && this.isAvailable() && icon.isValid && this._model.collection?.iconPath === path && frame) {
         // The sprite renders the trimmed rect, so fit those actual pixels, not a square or the padded PNG size.
         const { width, height } = frame.rect;

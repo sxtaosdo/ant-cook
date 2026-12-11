@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ColonyFlowModel } from '../../assets/Colony/scripts/gameModel';
-import { createOperationalCatalog, createChallengePool, MAIN_SUPPLY_LEVELS } from '../../assets/Colony/scripts/application/operationalLevels';
+import { createChallengePool, MAIN_SUPPLY_LEVELS } from '../../assets/Colony/scripts/application/operationalLevels';
+import { createOperationalCatalog } from '../../scripts/board-editor/operationalCatalog';
 import { parseDevelopmentLevelCatalog, type DevelopmentLevelCatalog } from '../../assets/Colony/scripts/application/levelCatalog';
 
 const fixture = (initialSlots: 5 | 6): DevelopmentLevelCatalog => ({ levels: [{

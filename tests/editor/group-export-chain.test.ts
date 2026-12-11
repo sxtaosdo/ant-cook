@@ -18,8 +18,8 @@ if (runtimeUrl) assert.match(runtimeUrl, /^http:\/\/127\.0\.0\.1:\d+$/, 'Only an
 for (const columns of [3, 4, 5] as const) {
   test(`whole grouped draft export reaches imported game data and real-model SUCCESS with ${columns} queue columns`, async () => {
     const work = mkdtempSync(join(tmpdir(), `ant-group-export-${columns}-`));
-    const production = themeIds.map(id => `assets/Colony/config/themes/${id}/levels.csv`);
-    const generated = 'assets/Colony/scripts/application/operationalThemeData.ts';
+    const production = themeIds.map(id => `scripts/board-editor/source/themes/${id}/levels.csv`);
+    const generated = 'scripts/board-editor/operationalThemeData.ts';
     const before = new Map([...production, generated].map(path => [path, LevelPipeline.fileHash(path)]));
     const initial = initialDraft(importBoard({ schema: 'colony-board-v1', rows: 1, columns: 5, boardCells: 'ABCLL' }));
     initial.queueColumns = columns satisfies QueueColumns;
@@ -72,7 +72,7 @@ for (const columns of [3, 4, 5] as const) {
     assert.equal(witness.status, 'WITNESS_PASS_STABLE_BATCH');
     assert.equal(witness.transported, 5);
     assert.deepEqual(witness.trace.map((step: { members: string[] }) => step.members.length), [2, 2]);
-    const compiled = compileThemeCsv({ inputRoot: join(sandbox, 'assets/Colony/config/themes') });
+    const compiled = compileThemeCsv({ inputRoot: join(sandbox, 'scripts/board-editor/source/themes') });
     assert.equal(readFileSync(join(sandbox, generated), 'utf8'), renderThemeData(compiled));
     const module = await import(pathToFileURL(join(sandbox, generated)).href);
     const data = module.OPERATIONAL_THEME_DATA ?? module.default?.OPERATIONAL_THEME_DATA;

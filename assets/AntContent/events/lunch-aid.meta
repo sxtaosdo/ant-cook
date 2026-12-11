@@ -1,0 +1,16 @@
+{
+  "ver": "1.2.0",
+  "importer": "directory",
+  "imported": true,
+  "uuid": "54055488-4b22-4310-a01d-ddc928772c26",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "isBundle": true,
+    "bundleName": "ant-event-lunch-aid",
+    "priority": 6,
+    "compressionType": {},
+    "isRemoteBundle": {},
+    "isSubpackage": false
+  }
+}

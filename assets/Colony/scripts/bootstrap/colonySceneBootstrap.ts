@@ -133,9 +133,6 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
   public readonly difficultyKinds = new Map<number, 'E' | 'S' | 'H'>();
   public collectionFrames: { orb: SpriteFrame } | null = null;
   public hardLevelNoticePrefab: Prefab | null = null;
-  public hardLevelQueenFrame: SpriteFrame | null = null;
-  public orchardQueenFrame: SpriteFrame | null = null;
-  public greenhouseQueenFrame: SpriteFrame | null = null;
   public readonly generatedQueenFrames = new Set<SpriteFrame>();
   public boardVisualAssets: { nightMarket: SpriteFrame | null; cell: SpriteFrame | null; mosaic: SpriteFrame | null; stack: SpriteFrame | null; numbers: BitmapFont | null } | null = null;
   public playHudInk: BitmapFont | null = null;
@@ -297,7 +294,7 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
   }
   public readonly audioUnits = new Map<ColonySoundName, mk.Audio_.Unit>();
   public catalog: DevelopmentLevelCatalog | null = null;
-  public activityBoards: ReadonlyMap<number, DevelopmentLevelCatalog['levels'][number]> = new Map();
+  public weekendOrderArt?: import('../application/contentRegistry').WeekendOrderArt;
   public generation = 0;
   public inputLocked = false;
   public navigating = false;
@@ -315,7 +312,7 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
     await this.StateMachine.changeState(LoadingState);
     const boot = this.bootPromise;
     if (boot) await boot;
-    if (this.play != null) console.info('[Colony] MKFramework scene ready');
+    if (this.catalog != null) console.info('[Colony] MKFramework scene ready');
     } catch (cause) { this.reportModuleFailure(cause); console.error(cause); }
   }
 
@@ -323,7 +320,6 @@ export class ColonySceneBootstrap extends Component implements GameplayModule {
   protected onDestroy(): void {
     for (const frame of this.generatedQueenFrames) frame.destroy();
     this.generatedQueenFrames.clear();
-    this.greenhouseQueenFrame = null;
     void this.close('recovery').catch(cause => console.error('[Ant] cleanup failed', cause));
   }
 

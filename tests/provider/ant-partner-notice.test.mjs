@@ -27,7 +27,7 @@ test('production goHome settlement retry delivers the persisted partner notice o
   const Presentation = actualMethods('assets/Colony/scripts/presentation/progressPresentation.ts', 'ProgressPresentation', ['notifyPartnerUnlock'], {});
   const Home = actualMethods('assets/Colony/scripts/presentation/pageStates/homeState.ts', 'HomeState', ['enter'], { ProgressPresentation: Presentation });
   const Play = actualMethods('assets/Colony/scripts/presentation/pageStates/playState.ts', 'PlayState', ['settleCurrent', 'current', 'goHome'], { HomeState: Home });
-  const context = { destroyed: false, navigating: false, generation: 1, progress, round, catalog: null,
+  const context = { destroyed: false, navigating: false, generation: 1, progress, round, catalog: { levels: [] },
     play: { snapshot: () => ({ result: context.round ? 'SUCCESS' : 'PLAYING', transported: 1 }), usedToolList: () => [], reset() {} },
     toast: { show: message => messages.push(message) }, hudView: { setFeedback() {}, hideLevelRail() {} },
     homeView: { setVisible() {}, refresh() {}, bind() {} }, refreshProfile() {},

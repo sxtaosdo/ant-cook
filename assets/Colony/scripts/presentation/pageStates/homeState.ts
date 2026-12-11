@@ -10,7 +10,8 @@ export class HomeState implements IState<ColonySceneBootstrap> {
   /** A failed dynamic mount must leave a visible, retryable page. */
   public static async recover(session: ColonySceneBootstrap, message: string, entered = false): Promise<void> {
     if (session.destroyed || (!entered && (session.playRoot || session.constructionView))) return;
-    await session.StateMachine.changeState(HomeState);
+    // A content error on the current home page must not re-enter it or consume pending save notices.
+    if (!(session.StateMachine.current instanceof HomeState)) await session.StateMachine.changeState(HomeState);
     session.homeView?.setFeedback(message);
   }
 

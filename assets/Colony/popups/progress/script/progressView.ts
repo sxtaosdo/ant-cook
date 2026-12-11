@@ -2,6 +2,7 @@ import { _decorator, Button, Color, Graphics, instantiate, Label, Node, Sprite, 
 import { ColonyPopupView } from './popupView';
 import { GmLevelGrid } from './gmLevelGrid';
 import mk from 'mk';
+import { contentAsset } from '../../../scripts/presentation/contentBundles';
 import { DELIVERY_HANDBOOK_TABS, isCoinClaim, type DeliveryHandbookTab, type ProgressRow } from './progressModel';
 import { drawReceiptCoin } from '../../resultSuccess/script/resultCoinFlight';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
@@ -334,7 +335,11 @@ export class ColonyProgressView extends ColonyPopupView {
     const emblem = mark('HandbookMark', Boolean(row.emblem));
     if (row.emblem && emblem) {
       emblem.setPosition(iconX, 0, 0);
-      marketEmblem(emblem.getComponent(Graphics) ?? emblem.addComponent(Graphics), row.emblem);
+      const graphics = emblem.getComponent(Graphics) ?? emblem.addComponent(Graphics);
+      graphics.enabled = true;
+      marketEmblem(graphics, row.emblem);
+      const prior = emblem.getChildByName('EntryArt');
+      if (prior) prior.active = false;
     }
     const price = mark('HandbookReward', row.rewardCoins !== undefined);
     if (price && row.rewardCoins !== undefined) {
@@ -397,6 +402,21 @@ export class ColonyProgressView extends ColonyPopupView {
     detailLabel.color = new Color(MARKET_MUTED);
     titleLabel.string = row.title;
     detailLabel.string = row.detail;
+    if (row.eventEntry) void row.eventEntry.resolve().then(entry => {
+      if (!entry || revision !== this.revision || !this.isAvailable() || this.renderedRows.get(card) !== row) return;
+      detailLabel.string = entry.detail;
+      const emblem = card.getChildByName('HandbookMark');
+      if (!emblem || !entry.frame) return;
+      let node = emblem.getChildByName('EntryArt');
+      if (!node) {
+        node = new Node('EntryArt'); node.layer = emblem.layer; node.parent = emblem;
+        node.addComponent(UITransform).setContentSize(72, 72);
+        node.addComponent(Sprite).sizeMode = Sprite.SizeMode.CUSTOM;
+      }
+      node.active = true;
+      node.getComponent(Sprite)!.spriteFrame = entry.frame;
+      emblem.getComponent(Graphics)!.enabled = false;
+    }).catch(cause => { if (revision === this.revision && this.isAvailable()) console.warn('Activity entry art unavailable', cause); });
     const basket = card.getChildByName('Basket');
     if (basket) basket.active = false;
     const produceItems = row.basketItems?.filter(item => item.kind === 'produce');
@@ -416,7 +436,7 @@ export class ColonyProgressView extends ColonyPopupView {
       sprite.spriteFrame = null;
       sprite.grayscale = item.count === 0;
       icon.getChildByName('Count')!.getComponent(Label)!.string = item.count > item.target ? `×${item.count}` : `${item.count}/${item.target}`;
-      void mk.asset.get(`db://${item.iconPath}`, SpriteFrame, this.node)
+      void contentAsset(item.iconPath, SpriteFrame, this.node)
         .then(frame => { if (revision === this.revision && this.isAvailable() && frame && icon.isValid && this.renderedRows.get(card) === row) sprite.spriteFrame = frame; })
         .catch(cause => { if (revision === this.revision && this.isAvailable()) console.error('Failed to load basket icon', cause); });
     }
@@ -428,7 +448,7 @@ export class ColonyProgressView extends ColonyPopupView {
     }
     const produce = card.getChildByName('ProduceIcon');
     let scene = card.getChildByName('PortraitScene');
-    if (row.portraitBackground && !scene && produce) {
+    if ((row.portraitBackground || row.bundleArt) && !scene && produce) {
       scene = new Node('PortraitScene'); scene.layer = card.layer; scene.parent = card;
       scene.addComponent(UITransform);
       scene.addComponent(Sprite).sizeMode = Sprite.SizeMode.CUSTOM;
@@ -440,7 +460,7 @@ export class ColonyProgressView extends ColonyPopupView {
       scene.setPosition(iconX, 0, 0);
       scene.getComponent(UITransform)!.setContentSize(artWidth, height - inset * 2);
       background.spriteFrame = null;
-      if (row.portraitBackground) void mk.asset.get(`db://${row.portraitBackground}`, SpriteFrame, this.node).then(frame => {
+      if (row.portraitBackground) void contentAsset(row.portraitBackground, SpriteFrame, this.node).then(frame => {
         if (revision === this.revision && this.isAvailable() && scene?.isValid && this.renderedRows.get(card) === row) background.spriteFrame = frame;
       }).catch(cause => console.warn('Queen habitat artwork unavailable', cause));
     }
@@ -456,13 +476,30 @@ export class ColonyProgressView extends ColonyPopupView {
       sprite.grayscale = row.count === 0;
       sprite.spriteFrame = portrait ?? null;
       if (row.itemId && row.iconPath) {
-        void mk.asset.get(`db://${row.iconPath}`, SpriteFrame, this.node)
+        void contentAsset(row.iconPath, SpriteFrame, this.node)
           .then((frame) => {
             if (revision === this.revision && this.isAvailable() && frame && produce.isValid && this.renderedRows.get(card) === row) {
               produce.getComponent(Sprite)!.spriteFrame = frame;
             }
           }).catch(cause => { if (revision === this.revision && this.isAvailable()) console.error('Failed to load collection icon', cause); });
       }
+    }
+    if (row.bundleArt) {
+      const backdrop = scene;
+      void row.bundleArt.resolve().then(frames => {
+        if (revision !== this.revision || !this.isAvailable() || this.renderedRows.get(card) !== row) return;
+        if (frames.background && backdrop?.isValid) {
+          backdrop.active = true;
+          backdrop.getComponent(Sprite)!.spriteFrame = frames.background;
+        }
+        if (frames.foreground && produce?.isValid) {
+          produce.getComponent(Sprite)!.spriteFrame = frames.foreground;
+          if (row.cardStyle === 'queen') {
+            const size = frames.foreground.rect, scale = Math.min(186 / size.width, (height - 72) / size.height);
+            produce.getComponent(UITransform)!.setContentSize(size.width * scale, size.height * scale);
+          }
+        }
+      }).catch(cause => { if (revision === this.revision && this.isAvailable()) console.warn('Content card art unavailable', cause); });
     }
     const emblem = card.getChildByName('Emblem')!;
     const lantern = emblem.getChildByName('Lantern');

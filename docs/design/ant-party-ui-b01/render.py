@@ -27,7 +27,25 @@ CRATE = '@crate'
 
 @lru_cache(maxsize=None)
 def art(path):
-    return Image.open(ART / path).convert('RGBA')
+    source = ART / path
+    if not source.is_file():
+        content = ROOT / 'assets/AntContent'
+        if path.startswith('themes/'):
+            _, theme, local = path.split('/', 2)
+            streets = {'tropical-fruit': 'harbor', 'tropical-vegetable': 'greenhouse', 'orchard-fruit': 'orchard'}
+            if local == 'collection/stall-street.png' and theme in streets:
+                source = ART / 'shared' / f'{streets[theme]}-street.png'
+            else:
+                source = content / 'themes' / theme / 'art/scenery' / local
+        elif path.startswith('items/'):
+            matches = list((content / 'themes').glob(f'*/art/{path}'))
+            if len(matches) == 1:
+                source = matches[0]
+        elif path.startswith('ui/'):
+            matches = list((content / 'queens').glob(f'*/art/portraits/{Path(path).name}'))
+            if len(matches) == 1:
+                source = matches[0]
+    return Image.open(source).convert('RGBA')
 
 
 @lru_cache(maxsize=None)

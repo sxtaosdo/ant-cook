@@ -4,6 +4,7 @@ import { THEME_BASKETS, themeForLevel } from '../application/operationalLevels';
 import type { ConstructionItem, ConstructionModel } from '../presentation/constructionPresentation';
 import { MARKET_CREAM, MARKET_INK, skinMarketNode } from '../presentation/marketSkin';
 import { RollingNumber } from '../presentation/rollingNumber';
+import { contentAsset, loadAntContent } from '../presentation/contentBundles';
 
 const { ccclass } = _decorator;
 const SCENERY = 'assets/Colony/art/toy-market/themes';
@@ -14,9 +15,6 @@ const HEADER_ACTION_X = 303;
 const NAV_BUTTON_SIZE = 84;
 const NAV_BUTTON_RADIUS = 27;
 const COMPLETE_CHECK_X = -58;
-// Fractional anchors measured from the trimmed artwork's bottom center.
-const STALL_COUNTER = [0.30, 0.255, 0.28, 0.267, 0.30] as const;
-const STALL_HANG = [0.58, 0.62, 0.57, 0.58, 0.62] as const;
 type NavigationGlyph = 'left' | 'right' | 'visit' | 'home';
 type Glyph = NavigationGlyph | 'play' | 'check';
 
@@ -168,11 +166,14 @@ export class ColonyConstructionView extends mk.StaticViewBase {
       this.label(empty, 'EmptyTitle', 0, 0, 393, 44, 27, model.unlocked ? '摊位待开张' : '集齐上一主题后开放');
     }
     const booth = model.items.find(item => item.kind === 'stall')!;
-    const fitStage = (art: SpriteFrame): void => {
-      const i = model.themeIndex;
+    const fitStage = (art: SpriteFrame): void => { void (async () => {
+      const id = THEME_BASKETS[model.themeIndex]!.id;
+      const theme = await loadAntContent('theme', id).catch(() => undefined);
+      if (!this.owns(revision)) return;
+      // Fractional anchors use the current theme's trimmed artwork, not the rail or board type.
+      const { counter, lantern, sign } = theme?.stallLayout(Boolean(model.stallPath)) ?? { counter: .30, lantern: .58, sign: .89 };
       const size = this.fit(frame, art, 642, Math.max(130, ceiling - floor));
       const lift = model.stallPath ? -size.height * 0.07 : 4;
-      const counter = model.stallPath ? 0.42 : STALL_COUNTER[i] ?? 0.3;
       frame.node.setPosition(0, size.height / 2 + lift, 0);
       const produce = model.items.filter(i => i.kind === 'produce');
       produce.forEach((item, index) => {
@@ -182,15 +183,15 @@ export class ColonyConstructionView extends mk.StaticViewBase {
           lift + size.height * (counter + (rear ? .089 : 0)) + 23, size.width * .112, size.height * .15, revision, newTheme);
       });
       const decor: Array<[string, string, number, number, number]> = [
-        ['Lantern', '-lantern', 0.33, model.stallPath ? 0.645 : STALL_HANG[i] ?? 0.58, 0.135],
-        ['Sign', '-sign', 0, model.stallPath ? 0.806 : i === 2 || i === 3 ? 0.71 : 0.89, 0.19],
+        ['Lantern', '-lantern', 0.33, lantern, 0.135],
+        ['Sign', '-sign', 0, sign, 0.19],
         ['Planter', '-planter', 0.44, 0.105, 0.165],
       ];
       for (const [name, suffix, x, y, span] of decor) {
         const item = model.items.find(i => i.id.endsWith(suffix));
         if (item) this.stageItem(stage, name, item, 0, size.width * x, lift + size.height * y, size.width * span, size.height * span, revision, newTheme);
       }
-    };
+    })(); };
     if (!model.stallCollected || !frame.spriteFrame) for (const n of stage.children) {
       if (/^(Produce|Lantern|Sign|Planter)/.test(n.name)) n.active = false;
     }
@@ -230,7 +231,7 @@ export class ColonyConstructionView extends mk.StaticViewBase {
     try {
       let pending = this.assets.get(path);
       if (!pending) {
-        pending = mk.asset.get(`db://${path}`, SpriteFrame, this.node);
+        pending = contentAsset(path, SpriteFrame, this.node);
         this.assets.set(path, pending);
       }
       const frame = await pending;

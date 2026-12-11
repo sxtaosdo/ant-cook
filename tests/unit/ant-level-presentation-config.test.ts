@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
+import { readAntMainDocument } from '../../scripts/antBundleConfig';
 import { DEFAULT_PRESENTATION, parseLevelPresentation, resolveLevelPresentation } from '../../assets/Colony/scripts/application/levelCatalog.ts';
 import { RuntimeLevelCatalog } from '../../assets/Colony/scripts/application/runtimeLevelCatalog.ts';
 
-const existing = JSON.parse(readFileSync(new URL('../../assets/Colony/config/runtime-levels.json', import.meta.url), 'utf8'));
+const existing = readAntMainDocument();
 test('presentation is optional and never rewrites board, target or group data', () => {
   const base = RuntimeLevelCatalog.parse(existing);
   const next = RuntimeLevelCatalog.parse({ ...existing, presentation: {

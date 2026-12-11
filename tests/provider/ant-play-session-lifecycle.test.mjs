@@ -4,7 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { ColonyFlowModel } from '../../assets/Colony/scripts/gameModel.ts';
-import { createOperationalCatalog } from '../../assets/Colony/scripts/application/operationalLevels.ts';
+import { createOperationalCatalog } from '../../scripts/board-editor/operationalCatalog.ts';
 
 // Actual gameplay, exit/worker methods and the paired transport pool run here.
 // cc nodes/tweens and page IO are doubles; this does not measure engine destruction or FPS.

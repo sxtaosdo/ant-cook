@@ -5,7 +5,8 @@ import { dirname, resolve } from 'node:path';
 import test from 'node:test';
 import { compileThemeCsv } from '../../../scripts/compileThemeCsv.mjs';
 import { MAX_DELIVERY_COUNT } from '../../../assets/Colony/scripts/application/levelCatalog';
-import { OPERATIONAL_THEME_DATA } from '../../../assets/Colony/scripts/application/operationalThemeData';
+import { OPERATIONAL_THEME_DATA } from '../../../scripts/board-editor/operationalThemeData';
+import { readAntMainDocument } from '../../../scripts/antBundleConfig';
 import { LEGACY_COLLECTION_TARGETS } from '../../../assets/Colony/scripts/application/collectionObject';
 import { readFileSync } from 'node:fs';
 
@@ -46,7 +47,7 @@ test('the refreshed mango lesson retains its identity and every theme follows it
 });
 
 test('the cutover archives old targets and preserves source, art environment and delivery capacity', () => {
-  const live = JSON.parse(readFileSync(resolve(root, 'assets/Colony/config/runtime-levels.json'), 'utf8')).levels;
+  const live = readAntMainDocument().levels;
   const archive = JSON.parse(readFileSync(resolve(root, 'assets/Colony/config/collection-archive-v1.json'), 'utf8')).levels;
   const manifest = JSON.parse(readFileSync(resolve(root, 'docs/design/ant-restaurant/supply-art/manifest.json'), 'utf8'));
   assert.equal(archive.length, 20);

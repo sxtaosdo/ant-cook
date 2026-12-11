@@ -29,6 +29,8 @@ export interface ProgressRow {
   readonly cardStyle?: 'queen' | 'order' | 'heading';
   readonly portraitBackground?: string;
   readonly portraitFrame?: { resolve(): SpriteFrame | null };
+  readonly bundleArt?: { resolve(): Promise<{ foreground?: SpriteFrame | null; background?: SpriteFrame | null }> };
+  readonly eventEntry?: { resolve(): Promise<{ frame: SpriteFrame | null; detail: string } | undefined> };
   readonly costCurrency?: 'coins' | 'diamonds';
   readonly shopProduct?: { readonly kind?: 'diamonds'; readonly diamonds: number; readonly priceYuan?: number; readonly claimed: boolean; readonly image: 'diamonds-small' | 'diamonds-bag' | 'diamonds-chest' }
     | { readonly kind: 'tool'; readonly tool: 'trowel' | 'compass'; readonly stock: number; readonly coins: number; readonly claimed: boolean; readonly image: 'trowel' | 'compass' };

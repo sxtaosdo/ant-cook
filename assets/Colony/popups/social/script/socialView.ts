@@ -1,5 +1,6 @@
 import { _decorator, Button, Color, Component, EventTouch, Game, Graphics, Label, Mask, Node, ScrollView, Sprite, SpriteFrame, UIOpacity, UITransform, Widget, game, view, type Vec3 } from 'cc';
 import mk from 'mk';
+import { contentAsset } from '../../../scripts/presentation/contentBundles';
 import { VirtualScrollView } from '../../../vendor/vscrollview/VScrollView';
 import type { SocialCard, SocialPage, SocialProfile } from '../../../scripts/presentation/social/socialPresentation';
 
@@ -377,7 +378,7 @@ export class ColonySocialView extends Component {
     empty.string = theme.items.some(entry => entry.count > 0) ? '伙伴已收集物品\n收集摊位后会自动摆上' : '伙伴还在收集第一件物品';
     if (!item.count) return;
     const load = async (path: string): Promise<SpriteFrame | null> => {
-      try { return await mk.asset.get(`db://${path}`, SpriteFrame, owner); } catch { return null; }
+      try { return await contentAsset(path, SpriteFrame, owner); } catch { return null; }
     };
     const paint = async (): Promise<void> => {
       const street = `assets/Colony/art/toy-market/themes/${theme.themeId}/collection/stall-street.png`;

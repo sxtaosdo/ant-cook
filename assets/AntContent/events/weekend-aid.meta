@@ -1,0 +1,16 @@
+{
+  "ver": "1.2.0",
+  "importer": "directory",
+  "imported": true,
+  "uuid": "3b3629ae-7d25-4da9-98ba-35be1339a1dd",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "isBundle": true,
+    "bundleName": "ant-event-weekend-aid",
+    "priority": 6,
+    "compressionType": {},
+    "isRemoteBundle": {},
+    "isSubpackage": false
+  }
+}

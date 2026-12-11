@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readAntMainDocument } from '../../scripts/antBundleConfig.ts';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
@@ -232,7 +233,7 @@ test('gameplay and its HUD do not query or mount the retired milestone entry', (
 
 test('the isolated harbor candidate keeps its own boards without overwriting the live difficulty-tuned boards', () => {
   const { candidate } = buildRestaurantChapterPreview();
-  const live = JSON.parse(readFileSync(new URL('../../assets/Colony/config/runtime-levels.json', import.meta.url), 'utf8'));
+  const live = readAntMainDocument();
   assert.deepEqual(candidate.levels.filter(row => ![7, 8, 9, 10].includes(row.level)), live.levels.filter(row => ![7, 8, 9, 10].includes(row.level)));
   assert.equal(levels.themeForLevel(10).item.id, 'restaurant-guava');
   assert.equal(candidate.levels[9].targetItemId, 'restaurant-guava');

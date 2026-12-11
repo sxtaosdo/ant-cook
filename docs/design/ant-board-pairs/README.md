@@ -38,13 +38,14 @@ node --import tsx scripts/ant-board-pairs/drafts.js "$out" docs/design/ant-board
 
 ## 前三关普通版实装
 
-- [运行目录](../../../assets/Colony/config/runtime-levels.json)只替换前三关的棋盘、队列与表现数据，原关号、货物目标、五基础槽、收藏、首通和重玩规则不变。原周末芒果棋盘随目录保留为 `weekendMango`，周末另两单与每日不变。Lv4–60 的关卡定义仍与原目录一致。五份 CSV 和旧难度证据继续记录上一套基线，不代表前三关新盘。
+- [热带水果运行分片](../../../assets/AntContent/themes/tropical-fruit/config/levels.json)包含前三关普通版；该次实装只替换前三关的棋盘、队列与表现数据，原关号、货物目标、五基础槽、收藏、首通和重玩规则不变。原周末芒果棋盘现保存在[港口小单](../../../assets/AntContent/events/weekend-orders/orders/harbor/config/board.json)，周末另两单与每日不变。Lv4–60 的关卡定义仍与原目录一致。五份 CSV 和旧难度证据继续记录上一套基线，不代表前三关新盘。
 - 实装在同一个完整矩形网格逐格渲染，不裁掉留白，也不贴一张整图。槽、队首、工蚁和进度圆球用同货种的代表色；工蚁搬着实际拾取的颗粒色阶。缺少图块时仍保原格位、盘芯和代表色，用基础货格回退。旧色板并未全局覆盖。
 - 只需更新普通版时，先在**新目录**产出图块和映射，再用正式运行解析器验证离线产物。基线可以是本版本文件；脚本保留已归档周末芒果盘，不向工作区资产目录写入。重新接入时要复验 Creator Web Mobile 和短屏实际搬运，不要用草稿编辑器直接写入挑战稿。
 
 ```bash
 out="$(mktemp -d)"
 python3 -B scripts/ant-board-pairs/runtimeAtlas.py "$out/atlas" docs/design/ant-board-pairs/masters/*.json
-node --import tsx scripts/ant-board-pairs/runtime.js assets/Colony/config/runtime-levels.json \
+node --import tsx scripts/exportAntMainConfig.mjs > "$out/source-levels.json"
+node --import tsx scripts/ant-board-pairs/runtime.js "$out/source-levels.json" \
   "$out/atlas/pair-mosaics.json" "$out/runtime-levels.json"
 ```

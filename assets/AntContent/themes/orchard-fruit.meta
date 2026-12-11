@@ -1,0 +1,16 @@
+{
+  "ver": "1.2.0",
+  "importer": "directory",
+  "imported": true,
+  "uuid": "09e5b2f2-2e8a-43e0-b13a-bdb2765e6529",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "isBundle": true,
+    "bundleName": "ant-theme-orchard-fruit",
+    "priority": 6,
+    "compressionType": {},
+    "isRemoteBundle": {},
+    "isSubpackage": false
+  }
+}

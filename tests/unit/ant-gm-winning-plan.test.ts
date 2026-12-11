@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createChallengePool, createOperationalCatalog } from '../../assets/Colony/scripts/application/operationalLevels';
+import { createChallengePool } from '../../assets/Colony/scripts/application/operationalLevels';
+import { createOperationalCatalog } from '../../scripts/board-editor/operationalCatalog';
 import { ColonyFlowModel } from '../../assets/Colony/scripts/gameModel';
 import { findGmWinningPlan, GM_ATTEMPT_MS, nextGmLaunch } from '../../assets/Colony/scripts/testing/gmWinningPlan';
 

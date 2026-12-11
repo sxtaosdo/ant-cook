@@ -1,6 +1,7 @@
 import { type BitmapFont, Color, Graphics, isValid, Label, Mask, Node, ScrollView, Sprite, tween, Tween, UIOpacity, UITransform, Vec2, Vec3 } from 'cc';
 import mk from 'mk';
 import { RollingNumber } from '../presentation/rollingNumber';
+import { loadThemeRail } from '../presentation/contentBundles';
 import { DEFAULT_RAIL_LOOK, type RailLook, type ThemeId } from '../application/levelPresentationConfig';
 
 const THEMES = ['tropical-fruit', 'tropical-vegetable', 'orchard-fruit', 'root-vegetable', 'leafy-vegetable'] as const;
@@ -165,7 +166,7 @@ export class LevelRailView {
   private readonly content: Node;
   private readonly levels: Node;
   private readonly scroll: ScrollView;
-  private readonly backgrounds = new Map<string, { node: Node; opacity: UIOpacity; source: Sprite['spriteFrame']; used: boolean; shown: boolean }>();
+  private readonly backgrounds = new Map<string, { node: Node; opacity: UIOpacity; source: ThemeId | null; used: boolean; shown: boolean; pending?: Promise<Sprite['spriteFrame']> }>();
   private showStrips = false;
   private look: Readonly<RailLook> = DEFAULT_RAIL_LOOK;
   private railInitial = 1;
@@ -225,7 +226,7 @@ export class LevelRailView {
       if (!background?.getComponent(Sprite) || !opacity) throw new Error(`LevelRail Prefab is missing ${theme}`);
       opacity.opacity = 0;
       background.active = false;
-      this.backgrounds.set(theme, { node: background, opacity, source: background.getComponent(Sprite)!.spriteFrame, used: false, shown: false });
+      this.backgrounds.set(theme, { node: background, opacity, source: null, used: false, shown: false });
     }
   }
 
@@ -258,8 +259,12 @@ export class LevelRailView {
     this.scroll.inertia = !single;
     for (const [id, entry] of this.backgrounds) {
       entry.used = !single || id === themeId;
-      const source = artwork?.[id as ThemeId] ?? id;
-      entry.node.getComponent(Sprite)!.spriteFrame = this.backgrounds.get(source)?.source ?? entry.source;
+      const source = single ? null : artwork?.[id as ThemeId] ?? id as ThemeId;
+      if (entry.source !== source) {
+        entry.source = source;
+        entry.pending = undefined;
+        entry.node.getComponent(Sprite)!.spriteFrame = null;
+      }
     }
     const background = this.backgrounds.get(themeId);
     if (!background) throw new Error(`Unknown rail theme ${themeId}`);
@@ -377,7 +382,19 @@ export class LevelRailView {
       entry.shown = shown;
       Tween.stopAllByTarget(opacity);
       if (snap) { opacity.opacity = 0; node.active = false; continue; }
-      if (shown) node.active = true;
+      if (shown) {
+        node.active = true;
+        const sprite = node.getComponent(Sprite)!;
+        const source = entry.source;
+        if (source && !sprite.spriteFrame && !entry.pending) {
+          const pending = entry.pending = loadThemeRail(source, this.node);
+          void pending.then(frame => {
+            if (!this.disposed && node.isValid && entry.pending === pending) sprite.spriteFrame = frame;
+          }).catch(cause => {
+            if (!this.disposed && entry.pending === pending) console.warn('Rail artwork unavailable', cause);
+          }).finally(() => { if (entry.pending === pending) entry.pending = undefined; });
+        }
+      }
       tween(opacity).to(THEME_FADE_SECS, { opacity: shown ? 255 : 0 }, { easing: 'quadOut' })
         .call(() => { if (node.isValid && !entry.shown) node.active = false; }).start();
     }

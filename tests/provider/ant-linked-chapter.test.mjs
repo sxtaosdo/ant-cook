@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readAntMainDocument } from '../../scripts/antBundleConfig.ts';
 import test from 'node:test';
 import { ASYNC_PROFILES, checkAsyncFailureReference, checkAsyncReference } from '../../scripts/asyncDifficultyReplay.mjs';
 import { proveNormalizedMinimum } from '../../scripts/levelDifficultySolver.mjs';
 
-const runtime = JSON.parse(readFileSync(new URL('../../assets/Colony/config/runtime-levels.json', import.meta.url), 'utf8')).levels;
+const runtime = readAntMainDocument().levels;
 const evidence = JSON.parse(readFileSync(new URL('../../scripts/levelDifficultyEvidence.json', import.meta.url), 'utf8'));
 const chapter = [
   { level: 14, initial: 6, peak: 2, atEntry: true },

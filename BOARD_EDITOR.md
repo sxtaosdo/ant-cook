@@ -76,7 +76,7 @@ npm run editor:board
 
 ## 4060 主题关卡编译与隔离导入
 
-浏览器可编辑完整初始草稿，也可沿用棋盘JSON、规则JSON和目标关号；编译链将这三项与当前主题元数据合并，生成候选CSV、运行TS、完整60关JSON、差异和搬运见证。目标限制为既有1–60关，只替换该行的 `rows,columns,boardCells,cellOrder,groups`，保留主题、稳定sourceId、奖励、收集身份、图标及背景层。运行入口仍为 `LoadingState → createOperationalCatalog → operationalThemeData.ts → ColonyFlowModel`。
+浏览器可编辑完整初始草稿，也可沿用棋盘JSON、规则JSON和目标关号；编译链将这三项与当前主题元数据合并，生成候选 CSV、编辑器 TS、完整 60 关候选 JSON、差异和搬运见证。目标限制为既有1–60关，只替换该行的 `rows,columns,boardCells,cellOrder,groups`，保留主题、稳定sourceId、奖励、收集身份、图标及背景层。编辑源 CSV 在 `scripts/board-editor/source/themes/`，不随游戏打包。运行时先读核心索引，进关才读主题包分片；「保存到当前项目」只更新目标主题的 `config/levels.json`。见 [保存与重载](LEVEL_JSON.md)。
 
 规则文件如下，配套棋盘见 [合成样例](tests/editor/fixtures/synthetic-board.json)。`cellOrder` 用 `row.column|...` 完整覆盖有效格且无重复，顺序会保留；`groups` 用 `颜色字母:数量:列:深度|...`，每组数量 1–99、列0–4（v2可配置3/4/5列）、同列深度从0连续，各色总数必须匹配棋盘。`selectionOrder` 是明确的、从0开始的数字组点击顺序，须完整且无重复。
 

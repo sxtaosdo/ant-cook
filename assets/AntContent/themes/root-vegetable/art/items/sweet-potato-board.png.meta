@@ -1,0 +1,134 @@
+{
+  "ver": "1.0.27",
+  "importer": "image",
+  "imported": true,
+  "uuid": "83fd0b1e-4fe7-43b1-bfa0-878ca570a308",
+  "files": [
+    ".json",
+    ".png"
+  ],
+  "subMetas": {
+    "6c48a": {
+      "importer": "texture",
+      "uuid": "83fd0b1e-4fe7-43b1-bfa0-878ca570a308@6c48a",
+      "displayName": "sweet-potato-board",
+      "id": "6c48a",
+      "name": "texture",
+      "userData": {
+        "wrapModeS": "repeat",
+        "wrapModeT": "repeat",
+        "minfilter": "linear",
+        "magfilter": "linear",
+        "mipfilter": "none",
+        "anisotropy": 0,
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "83fd0b1e-4fe7-43b1-bfa0-878ca570a308",
+        "visible": false
+      },
+      "ver": "1.0.22",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "f9941": {
+      "importer": "sprite-frame",
+      "uuid": "83fd0b1e-4fe7-43b1-bfa0-878ca570a308@f9941",
+      "displayName": "sweet-potato-board",
+      "id": "f9941",
+      "name": "spriteFrame",
+      "userData": {
+        "trimThreshold": 1,
+        "rotated": false,
+        "offsetX": 0,
+        "offsetY": 0,
+        "trimX": 16,
+        "trimY": 48,
+        "width": 480,
+        "height": 416,
+        "rawWidth": 512,
+        "rawHeight": 512,
+        "borderTop": 0,
+        "borderBottom": 0,
+        "borderLeft": 0,
+        "borderRight": 0,
+        "packable": true,
+        "pixelsToUnit": 100,
+        "pivotX": 0.5,
+        "pivotY": 0.5,
+        "meshType": 0,
+        "vertices": {
+          "rawPosition": [
+            -240,
+            -208,
+            0,
+            240,
+            -208,
+            0,
+            -240,
+            208,
+            0,
+            240,
+            208,
+            0
+          ],
+          "indexes": [
+            0,
+            1,
+            2,
+            2,
+            1,
+            3
+          ],
+          "uv": [
+            16,
+            464,
+            496,
+            464,
+            16,
+            48,
+            496,
+            48
+          ],
+          "nuv": [
+            0.03125,
+            0.09375,
+            0.96875,
+            0.09375,
+            0.03125,
+            0.90625,
+            0.96875,
+            0.90625
+          ],
+          "minPos": [
+            -240,
+            -208,
+            0
+          ],
+          "maxPos": [
+            240,
+            208,
+            0
+          ]
+        },
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "83fd0b1e-4fe7-43b1-bfa0-878ca570a308@6c48a",
+        "atlasUuid": "",
+        "trimType": "auto"
+      },
+      "ver": "1.0.12",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    }
+  },
+  "userData": {
+    "type": "sprite-frame",
+    "fixAlphaTransparencyArtifacts": false,
+    "hasAlpha": true,
+    "redirect": "83fd0b1e-4fe7-43b1-bfa0-878ca570a308@6c48a"
+  }
+}

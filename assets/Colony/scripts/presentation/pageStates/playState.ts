@@ -25,7 +25,10 @@ import type { ColonySoundName, HardSoundName, RushSoundName } from '../colonyVie
 import { CollectionFlightPresentation } from '../collectionFlightPresentation';
 import { TransportPresentation } from '../transportPresentation';
 import { SpeedBoostPresentation } from '../speedBoostPresentation';
-import { prepareThemePresentation } from '../themePresentation';
+import { prepareThemePresentation, resolveRoundPresentation } from '../themePresentation';
+import { contentAsset, contentAssetPath, loadAntContent } from '../contentBundles';
+import { loadQueenArtwork } from '../queenBundleArtwork';
+import { loadMainLevel } from '../mainContentLoading';
 import { HomeState } from './homeState';
 import { layoutPlay, mountPage, unmountPlay } from '../pageNodes';
 import { keepStallVisible, type RestockBridge } from '../restockBridge';
@@ -36,7 +39,6 @@ import { DispatchComboManager, type DispatchComboStatus } from '../../applicatio
 import { canDispatchTransport, TRANSPORT_DISPATCH_INTERVAL_MS } from '../../application/transportCadence';
 import { DispatchComboPresentation } from '../dispatchComboPresentation';
 import { TransportFeedback } from '../transportFeedback';
-import { resolveLevelPresentation } from '../../application/levelPresentationConfig';
 
 export type ColonyTransportEvidence = Readonly<import('../transportPresentation').TransportEvidence>;
 const EMPTY_TRANSPORT_EVIDENCE: ColonyTransportEvidence = { movementScale: 1, boostMultiplier: 1, movingWorkers: 0,
@@ -87,7 +89,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   }
   /** 从 Context 组装只读投影。 */
   public static read(context: ColonySceneBootstrap): ColonyReadModel {
-    const snapshot = context.play?.snapshot() ?? EMPTY_GAME_SNAPSHOT;
+    const snapshot = context.play?.snapshot() ?? { ...EMPTY_GAME_SNAPSHOT, level: context.progress?.nextLevel() ?? 1 };
     return {
       currentLevel: snapshot.level,
       maxLevel: context.catalog?.levels.length ?? 0,
@@ -102,18 +104,23 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   }
   /** 重置指定关卡并进入 PlayState。 */
   public static async enterLevel(context: ColonySceneBootstrap, level: number, developer?: DeveloperLevelEntry, restock = false, legacy = false, queen?: QueenId): Promise<void> {
-    if (context.destroyed || !context.play || context.navigating || (developer && !context.gm?.available)) return;
-    context.navigating = true; let entered = false;
+    if (context.destroyed || !context.catalog || context.navigating || (developer && !context.gm?.available)) return;
+    context.navigating = true; let entered = false; let boardPrepared = false;
     let bridge: RestockBridge | undefined;
     try {
-      if (!context.catalog || !context.progress) return;
-      let catalog = context.catalog;
+      if (!context.progress) return;
+      const progressAtRequest = context.progress;
+      let catalog = await loadMainLevel(context, level);
+      if (!catalog || context.destroyed || context.progress !== progressAtRequest) return;
       if (legacy) {
         if (!context.progress.snapshot().legacyCollectionLevels?.includes(level)) throw new Error('没有此关的旧版收货记录');
         const archive = await mk.asset.get('db://assets/Colony/config/collection-archive-v1.json', JsonAsset, context.node);
         if (context.destroyed || !context.progress) return;
         catalog = RuntimeLevelCatalog.legacyReplay(archive?.json, catalog, level);
       }
+      if (context.progress !== progressAtRequest) return;
+      const next = new ColonyFlowModel(catalog, 'animation', level);
+      boardPrepared = true;
       PlayState.settleCurrent(context);
       PlayState.current(context)?.prepareNavigation();
       context.ads?.cancel();
@@ -124,7 +131,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         : context.gm?.startArmedIsolatedRound?.(level, 'main')
           ?? (developer?.kind === 'live' ? owner.startDeveloperRound(level) : owner.startRound(level, 'main', false, queen));
       if (developer?.kind === 'live' && context.progress === owner) PlayState.liveDeveloperRounds.set(context.round, owner);
-      context.play = new ColonyFlowModel(catalog, 'animation', level);
+      context.play = next;
       if (restock && context.playRoot && context.popupRoot) {
         const board = context.boardView?.node;
         bridge = keepStallVisible(context.node, context.popupRoot, [board?.getChildByName('BackgroundArt'),
@@ -139,7 +146,9 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       context.app.setError({ code: 'INVALID_OPERATION', message });
-      context.hudView?.setFeedback('保存未完成，请释放存储空间后重试');
+      const feedback = boardPrepared ? '保存未完成，请释放存储空间后重试' : '关卡加载失败，请重试';
+      context.hudView?.setFeedback(feedback);
+      if (!entered && !boardPrepared) context.toast.show(feedback, 'content-load', String(level));
       bridge?.release();
       await HomeState.recover(context, message, entered);
     } finally {
@@ -176,11 +185,24 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     if (!PlayState.weekendOrderOpen(context, day)) throw new Error('该届周末三单未开放');
     context.navigating = true; let entered = false;
     try {
+      const owner = context.progress;
+      const order = WEEKEND_ORDERS.find(entry => entry.level === level);
+      const content = await loadAntContent('event', 'weekend-orders');
+      if (context.destroyed || context.progress !== owner) return;
+      const art = order && content.order(order.level);
+      if (!order || !art) throw new Error(`活动内容未配置：${level}`);
+      const file = await contentAsset(contentAssetPath(content, art.board), JsonAsset, context.node);
+      if (context.destroyed || context.progress !== owner) return;
+      if (!file) throw new Error('活动棋盘加载失败，请重试');
+      const board = RuntimeLevelCatalog.parseActivityBoards(file.json, [order]);
+      if (!PlayState.weekendOrderOpen(context, day)) throw new Error('该届周末三单未开放');
+      const next = new ColonyFlowModel(RuntimeLevelCatalog.forWeekendOrder(context.catalog, level, board), 'animation', level);
       PlayState.settleCurrent(context);
       PlayState.current(context)?.prepareNavigation();
       context.ads?.cancel();
       context.round = context.progress.startWeekendOrder(level, day, queen);
-      context.play = new ColonyFlowModel(RuntimeLevelCatalog.forWeekendOrder(context.catalog, level, context.activityBoards), 'animation', level);
+      context.play = next;
+      context.weekendOrderArt = art;
       context.app.clearError(); context.generation++;
       entered = true; await context.StateMachine.changeState(PlayState);
     } catch (cause) { await HomeState.recover(context, String(cause), entered); throw cause;
@@ -198,15 +220,15 @@ export class PlayState implements IState<ColonySceneBootstrap> {
   }
   /** 重置后返回 HomeState。 */
   public static async goHome(context: ColonySceneBootstrap): Promise<void> {
-    if (context.destroyed || !context.play || context.navigating) return;
+    if (context.destroyed || !context.catalog || context.navigating) return;
     context.navigating = true;
     try {
       PlayState.settleCurrent(context);
       PlayState.current(context)?.prepareNavigation();
       context.ads?.cancel();
-      if (context.catalog) context.play = new ColonyFlowModel(context.catalog);
-      context.play.reset(context.progress?.nextLevel() ?? 1);
+      context.play = null;
       context.round = null;
+      context.weekendOrderArt = undefined;
       context.app.clearError();
       context.generation += 1;
       await context.StateMachine.changeState(HomeState);
@@ -247,10 +269,15 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const read = PlayState.read(session);
     const activity = session.round?.mode === 'weekend-order';
     const queen = queenFor(session.round?.queenId) ?? queenFor(DEFAULT_QUEEN)!;
-    const target = session.round?.mode === 'main' || activity ? themeForLevel(read.currentLevel) : null;
+    const target = session.round?.mode === 'main' ? themeForLevel(read.currentLevel) : null;
     const legacyItem = target && session.round?.legacyCollection && target.theme.items.find(item => item.id === LEGACY_COLLECTION_TARGETS[read.currentLevel]);
     const themeTarget = legacyItem ? { ...target!, item: legacyItem } : target;
-    const presentation = resolveLevelPresentation(session.catalog?.presentation, read.currentLevel, themeTarget?.theme.id);
+    const presentation = resolveRoundPresentation(session, read.currentLevel, themeTarget?.theme.id);
+    const round = session.round;
+    const hard = (round?.mode === 'main' || activity) && session.difficultyKinds.get(read.currentLevel) === 'H';
+    const queenArt = hard || (presentation.delivery === 'cart' && queen.cartTrim !== 'wood') ? await loadQueenArtwork(session, queen.id) : undefined;
+    const portrait = queenArt?.portrait ?? (hard && queen.id !== DEFAULT_QUEEN ? (await loadQueenArtwork(session, DEFAULT_QUEEN))?.portrait : null);
+    if (session.destroyed || PlayState.current(session) !== this) return;
     this.lastSelectedStackIds = [];
     this.assistedSelection = false;
     const boardView = session.boardView!;
@@ -301,8 +328,6 @@ export class PlayState implements IState<ColonySceneBootstrap> {
     const transport = this.transport;
     const generation = session.generation;
     const current = (): boolean => !session.destroyed && session.generation === generation && this.board === board && this.transport === transport;
-    const round = session.round;
-    const hard = (round?.mode === 'main' || activity) && session.difficultyKinds.get(read.currentLevel) === 'H';
     const hardPlay = hard ? session.play : null;
     const firstChallenge = hard && round && session.progress?.isFirstChallengeToday(round.id);
     const pool = hardPlay?.hardSupplyPool() ?? [];
@@ -322,7 +347,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       return () => { stopped = true; mk.audio.stop(unit); };
     };
     let revealQueenCargo: ((landed: boolean) => void) | undefined;
-    const queenLanding = hard && session.hardLevelNoticePrefab && session.hardLevelQueenFrame
+    const queenLanding = hard && session.hardLevelNoticePrefab && portrait
       ? new Promise<boolean>(resolve => { revealQueenCargo = resolve; }) : undefined;
     const warning = hard ? this.hardNotice.show(session.hardLevelNoticePrefab, session.popupRoot!, current, tool ? {
       tool, shovel: toolBarView.supplyShovel,
@@ -330,8 +355,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
         pool, amount: queen.hardSupply, target: () => toolBarView.supplyTarget(tool),
         onLanding: () => { supplyGranted = current() && session.play === hardPlay && (hardPlay?.grantHardSupply(tool, queen.hardSupply) ?? false); },
       } : undefined,
-    } : undefined, (queen.id === 'orchard' ? session.orchardQueenFrame : queen.id === 'greenhouse' ? session.greenhouseQueenFrame : null)
-      ?? session.hardLevelQueenFrame, playHardCue, () => revealQueenCargo?.(true)).then(complete => {
+    } : undefined, portrait ?? null, playHardCue, () => revealQueenCargo?.(true)).then(complete => {
       // If the visual was skipped or cancelled before the queen arrived, do not leave tiles hidden.
       revealQueenCargo?.(false);
       // The old count stays visible while the receiving icon pulses.
@@ -346,7 +370,7 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       const hole = boardView.node.getChildByName('AntHole');
       if (!hole) return;
       const kind = hole.activeInHierarchy ? presentation.delivery : 'hole';
-      const feedback = new TransportFeedback(boardView.node, hole, kind, session.deliveryStations?.get(kind), queen.cartTrim, color => board.stockColor(color));
+      const feedback = new TransportFeedback(boardView.node, hole, kind, session.deliveryStations?.get(kind), queen.cartTrim, color => board.stockColor(color), queenArt?.content.decorateCart);
       transport.setFeedback(feedback);
       return feedback.enter();
     }, queenLanding);

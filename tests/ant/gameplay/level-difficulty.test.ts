@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { createOperationalCatalog } from '../../../assets/Colony/scripts/application/operationalLevels.js';
+import { createOperationalCatalog } from '../../../scripts/board-editor/operationalCatalog.js';
 import { ColonyFlowModel } from '../../../assets/Colony/scripts/gameModel.js';
 import type { DevelopmentLevelGroup, GameColor } from '../../../assets/Colony/scripts/application/levelCatalog.js';
 

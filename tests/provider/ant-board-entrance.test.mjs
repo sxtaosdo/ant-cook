@@ -233,10 +233,12 @@ function themeFixture(getAsset = async () => ({})) {
     animateEntrance: () => new Promise(resolve => { releaseEntrance = resolve; }) };
   const hud = { ...component(), clearTheme() {}, async showLevelRail() {}, setFirstLevelSkin() {}, setDailyChallenge() {}, setResources() {}, setFeedback() {}, setThemeCollected() {} };
   const session = { generation: 1, destroyed: false, isValid: true, node, round: { mode: 'main' }, inputLocked: true,
-    boardView: { ...component(), mosaicPixelSize: 2, setFirstLevelSkin() {} }, hudView: hud,
+    boardView: { ...component(), mosaicPixelSize: 2, setFirstLevelSkin() {}, setThemeLayers() {} }, hudView: hud,
     slotView: { ...component(), setFirstLevelSkin() {} }, toolBarView: { ...component(), setFirstLevelSkin() {} },
     playRoot: node, stackRoot: node, transportRoot: node };
   const { prepareThemePresentation } = load('themePresentation', { mk: { default: { asset: { get: getAsset } } },
+    './contentBundles': { contentAsset: getAsset, loadThemeBackdrop: id => getAsset(`${id}/far.png`) },
+    '../application/contentRegistry': { registeredAntContent: () => undefined },
     './boardPresentation': { MOSAIC_ASPECT: 48 / 42 }, './boardGeometry': load('boardGeometry', {}),
     '../application/levelPresentationConfig': { ...config, presentationBackgroundPath } });
   return { session, board, prepareThemePresentation,

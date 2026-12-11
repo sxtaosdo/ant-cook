@@ -284,9 +284,9 @@ export function mountGroupsEditor(options: Options): { render(): void; enterConf
       if (JSON.stringify(effective()) !== JSON.stringify(draft)) throw new Error('草稿已变化，请重新保存');
       const response = await fetch('/api/level/save-project', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ draft: draftDocument(draft), expectedHash: state.hash }) });
-      const result = await response.json() as { error?: string; level?: number; hash?: string };
+      const result = await response.json() as { error?: string; level?: number; hash?: string; relativePath?: string };
       if (!response.ok) throw new Error(result.error ?? '保存失败');
-      feedback.textContent = `第${result.level}关已保存到runtime-levels.json。等待Creator导入完成后，刷新游戏即可读取。`;
+      feedback.textContent = `第${result.level}关已保存到 ${result.relativePath?.split('/').at(-1) ?? '关卡配置'}。等待 Creator 导入完成后，重新启动预览即可读取。`;
       options.message(feedback.textContent);
     } catch (error) {
       feedback.textContent = `保存到工程失败：${error instanceof Error ? error.message : String(error)}`;

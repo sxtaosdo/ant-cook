@@ -16,8 +16,8 @@ const ruleFields = rules as Record<string, unknown>;
 const work = mkdtempSync(join(tmpdir(), 'ant-level-pipeline-test-'));
 let sequence = 0;
 const fresh = (name: string): string => join(work, `${++sequence}-${name}`);
-const generated = 'assets/Colony/scripts/application/operationalThemeData.ts';
-const targetCsv = 'assets/Colony/config/themes/tropical-fruit/levels.csv';
+const generated = 'scripts/board-editor/operationalThemeData.ts';
+const targetCsv = 'scripts/board-editor/source/themes/tropical-fruit/levels.csv';
 const sandbox = (): string => LevelPipeline.createSandbox(fresh('sandbox'));
 const rootPipeline = new LevelPipeline();
 
@@ -101,7 +101,7 @@ test('explicit marked-sandbox import updates CSV and deterministic runtime TS; a
   const root = sandbox(), pipeline = new LevelPipeline(root);
   const staged = pipeline.preview(board, rules, 7, fresh('candidate'));
   pipeline.apply(staged.plan, staged.confirm);
-  const data = compileThemeCsv({ inputRoot:join(root,'assets/Colony/config/themes') });
+  const data = compileThemeCsv({ inputRoot:join(root,'scripts/board-editor/source/themes') });
   assert.equal(renderThemeData(data), readFileSync(join(root,generated),'utf8'));
   assert.equal(data.levels[6]?.cells.length, 8);
   const model = new ColonyFlowModel(parseDevelopmentLevelCatalog({ schema:'food-hunt-development-level-catalog-v1',levels:data.levels }));

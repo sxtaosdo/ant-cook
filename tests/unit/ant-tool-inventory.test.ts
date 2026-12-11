@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PlayerProgress, PROGRESS_SAVE_KEY, PROGRESS_BACKUP_KEY, PROGRESS_CALENDAR_START, type ProgressSavePort } from '../../assets/Colony/scripts/application/playerProgress';
 import { ColonyFlowModel } from '../../assets/Colony/scripts/gameModel';
-import { createOperationalCatalog } from '../../assets/Colony/scripts/application/operationalLevels';
+import { createOperationalCatalog } from '../../scripts/board-editor/operationalCatalog';
 import { leaderboardTestConfig, socialTestConfig } from '../ant/support/leaderboardTestConfig';
 function setup() {
   const values = new Map<string, string>(); let fail = false;

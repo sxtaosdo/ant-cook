@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readAntMainDocument } from '../../scripts/antBundleConfig.ts';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { RuntimeLevelCatalog } from '../../assets/Colony/scripts/application/runtimeLevelCatalog.ts';
@@ -8,7 +9,7 @@ import { importDraft, rulesFor } from '../../scripts/board-editor/groupsCore.ts'
 import { deriveBoardGeometry } from '../../assets/Colony/scripts/presentation/boardGeometry.ts';
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'));
-const source = read('assets/Colony/config/runtime-levels.json');
+const source = readAntMainDocument();
 const catalog = RuntimeLevelCatalog.parse(source);
 const require = createRequire(import.meta.url);
 const { ASYNC_PROFILES, replayAsync } = require('../../scripts/asyncDifficultyReplay.mjs');

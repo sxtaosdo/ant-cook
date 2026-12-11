@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { collectionObject, LEGACY_COLLECTION_TARGETS, readCollectionObject } from '../../assets/Colony/scripts/application/collectionObject';
-import { createOperationalCatalog, THEME_BASKETS, themeForLevel } from '../../assets/Colony/scripts/application/operationalLevels';
-import { OPERATIONAL_THEME_DATA } from '../../assets/Colony/scripts/application/operationalThemeData';
+import { THEME_BASKETS, themeForLevel } from '../../assets/Colony/scripts/application/operationalLevels';
+import { createOperationalCatalog } from '../../scripts/board-editor/operationalCatalog';
+import { OPERATIONAL_THEME_DATA } from '../../scripts/board-editor/operationalThemeData';
 import { RuntimeLevelCatalog } from '../../assets/Colony/scripts/application/runtimeLevelCatalog';
 import { readReceiptItem, readConstruction } from '../../assets/Colony/scripts/presentation/constructionPresentation';
 import { readFileSync } from 'node:fs';
+import { contentSourcePath } from '../../assets/Colony/scripts/application/contentLayout';
 import { PlayerProgress, PROGRESS_SAVE_KEY, PROGRESS_BACKUP_KEY, PROGRESS_CALENDAR_START, type ProgressSavePort } from '../../assets/Colony/scripts/application/playerProgress';
 import { leaderboardTestConfig, socialTestConfig } from '../ant/support/leaderboardTestConfig';
 function setup() {
@@ -35,7 +37,7 @@ test('five distinct stall art sets change pixels, not existing item identity, co
   const visuals = THEME_BASKETS.flatMap(theme => theme.items.filter(item => item.kind !== 'produce').map(item => item.iconPath));
   assert.equal(new Set(visuals).size, 20);
   for (const path of visuals) {
-    const url = new URL(`../../${path}.meta`, import.meta.url);
+    const url = new URL(`../../${contentSourcePath(path)}.meta`, import.meta.url);
     assert.equal(JSON.parse(readFileSync(url, 'utf8')).userData.type, 'sprite-frame');
   }
   for (const level of OPERATIONAL_THEME_DATA.levels) {

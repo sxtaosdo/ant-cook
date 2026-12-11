@@ -49,7 +49,7 @@ export async function createLevelEditorServer(port = 7469, { runtimeProjectRoot 
     if (!expected.has(req.headers.host) || (req.headers.origin && ![...expected].some(host => req.headers.origin === `http://${host}`))) { json(res, 403, {error: 'Local same-origin request required'}); return; }
     try {
       if (req.method === 'GET') {
-        if (req.url === '/api/level/runtime-config') { const value = runtimeStore.read(); json(res, 200, {hash: value.hash, relativePath: RuntimeLevelStore.relativePath}); return; }
+        if (req.url === '/api/level/runtime-config') { const value = runtimeStore.read(); json(res, 200, {hash: value.hash, relativePath: value.relativePath}); return; }
         if (req.url === '/api/palette') { json(res, 200, palette); return; }
         const file = files.get(req.url); if (!file) { res.writeHead(404).end(); return; }
         res.setHeader('Content-Type', file.type); res.end(file.body); return;

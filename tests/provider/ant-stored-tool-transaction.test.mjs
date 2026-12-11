@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import vm from 'node:vm';import ts from 'typescript';
 import {PlayerProgress,PROGRESS_SAVE_KEY,PROGRESS_CALENDAR_START} from '../../assets/Colony/scripts/application/playerProgress.ts';
 import {ColonyFlowModel} from '../../assets/Colony/scripts/gameModel.ts';
-import {createOperationalCatalog} from '../../assets/Colony/scripts/application/operationalLevels.ts';
+import {createOperationalCatalog} from '../../scripts/board-editor/operationalCatalog.ts';
 import {leaderboardTestConfig,socialTestConfig} from '../ant/support/leaderboardTestConfig.ts';
 function playMethods(){
  const path='assets/Colony/scripts/presentation/pageStates/playState.ts',s=ts.createSourceFile(path,readFileSync(new URL('../../'+path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true);

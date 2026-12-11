@@ -10,8 +10,8 @@ import { parseDevelopmentLevelCatalog, queueColumns, type QueueColumns, type Dev
 import { MAIN_SUPPLY_LEVELS } from '../../assets/Colony/scripts/application/operationalLevels.ts';
 
 const sourceRoot = realpathSync(fileURLToPath(new URL('../../', import.meta.url)));
-const generated = 'assets/Colony/scripts/application/operationalThemeData.ts';
-const configRelative = 'assets/Colony/config/themes';
+const generated = 'scripts/board-editor/operationalThemeData.ts';
+const configRelative = 'scripts/board-editor/source/themes';
 const sandboxMarker = '.ant-level-sandbox.json';
 const baseFiles = [...themeIds.map(id => `${configRelative}/${id}/levels.csv`), generated];
 const dependencies = ['scripts/compileThemeCsv.mjs', 'scripts/board-editor/core.ts', 'scripts/board-editor/groupsCore.ts', 'scripts/board-editor/levelPipeline.ts',

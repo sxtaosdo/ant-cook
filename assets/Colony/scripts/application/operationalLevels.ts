@@ -1,11 +1,10 @@
-import { MAIN_SUPPLY_LEVELS } from './levelCatalog';
 import { GAME_COLORS, type DevelopmentLevelCatalog, type DevelopmentLevelCell } from './levelCatalog';
-import { OPERATIONAL_THEME_DATA } from './operationalThemeData';
+import { OPERATIONAL_THEME_INDEX } from './operationalThemeIndex';
 import { DAILY_DIFFICULTY_GROUPS } from './dailyDifficultyGroups';
 
 export const OPERATIONAL_CONTENT_VERSION = 'night-market-1';
 // Display art only: preserve the generated item IDs, counts, names and sources for existing saves.
-export const THEME_BASKETS = OPERATIONAL_THEME_DATA.themes.map(theme => ({ ...theme, items: theme.items.map(item => {
+export const THEME_BASKETS = OPERATIONAL_THEME_INDEX.themes.map(theme => ({ ...theme, items: theme.items.map(item => {
   if (item.kind === 'produce') return item;
   const part = item.id.slice(theme.id.length + 1);
   return { ...item, iconPath: `assets/Colony/art/toy-market/themes/${theme.id}/collection/${part}-new.png` };
@@ -14,18 +13,12 @@ export const THEME_BASKETS = OPERATIONAL_THEME_DATA.themes.map(theme => ({ ...th
 export { MAIN_SUPPLY_LEVELS } from './levelCatalog';
 
 export function themeForLevel(levelId: number) {
-  if (!Number.isInteger(levelId) || levelId < 1 || levelId > OPERATIONAL_THEME_DATA.levels.length) return null;
-  const level = OPERATIONAL_THEME_DATA.levels[levelId - 1]!;
+  if (!Number.isInteger(levelId) || levelId < 1 || levelId > OPERATIONAL_THEME_INDEX.levels.length) return null;
+  const level = OPERATIONAL_THEME_INDEX.levels[levelId - 1]!;
   const themeIndex = THEME_BASKETS.findIndex(theme => theme.id === level.themeId);
   const theme = THEME_BASKETS[themeIndex]!;
   const itemIndex = theme.items.findIndex(item => item.id === level.targetItemId);
   return { themeIndex, itemIndex, theme, item: theme.items[itemIndex]!, level };
-}
-
-/** Main levels are generated from the five CSV files; daily challenges stay separate. */
-export function createOperationalCatalog(): DevelopmentLevelCatalog {
-  return { levels: OPERATIONAL_THEME_DATA.levels.map(level => MAIN_SUPPLY_LEVELS.some(id => id === level.level)
-    ? { ...level, initialSlots: 6 as const } : level) };
 }
 
 function buildChallenge(index: number, level: number) {

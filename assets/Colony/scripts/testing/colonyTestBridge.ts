@@ -65,7 +65,7 @@ export class ColonyTestBridge {
     globalThis.__COCOS_GAME_TEST__ = this;
   }
 
-  public get ready(): boolean { return this.ctx.play != null && !this.ctx.destroyed && !this.ctx.bootPromise && !this.ctx.navigating; }
+  public get ready(): boolean { return this.ctx.catalog != null && !this.ctx.destroyed && !this.ctx.bootPromise && !this.ctx.navigating; }
 
   public isReady(): boolean { return this.ready; }
 
@@ -395,9 +395,9 @@ export class ColonyTestBridge {
   public async runTrace(trace: 'success' | 'failure'): Promise<unknown> {
     const read = PlayState.read(this.ctx);
     const level = read.currentLevel;
-    const catalog = this.ctx.catalog;
-    if (!catalog) return read.snapshot;
     await this.goLevel(level);
+    const catalog = this.ctx.catalog;
+    if (!catalog?.levels[level - 1]) return read.snapshot;
     for (const stackId of colonyTestLevelTrace(catalog, level, trace)) {
       const playPage = this.playPage();
       await playPage?.tapStack(stackId);
@@ -490,7 +490,7 @@ export class ColonyTestBridge {
   /** 汇总屏幕、锁输入与玩法快照。 */
   public snapshot(): unknown {
     const { play, destroyed } = this.ctx;
-    const screen = ConstructionState.current(this.ctx) ? 'CONSTRUCTION' : this.playPage() ? 'PLAY' : play && !destroyed ? 'HOME' : 'LOADING';
+    const screen = ConstructionState.current(this.ctx) ? 'CONSTRUCTION' : this.playPage() ? 'PLAY' : this.ctx.catalog && this.ctx.progress && !destroyed ? 'HOME' : 'LOADING';
     return {
       screen,
       inputLocked: this.ctx.inputLocked,

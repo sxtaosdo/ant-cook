@@ -23,7 +23,7 @@ TOOLS = (TROWEL, '@flag', '@whistle', '@clip', '@lamp', '@rake', '@tray')
 ITEMS = (FRUIT+'stall-256.png', MANGO, 'items/pineapple-256.png', 'items/banana-256.png', 'items/coconut-256.png',
          'items/restaurant-papaya-256.png', 'items/restaurant-dragon-fruit-256.png', 'items/restaurant-mangosteen-256.png',
          'items/restaurant-guava-256.png', FRUIT+'lantern-new.png', FRUIT+'sign-new.png', FRUIT+'planter-new.png')
-LEVEL = json.loads((ROOT/'assets/Colony/config/runtime-levels.json').read_text())['levels'][0]
+LEVEL = json.loads((ROOT/'assets/AntContent/themes/tropical-fruit/config/levels.json').read_text())['levels'][0]
 STOCK = LEVEL['mosaic']['stockColors']
 
 
