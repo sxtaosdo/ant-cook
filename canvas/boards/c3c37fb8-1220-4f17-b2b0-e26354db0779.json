@@ -1027,6 +1027,217 @@
         "assetId": "474bac35-58ef-4a14-befd-0a2c9e032e88",
         "mediaType": "image"
       }
+    },
+    {
+      "id": "ant-party-ui-b01",
+      "type": "group",
+      "position": {
+        "x": 4860,
+        "y": 3280
+      },
+      "width": 2280,
+      "height": 2740,
+      "data": {
+        "name": "Ant｜B01 · 四张蛋仔实机图对照 · 待确认"
+      },
+      "title": "Ant｜B01 · 四张蛋仔实机图对照 · 待确认"
+    },
+    {
+      "id": "ant-party-ui-b01-intro",
+      "type": "text",
+      "position": {
+        "x": 35,
+        "y": 70
+      },
+      "width": 720,
+      "height": 168,
+      "data": {
+        "text": "实际查看 2047348 资料、2047332 每日奖励、2047333 地图详情、2047353 装扮：浅内容面、窄深页签、青黄扁胶囊，只有奖励使用舞台。B01 用 Ant 自身素材按原竖屏布局重新排版。12 组 / 36 幅静态画面，非运行实屏；待确认，不替换游戏。",
+        "instruction": ""
+      },
+      "parentId": "ant-party-ui-b01",
+      "title": "先看 02／03／04 · A01 原样保留"
+    },
+    {
+      "id": "ant-party-ui-b01-index",
+      "type": "file",
+      "position": {
+        "x": 785,
+        "y": 70
+      },
+      "data": {
+        "path": "docs/design/ant-party-ui-b01/README.md"
+      },
+      "parentId": "ant-party-ui-b01",
+      "title": "四张实机参考 → B01 对照表与 12 组索引"
+    },
+    {
+      "id": "ant-party-ui-b01-01",
+      "type": "asset",
+      "position": {
+        "x": 35,
+        "y": 273
+      },
+      "data": {
+        "assetId": "ab6c0faf-4e80-469f-b45f-1c3b9fed74b4",
+        "mediaType": "image"
+      },
+      "parentId": "ant-party-ui-b01",
+      "title": "01｜首页／棋盘 HUD／主题摊位"
+    },
+    {
+      "id": "ant-party-ui-b01-02",
+      "type": "asset",
+      "position": {
+        "x": 785,
+        "y": 273
+      },
+      "data": {
+        "assetId": "611e6803-bc7c-4fdd-98ab-d21462d5824b",
+        "mediaType": "image"
+      },
+      "parentId": "ant-party-ui-b01",
+      "title": "02｜挂卡资料／日榜／伙伴消息"
+    },
+    {
+      "id": "ant-party-ui-b01-03",
+      "type": "asset",
+      "position": {
+        "x": 1535,
+        "y": 273
+      },
+      "data": {
+        "assetId": "339f2744-7393-416c-b35e-f81bbd55a48d",
+        "mediaType": "image"
+      },
+      "parentId": "ant-party-ui-b01",
+      "title": "03｜签到舞台／成就／收藏"
+    },
+    {
+      "id": "ant-party-ui-b01-04",
+      "type": "asset",
+      "position": {
+        "x": 35,
+        "y": 873
+      },
+      "data": {
+        "assetId": "839ea820-6266-4019-a3f4-782442bb4483",
+        "mediaType": "image"
+      },
+      "parentId": "ant-party-ui-b01",
+      "title": "04｜限时活动 · 预告／进行中／送达"
+    },
+    {
+      "id": "ant-party-ui-b01-05",
+      "type": "asset",
+      "position": {
+        "x": 785,
+        "y": 873
+      },
+      "data": {
+        "assetId": "4fd2f245-201c-4234-994d-99e8b3972e81",
+        "mediaType": "image"
+      },
+      "parentId": "ant-party-ui-b01",
+      "title": "05｜首通票／满槽／待保存"
+    },
+    {
+      "id": "ant-party-ui-b01-06",
+      "type": "asset",
+      "position": {
+        "x": 1535,
+        "y": 873
+      },
+      "data": {
+        "assetId": "3e71d5cd-ef75-491c-9430-15a5328d838a",
+        "mediaType": "image"
+      },
+      "parentId": "ant-party-ui-b01",
+      "title": "06｜补给商城／钻石不足／蚁后"
+    },
+    {
+      "id": "ant-party-ui-b01-07",
+      "type": "asset",
+      "position": {
+        "x": 35,
+        "y": 1473
+      },
+      "data": {
+        "assetId": "e510752d-74e9-4410-bebc-49156abc79bc",
+        "mediaType": "image"
+      },
+      "parentId": "ant-party-ui-b01",
+      "title": "07｜工具／倍速视频／二次确认"
+    },
+    {
+      "id": "ant-party-ui-b01-08",
+      "type": "asset",
+      "position": {
+        "x": 785,
+        "y": 1473
+      },
+      "data": {
+        "assetId": "36571bbb-d5af-40df-8db7-549696175411",
+        "mediaType": "image"
+      },
+      "parentId": "ant-party-ui-b01",
+      "title": "08｜加载／引导／隔离 GM"
+    },
+    {
+      "id": "ant-party-ui-b01-09",
+      "type": "asset",
+      "position": {
+        "x": 1535,
+        "y": 1473
+      },
+      "data": {
+        "assetId": "6f3ad003-48fd-49a6-aa94-2b84212643a7",
+        "mediaType": "image"
+      },
+      "parentId": "ant-party-ui-b01",
+      "title": "09｜拜访／金币分镜／手领券"
+    },
+    {
+      "id": "ant-party-ui-b01-10",
+      "type": "asset",
+      "position": {
+        "x": 35,
+        "y": 2073
+      },
+      "data": {
+        "assetId": "3d9115f1-42e8-492c-84c8-68033bd6e978",
+        "mediaType": "image"
+      },
+      "parentId": "ant-party-ui-b01",
+      "title": "10｜重玩／可选广告／赠钻到账分镜"
+    },
+    {
+      "id": "ant-party-ui-b01-11",
+      "type": "asset",
+      "position": {
+        "x": 785,
+        "y": 2073
+      },
+      "data": {
+        "assetId": "eaaed00d-35cd-4999-abef-a8a9dee285e2",
+        "mediaType": "image"
+      },
+      "parentId": "ant-party-ui-b01",
+      "title": "11｜360×480 短屏 · 引导／活动／失败"
+    },
+    {
+      "id": "ant-party-ui-b01-12",
+      "type": "asset",
+      "position": {
+        "x": 1535,
+        "y": 2073
+      },
+      "parentId": "ant-party-ui-b01",
+      "title": "12｜规则图解／遮挡与急送／伙伴列表",
+      "data": {
+        "assetId": "9ba6b737-02b3-4830-981c-c401dc172756",
+        "mediaType": "image"
+      }
     }
   ],
   "edges": [],

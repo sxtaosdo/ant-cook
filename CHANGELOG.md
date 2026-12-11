@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 保留 Ant UI A01，另增 [B01 实机参考对照稿](docs/design/ant-party-ui-b01/README.md)：按四张指定截图重做浅蓝信息面、深色页签、资料挂卡和奖励舞台，共 12 组 36 幅静态图及独立 Canvas 分组。未替换运行界面。
+
 - 按 Owner 要求先评样再替换：新增 [Ant 蛋仔派对风格 UI A01](docs/design/ant-party-ui-a01/README.md)，保留原布局，提供 12 组 35 屏视觉样稿及独立 Canvas 评审区。仅静态候选，不接入游戏、不改关卡、奖励或存档。
 
 - Ant 全套 UI 统一为港湾票据风：重做首页行动区、局内釉面暂存架和工具栏，统一手册、经营及社区弹板；活动新增原创补给站插画，短屏保留紧凑列表。赠钻飞向顶部钻石图标，保留写入成功后才到账。附 [Creator 双屏实屏与验证](docs/design/ant-harbor-ui/README.md)；不改棋盘、奖励、活动排期或摊位挑战入口。

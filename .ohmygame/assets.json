@@ -491,6 +491,54 @@
     "474bac35-58ef-4a14-befd-0a2c9e032e88": {
       "name": "12-compact.jpg",
       "path": "docs/design/ant-party-ui-a01/12-compact.jpg"
+    },
+    "ab6c0faf-4e80-469f-b45f-1c3b9fed74b4": {
+      "name": "01-core.jpg",
+      "path": "docs/design/ant-party-ui-b01/01-core.jpg"
+    },
+    "611e6803-bc7c-4fdd-98ab-d21462d5824b": {
+      "name": "02-profile-community.jpg",
+      "path": "docs/design/ant-party-ui-b01/02-profile-community.jpg"
+    },
+    "339f2744-7393-416c-b35e-f81bbd55a48d": {
+      "name": "03-handbook.jpg",
+      "path": "docs/design/ant-party-ui-b01/03-handbook.jpg"
+    },
+    "839ea820-6266-4019-a3f4-782442bb4483": {
+      "name": "04-events.jpg",
+      "path": "docs/design/ant-party-ui-b01/04-events.jpg"
+    },
+    "4fd2f245-201c-4234-994d-99e8b3972e81": {
+      "name": "05-results.jpg",
+      "path": "docs/design/ant-party-ui-b01/05-results.jpg"
+    },
+    "3e71d5cd-ef75-491c-9430-15a5328d838a": {
+      "name": "06-market-queens.jpg",
+      "path": "docs/design/ant-party-ui-b01/06-market-queens.jpg"
+    },
+    "e510752d-74e9-4410-bebc-49156abc79bc": {
+      "name": "07-actions.jpg",
+      "path": "docs/design/ant-party-ui-b01/07-actions.jpg"
+    },
+    "36571bbb-d5af-40df-8db7-549696175411": {
+      "name": "08-system.jpg",
+      "path": "docs/design/ant-party-ui-b01/08-system.jpg"
+    },
+    "6f3ad003-48fd-49a6-aa94-2b84212643a7": {
+      "name": "09-social-states.jpg",
+      "path": "docs/design/ant-party-ui-b01/09-social-states.jpg"
+    },
+    "3d9115f1-42e8-492c-84c8-68033bd6e978": {
+      "name": "10-reward-states.jpg",
+      "path": "docs/design/ant-party-ui-b01/10-reward-states.jpg"
+    },
+    "eaaed00d-35cd-4999-abef-a8a9dee285e2": {
+      "name": "11-compact.jpg",
+      "path": "docs/design/ant-party-ui-b01/11-compact.jpg"
+    },
+    "9ba6b737-02b3-4830-981c-c401dc172756": {
+      "name": "12-details.jpg",
+      "path": "docs/design/ant-party-ui-b01/12-details.jpg"
     }
   }
 }
