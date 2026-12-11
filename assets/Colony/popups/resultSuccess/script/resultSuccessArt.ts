@@ -3,6 +3,7 @@ import { drawMarketDialog, drawMarketPlate } from '../../../scripts/presentation
 
 export type ResultIcon = 'check' | 'crate' | 'coin' | 'stall' | 'home' | 'next' | 'replay' | 'video';
 const ink = '#5C3A2C';
+export const RECEIPT_HERO_Y = 139, RECEIPT_TOTALS_Y = 354, RECEIPT_COIN_X = 75; // Y depths from the receipt's top.
 
 export function receiptArt(parent: Node): Graphics {
   let layer = parent.getChildByName('TicketInk');
@@ -77,17 +78,17 @@ export function resultIcon(g: Graphics, kind: ResultIcon, x: number, y: number, 
 }
 
 export function drawResultTicket(g: Graphics, height: number, coinReward: boolean): void {
-  const top = height / 2, hero = top - 151;
+  const top = height / 2, hero = top - RECEIPT_HERO_Y, totals = top - RECEIPT_TOTALS_Y;
   drawMarketDialog(g, 574, height);
-  box(g, 0, top - 138, 542, 248, 32, '#FFF0D8');
+  box(g, 0, top - 131, 542, 234, 32, '#FFF0D8');
   disk(g, 0, hero, 100, '#FADDA3');
   disk(g, 0, hero, 94, '#FFF5DF');
   disk(g, 0, hero, 84, '#F9E5BF');
-  box(g, 0, top - 390, 478, 80, 22, '#F4E7D0');
-  for (let x = -235; x <= 235; x += 14) disk(g, x, top - 447, 1.65, '#DEC6A4');
-  if (coinReward) stroke(g, '#DCC3A0', 2, [0, top - 414, 0, top - 366]);
-  resultIcon(g, 'crate', coinReward ? -172 : -68, top - 390, 1.45);
-  if (coinReward) resultIcon(g, 'coin', 75, top - 390, 1.45);
+  box(g, 0, totals, 478, 80, 22, '#F4E7D0');
+  for (let x = -235; x <= 235; x += 14) disk(g, x, totals - 57, 1.65, '#DEC6A4');
+  if (coinReward) stroke(g, '#DCC3A0', 2, [0, totals - 24, 0, totals + 24]);
+  resultIcon(g, 'crate', coinReward ? -172 : -68, totals, 1.45);
+  if (coinReward) resultIcon(g, 'coin', RECEIPT_COIN_X, totals, 1.45);
 }
 
 /** Animate the existing printed stars, out of phase, behind the item and text. */

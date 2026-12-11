@@ -195,7 +195,7 @@ for(const kind of ['resultSuccess','resultFail']) {
   });
 }
 
-test('success receipt removes ordinary copy without shifting the original art, figures or actions', async () => {
+test('success receipt tightens the spacing and centers the compact next arrow without adding copy', async () => {
   const f=fixture(), view=f.view('resultSuccess');
   Object.assign(view._model,{level:1,transported:165,coins:40,rewardText:'',adAvailable:false,activityExpired:false});
   view.open();
@@ -213,9 +213,15 @@ test('success receipt removes ordinary copy without shifting the original art, f
   const pill=()=>collection.getChildByName('ProgressPill');
   const ad=()=>panel.getChildByName('RewardAd').getChildByName('Text').getComponent(f.Label).string;
   noCopy();
-  assert.deepEqual([primary.position.x,primary.position.y],[55,-219]);
-  assert.deepEqual([primary.getComponent(f.UITransform).width,primary.getComponent(f.UITransform).height],[369,90]);
-  assert.ok(Math.abs(strokes().at(-1)[1][0]-(-78+11*1.38))<1e-9,'keep the original size and left offset of the arrow');
+  assert.deepEqual([primary.position.x,primary.position.y],[57,-200]);
+  assert.deepEqual([primary.getComponent(f.UITransform).width,primary.getComponent(f.UITransform).height],[188,90]);
+  assert.ok(Math.abs(strokes().at(-1)[1][0]-11*1.38)<1e-9,'keep the original arrow size, centered on the shorter button');
+  const side=view.homeButton.node;
+  assert.equal(primary.position.x-94-(side.position.x+49),16);
+  assert.equal(side.position.x-49,-(primary.position.x+94),'button row is centered');
+  assert.equal(side.position.y,primary.position.y);
+  assert.equal(panel.getComponent(f.UITransform).height,540);
+  assert.equal(panel.getChildByName('DeliveredNumber').position.y,-84);
   assert.equal(panel.getChildByName('CoinNumber').getComponent(f.Label).string,'+40');
   assert.equal(panel.getChildByName('DeliveredNumber').getComponent(f.Label).string,'165');
   assert.equal(view.detailLabel.node.active,false);
@@ -227,13 +233,18 @@ test('success receipt removes ordinary copy without shifting the original art, f
     collection:{iconPath:'stall',milestone:'open',collected:2,total:12}});
   view.open(); noCopy();
   assert.equal(icon.getComponent(f.UITransform).width,177);
-  assert.deepEqual([progress.position.x,progress.position.y,pill().position.x,pill().position.y],[15,-171,0,-171]);
+  assert.deepEqual([progress.position.x,progress.position.y,pill().position.x,pill().position.y],[15,-141,0,-141]);
+  assert.equal(panel.getComponent(f.UITransform).height,660);
   assert.equal(progress.getComponent(f.Label).string,'2/12');
   assert.equal(ad(),'+40');
   Object.assign(view._model,{adPending:true,rewardText:'奖励待保存，请重试领取，无需再看视频'});
   view.refreshReward();
   assert.equal(ad(),'重试领取');
   assert.match(view.detailLabel.string,/无需再看视频/);
+  assert.ok(view.detailLabel.node.position.y - 20 > -330, 'pending notice stays inside the panel');
+  const adNode=panel.getChildByName('RewardAd');
+  assert.ok(view.detailLabel.node.position.y + 20 < adNode.position.y - 30, 'notice stays underneath the ad button');
+  assert.equal(view.adClaimOrigin().x,adNode.getChildByName('ClaimCoin').position.x);
   Object.assign(view._model,{level:13,route:'next',adAvailable:false,adPending:false,rewardText:'',
     collection:{iconPath:'stall',earned:false,count:1,collected:1,total:12}});
   const requests=f.assets.length;
@@ -244,11 +255,13 @@ test('success receipt removes ordinary copy without shifting the original art, f
   assert.equal(icon.getComponent(f.Sprite).spriteFrame.name,'stall');
   assert.equal(collection.getChildByName('Name').active,false);
   assert.equal(progress.getComponent(f.Label).string,'1/12');
-  assert.deepEqual([progress.position.x,progress.position.y,pill().position.x,pill().position.y],[-45,-171,-60,-171]);
+  assert.deepEqual([progress.position.x,progress.position.y,pill().position.x,pill().position.y],[15,-141,0,-141]);
   Object.assign(view._model,{route:'replay',activityTitle:'周末三单',activityExpired:true,preview:true,collection:undefined});
   view.open();
   assert.equal(view.titleLabel.string,'活动已结束');
   assert.equal(view.detailLabel.string,'预览 · 不结算');
+  assert.ok(view.detailLabel.node.position.y - 20 > -295, 'preview notice stays inside the panel');
+  assert.equal(primary.getComponent(f.UITransform).width,369);
   assert.equal(JSON.stringify(strokes()),dailyIcon,'the order keeps its original replay glyph without changing navigation');
   Object.assign(view._model,{activityExpired:false,activityTitle:undefined,preview:false,route:'stall'});
   view.open(); noCopy();
@@ -285,6 +298,8 @@ async function checkSuccessDeparture() {
   const shower=f.animations.at(-1);
   const visible=()=>f.coinNodes.filter(n=>n.active);
   assert.equal(visible().length,1);assert.equal(done,false);
+  const totals=view.node.getChildByName('ResultPanel').getChildByName('DeliveredNumber');
+  assert.deepEqual(visible()[0].position,new f.Vec3(75,totals.position.y,0),'receipt coins leave from the icon on the relocated totals row');
   const overlay=canvas.children.at(-1);
   assert.equal(overlay.name,'ReceiptCoinOverlay');assert.equal(visible()[0].parent,overlay);
   const laterUI=new f.Node('LaterUI');laterUI.parent=canvas;

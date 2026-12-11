@@ -1,6 +1,7 @@
 import { _decorator, Button, Color, Graphics, Label, Node, Sprite, SpriteFrame, tween, UITransform, Vec3, Widget } from 'cc';
 import mk from 'mk';
-import { drawCollectionPill, drawResultButton, drawResultSeal, drawResultTicket, playReceiptStars, receiptArt } from './resultSuccessArt';
+import { drawCollectionPill, drawResultButton, drawResultSeal, drawResultTicket, playReceiptStars, receiptArt,
+  RECEIPT_COIN_X, RECEIPT_HERO_Y, RECEIPT_TOTALS_Y } from './resultSuccessArt';
 import { ResultSuccessModel } from './resultSuccessModel';
 import { RECEIPT_TIME_SCALE, ResultSuccessEntrance } from './resultSuccessEntrance';
 import { hideAntModal, showAntModal } from '../../../scripts/presentation/popupMotion';
@@ -12,6 +13,9 @@ import type { ResultCoinReceipt, ResultPopupNav } from '../../resultPopupNav';
 const { ccclass, property } = _decorator;
 const INK = new Color('#4B3026');
 const MUTED = new Color('#7D5940');
+const ACTION_DEPTH = 470, ACTION_HEIGHT = 90, SIDE_WIDTH = 98;
+const AD_DEPTH = 559;
+const STATUS_DEPTH = 550, AD_STATUS_DEPTH = 615;
 
 @ccclass('ColonyResultSuccessView')
 /** Victory receipt: show the delivery, then the one primary action. */
@@ -53,37 +57,38 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     const stampSound = this.pendingStampSound;
     this.pendingStampSound = undefined;
     const panel = this.node.getChildByName('ResultPanel')!;
-    const height = model.adAvailable ? 680 : model.preview ? 636 : 580;
+    const height = model.adAvailable ? 660 : model.preview || model.rewardText ? 590 : 540;
     this.top = height / 2;
+    const heroY = this.top - RECEIPT_HERO_Y, totalsY = this.top - RECEIPT_TOTALS_Y;
     panel.getComponent(UITransform)!.setContentSize(574, height);
     this.hideSprite(panel);
     drawResultTicket(receiptArt(panel), height, model.coins > 0);
-    this.stopStars = playReceiptStars(panel, this.top - 151);
+    this.stopStars = playReceiptStars(panel, heroY);
 
-    // No decorative copy on the receipt; keep the original artwork and spacing.
+    // No decorative copy. Only keep status words when they explain an exception.
     this.titleLabel.node.active = model.activityExpired;
-    this.placeLabel(this.titleLabel, 0, this.top - 275, 500, 64, 46, INK, model.activityExpired ? '活动已结束' : '');
-    this.placeLabel(this.label(panel, 'DeliveredNumber'), model.coins > 0 ? -88 : 25, this.top - 390, 141, 54, 39, INK, `${model.transported}`);
+    this.placeLabel(this.titleLabel, 0, this.top - 281, 500, 58, 46, INK, model.activityExpired ? '活动已结束' : '');
+    this.placeLabel(this.label(panel, 'DeliveredNumber'), model.coins > 0 ? -88 : 25, totalsY, 141, 54, 39, INK, `${model.transported}`);
     const coins = this.label(panel, 'CoinNumber');
     coins.node.active = model.coins > 0;
-    this.placeLabel(coins, 158, this.top - 390, 146, 54, 39, INK, `+${model.coins}`);
+    this.placeLabel(coins, 158, totalsY, 146, 54, 39, INK, `+${model.coins}`);
 
     const badge = panel.getChildByName('ResultBadge')!;
     this.hideSprite(badge);
-    this.place(badge, 0, this.top - 151, 200, 200);
+    this.place(badge, 0, heroY, 200, 200);
     badge.setSiblingIndex(panel.children.length - 1);
     badge.active = false;
     const check = this.artAnchor(badge, 'CheckMark');
     check.setSiblingIndex(badge.children.length - 1);
     const collection = panel.getChildByName('Collection')!;
     collection.active = Boolean(item);
-    this.place(collection, 0, this.top - 151, 200, 200);
-    const replayItem = item?.earned === false;
+    this.place(collection, 0, heroY, 200, 200);
     collection.getChildByName('Name')!.active = false;
     const progress = collection.getChildByName('Progress')!.getComponent(Label)!;
-    this.placeLabel(progress, replayItem ? -45 : 15, -171, 105, 40, 25, MUTED, item ? `${item.collected}/${item.total}` : '');
+    const progressY = RECEIPT_HERO_Y - 280;
+    this.placeLabel(progress, 15, progressY, 105, 40, 25, MUTED, item ? `${item.collected}/${item.total}` : '');
     const pill = this.artAnchor(collection, 'ProgressPill');
-    this.place(pill, replayItem ? -60 : 0, -171, 145, 41);
+    this.place(pill, 0, progressY, 145, 41);
     drawCollectionPill(receiptArt(pill));
     const icon = collection.getChildByName('Icon')!.getComponent(Sprite)!;
     const dimensions = milestone === 'open' ? 177 : 158;
@@ -116,25 +121,27 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
       void this.showCollectionIcon(item.iconPath, icon, dimensions, () => waiting).then(() => finish(true));
     }) : reveal() ?? null;
 
-    const primaryKind = model.route;
-    const primaryWidth = 369;
+    const primaryKind = model.route, next = primaryKind === 'next';
+    const primaryWidth = next ? 188 : 369;
+    const actionY = this.top - ACTION_DEPTH;
     const primary = this.primaryButton.node, side = this.homeButton.node;
     this.primaryButton.interactable = this.homeButton.interactable = true;
-    this.place(primary, 55, this.top - 509, primaryWidth, 90);
+    // Center the short button pair (16 px gap) without reducing either hitbox's height.
+    this.place(primary, next ? (SIDE_WIDTH + 16) / 2 : 55, actionY, primaryWidth, ACTION_HEIGHT);
     this.hideSprite(primary);
-    drawResultButton(receiptArt(primary), primaryWidth, 90, primaryKind, true);
+    drawResultButton(receiptArt(primary), primaryWidth, ACTION_HEIGHT, primaryKind, true, next ? 0 : undefined);
     this.primaryLabel.string = '';
     this.primaryLabel.node.active = false;
     side.active = true;
-    this.place(side, -190, this.top - 509, 98, 90);
+    this.place(side, next ? -(primaryWidth + 16) / 2 : -190, actionY, SIDE_WIDTH, ACTION_HEIGHT);
     this.hideSprite(side);
     const oldSideText = side.getChildByName('HomeButtonText');
     if (oldSideText) oldSideText.active = false;
-    drawResultButton(receiptArt(side), 98, 90, primaryKind === 'next' ? 'stall' : 'home', false);
+    drawResultButton(receiptArt(side), SIDE_WIDTH, ACTION_HEIGHT, next ? 'stall' : 'home', false);
     this.bind(primary, 'primary'); this.bind(side, 'home');
 
     const ad = panel.getChildByName('RewardAd')!;
-    this.place(ad, 0, this.top - 593, 270, 60);
+    this.place(ad, 0, this.top - AD_DEPTH, 270, 60);
     this.hideSprite(ad);
     this.bind(ad, 'ad');
     this.refreshReward();
@@ -193,7 +200,7 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
       if (!current()) return;
       const target = coinFlight.target();
       if (target?.node.activeInHierarchy) {
-        const start = panel.getComponent(UITransform)!.convertToWorldSpaceAR(new Vec3(75, this.top - 390, 0));
+        const start = panel.getComponent(UITransform)!.convertToWorldSpaceAR(new Vec3(RECEIPT_COIN_X, this.top - RECEIPT_TOTALS_Y, 0));
         const layer = coinFlight.layer?.();
         // The wallet already lives above the popup tree. Fly on the Canvas above both.
         const landed = await this.rewardCoins.play(layer?.isValid ? layer : this.node, start, target.node,
@@ -255,7 +262,7 @@ export class ColonyResultSuccessView extends mk.MVCViewBase<ResultSuccessModel> 
     if (this.detailLabel) {
       const status = this._model.preview ? '预览 · 不结算' : this._model.rewardText;
       this.detailLabel.node.active = Boolean(status);
-      this.placeLabel(this.detailLabel, 0, this.top - (this._model.adAvailable ? 652 : 596), 501, 40, 21, MUTED, status);
+      this.placeLabel(this.detailLabel, 0, this.top - (this._model.adAvailable ? AD_STATUS_DEPTH : STATUS_DEPTH), 501, 40, 21, MUTED, status);
     }
   }
 

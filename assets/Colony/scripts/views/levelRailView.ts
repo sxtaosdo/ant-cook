@@ -15,6 +15,7 @@ const VISIBLE_BUFFER = 64 + ITEM_GAP;
 const CURRENT_WIDTH = 218, SMALL_WIDTH = 64;
 const CARD_RADIUS = 16, CAPTION_INSET = 6, CAPTION_SIZE = 19, CAPTION_HEIGHT = 40;
 const STAMP_SECS = 0.12, SHIFT_SECS = 0.24;
+const FULL_CUE_SECS = 0.34;
 
 /** Fill the card itself. The moving edge cuts the rounded outline, without a second mask. */
 function drawRailCard(art: Graphics, x: number, width: number, ratio?: number): void {
@@ -47,6 +48,26 @@ function drawRailCard(art: Graphics, x: number, width: number, ratio?: number): 
   arc(left, -capY, -leftAngle, -Math.PI);
   art.close();
   art.fill();
+}
+
+/** A warm highlight and two glints on the existing card surface, under the live caption. */
+function drawFullCue(art: Graphics, width: number, t: number): void {
+  const pulse = Math.min(1, t / 0.2) * (1 - t) ** 1.35;
+  const inset = Math.min(2, width / 4);
+  art.fillColor = new Color(255, 244, 184, Math.round(215 * pulse));
+  art.roundRect(-width / 2 + inset, -ITEM_HEIGHT / 2 + 2, width - 2 * inset, ITEM_HEIGHT - 4, Math.min(14, width / 2 - inset));
+  art.fill();
+  art.fillColor = new Color(255, 250, 211, Math.round(255 * Math.min(1, t / 0.18) * (1 - t) ** 0.8));
+  const size = 4 + 4 * Math.sin(Math.PI * t);
+  for (const side of [-1, 1]) {
+    const x = side * width * 0.39, y = side * (17 + 11 * t);
+    const r = Math.min(size, width * 0.1), arm = r * 0.28;
+    art.moveTo(x, y + r);
+    art.lineTo(x + arm, y + arm); art.lineTo(x + r, y);
+    art.lineTo(x + arm, y - arm); art.lineTo(x, y - r);
+    art.lineTo(x - arm, y - arm); art.lineTo(x - r, y);
+    art.lineTo(x - arm, y + arm); art.close(); art.fill();
+  }
 }
 
 function styleRailCaption(label: Label, ink: BitmapFont | null): void {
@@ -149,7 +170,7 @@ export class LevelRailView {
   private look: Readonly<RailLook> = DEFAULT_RAIL_LOOK;
   private railInitial = 1;
   private displayLevel: number | null = null;
-  private readonly fillState = { ratio: 0 };
+  private readonly fillState = { ratio: 0, fullCue: 0 };
   private targetRatio = 0;
   private finishProgress: (() => void) | null = null;
   private progressWait = Promise.resolve();
@@ -324,8 +345,15 @@ export class LevelRailView {
     this.targetRatio = ratio;
     this.drawPercent();
     this.progressWait = new Promise(resolve => { this.finishProgress = resolve; });
-    tween(this.fillState).to(0.3, { ratio }, { easing: 'quadOut', onUpdate: () => this.drawProgress() })
-      .call(() => { this.finishProgress?.(); this.finishProgress = null; }).start();
+    const draw = (): void => this.drawProgress();
+    const motion = tween(this.fillState).to(0.3, { ratio }, { easing: 'quadOut', onUpdate: draw });
+    // Reaching full is a one-shot live transition, not a property of rendering a completed card.
+    // The result already waits for progress; keep the short cue visible before the receipt dims it.
+    if (ratio === 1) motion.to(FULL_CUE_SECS, { fullCue: 1 }, { onUpdate: draw });
+    motion.call(() => {
+      this.fillState.fullCue = 0;
+      this.finishProgress?.(); this.finishProgress = null;
+    }).start();
   }
 
   public endpoint(): Vec3 | null {
@@ -398,6 +426,7 @@ export class LevelRailView {
 
   private stopProgress(): void {
     Tween.stopAllByTarget(this.fillState);
+    this.fillState.fullCue = 0;
     this.finishProgress?.();
     this.finishProgress = null;
   }
@@ -409,6 +438,8 @@ export class LevelRailView {
     this.progressAnchor?.setPosition(left + width * ratio, 0, 0);
     this.railFill.clear();
     drawRailCard(this.railFill, left, width, ratio);
+    const { fullCue } = this.fillState;
+    if (ratio === 1 && fullCue > 0 && fullCue < 1) drawFullCue(this.railFill, width, fullCue);
   }
 
   private drawPercent(snap = false): void {

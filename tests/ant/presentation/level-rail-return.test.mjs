@@ -8,7 +8,7 @@ import { RollingNumber } from '../support/rollingNumberStub.mjs';
 
 function fixture() {
   let now = 0, nextTimer = 0;
-  const timers = new Map(), calls = [];
+  const timers = new Map(), calls = [], motions = [];
   class UITransform {
     anchorX = 0.5;
     setContentSize(width, height) { Object.assign(this, { width, height }); }
@@ -22,7 +22,10 @@ function fixture() {
     static HorizontalAlign = { CENTER: 1 };
     static VerticalAlign = { CENTER: 1 };
   }
-  class Graphics { clear() {} roundRect() {} fill() {} }
+  class Graphics {
+    clear() { this.fills = 0; } roundRect() {} fill() { this.fills++; }
+    moveTo() {} lineTo() {} bezierCurveTo() {} close() {}
+  }
   class Node {
     static EventType = { TOUCH_START: 'touch-start', TOUCH_END: 'touch-end', TOUCH_CANCEL: 'touch-cancel' };
     children = []; components = new Map(); events = new Map(); isValid = true;
@@ -54,7 +57,12 @@ function fixture() {
   class Vec2 { constructor(x, y) { Object.assign(this, { x, y }); } }
   const cc = { Node, UITransform, Sprite, UIOpacity, Label, Graphics, ScrollView, isValid: node => node.isValid,
     Color: class {}, Vec2, Vec3: Vec2,
-    Tween: { stopAllByTarget() {} }, tween: () => { const chain = { to: () => chain, call: () => chain, start: () => chain }; return chain; },
+    Tween: { stopAllByTarget(target) { for (const motion of motions) if (motion.target === target) motion.stopped = true; } },
+    tween: target => ({ target, steps: [], to(seconds, values, options) { this.steps.push({ seconds, values, options }); return this; },
+      call(done) { this.done = done; return this; }, start() { motions.push(this); return this; },
+      draw(i, values = this.steps[i].values) { if (!this.stopped) { Object.assign(target, values); this.steps[i].options?.onUpdate?.(); } },
+      finish() { if (!this.stopped) this.done?.(); },
+    }),
   };
   const source = readFileSync(new URL('../../../assets/Colony/scripts/views/levelRailView.ts', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -88,7 +96,7 @@ function fixture() {
     now = end;
   }
   function render(level) { rail.render(level, '水果', 'tropical-fruit', 100, 100); advance(0); calls.length = 0; }
-  return { rail, viewport, content, scroll, calls, timers, advance, render, UITransform, Label, ink };
+  return { rail, viewport, content, scroll, calls, timers, advance, render, UITransform, Label, ink, motions };
 }
 
 test('current level left-aligns immediately including levels 1, 7 and 60', () => {
@@ -117,6 +125,50 @@ test('resizing a browsed window reanchors the same current card and preserves it
   const calls = f.calls.length;
   f.advance(DEFAULT_RAIL_LOOK.returnDelayMs + DEFAULT_RAIL_LOOK.returnDurationMs);
   assert.equal(f.calls.length, calls);
+});
+
+test('only live completion pulses on the filled card; repeated updates and resize keep the same cue', async () => {
+  const f = fixture(); f.render(7);
+  f.rail.update(1);
+  const before = f.motions.at(-1);
+  assert.equal(before.steps.length, 1);
+  before.draw(0); before.finish();
+  f.rail.update(0);
+  const motion = f.motions.at(-1), endpoint = f.rail.target;
+  assert.equal(motion.steps.length, 2);
+  assert.equal(motion.steps[1].seconds, 0.34);
+  let settled = false;
+  const wait = f.rail.waitForProgress().then(() => { settled = true; });
+  motion.draw(0);
+  assert.equal(f.rail.railFill.fills, 1);
+  motion.draw(1, { fullCue: 0.3 });
+  assert.equal(f.rail.railFill.fills, 4, 'card, highlight, two glints on the existing Graphics');
+  await Promise.resolve(); assert.equal(settled, false);
+  const count = f.motions.length;
+  f.rail.update(0); f.rail.resize(170);
+  assert.equal(f.motions.length, count); assert.equal(f.rail.target, endpoint);
+  assert.equal(endpoint.position.x, 85);
+  assert.equal(f.rail.railFill.fills, 4);
+  motion.draw(1); motion.finish(); await wait;
+  assert.equal(f.rail.railFill.fills, 1);
+  f.rail.update(0); assert.equal(f.motions.length, count);
+});
+
+test('already-full render has no pulse, and reuse/dispose cancel the live cue and release progress waiters', async () => {
+  const f = fixture();
+  f.rail.render(7, '', 'tropical-fruit', 100, 0, true);
+  const count = f.motions.length;
+  f.rail.update(0); assert.equal(f.motions.length, count);
+  assert.equal(f.rail.railFill.fills, 1);
+  for (const action of [() => f.render(8), () => f.rail.dispose()]) {
+    f.rail.render(7, '', 'tropical-fruit', 100, 100, true);
+    f.rail.update(0);
+    const wait = f.rail.waitForProgress(), motion = f.motions.at(-1);
+    motion.draw(0); motion.draw(1, { fullCue: 0.5 });
+    action(); await wait;
+    assert.equal(motion.stopped, true); assert.equal(f.rail.fillState.fullCue, 0);
+    motion.draw(1); motion.finish();
+  }
 });
 
 test('neighboring cards keep their complete label only while it fits the rail', () => {
