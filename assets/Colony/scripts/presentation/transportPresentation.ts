@@ -170,7 +170,7 @@ export class TransportPresentation {
     const returnRoute = complete(cellId);
     if (!current()) return;
     this.showCargo(cargo, color, cellId);
-    // Trim the empty margin at the first exit. Never send the ant along it to the departure waypoint.
+    // Keep the first legal exit column even on padded boards; the next leg goes straight to the receiver.
     const inbound = transportWaypoints(returnRoute?.length ? returnRoute : [...route].reverse(), geometry.maxRow, true);
     await this.move(worker, inbound.slice(1).map(positionOnBoard), 330);
     if (!current()) return;

@@ -183,6 +183,33 @@ test('a real worker dispatches before pickup, and receives cargo at the authored
   f.transport.dispose(); assert.equal(events.at(-1), 'dispose');
 });
 
+test('a padded board keeps both off-center return exits and then walks directly to the hole', async () => {
+  for (const [column, replan] of [[-3, true], [4, true], [4, false]]) {
+    const f = fixture(), { cc, root, transport } = f;
+    root.addComponent(cc.UITransform);
+    transport.setBoardGeometry({ maxRow: 6, cellSize: 10, toPosition: (row, column) => ({ x: column * 10, y: 200 - row * 10 }) });
+    let received = false;
+    transport.setFeedback({ mouth: new cc.Vec3(0, -150, 0), admit: async () => true, pickup() {}, received() { received = true; }, dispose() {} });
+    const columns = Array.from({ length: Math.abs(column) + 1 }, (_, i) => Math.sign(column) * i);
+    // A legal turn around a remaining cell stays in the route. The centerward
+    // tail on row 3 is empty margin, though the rendered board extends to row 6.
+    const path = [...columns.map(column => ({ row: 1, column })), { row: 2, column }, { row: 3, column },
+      ...columns.slice(0, -1).reverse().map(column => ({ row: 3, column }))];
+    const run = transport.animate('leaf', 'cell-1', cc.Vec3.ZERO, [...path].reverse(), () => true, async () => {}, () => replan ? path : undefined);
+    const ant = root.getChildByName('ant-leaf');
+    const cargo = ant.getChildByName('carried-food').getComponent(cc.UIOpacity);
+    await f.advanceUntil(() => cargo.opacity === 255);
+    const inboundStart = f.animations.indexOf(f.pending());
+    await f.advanceUntil(() => received);
+    await run;
+    assert.deepEqual(f.animations.slice(inboundStart).filter(a => a.target === ant && a.values.position)
+      .map(a => [a.values.position.x, a.values.position.y]), [[column * 10, 190], [column * 10, 130], [0, -130]]);
+    assert.equal(transport.evidence.returnsToHole, 1);
+    assert.equal(transport.pooledCount, 0);
+    transport.dispose();
+  }
+});
+
 test('round owns a bounded hidden reserve and reuses the same ant and cargo without creating extra nodes', async () => {
   const f = fixture(), { transport, root, cc } = f;
   const launch = () => transport.animate('leaf', 'cell-1', cc.Vec3.ZERO,

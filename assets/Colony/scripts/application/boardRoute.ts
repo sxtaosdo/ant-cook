@@ -103,19 +103,29 @@ export function smoothBoardRoute(start: BoardRoutePoint, target: BoardRoutePoint
   return [];
 }
 
-/** Grid waypoints between the board and slot/dock. The empty bottom margin needs only one portal per leg. */
+/** Grid waypoints between the board and slot/dock. `maxRow` is the rendered board's last row. */
 export function transportWaypoints(route: readonly BoardRoutePoint[], maxRow: number, returning: boolean): readonly BoardRoutePoint[] {
   let from = 0, to = route.length;
+  let returnExit = -1;
   if (returning) {
-    const exit = route.findIndex(point => point.row > maxRow);
-    if (exit >= 0) to = exit + 1;
+    // Both a return search and the reversed outbound fallback end on the model's
+    // empty margin row. A fixed-grid board can render more empty rows below it.
+    const marginRow = route.at(-1)?.row;
+    returnExit = route.findIndex(point => point.row === marginRow);
+    if (returnExit >= 0) to = returnExit + 1;
   } else {
     while (from + 1 < to && route[from]!.row > maxRow && route[from + 1]!.row > maxRow) from++;
   }
   const leg = route.slice(from, to);
-  return leg.filter((point, i) => {
+  const waypoints = leg.filter((point, i) => {
     if (i === 0 || i === leg.length - 1) return true;
     const a = leg[i - 1]!, b = leg[i + 1]!;
     return point.row - a.row !== b.row - point.row || point.column - a.column !== b.column - point.column;
   });
+  if (returnExit > 0) {
+    const last = waypoints.length - 1, portal = waypoints[last]!;
+    // Extend the last downward segment, not the discarded sideways tail.
+    if (portal.row <= maxRow) waypoints[last] = { row: maxRow + 1, column: portal.column };
+  }
+  return waypoints;
 }
