@@ -32,7 +32,7 @@ export class ColonyToolBarView extends mk.StaticViewBase {
         const node = this.box(this.node, `${tool}Button`, 96, 108);
         button = node.addComponent(Button); button.transition = Button.Transition.SCALE;
         this.extra.set(tool, button);
-        const status = this.label(node, 'Status', '1', 25, 3, 40, 38, 21).node;
+        const status = this.box(node, 'Status', 40, 38);
         const count = status.addComponent(Button); count.transition = Button.Transition.SCALE;
         this.extraCounts.set(tool, count);
       }
@@ -57,13 +57,21 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       const art = this.box(badge, 'VectorFallback', 29, 29).addComponent(Graphics);
       art.fillColor = new Color(MARKET_CREAM); art.circle(0, 0, 15); art.fill();
       art.fillColor = new Color('#17695E'); art.circle(0, 0, 13); art.fill();
-      const status = node.getChildByName('Status'); status?.setPosition(25, -12);
-      // The authored badges used a 4/3 scale; normalize before sizing their separate hit areas.
-      status?.setScale(1, 1, 1);
-      status?.getComponent(UITransform)?.setContentSize(40, 38);
-      status?.setSiblingIndex(node.children.length - 1);
-      const amount = status?.getComponent(Label);
-      if (amount) { amount.fontSize = 19; amount.lineHeight = 24; amount.color = new Color(MARKET_CREAM); amount.enableOutline = false; }
+      const status = this.count(tool)?.node;
+      if (status) {
+        // Keep the authored hit target in place; only the child draws the count.
+        status.setPosition(25, -12);
+        status.setScale(1, 1, 1);
+        status.getComponent(UITransform)?.setContentSize(40, 38);
+        status.setSiblingIndex(node.children.length - 1);
+        const legacyAmount = status.getComponent(Label);
+        if (legacyAmount) legacyAmount.enabled = false;
+        const amount = this.label(status, 'BadgeAmount', '1', 0, 0, 40, 38, 19);
+        amount.lineHeight = 24;
+        amount.color = new Color(MARKET_CREAM);
+        amount.isBold = legacyAmount?.isBold ?? false;
+        amount.enableWrapText = false;
+      }
       const focus = this.box(node, 'TrialToolFocus', 92, 104);
       focus.setSiblingIndex(0); focus.active = false;
       const g = focus.addComponent(Graphics); g.fillColor = new Color('#CCEDD3'); g.roundRect(-44, -52, 88, 104, 18); g.fill();
@@ -107,8 +115,12 @@ export class ColonyToolBarView extends mk.StaticViewBase {
         setArt(icon, region(`PlayTool-${tool}`, (index - 1) * 84, 400, 82, 68));
       }
       setArt(node.getChildByName('BadgeArt')!, badge);
-      const status = node.getChildByName('Status')?.getComponent(Label);
-      if (status) status.font = ink;
+      const amount = this.count(tool)?.node.getChildByName('BadgeAmount')?.getComponent(Label);
+      if (amount) {
+        amount.font = ink;
+        // At size 19, the digit and plus glyphs sit ~3.5 units below the centered line box.
+        amount.node.setPosition(0, 3.5);
+      }
     }
     if (this.targetHint) this.targetHint.font = ink;
   }
@@ -222,8 +234,8 @@ export class ColonyToolBarView extends mk.StaticViewBase {
       if (!node) continue;
       node.active = true;
       const amount = available?.[tool] ?? (used.includes(tool) ? 0 : 1);
-      const status = node.getChildByName('Status')?.getComponent(Label);
-      if (status) RollingNumber.write(status, amount, { format: n => n > 0 ? String(n) : '＋', duration: 0.16 });
+      const label = this.count(tool)?.node.getChildByName('BadgeAmount')?.getComponent(Label);
+      if (label) RollingNumber.write(label, amount, { format: n => n > 0 ? String(n) : '＋', duration: 0.16 });
       const opacity = node.getChildByName('TrialIcon')?.getComponent(UIOpacity);
       if (opacity) opacity.opacity = amount || (tool === 'tray' && parked) ? 255 : 125;
     }

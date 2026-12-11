@@ -463,7 +463,7 @@ export class ColonyTestBridge {
     if (value !== null && (!Number.isInteger(value) || value < 0 || value > 999)) throw new Error('Expected zero to three digits');
     if (value === null) this.playPage()?.refreshToolCounts();
     else for (const label of this.ctx.toolBarView?.node.getComponentsInChildren(Label) ?? []) {
-      if (label.node.name === 'Status') label.string = String(value);
+      if (label.node.name === 'BadgeAmount') label.string = value > 0 ? String(value) : '＋';
     }
     return this.regressionUiEvidencePreview();
   }

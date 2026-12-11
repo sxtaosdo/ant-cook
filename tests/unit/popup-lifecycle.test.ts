@@ -32,6 +32,9 @@ function fixture() {
   class Component { isValid=true; node=null; }
   class Label extends Component { static HorizontalAlign={CENTER:0}; static VerticalAlign={CENTER:0}; static Overflow={SHRINK:0}; string=''; }
   class Sprite extends Component { static SizeMode={CUSTOM:0}; spriteFrame=null; }
+  class SpriteFrame { constructor(name){this.name=name;} addRef(){} }
+  class Rect { constructor(x,y,width,height){Object.assign(this,{x,y,width,height});} }
+  class Size { constructor(width,height){Object.assign(this,{width,height});} }
   class Graphics extends Component {
     static LineCap={ROUND:0}; static LineJoin={ROUND:0};
     fills=0; paths=[]; current=[];
@@ -80,7 +83,7 @@ function fixture() {
   class ScrollView extends Component { offset=new Vec2(); scrollToOffset(offset){this.offset=offset;} getScrollOffset(){return this.offset;} }
   class Mask extends Component { static Type={GRAPHICS_RECT:0}; }
   const game=new Events();
-  const cc={Component,Node,Button,Toggle,Label,Sprite,Graphics,Vec2,ScrollView,Mask,BlockInputEvents:class extends Component {},UIOpacity:class extends Component {},SpriteFrame:class {},EditBox:class {},Layout:class {},UITransform,Widget,Color,Vec3,game,Game:{EVENT_HIDE:'hide'},
+  const cc={Component,Node,Button,Toggle,Label,Sprite,Graphics,Vec2,ScrollView,Mask,BlockInputEvents:class extends Component {},UIOpacity:class extends Component {},SpriteFrame,Rect,Size,EditBox:class {},Layout:class {},UITransform,Widget,Color,Vec3,game,Game:{EVENT_HIDE:'hide'},
     _decorator:{ccclass:()=>Class=>Class,property:(_target,key)=>key === undefined ? () => {} : undefined}, Tween:{stopAllByTarget(target){animations.filter(a=>a.target===target).forEach(a=>a.stop());}},
     tween:target=>({target,steps:[],union(){return this;},repeatForever(){this.repeats=true;return this;},to(seconds,values,options){this.steps.push({seconds,values,options});return this;},
       call(callback){this.callback=callback;return this;},start(){animations.push(this);return this;},stop(){this.stopped=true;},
@@ -591,25 +594,42 @@ test('construction fences obsolete theme and destroyed art requests; uses trimme
   f.assets[1].reject(Error('cancelled'));assert.equal(await late,false);assert.equal(f.errors.length,0);
 });
 
-test('actual toolbar refresh maps existing free-use state to count/plus through 0→1→0 without disabling the original click action',async()=>{
+test('actual toolbar keeps the seven badge hit targets centered and updates only the visible count or plus',async()=>{
   const f=fixture(),Class=f.load('assets/Colony/scripts/views/toolBarView.ts').ColonyToolBarView;
-  const view=new Class();view.node=new f.Node();let clicked=[];
+  const view=new Class();view.node=new f.Node();const clicked=[];
   for(const name of ['trowel','slot','compass']) {
-    view[name+'Button']=new f.Node(name).getComponent(f.Button);
-    view[name+'Count']=new f.Node(name+'Count').getComponent(f.Button);
+    const node=view.node.getChildByName(name+'Button');
+    view[name+'Button']=node.getComponent(f.Button);
+    view[name+'Count']=node.getChildByName('Status').getComponent(f.Button);
   }
-  view.bind(tool=>clicked.push(tool));
-  for(const used of [['trowel'],[],['trowel'],['trowel']]) {
-    view.setUsed(used);
-    const node=view.trowelButton.node;
-    const label=node.getChildByName('Status').getComponent(f.Label);
-    assert.equal(label.string,used.includes('trowel')?'＋':'1');assert.equal(view.trowelButton.interactable,true);
-    await node.emit('click');
+  view.onLoad();
+  view.bind((tool,details)=>clicked.push([tool,details]));
+  const tools=['trowel','swap','recall','clip','lamp','rake','tray'];
+  const labelFor=tool=>view.count(tool).node.children.find(node=>node.name==='BadgeAmount').getComponent(f.Label);
+  assert.ok(tools.every(tool=>labelFor(tool).node.position.y===0),'fallback does not get the bitmap correction');
+  const texture={}, ink={spriteFrame:{texture}};
+  view.setPlayInk(ink);
+  for(const tool of tools) {
+    const button=view.button(tool), hit=view.count(tool).node;
+    const badge=button.node.children.find(node=>node.name==='BadgeArt');
+    const label=labelFor(tool);
+    const size=hit.getComponent(f.UITransform);
+    assert.deepEqual([hit.position.x,hit.position.y],[badge.position.x,badge.position.y]);
+    assert.deepEqual([size.width,size.height],[40,38]);
+    assert.equal(hit.getComponent(f.Label).enabled,false);
+    assert.equal(label.font,ink);
+    assert.equal(badge.getComponent(f.Sprite).spriteFrame.texture,texture);
+    assert.deepEqual([label.node.position.x,label.node.position.y],[0,3.5]);
+    for(const [amount,text] of [[0,'＋'],[1,'1'],[12,'12'],[0,'＋']]) {
+      view.setUsed([],5,{[tool]:amount});
+      assert.equal(label.string,text);
+      assert.equal(button.interactable,true);
+    }
+    await hit.emit('click');
+    await button.node.emit('click');
+    assert.deepEqual(clicked.slice(-2),[[tool,true],[tool,false]]);
   }
-  await view.trowelCount.node.emit('click');
-  await view.slotButton.node.emit('click');
-  assert.equal(view.slotButton.node.active,true);
-  assert.deepEqual(clicked,['trowel','trowel','trowel','trowel','trowel','swap']);
+  assert.equal(clicked.length,14);
 });
 
 
