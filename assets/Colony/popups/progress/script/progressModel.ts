@@ -40,7 +40,7 @@ export function isCoinClaim(action: string): boolean {
   const [kind, tier] = action.split(':');
   if (kind === 'weekend') return tier === '0' || tier === '1';
   if (kind === 'season') return Number(tier) % 5 !== 0;
-  return /^(signin$|(?:daily-task|stage-goal|newcomer|achievement|meal|return):)/.test(action);
+  return /^(signin$|(?:daily-task|newcomer|achievement|meal|return):)/.test(action);
 }
 
 export const DELIVERY_HANDBOOK_TABS = [

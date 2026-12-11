@@ -29,13 +29,14 @@ const { ProgressPresentation } = moduleFixture('scripts/presentation/progressPre
 function fixture(count) {
   let writes = 0, now = player.PROGRESS_CALENDAR_START;
   const values = new Map();
-  const progress = new player.PlayerProgress({ read: key => values.get(key) ?? null, write: (key, value) => { values.set(key, value); writes++; } },
-    { now: () => now }, leaderboardTestConfig, socialTestConfig);
+  const save = { read: key => values.get(key) ?? null, write: (key, value) => { values.set(key, value); writes++; } };
+  const reload = () => new player.PlayerProgress(save, { now: () => now }, leaderboardTestConfig, socialTestConfig);
+  const progress = reload();
   for (let level = 1; level <= count; level++) {
     const round = progress.startRound(level);
     progress.settleRound(round.id, 'SUCCESS', 1);
   }
-  return { progress, writes: () => writes, setTime: value => { now = value; }, open: section => new ProgressPresentation({ progress }, section) };
+  return { progress, reload, writes: () => writes, setTime: value => { now = value; }, open: section => new ProgressPresentation({ progress }, section) };
 }
 const normalize = value => JSON.parse(JSON.stringify(value));
 
@@ -183,11 +184,11 @@ test('there is no chapter/level list, but each collected object can replay its s
   assert.ok(!rows.some(row => row.button === '重玩' && row.action === 'level:7'));
 });
 
-test('growth, stage and old achievement claims keep the old qualification and receipt, outside the honor list', async () => {
+test('growth and old achievement claims keep the old qualification and receipt, outside the honor list', async () => {
   const locked = fixture(0).open('growth-rewards');
   assert.ok(locked.read().rows.slice(0, 7).every(row => !row.enabled && row.button === '第3关开放'));
   const { open, progress } = fixture(6), menu = open('achievements'), gold = progress.wallet().coins;
-  for (const [section, action] of [['growth-rewards', 'newcomer:0'], ['stage-rewards', 'stage-goal:6'], ['legacy-rewards', 'achievement:clear-1']]) {
+  for (const [section, action] of [['growth-rewards', 'newcomer:0'], ['legacy-rewards', 'achievement:clear-1']]) {
     await menu.act(`section:${section}`);
     assert.equal(menu.read().rows.find(row => row.action === action)?.enabled, true);
     await menu.act(action);
@@ -196,7 +197,36 @@ test('growth, stage and old achievement claims keep the old qualification and re
     await menu.act('back');
     assert.equal(menu.read().activeTab, 'achievements');
   }
-  assert.equal(progress.wallet().coins, gold + 70 + player.ACHIEVEMENTS.find(item => item.id === 'clear-1').coins);
+  assert.equal(progress.wallet().coins, gold + 50 + player.ACHIEVEMENTS.find(item => item.id === 'clear-1').coins);
+});
+
+test('retired mainline milestone never opens or pays through the UI, even with claimable and previously paid goals', async () => {
+  for (const count of [0, 6, 18]) {
+    const saved = fixture(count);
+    if (count === 18) saved.progress.claimStageGoal('6'); // Represent a past version's saved claim.
+    const progress = saved.reload(), before = progress.snapshot(), writes = saved.writes();
+    if (count > 0) assert.ok(progress.readStageGoals().some(goal => !goal.claimed && goal.progress >= goal.target));
+    if (count === 18) assert.ok(before.rewardLedger.includes('stage-goal:6'));
+    const context = { progress, guide: { cancel() { assert.fail('Old link must not interrupt the active page'); } } };
+    const menu = new ProgressPresentation(context, 'achievements'), page = normalize(menu.read());
+    assert.ok(!page.rows.some(row => /stage-rewards|stage-goal|主线里程碑/.test(`${row.action} ${row.title}`)));
+    assert.equal(await ProgressPresentation.open(context, 'stage-rewards'), false);
+    for (const stale of ['section:stage-rewards', 'stage-goal:6', 'stage-goal:18']) await menu.act(stale);
+    assert.deepEqual(normalize(menu.read()), page);
+    assert.equal(saved.writes(), writes);
+    assert.deepEqual(progress.snapshot(), before);
+    const reopened = saved.reload().snapshot();
+    assert.equal(reopened.coins, before.coins);
+    assert.deepEqual(reopened.rewardLedger, before.rewardLedger);
+  }
+  assert.equal(progressModel.isCoinClaim('stage-goal:6'), false);
+});
+
+test('gameplay and its HUD do not query or mount the retired milestone entry', () => {
+  for (const path of ['scripts/presentation/pageStates/playState.ts', 'scripts/views/hudView.ts', 'ui/hud.prefab']) {
+    const source = readFileSync(new URL(`../../assets/Colony/${path}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /readStageGoals|StageReward|RailReward|stage-rewards|stage-goal/);
+  }
 });
 
 test('the isolated harbor candidate keeps its own boards without overwriting the live difficulty-tuned boards', () => {

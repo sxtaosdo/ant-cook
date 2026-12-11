@@ -23,7 +23,6 @@ export class ColonyHudView extends mk.StaticViewBase {
   private boardTotal = 0;
   private railView: LevelRailView | null = null;
   private railRequest = 0;
-  private railReward: Node | null = null;
   private readonly railOriginalPositions = new Map<string, number>();
   private readonly railOriginalHorizontal = new Map<string, number>();
   private readonly boundNodes = new Set<Node>();
@@ -224,27 +223,6 @@ export class ColonyHudView extends mk.StaticViewBase {
     }
   }
 
-  public setRailReward(count: number, activate?: () => void): void {
-    const mount = this.levelRailMount;
-    if (!mount || (!this.railReward && !count)) return;
-    if (!this.railReward) {
-      const badge = this.railReward = new Node('StageReward'); badge.layer = mount.layer; badge.parent = mount;
-      badge.addComponent(UITransform).setContentSize(122, 47);
-      badge.addComponent(Button).transition = Button.Transition.SCALE;
-      skinMarketNode(badge, 'primary', 15);
-      const text = new Node('Text'); text.layer = badge.layer; text.parent = badge;
-      text.addComponent(UITransform).setContentSize(116, 43);
-      const label = text.addComponent(Label); label.fontSize = 24; label.lineHeight = 33; label.color = new Color('#FFF2D6');
-      if (this.playInk) label.font = this.playInk;
-    }
-    const badge = this.railReward;
-    badge.setPosition(Math.max(0, mount.getComponent(UITransform)!.width / 2 + 8), -70, 0);
-    badge.getChildByName('Text')!.getComponent(Label)!.string = `奖励 ${count}`;
-    badge.active = count > 0 && Boolean(this.railView) && Boolean(activate);
-    badge.targetOff(this);
-    if (activate) badge.on(Button.EventType.CLICK, activate, this);
-  }
-
   public holdCompletedRail(parent: Node, level: number): void { this.railView?.holdCompletedCard(parent, level); }
   public playRailAdvance(from: number): void { this.railView?.playAdvance(from); }
 
@@ -273,7 +251,6 @@ export class ColonyHudView extends mk.StaticViewBase {
     this.railView = null;
     if (this.levelLabel) this.levelLabel.node.active = true;
     this.setRailLayout(false);
-    this.setRailReward(0);
   }
 
   /** 首关 HUD 让出棋盘上缘，让关卡轨道保持独立。 */
@@ -350,7 +327,6 @@ export class ColonyHudView extends mk.StaticViewBase {
     mount.getComponent(UITransform)!.width = width;
     mount.active = width > 0;
     if (width > 0) this.railView?.resize(width);
-    this.railReward?.setPosition(Math.max(0, width / 2 + 8), -70, 0);
   }
 
   protected onDestroy(): void {

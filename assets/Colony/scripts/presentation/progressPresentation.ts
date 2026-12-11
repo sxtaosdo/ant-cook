@@ -30,7 +30,7 @@ import { SocialPresentation } from './social/socialPresentation';
 import { holdAntPopupBackdrop } from './popupMotion';
 import { beijingDay, WEEKEND_ORDERS, WEEKEND_ORDER_COINS, WEEKEND_ORDER_PREVIEW, weekendOrderReceipt } from '../application/timedActivities';
 
-export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'collection' | 'achievements' | 'growth-rewards' | 'stage-rewards' | 'legacy-rewards' | 'events' | 'activity-guide' | 'rush-trial-info' | 'festival-info' | 'queens' | 'weekend' | 'season' | 'return' | 'decorations' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | 'confirm-slot-ad' | `tool-${ToolbarTool}`;
+export type ProgressSection = 'market' | 'tasks' | 'task-achievements' | 'themes' | 'theme-detail' | 'object-detail' | 'tracked-object' | 'daily' | 'orders' | 'collection' | 'achievements' | 'growth-rewards' | 'legacy-rewards' | 'events' | 'activity-guide' | 'rush-trial-info' | 'festival-info' | 'queens' | 'weekend' | 'season' | 'return' | 'decorations' | 'shop' | 'settings' | 'leaderboard' | 'social' | 'speed' | 'gm' | 'gm-levels' | 'confirm-gm' | 'confirm-gm-cache' | 'confirm-home' | 'confirm-restart' | 'confirm-slot-ad' | `tool-${ToolbarTool}`;
 const row = <Action extends string>(title: string, detail: string, action: Action, button: string, enabled = true): ProgressRow & { readonly action: Action } => ({ title, detail, action, button, enabled });
 const TOOL_COPY = {
   trowel: { name: '小铲子', description: '清除一格外露货物，工蚁继续搬运。' },
@@ -103,7 +103,8 @@ export class ProgressPresentation {
   public static async open(context: ColonySceneBootstrap, section: ProgressSection, onClosed?: () => void, canOpen?: () => boolean): Promise<void | boolean> {
     const generation = context.generation;
     const page = context.StateMachine?.current;
-    if (canOpen && !canOpen()) return false;
+    // Runtime callers from an older UI may still send the retired route.
+    if ((section as string) === 'stage-rewards' || (canOpen && !canOpen())) return false;
     await context.guide?.cancel();
     if (context.destroyed || generation !== context.generation || page !== context.StateMachine?.current || (canOpen && !canOpen())) return false;
     if (context.destroyed || !context.progress) return false;
@@ -346,7 +347,7 @@ export class ProgressPresentation {
         const honors = honorRows(s, unlock.events);
         summary = `配送荣誉 · 已获得 ${honors.filter(item => item.button === '已获得').length} 项`;
         rows = [...honors, row('成长奖励', '原有七组奖励照常领取', 'section:growth-rewards', '查看'),
-          row('主线里程碑', '原有六个进度奖励', 'section:stage-rewards', '查看'), row('旧版奖励', '保留旧成就的领取记录和资格', 'section:legacy-rewards', '查看')];
+          row('旧版奖励', '保留旧成就的领取记录和资格', 'section:legacy-rewards', '查看')];
         break;
       }
       case 'growth-rewards': {
@@ -358,15 +359,6 @@ export class ProgressPresentation {
             `newcomer:${i}`, claimed ? '已领取' : !unlock.daily ? '第3关开放' : ready ? '领取' : '进行中', ready && !claimed);
         });
         if (s.returnVisit) rows.push(row('回归欢迎', '原回归任务和奖励', 'section:return', '查看'));
-        break;
-      }
-      case 'stage-rewards': {
-        title = '主线里程碑'; summary = '';
-        rows = p.readStageGoals().map(goal => {
-          const ready = goal.progress >= goal.target;
-          return row(goal.name, `首通 ${goal.progress}/${goal.target} 关 · ${goal.coins}金币`, `stage-goal:${goal.id}`,
-            goal.claimed ? '已领取' : ready ? '领取' : '进行中', ready && !goal.claimed);
-        });
         break;
       }
       case 'legacy-rewards': {
@@ -653,6 +645,7 @@ export class ProgressPresentation {
   private async act(action: string, origin?: Readonly<Vec3>): Promise<string> {
     const p = this.context.progress!;
     const [kind, value, detail] = action.split(':');
+    if ((kind === 'section' && value === 'stage-rewards') || kind === 'stage-goal') return '';
     const receive = <T>(claim: () => T): T => {
       const before = p.wallet(), result = claim(), after = p.wallet();
       this.enqueueReward('coins', after.coins - before.coins, origin);
@@ -883,7 +876,7 @@ export class ProgressPresentation {
         this.section = 'achievements'; this.returnSection = null; this.focusAction = undefined; return '';
       }
       if (this.section === 'return') { this.section = 'growth-rewards'; return ''; }
-      if (this.section === 'growth-rewards' || this.section === 'legacy-rewards' || this.section === 'stage-rewards') {
+      if (this.section === 'growth-rewards' || this.section === 'legacy-rewards') {
         this.section = 'achievements'; return '';
       }
       if (this.section === 'weekend' || this.section === 'season') { this.activityDetailDay = undefined; this.section = 'events'; return ''; }
@@ -945,7 +938,6 @@ export class ProgressPresentation {
     }
     if (kind === 'signin') receive(() => p.claimSignIn());
     else if (kind === 'daily-task') { receive(() => p.claimDailyTask(value)); return '奖励已领取'; }
-    else if (kind === 'stage-goal') { receive(() => p.claimStageGoal(value)); PlayState.current?.(this.context)?.refreshRailReward(); return '阶段奖励已领取'; }
     else if (kind === 'newcomer') receive(() => p.claimNewcomer(Number(value)));
     else if (kind === 'collection') p.redeemCollection(value);
     else if (kind === 'achievement') receive(() => p.claimAchievement(value));

@@ -362,7 +362,6 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       }, stop: stopCue,
     }, ink);
     this.speedBoost.syncCombo();
-    this.refreshRailReward();
     if (session.gm?.levelInfoVisible) this.refreshLevelInfo();
     if (warning) await warning;
     if (!current()) return;
@@ -775,13 +774,6 @@ export class PlayState implements IState<ColonySceneBootstrap> {
       }
     }
   }
-  public refreshRailReward(): void {
-    const session = this.context;
-    const ready = session.round?.mode === 'main'
-      ? session.progress?.readStageGoals().filter(goal => !goal.claimed && goal.progress >= goal.target).length ?? 0 : 0;
-    session.hudView?.setRailReward?.(ready, () => { if (this.canAimTrialTool()) void ProgressPresentation.open(session, 'stage-rewards'); });
-  }
-
   public refreshToolCounts(): void {
     const session = this.context, read = PlayState.read(session);
     session.toolBarView?.setUsed(read.usedTools, read.snapshot.slots.length, { trowel: this.toolCount('trowel'),
