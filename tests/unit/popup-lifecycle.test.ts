@@ -37,10 +37,10 @@ function fixture() {
   class Size { constructor(width,height){Object.assign(this,{width,height});} }
   class Graphics extends Component {
     static LineCap={ROUND:0}; static LineJoin={ROUND:0};
-    fills=0; paths=[]; current=[];
-    clear() {this.fills=0;this.paths=[];this.current=[];} roundRect() {} rect() {} circle() {} arc() {}
+    fills=0; paths=[]; strokes=[]; current=[];
+    clear() {this.fills=0;this.paths=[];this.strokes=[];this.current=[];} roundRect() {} rect() {} circle() {} arc() {}
     fill() {this.fills++;this.paths.push(this.current);this.current=[];}
-    moveTo(x,y) {this.current=[[x,y]];} lineTo(x,y) {this.current.push([x,y]);} stroke() {} close() {}
+    moveTo(x,y) {this.current=[[x,y]];} lineTo(x,y) {this.current.push([x,y]);} stroke() {this.strokes.push(this.current);this.current=[];} close() {}
   }
   class Button extends Component { static EventType={CLICK:'click'}; static Transition={NONE:0,SCALE:3}; interactable=true; }
   class Toggle extends Button {
@@ -130,7 +130,7 @@ function fixture() {
     }
     return view;
   }
-  return {load,view,Control,tool,View,Model,Node,Button,Toggle,Label,Sprite,Events,ui,assets,flights,animations,errors,papers,coinNodes,game,UITransform,UIOpacity:cc.UIOpacity,Vec3};
+  return {load,view,Control,tool,View,Model,Node,Button,Toggle,Label,Sprite,Graphics,Events,ui,assets,flights,animations,errors,papers,coinNodes,game,UITransform,UIOpacity:cc.UIOpacity,Vec3};
 }
 
 test('actual MK parent-first Settings destruction survives synchronous Cocos field destruction before the child resumes',async()=>{
@@ -200,34 +200,57 @@ async function checkReceiptActions() {
   Object.assign(view._model,{level:1,transported:165,coins:40,rewardText:'',adAvailable:false});
   view.open();
   const panel=view.node.getChildByName('ResultPanel');
-  assert.equal(view.primaryLabel.string,'下一关');
+  const primary = view.primaryButton.node;
+  const stroke = () => primary.getChildByName('TicketInk').getComponent(f.Graphics).strokes.at(-1);
+  assert.equal(view.primaryLabel.node.active,false);
+  assert.equal(view.primaryLabel.string,'');
+  assert.equal(view.titleLabel.node.active,false);
+  assert.equal(panel.getChildByName('StageCaption').getComponent(f.Label).string,'LV.1');
+  assert.ok(stroke()[1][0]>0 && stroke()[1][1]===0,'the primary action draws a centered right arrow');
+  assert.equal(primary.getComponent(f.UITransform).width,369);
+  assert.equal(primary.getComponent(f.UITransform).height,90);
   assert.equal(panel.getChildByName('CoinNumber').getComponent(f.Label).string,'+40');
   assert.equal(panel.getChildByName('DeliveredNumber').getComponent(f.Label).string,'165');
   assert.equal(view.detailLabel.node.active,false);
   Object.assign(view._model,{coins:0,daily:true,hasNextLevel:false,route:'replay'});
   view.open();
   assert.equal(panel.getChildByName('CoinNumber').active,false);
-  assert.equal(view.primaryLabel.string,'再挑战');
+  assert.equal(view.primaryLabel.node.active,false);
+  assert.equal(panel.getChildByName('StageCaption').getComponent(f.Label).string,'每日');
   assert.equal(view.homeButton.node.active,true);
   Object.assign(view._model,{level:2,daily:false,hasNextLevel:true,route:'next',adAvailable:true,adPending:true,
     collection:{iconPath:'stall',milestone:'open',collected:2,total:12}});
   view.open();
-  assert.equal(view.titleLabel.string,'热带水果摊开张');
-  assert.equal(view.primaryLabel.string,'下一关');
+  assert.equal(view.titleLabel.string,'开摊');
+  assert.equal(view.primaryLabel.node.active,false);
   assert.equal(view.homeButton.node.active,true);
   assert.equal(panel.getChildByName('Collection').getChildByName('Progress').getComponent(f.Label).string,'2/12');
   assert.equal(panel.getChildByName('RewardAd').getChildByName('Text').getComponent(f.Label).string,'重试领取');
   Object.assign(view._model,{level:12,route:'stall',collection:{iconPath:'stall',milestone:'complete',collected:12,total:12}});
   view.open();
-  assert.equal(view.primaryLabel.string,'查看摊位');
+  assert.equal(view.titleLabel.string,'集齐');
+  assert.equal(view.primaryLabel.node.active,false);
   assert.equal(view.homeButton.node.active,true);
+  const requests = f.assets.length;
+  Object.assign(view._model,{level:13,route:'next',collection:{iconPath:'stall',earned:false,count:1,collected:12,total:12}});
+  view.open();
+  const collection = panel.getChildByName('Collection');
+  assert.equal(f.assets.length,requests,'replay only shows the completion check, not an item reward');
+  assert.equal(collection.getChildByName('Icon').active,false);
+  assert.equal(collection.getChildByName('Name').active,false);
+  assert.equal(collection.getChildByName('Progress').getComponent(f.Label).string,'12/12');
+  assert.equal(view.titleLabel.node.active,false);
+  Object.assign(view._model,{route:'replay',activityTitle:'周末三单',activityExpired:true,collection:undefined});
+  view.open();
+  assert.equal(view.titleLabel.string,'活动已结束');
+  assert.ok(stroke()[1][0]<0 && stroke()[1][1]===0,'activities use a left arrow instead of retrying');
   view.close();
 }
-test('success ticket keeps milestone titles and distinguishes next, retry and theme completion', checkReceiptActions);
+test('success ticket uses icon-only actions and keeps distinct new items, replays and activity expiry', checkReceiptActions);
 
 async function checkSuccessDeparture() {
   const f=fixture(), view=f.view('resultSuccess');
-  Object.assign(view._model,{coins:40,collection:{iconPath:'mango',count:1,target:2,collected:1,total:12,earned:false}});
+  Object.assign(view._model,{coins:40,collection:{iconPath:'mango',count:1,target:2,collected:1,total:12}});
   const canvas=new f.Node('Canvas');view.node.parent=canvas;
   view.open();const wallet=new f.Node('WalletCoinIcon').getComponent(f.Sprite);wallet.node.parent=canvas;wallet.spriteFrame={name:'coin'};
   let walletHeld=true, done=false;const cues=[];
