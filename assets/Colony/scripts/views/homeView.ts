@@ -221,8 +221,7 @@ export class ColonyHomeView extends mk.StaticViewBase {
     }
     const start = place('StartButton', 0, bottom + 166 * unit, 215, 71);
     skinMarketNode(start, 'primary', 23 * unit);
-    this.caption(start, 'DispatchTitle', '开始配送', -8 * unit, 8 * unit, 148 * unit, 29 * unit, 23 * unit, MARKET_CREAM);
-    this.caption(start, 'DispatchLevel', `第 ${this.nextLevel} 关`, -8 * unit, -16 * unit, 148 * unit, 19 * unit, 13 * unit, '#C8E9DC');
+    this.caption(start, 'DispatchLevel', `LV.${this.nextLevel}`, 0, 0, 148 * unit, 40 * unit, 26 * unit, MARKET_CREAM);
     this.caption(start, 'DispatchArrow', '›', 80 * unit, 1 * unit, 29 * unit, 40 * unit, 34 * unit, MARKET_CREAM);
     const extra = Math.max(0, (top - bottom) / unit - 720);
     const ground = bottom + (281 + Math.min(39, extra * 0.39)) * unit;
